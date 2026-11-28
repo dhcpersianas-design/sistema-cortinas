@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { sugerirControles, type Ajuste, type Catalogo } from '@sistema/motor-calculo/navegador';
 import { Button } from '@/components/ui/button';
+import { classeBotaoPdf, classeBotaoWhatsapp, IconePdf, IconeWhatsapp } from '@/components/icones-acao';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -464,15 +465,15 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
           <div className="flex flex-wrap gap-2">
             {doc.codigo && !doc.pendente && (
               lib?.pendente
-                ? <Button variant="outline" disabled>PDF (precisa liberar)</Button>
-                : <Button asChild variant="outline"><a href={`/api/orcamentos/${doc.id}/proposta.pdf${detalhar ? '?detalhar=1' : ''}`} target="_blank" rel="noopener">Ver PDF</a></Button>
+                ? <Button variant="outline" className={classeBotaoPdf} disabled><IconePdf />PDF (precisa liberar)</Button>
+                : <Button asChild variant="outline" className={classeBotaoPdf}><a href={`/api/orcamentos/${doc.id}/proposta.pdf${detalhar ? '?detalhar=1' : ''}`} target="_blank" rel="noopener"><IconePdf />Ver PDF</a></Button>
             )}
             {transicoes.includes('ENVIADO') && (
               <Button disabled={salvando || doc.itens.length === 0} onClick={() => acao(`/api/orcamentos/${id}/status`, { status: 'ENVIADO' }, 'Proposta enviada: esta versão ficou congelada.')}>
                 Enviar proposta (congela a versão)
               </Button>
             )}
-            {doc.status !== 'RASCUNHO' && doc.status !== 'PERDIDO' && ultimaVersao && <Button variant="outline" onClick={whatsapp}>Mandar no WhatsApp</Button>}
+            {doc.status !== 'RASCUNHO' && doc.status !== 'PERDIDO' && ultimaVersao && <Button variant="outline" className={classeBotaoWhatsapp} onClick={whatsapp}><IconeWhatsapp />Mandar no WhatsApp</Button>}
             {envio && <Button onClick={() => compartilhar(envio)}>Enviar agora (PDF + mensagem)</Button>}
             {transicoes.includes('AGUARDANDO_MEDICAO') && <Button variant="outline" onClick={() => acao(`/api/orcamentos/${id}/status`, { status: 'AGUARDANDO_MEDICAO' }, 'Aguardando medição.')}>Aguardando medição</Button>}
             {transicoes.includes('EM_NEGOCIACAO') && <Button variant="outline" onClick={() => acao(`/api/orcamentos/${id}/status`, { status: 'EM_NEGOCIACAO' }, 'Em negociação.')}>Em negociação</Button>}
