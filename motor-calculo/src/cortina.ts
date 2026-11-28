@@ -101,7 +101,8 @@ export type AplicaAcessorio = 'PRIMARIO' | 'SECUNDARIO' | 'CORTINA';
  * - ENTRETELA: só cortina wave e só no tecido primário = metros do tecido (largura x fator).
  * - TERMINAL: 6 por cortina (por janela, não por tecido).
  * - GARRA: 1 em cada ponta + 1 a cada 40 cm = CEIL(largura / 0,40) + 1 (simples, dupla ou tripla).
- * - ML_TECIDO: metros do tecido a que o acessório pertence. ML_TRILHO: metros do trilho. FIXA: quantidade fixa.
+ * - ML_TECIDO: metros do tecido a que o acessório pertence. ML_TRILHO: metros do trilho (trilho/varão sobe ao metro
+ *   inteiro em barras de até 6 m). FIXA: quantidade fixa (num trilho = N trilhos inteiros na largura).
  */
 export type RegraAcessorio = 'DESLIZANTE' | 'ENTRETELA' | 'TERMINAL' | 'GARRA' | 'ML_TECIDO' | 'ML_TRILHO' | 'FIXA';
 export const REGRAS_ACESSORIO: Record<RegraAcessorio, string> = {
@@ -110,7 +111,7 @@ export const REGRAS_ACESSORIO: Record<RegraAcessorio, string> = {
   TERMINAL: 'Terminal (6 por cortina)',
   GARRA: 'Garra (pontas + 1 a cada 40 cm)',
   ML_TECIDO: 'Metros do tecido',
-  ML_TRILHO: 'Metros do trilho',
+  ML_TRILHO: 'Metros do trilho (sobe ao metro inteiro)',
   FIXA: 'Quantidade fixa por cortina',
 };
 export interface AcessorioModelo {
@@ -607,10 +608,19 @@ function acessoriosModelo(modelo: ModeloCortinaItem, c: {
         break;
       }
       case 'ML_TRILHO':
+        if (ehTrilhoPorBarra(p)) {
+          comps.push(...trilhoEmBarras(p, L, new Decimal(1)));
+          continue;
+        }
         q = { quantidade: L, log: `= largura do trilho (${f2(L)} m)` };
         break;
       default: {
         const n = positivo('quantidade do acessório', a.quantidade ?? 1);
+        // Trilho como "quantidade fixa" = n trilhos inteiros na largura da cortina, em barras.
+        if (ehTrilhoPorBarra(p)) {
+          comps.push(...trilhoEmBarras(p, L, n));
+          continue;
+        }
         q = { quantidade: n, log: `${n.toString()} por cortina (fixo no modelo)` };
       }
     }
@@ -665,6 +675,26 @@ export function decomporBarras(comprimento: Decimal, barraMax: Decimal, passo: D
   if (inteiras.gt(0)) out.push({ tamanho: barraMax, quantidade: inteiras });
   if (resto.gt(0)) out.push({ tamanho: resto, quantidade: new Decimal(1) });
   return out;
+}
+
+/** Trilho/varão vendido por barra: tem barra máxima, vias ou tabela de preço por barra. */
+export function ehTrilhoPorBarra(p: Produto): boolean {
+  const m = p.metadata ?? {};
+  return m['barra_max'] != null || m['vias'] != null || m['precos_barra'] != null || m['tipo'] === 'VARAO';
+}
+
+/**
+ * Metros de trilho cobrados (regra do Gabriel, 28/11/2026): sempre sobe ao metro inteiro.
+ * 1,10 -> 2 m; 2,005 -> 3 m; 3,00 -> 3 m; 6,10 -> 6 m + 1 m; 12,00 -> 2 x 6 m.
+ * `quantidade` = quantos trilhos iguais (ex.: 2 num trilho de cada tecido).
+ */
+function trilhoEmBarras(trilho: Produto, largura: Decimal, quantidade: Decimal): ComponenteCalculado[] {
+  const min = metaNum(trilho, 'min_ml', '1.00');
+  const real = Decimal.max(largura, min).toDecimalPlaces(2, Decimal.ROUND_UP);
+  const barras = decomporBarras(real, metaNum(trilho, 'barra_max', '6.00'), metaNum(trilho, 'passo_venda_m', '1.00'))
+    .map((b) => ({ tamanho: b.tamanho, quantidade: b.quantidade.mul(quantidade) }));
+  const vezes = quantidade.eq(1) ? '' : `${quantidade.toString()} trilho(s) x `;
+  return componentesTrilho(trilho, barras, `Trilho do modelo: largura ${f2(largura)} m -> ${vezes}${descreverBarras(barras)}`);
 }
 
 function descreverBarras(barras: BarraTrilho[]): string {
