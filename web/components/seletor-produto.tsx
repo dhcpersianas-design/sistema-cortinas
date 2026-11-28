@@ -23,6 +23,10 @@ type Props = {
   largo?: boolean;
   /** Título do topo do menu (ex.: "Persianas"). */
   titulo?: string;
+  /** Classes extras do bloco (ex.: largura numa linha de botões). */
+  className?: string;
+  /** Esconde o rótulo na tela (continua para leitor de tela), para linhas compactas. */
+  semRotulo?: boolean;
 };
 
 /**
@@ -30,7 +34,7 @@ type Props = {
  * em cada nível e busca por nome ou código. No celular abre em tela cheia.
  * Substitui o select aberto, que ficava enorme no iPhone (Gabriel, 28/11/2026).
  */
-export function SeletorProduto({ nome, id, rotulo, opcoes, valorInicial, valor, vazio, onEscolher, largo, titulo }: Props) {
+export function SeletorProduto({ nome, id, rotulo, opcoes, valorInicial, valor, vazio, onEscolher, largo, titulo, className, semRotulo }: Props) {
   const controlado = valor !== undefined;
   const [interno, setInterno] = useState<string>(() => {
     // Igual a um select: valor que não está na lista cai na primeira opção (ou no "nenhum").
@@ -52,8 +56,8 @@ export function SeletorProduto({ nome, id, rotulo, opcoes, valorInicial, valor, 
   }
 
   return (
-    <div className={`flex flex-col gap-1.5 ${largo ? 'sm:col-span-2' : ''}`}>
-      <Label htmlFor={idCampo}>{rotulo}</Label>
+    <div className={`flex flex-col gap-1.5 ${largo ? 'sm:col-span-2' : ''} ${className ?? ''}`}>
+      <Label htmlFor={idCampo} className={semRotulo ? 'sr-only' : undefined}>{rotulo}</Label>
       {nome && <input type="hidden" name={nome} value={atual} />}
       <button id={idCampo} type="button" onClick={() => setAberto(true)} aria-haspopup="dialog"
         className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-input bg-card px-3 py-2 text-left text-base outline-none transition-shadow focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 sm:min-h-10 sm:text-sm">

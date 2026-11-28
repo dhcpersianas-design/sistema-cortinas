@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { classeSelect } from '@/components/cadastro/campos';
 import { SeletorProduto, type OpcaoMenu } from '@/components/seletor-produto';
-import { partesCaminho } from '@/lib/arvore-produtos';
+import { opcaoProduto, sufixoStatus } from '@/lib/opcao-produto';
 import {
   BARRAS_CORTINA, BARRA_PADRAO, MODELOS_ACIONAMENTO, acionamentosDoModelo, adicionaisCompativeis, bandosDoModelo, calcularItem, regrasDoModelo, rotuloBando,
   temBando, temGuiaLateral, textoAdicional, textoDisponibilidade, type Catalogo, type EntradaItem,
@@ -349,12 +349,12 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
           <CampoMedida nome="altura" rotulo={`Altura pronta (${medidaRotulo})`} valor={deMetros(e.alturaPronta, unidade)} key={`a${unidade}`} dica="Já descontado 1 a 2 cm do piso" />
           {(modelos.length > 0 || modeloAtual) && (
             <div className="flex flex-col gap-1.5 sm:col-span-2">
-              <Label htmlFor="modeloCortina">Modelo pronto</Label>
-              <select id="modeloCortina" value={modeloId} onChange={(ev) => setModeloId(ev.target.value)} className={classeSelect}>
-                <option value="">Montar à mão (escolher tecido, forro e trilho)</option>
-                {modeloId === 'COPIA' && modeloAtual && <option value="COPIA">{modeloAtual.nome} (modelo excluído; mantido neste item)</option>}
-                {modelos.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
-              </select>
+              <SeletorProduto id="modeloCortina" rotulo="Modelo pronto" titulo="Modelos prontos" valor={modeloId} onEscolher={setModeloId}
+                vazio="Montar à mão (escolher tecido, forro e trilho)"
+                opcoes={[
+                  ...(modeloId === 'COPIA' && modeloAtual ? [{ valor: 'COPIA', rotulo: modeloAtual.nome, detalhe: 'Modelo excluído; mantido neste item', caminho: [] }] : []),
+                  ...modelos.map((m): OpcaoMenu => ({ valor: m.id, rotulo: m.nome, detalhe: CONFECCAO_MODELO[m.confeccao], caminho: [] })),
+                ]} />
               <span className="text-xs text-muted-foreground">Puxa tecidos, trilho, acessórios e mão de obra cadastrados no modelo.</span>
             </div>
           )}
@@ -545,14 +545,7 @@ function CampoTexto({ nome, rotulo, valor, dica }: { nome: string; rotulo: strin
 
 /** " · EM FALTA, previsão 10/12/2026" na lista de escolha (só o vendedor vê). */
 /** Produto como linha do menu em níveis: o caminho da categoria vira as pastas. */
-function opcaoProduto(p: ProdutoCatalogo, rotulo?: string): OpcaoMenu {
-  return { valor: p.sku, rotulo: rotulo ?? p.nome, detalhe: `${p.sku}${sufixoStatus(p)}`, caminho: partesCaminho(p.categoria) };
-}
-
-function sufixoStatus(p: ProdutoCatalogo): string {
-  if (!p.disponibilidade || p.disponibilidade === 'DISPONIVEL') return '';
-  return ` · ${textoDisponibilidade(p.disponibilidade, p.previsaoDisponivel).toUpperCase()}`;
-}
+const CONFECCAO_MODELO: Record<string, string> = { WAVE: 'Wave', PREGA: 'Prega macho', FRANZIDO: 'Franzido' };
 
 /** Linhas do quadro de atenção para produto escolhido que não está disponível. */
 function disponibilidadeEscolhida(skus: (string | undefined)[], obter: (sku: string) => ProdutoCatalogo | undefined) {
