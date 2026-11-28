@@ -4,6 +4,7 @@ import {
   PhoneCall, TriangleAlert, Truck, UserCog, Users, Wallet, Wrench, type LucideIcon,
 } from 'lucide-react';
 import { apiServidor, exigirUsuario } from '@/lib/sessao';
+import { VERSAO_SISTEMA } from '@/lib/versao';
 import { Badge } from '@/components/ui/badge';
 
 type Modulo = { titulo: string; descricao: string; permissao: string; href?: string; icone: LucideIcon; grupo: Grupo };
@@ -52,6 +53,7 @@ export default async function Painel() {
         <p className="mt-1 text-sm text-muted-foreground">
           {u.perfil === 'ADMIN' ? 'Acesso total.' : u.podeVerCustos ? 'Vendedor com acesso a custos.' : 'Vendedor: você vê preço de venda e o semáforo de margem.'}
         </p>
+        <p className="mt-0.5 text-[11px] text-muted-foreground/70">Ver. {VERSAO_SISTEMA}</p>
       </section>
 
       {mei?.mensagem && (

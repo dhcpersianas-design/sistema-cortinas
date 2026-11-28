@@ -190,8 +190,8 @@ describe('Cortina: sentido de corte', () => {
     expect(r.quantidade.toFixed(2)).toBe('5.70');
   });
 
-  it('H_corte exatamente igual ao rolo ainda é horizontal (2,70 + 0,30 = 3,00)', () => {
-    const r = calcularCortina(cortina({ alturaPronta: '2.70' }), catalogoSeed);
+  it('H_corte exatamente igual ao rolo ainda é horizontal (2,68 + 0,20 barra + 0,12 = 3,00)', () => {
+    const r = calcularCortina(cortina({ alturaPronta: '2.68' }), catalogoSeed);
     expect(r.especificacaoTecnica.tecido).toMatchObject({ modoCorte: 'HORIZONTAL' });
     expect(codigos(r)).toEqual([]);
   });
@@ -203,7 +203,7 @@ describe('Cortina: sentido de corte', () => {
 
   it('fita wave em tiras usa largura esticada, não o consumo do tecido', () => {
     const r = calcularCortina(cortina({ alturaPronta: '4.50' }), catalogoSeed);
-    expect(qtd(r, 'TEC-001')).toBe('14.5');
+    expect(qtd(r, 'TEC-001')).toBe('14.6');
     expect(qtd(r, 'DES-003')).toBe('7.5');
     expect(codigos(r)).toContain('CORTE_EM_TIRAS');
   });

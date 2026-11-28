@@ -165,6 +165,7 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
           confeccao: m.confeccao,
           tecido: { sku: m.tecidoSku, ...(fator ? { fator: String(fator) } : {}) },
           ...(m.secundarioSku ? { forro: { sku: m.secundarioSku, ...(fatorSec ? { fator: String(fatorSec) } : {}) } } : {}),
+          ...(m.secundarioSku && f.get('secundarioMesmaBarra') === 'on' ? { secundarioMesmaBarra: true } : {}),
           skus: {
             ...(cortinaMotor ? {} : { trilho: m.trilhoSku }),
             ...(cortinaMotor && s('controle') ? { controle: s('controle') } : {}),
@@ -182,6 +183,7 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
         // Fator em branco = padrão do motor (wave 2,8; prega macho 3,0; franzido 2,5; forro 1,8).
         tecido: { sku: s('tecido'), ...(s('fator') ? { fator: s('fator').replace(',', '.') } : {}) },
         ...(forro ? { forro: { sku: forro, ...(s('fatorForro') ? { fator: s('fatorForro').replace(',', '.') } : {}) } } : {}),
+        ...(forro && f.get('secundarioMesmaBarra') === 'on' ? { secundarioMesmaBarra: true } : {}),
         skus: {
           ...(cortinaMotor ? {} : { trilho: s('trilho') }),
           ...(s('maoObra') ? { maoObraTecido: s('maoObra') } : {}),
@@ -212,7 +214,7 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
   }
 
   // Conferência ao vivo: calcula o item com o que está digitado e mostra só o que foge do padrão do fabricante.
-  const [previa, setPrevia] = useState<{ avisos: { critico: boolean; texto: string }[] } | null>(null);
+  const [previa, setPrevia] = useState<{ avisos: { critico: boolean; texto: string }[]; conclusao?: string[] } | null>(null);
   useEffect(() => {
     const form = formRef.current;
     if (!form || !catalogo || tipo === 'SERVICO') { setPrevia(null); return; }
@@ -222,7 +224,8 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
     if (!entrada) { setPrevia(null); return; }
     try {
       const r = calcularItem({ tipo, entrada } as unknown as EntradaItem, [], catalogo);
-      setPrevia({ avisos: r.alertas.filter((a) => a.codigo !== 'BANDO_INCLUSO').map((a) => ({ critico: a.severidade === 'CRITICO', texto: a.mensagem })) });
+      const conclusao = (r.especificacaoTecnica as { conclusaoCorte?: string[] }).conclusaoCorte;
+      setPrevia({ avisos: r.alertas.filter((a) => a.codigo !== 'BANDO_INCLUSO').map((a) => ({ critico: a.severidade === 'CRITICO', texto: a.mensagem })), conclusao });
     } catch (err) {
       setPrevia({ avisos: [{ critico: true, texto: (err as Error).message }] });
     }
@@ -383,6 +386,7 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
                 <CampoTexto key={`fs-${modeloAtual.id}`} nome="fatorForro" rotulo="Fator do tecido secundário" valor={e.modelo && e.forro?.fator && e.forro.fator !== modeloAtual.secundarioFator ? String(e.forro.fator).replace('.', ',') : ''}
                   dica={`Em branco: ${String(modeloAtual.secundarioFator ?? '1.8').replace('.', ',')}`} />
               )}
+              {modeloAtual.secundarioSku && <CaixaMesmaBarra marcado={Boolean(e.secundarioMesmaBarra)} />}
             </>
           ) : (
             <>
@@ -399,6 +403,7 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
               dica={`Em branco: ${{ WAVE: '2,8', PREGA: '3,0', FRANZIDO: '2,5' }[confeccao] ?? ''} (padrão da loja)`} />
             <SeletorProduto nome="forro" rotulo="Forro" valorInicial={e.forro?.sku ?? ''} vazio="Sem forro" onEscolher={aoEscolher('forro')} opcoes={porCategoria.forros.map((p) => opcaoProduto(p))} />
             <CampoTexto nome="fatorForro" rotulo="Fator do forro" valor={e.forro?.fator ? String(e.forro.fator).replace('.', ',') : ''} dica="Em branco: 1,8 (padrão da loja)" />
+            {escolha.forro && <CaixaMesmaBarra marcado={Boolean(e.secundarioMesmaBarra)} />}
             {porCategoria.maoObra.length > 0 && (
               <SeletorProduto key={`mdo-${confeccao}`} nome="maoObra" rotulo="Mão de obra da confecção" largo onEscolher={aoEscolher('maoObra')}
                 valorInicial={e.skus?.maoObraTecido && e.confeccao === confeccao ? e.skus.maoObraTecido : (confeccao === 'WAVE' ? 'MDO-001' : porCategoria.maoObra.find((p) => /prega/i.test(p.nome))?.sku)}
@@ -592,13 +597,25 @@ function Selecao({ nome, rotulo, valor, opcoes, largo }: { nome: string; rotulo:
   );
 }
 
+/** Opção da cortina com tecido secundário: secundário com a mesma barra do principal (pode ir por altura). */
+function CaixaMesmaBarra({ marcado }: { marcado: boolean }) {
+  return (
+    <label className="flex items-start gap-2 text-sm sm:col-span-2">
+      <input type="checkbox" name="secundarioMesmaBarra" defaultChecked={marcado} className="mt-0.5" />
+      <span>Tecido secundário segue a mesma barra do principal
+        <span className="block text-xs text-muted-foreground">Desmarcado: o secundário usa a sobra do rolo como barra. Marcado: mesma barra; se não couber no rolo, vai por altura (em tiras).</span>
+      </span>
+    </label>
+  );
+}
+
 /**
  * Quadro de regras do fabricante. Só para o vendedor: não vai para o PDF.
  * Mostra SÓ o que foge do padrão com a medida digitada; se nada foge, um check verde.
  * Exceção: a regra do tecido da cortina (largura do rolo / corte em tiras) aparece sempre.
  */
 export function QuadroRegras({ previa, disponibilidade, tecido, conferindo }: {
-  previa: { avisos: { critico: boolean; texto: string }[] } | null;
+  previa: { avisos: { critico: boolean; texto: string }[]; conclusao?: string[] } | null;
   disponibilidade: { titulo: string; texto: string }[];
   tecido: { titulo: string; texto: string }[];
   conferindo: boolean;
@@ -622,7 +639,12 @@ export function QuadroRegras({ previa, disponibilidade, tecido, conferindo }: {
       ) : conferindo ? (
         <p className="text-xs text-muted-foreground">Informe as medidas para conferir as regras do fabricante.</p>
       ) : null}
-      {tecido.length > 0 && (
+      {previa?.conclusao?.length ? (
+        // Conclusão do corte (padrão ou por altura), em uma linha por tecido.
+        <div role="note" className="rounded-md border px-3 py-2 text-xs text-muted-foreground">
+          {previa.conclusao.map((t, n) => <p key={n}>{t.replace(/(\d)\.(\d{2})(?=\s?m)/g, '$1,$2')}</p>)}
+        </div>
+      ) : tecido.length > 0 && (
         <div role="note" className="rounded-md border px-3 py-2 text-xs text-muted-foreground">
           {tecido.map((r, n) => <p key={n}><span className="font-medium">{r.titulo}:</span> {r.texto}</p>)}
         </div>
