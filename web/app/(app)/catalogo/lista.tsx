@@ -29,6 +29,8 @@ export type ProdutoLista = {
  * Lista do catálogo. Baixa tudo de uma vez e filtra no aparelho: a mesma
  * resposta fica no cache do service worker e a tela abre offline na obra.
  */
+const comparar = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' });
+
 export function ListaCatalogo({ verCusto, editar }: { verCusto: boolean; editar: boolean }) {
   const [produtos, setProdutos] = useState<ProdutoLista[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -36,6 +38,7 @@ export function ListaCatalogo({ verCusto, editar }: { verCusto: boolean; editar:
   const [categoria, setCategoria] = useState('');
   const [inativos, setInativos] = useState(false);
   const [status, setStatus] = useState('');
+  const [ordem, setOrdem] = useState<'nome' | 'categoria' | 'sku'>('nome');
 
   useEffect(() => {
     api<{ produtos: ProdutoLista[] }>(`/api/catalogo/produtos${editar ? '?inativos=1' : ''}`)
@@ -58,8 +61,12 @@ export function ListaCatalogo({ verCusto, editar }: { verCusto: boolean; editar:
     return (produtos ?? []).filter((p) => (inativos || p.ativo !== false)
       && (!categoria || `c${p.categoriaId}` === categoria || `p${p.categoriaPrincipalId}` === categoria)
       && (!status || (p.disponibilidade ?? 'DISPONIVEL') === status)
-      && (!t || semAcento(`${p.sku} ${p.nome} ${p.corColecao ?? ''}`).includes(t)));
-  }, [produtos, q, categoria, inativos, status]);
+      && (!t || t.split(/\s+/).every((parte) => semAcento(`${p.sku} ${p.nome} ${p.corColecao ?? ''} ${p.categoria}`).includes(parte))))
+      // A API manda por categoria e código; aqui a lista vem de A a Z pelo nome (Gabriel, 28/11/2026).
+      .sort((a, b) => ordem === 'sku' ? comparar(a.sku, b.sku)
+        : ordem === 'categoria' ? comparar(a.categoria, b.categoria) || comparar(a.nome, b.nome)
+        : comparar(a.nome, b.nome) || comparar(a.sku, b.sku));
+  }, [produtos, q, categoria, inativos, status, ordem]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -74,8 +81,8 @@ export function ListaCatalogo({ verCusto, editar }: { verCusto: boolean; editar:
           </div>
         )}
       </div>
-      <div className="grid gap-2 sm:grid-cols-[1fr_14rem_12rem_auto]">
-        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por SKU, nome ou cor" aria-label="Buscar produtos" />
+      <div className="grid gap-2 sm:grid-cols-[1fr_14rem_12rem_11rem_auto]">
+        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar produto (nome, código ou cor)" aria-label="Buscar produtos" />
         <select value={categoria} onChange={(e) => setCategoria(e.target.value)} className={classeSelect} aria-label="Categoria">
           <option value="">Todas as categorias</option>
           {categorias.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
@@ -83,6 +90,11 @@ export function ListaCatalogo({ verCusto, editar }: { verCusto: boolean; editar:
         <select value={status} onChange={(e) => setStatus(e.target.value)} className={classeSelect} aria-label="Status">
           <option value="">Todos os status</option>
           {Object.entries(ROTULO_DISPONIBILIDADE).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
+        </select>
+        <select value={ordem} onChange={(e) => setOrdem(e.target.value as typeof ordem)} className={classeSelect} aria-label="Ordem da lista">
+          <option value="nome">Nome (A-Z)</option>
+          <option value="categoria">Categoria e nome</option>
+          <option value="sku">Código (SKU)</option>
         </select>
         {editar && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={inativos} onChange={(e) => setInativos(e.target.checked)} /> inativos</label>}
       </div>

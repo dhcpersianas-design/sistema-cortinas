@@ -3,7 +3,8 @@ import { useState } from 'react';
 import type { Ajuste } from '@sistema/motor-calculo/navegador';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { classeSelect } from '@/components/cadastro/campos';
+import { SeletorProduto } from '@/components/seletor-produto';
+import { opcaoProduto } from '@/lib/opcao-produto';
 import type { Item, ProdutoCatalogo } from '@/lib/orcamentos-offline';
 import { moeda, qtd } from './formato';
 
@@ -94,11 +95,10 @@ export function TabelaComponentes({ item, produtos, editavel, verCusto, onAjuste
           </span>
           {edicao.tipo === 'QUANTIDADE' && <Input className="w-24" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} />}
           {edicao.tipo === 'SUBSTITUIR' && (
-            <select className={`${classeSelect} w-64`} value={valor} onChange={(e) => setValor(e.target.value)}>
-              <option value="">Escolha…</option>
-              {produtos.filter((p) => p.unidade === unidadeDe(edicao.sku) && p.sku !== edicao.sku && !comps.some((c) => c.sku === p.sku))
-                .map((p) => <option key={p.sku} value={p.sku}>{p.nome} ({p.sku})</option>)}
-            </select>
+            <SeletorProduto id="trocar-componente" rotulo={`Trocar ${edicao.sku} por`} semRotulo titulo="Trocar por" className="w-full sm:w-80"
+              valor={valor} vazio="Escolha…" onEscolher={setValor}
+              opcoes={produtos.filter((p) => p.unidade === unidadeDe(edicao.sku) && p.sku !== edicao.sku && !comps.some((c) => c.sku === p.sku))
+                .map((p) => opcaoProduto(p))} />
           )}
           <Input className="w-56" placeholder="Motivo (opcional)" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
           <Button size="sm" type="button" onClick={aplicar} disabled={edicao.tipo !== 'REMOVER' && !valor}>Aplicar</Button>
@@ -109,10 +109,9 @@ export function TabelaComponentes({ item, produtos, editavel, verCusto, onAjuste
       {editavel && (
         edicao?.tipo === 'ADICIONAR' ? (
           <div className="flex flex-wrap items-end gap-2 rounded-md border p-2 text-sm">
-            <select className={`${classeSelect} w-64`} value={skuAdd} onChange={(e) => setSkuAdd(e.target.value)}>
-              <option value="">Componente…</option>
-              {produtos.filter((p) => !comps.some((c) => c.sku === p.sku)).map((p) => <option key={p.sku} value={p.sku}>{p.nome} ({p.sku}, {p.unidade})</option>)}
-            </select>
+            <SeletorProduto id="incluir-componente" rotulo="Componente" semRotulo titulo="Incluir componente" className="w-full sm:w-80"
+              valor={skuAdd} vazio="Componente…" onEscolher={setSkuAdd}
+              opcoes={produtos.filter((p) => !comps.some((c) => c.sku === p.sku)).map((p) => opcaoProduto(p, undefined, true))} />
             <Input className="w-20" inputMode="decimal" value={qtdAdd} onChange={(e) => setQtdAdd(e.target.value)} />
             <Input className="w-56" placeholder="Motivo (opcional)" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
             <Button size="sm" type="button" disabled={!skuAdd} onClick={incluir}>Incluir</Button>
