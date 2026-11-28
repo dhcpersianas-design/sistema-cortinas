@@ -366,6 +366,8 @@ describe('proposta em PDF', () => {
     expect(p.ambientes.map((a) => a.nome)).toEqual(['Sala', 'Quarto']);
     expect(p.ambientes[0]!.itens[0]).toMatchObject({ valor: 'R$ 2.745,40', medidas: '3,00 × 2,60 m (L × A)', titulo: 'Cortina Wave', icone: 'CORTINA', pecas: 1 });
     expect(p.ambientes[0]!.itens[0]!.detalhes.map((x) => x.rotulo)).toEqual(expect.arrayContaining(['Tecido', 'Forro', 'Abertura', 'Trilho / varão']));
+    // Sem barra informada: 20 cm (padrão), logo depois da abertura.
+    expect(p.ambientes[0]!.itens[0]!.detalhes).toContainEqual({ rotulo: 'Barra', valor: '20 cm' });
     expect(p.ambientes[1]!.itens[0]!.detalhes).toContainEqual({ rotulo: 'Acionamento', valor: 'Motorizado' });
     expect(p.loja).toMatchObject({ telefone: '(41) 98837-5657', email: 'dhc@dhcpersianas.com.br', instagram: '@dhcpersianas' });
     expect(p.ambientes[0]!.itens[0]!.componentes).toBeUndefined();

@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { classeSelect } from '@/components/cadastro/campos';
 import {
-  MODELOS_ACIONAMENTO, acionamentosDoModelo, adicionaisCompativeis, bandosDoModelo, calcularItem, regrasDoModelo, rotuloBando,
+  BARRAS_CORTINA, BARRA_PADRAO, MODELOS_ACIONAMENTO, acionamentosDoModelo, adicionaisCompativeis, bandosDoModelo, calcularItem, regrasDoModelo, rotuloBando,
   temBando, temGuiaLateral, textoAdicional, textoDisponibilidade, type Catalogo, type EntradaItem,
 } from '@sistema/motor-calculo/navegador';
 import { modeloParaItem, type Item, type ModeloCortina, type ProdutoCatalogo } from '@/lib/orcamentos-offline';
@@ -150,6 +150,7 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
         return {
           larguraTrilho, alturaPronta,
           numFolhas: Number(s('numFolhas')) as 1 | 2,
+          barra: s('barra') || BARRA_PADRAO,
           confeccao: m.confeccao,
           tecido: { sku: m.tecidoSku, ...(fator ? { fator: String(fator) } : {}) },
           ...(m.secundarioSku ? { forro: { sku: m.secundarioSku, ...(fatorSec ? { fator: String(fatorSec) } : {}) } } : {}),
@@ -165,6 +166,7 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
       return {
         larguraTrilho, alturaPronta,
         numFolhas: Number(s('numFolhas')) as 1 | 2,
+        barra: s('barra') || BARRA_PADRAO,
         confeccao: s('confeccao'),
         // Fator em branco = padrão do motor (wave 2,8; prega macho 3,0; franzido 2,5; forro 1,8).
         tecido: { sku: s('tecido'), ...(s('fator') ? { fator: s('fator').replace(',', '.') } : {}) },
@@ -356,6 +358,7 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
             <>
               <ResumoModelo modelo={modeloAtual} nome={(sku) => obterProduto(sku)?.nome ?? sku} />
               <Selecao nome="numFolhas" rotulo="Folhas" valor={String(e.numFolhas ?? 2)} opcoes={[['2', '2 folhas'], ['1', '1 folha']]} />
+              <Selecao nome="barra" rotulo="Tamanho da barra" valor={opcaoBarra(e.barra)} opcoes={BARRAS_CORTINA.map((b) => [b, `${Math.round(Number(b) * 100)} cm${b === BARRA_PADRAO ? ' (padrão)' : ''}`])} />
               <CampoTexto key={`f-${modeloAtual.id}`} nome="fator" rotulo="Fator do tecido primário" valor={e.modelo && e.tecido?.fator && e.tecido.fator !== modeloAtual.tecidoFator ? String(e.tecido.fator).replace('.', ',') : ''}
                 dica={`Em branco: ${String(modeloAtual.tecidoFator ?? { WAVE: '2.8', PREGA: '3.0', FRANZIDO: '2.5' }[modeloAtual.confeccao]).replace('.', ',')}`} />
               {modeloAtual.secundarioSku && (
@@ -372,6 +375,7 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
               </select>
             </div>
             <Selecao nome="numFolhas" rotulo="Folhas" valor={String(e.numFolhas ?? 2)} opcoes={[['2', '2 folhas'], ['1', '1 folha']]} />
+              <Selecao nome="barra" rotulo="Tamanho da barra" valor={opcaoBarra(e.barra)} opcoes={BARRAS_CORTINA.map((b) => [b, `${Math.round(Number(b) * 100)} cm${b === BARRA_PADRAO ? ' (padrão)' : ''}`])} />
             <Selecao nome="tecido" rotulo="Tecido" valor={e.tecido?.sku} opcoes={porCategoria.tecidos.map((p) => [p.sku, `${p.nome} (${p.sku})${sufixoStatus(p)}`])} />
             <CampoTexto nome="fator" rotulo="Fator de franzimento" valor={e.tecido?.fator ? String(e.tecido.fator).replace('.', ',') : ''}
               dica={`Em branco: ${{ WAVE: '2,8', PREGA: '3,0', FRANZIDO: '2,5' }[confeccao] ?? ''} (padrão da loja)`} />
@@ -551,6 +555,12 @@ function disponibilidadeEscolhida(skus: (string | undefined)[], obter: (sku: str
     r.push({ titulo: p.nome, texto: `${textoDisponibilidade(p.disponibilidade, p.previsaoDisponivel)}.${extra}` });
   }
   return r;
+}
+
+/** Barra salva no item ("0.4", 0.4) -> opção da lista ("0.40"); vazio = 20 cm. */
+function opcaoBarra(v: unknown): string {
+  const n = Number(String(v ?? '').replace(',', '.'));
+  return Number.isFinite(n) && n > 0 ? n.toFixed(2) : BARRA_PADRAO;
 }
 
 function Selecao({ nome, rotulo, valor, opcoes, largo }: { nome: string; rotulo: string; valor?: string; opcoes: [string, string][]; largo?: boolean }) {
