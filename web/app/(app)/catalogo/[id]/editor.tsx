@@ -11,12 +11,14 @@ import { api } from '@/lib/cliente';
 import { avisar } from '@/components/aviso-flutuante';
 import { dinheiro } from '@/lib/utils';
 import { formatarData } from '@/lib/texto';
-import { metadataDosCampos, modeloCadastro, ROTULO_DISPONIBILIDADE, STATUS_DISPONIBILIDADE, type CampoTecnico } from '@sistema/motor-calculo/navegador';
+import { comExcecaoInstalacao, excecaoInstalacao, metadataDosCampos, modeloCadastro, ROTULO_DISPONIBILIDADE, STATUS_DISPONIBILIDADE, type CampoTecnico } from '@sistema/motor-calculo/navegador';
 
 export type Categoria = {
   id: number; nome: string; paiId: number | null; caminho: string; perfil: string; nivel: number;
   markupPct?: string | null; markupEfetivo?: string; markupOrigem?: string; temSubcategorias: boolean; trilho: boolean;
+  instalacaoManualEfetiva?: string; instalacaoMotorizadaEfetiva?: string;
 };
+type ServicoInstalacao = { sku: string; nome: string; precoVendaUnitario: string; ativo: boolean };
 type Produto = {
   id: string; sku: string; nome: string; corColecao: string | null; categoriaId: number; unidade: string;
   custoUnitario: string; precoVendaUnitario: string; metadata: Record<string, unknown>; fornecedorPadraoId: string | null;
@@ -40,7 +42,8 @@ function paraCampo(v: string | null | undefined): string {
 function dividir(meta: Record<string, unknown>, perfil: string): { valores: Valores; extras: string } {
   const m = modeloCadastro(perfil);
   const valores: Valores = {};
-  const resto: Record<string, unknown> = { ...meta };
+  // A instalação deste produto tem campo próprio (fora do avançado).
+  const resto: Record<string, unknown> = comExcecaoInstalacao({ ...meta }, {});
   for (const c of m.campos) {
     const v = meta[c.chave];
     delete resto[c.chave];
@@ -68,7 +71,7 @@ function caminhoDe(cats: Categoria[], id: number): number[] {
 
 const ROTULO_NIVEL = ['Categoria *', 'Subcategoria *', 'Tipo *'];
 
-export function EditorProduto({ id }: { id: string | null }) {
+export function EditorProduto({ id, inicial }: { id: string | null; inicial?: { sku?: string; nome?: string; categoriaId?: number; unidade?: string } }) {
   const router = useRouter();
   const [categorias, setCategorias] = useState<Categoria[]>([]);
   const [fornecedores, setFornecedores] = useState<{ id: string; nomeFantasia: string }[]>([]);
@@ -86,11 +89,21 @@ export function EditorProduto({ id }: { id: string | null }) {
   const [erro, setErro] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [versao, setVersao] = useState(0);
+  const [instManual, setInstManual] = useState('');
+  const [instMotor, setInstMotor] = useState('');
+  const [servicosInst, setServicosInst] = useState<ServicoInstalacao[]>([]);
 
   useEffect(() => {
     api<{ categorias: Categoria[] }>('/api/catalogo/categorias').then((r) => setCategorias(r.categorias));
     api<{ fornecedores: { id: string; nomeFantasia: string }[] }>('/api/fornecedores').then((r) => setFornecedores(r.fornecedores)).catch(() => {});
+    api<{ servicos: ServicoInstalacao[] }>('/api/catalogo/regras-instalacao').then((r) => setServicosInst(r.servicos)).catch(() => {});
   }, []);
+  // Novo produto vindo de um atalho (ex.: Regras de instalação → Cadastrar): já escolhe a categoria e a unidade.
+  useEffect(() => {
+    if (id || !inicial?.categoriaId || categorias.length === 0) return;
+    setCaminho(caminhoDe(categorias, inicial.categoriaId));
+    if (inicial.unidade) setUnidade(inicial.unidade);
+  }, [id, inicial?.categoriaId, inicial?.unidade, categorias]);
   useEffect(() => {
     if (!id) return;
     api<{ produto: Produto; historico: Historico[] }>(`/api/catalogo/produtos/${id}`).then((r) => {
@@ -106,6 +119,8 @@ export function EditorProduto({ id }: { id: string | null }) {
     const perfilAtual = categorias.find((c) => c.id === produto.categoriaId)?.perfil ?? 'GENERICO';
     const d = dividir(produto.metadata ?? {}, perfilAtual);
     setValores(d.valores); setExtras(d.extras);
+    const exc = excecaoInstalacao(produto.metadata);
+    setInstManual(exc.manual ?? ''); setInstMotor(exc.motorizada ?? '');
   }, [produto, categorias]);
 
   const ultima = categorias.find((c) => c.id === caminho[caminho.length - 1]);
@@ -140,8 +155,10 @@ export function EditorProduto({ id }: { id: string | null }) {
     setErro(null); setOk(null);
     if (!final) { setErro(ultima ? `Escolha a subcategoria de ${ultima.caminho}.` : 'Escolha a categoria.'); return; }
     const f = new FormData(e.currentTarget);
-    const { metadata: metadataTecnica, erros } = juntar(perfil, valores, extras);
+    const { metadata: semInstalacao, erros } = juntar(perfil, valores, extras);
     if (erros.length) { setErro(erros.join(' ')); return; }
+    // Exceção de instalação só vale em persiana; outro tipo de produto não guarda.
+    const metadataTecnica = comExcecaoInstalacao(semInstalacao, perfil === 'PERSIANA' ? { manual: instManual || null, motorizada: instMotor || null } : {});
     const corpo = {
       sku: f.get('sku'), nome: f.get('nome'), corColecao: f.get('corColecao'), categoriaId: final.id,
       unidadeMedida: unidade || modelo.unidadePadrao, custoUnitario: custo, precoVendaUnitario: venda || null,
@@ -226,8 +243,8 @@ export function EditorProduto({ id }: { id: string | null }) {
             {niveis.length % 2 === 1 && <div className="hidden sm:block" />}
             {ultima && modelo.descricao && <p className="text-sm text-muted-foreground sm:col-span-2">{modelo.descricao}</p>}
 
-            <Campo rotulo="SKU *" nome="sku" required defaultValue={produto?.sku} className="uppercase" placeholder="TEC-010" />
-            <Campo rotulo="Nome do produto *" nome="nome" required defaultValue={produto?.nome} placeholder={modelo.exemploNome ? `Ex.: ${modelo.exemploNome}` : undefined}
+            <Campo rotulo="SKU *" nome="sku" required defaultValue={produto?.sku ?? inicial?.sku} className="uppercase" placeholder="TEC-010" />
+            <Campo rotulo="Nome do produto *" nome="nome" required defaultValue={produto?.nome ?? inicial?.nome} placeholder={modelo.exemploNome ? `Ex.: ${modelo.exemploNome}` : undefined}
               dica={perfil === 'TECIDO' ? 'A largura do rolo entra sozinha no fim do nome ao salvar (ex.: " - 3,00 MT").' : undefined} />
             <Campo rotulo={modelo.rotuloCor} nome="corColecao" defaultValue={produto?.corColecao ?? ''} />
             <div className="flex flex-col gap-1.5">
@@ -274,6 +291,25 @@ export function EditorProduto({ id }: { id: string | null }) {
                 <legend className="px-1 text-sm font-medium">Regras de medida e dados técnicos</legend>
                 {modelo.campos.map((c) => (
                   <CampoTecnicoForm key={c.chave} campo={c} valor={valores[c.chave]} mudar={(v) => setValores((x) => ({ ...x, [c.chave]: v }))} />
+                ))}
+              </fieldset>
+            )}
+            {perfil === 'PERSIANA' && final && (
+              <fieldset className="grid gap-4 rounded-md border p-3 sm:col-span-2 sm:grid-cols-2">
+                <legend className="px-1 text-sm font-medium">Instalação deste produto</legend>
+                <p className="text-xs text-muted-foreground sm:col-span-2">
+                  Normalmente fica “Regra da linha” (definida em <Link className="underline" href="/catalogo/instalacao">Regras de instalação</Link>).
+                  Escolha um serviço só se ESTE produto tiver instalação diferente da linha dele.
+                </p>
+                {([['Manual', instManual, setInstManual, final.instalacaoManualEfetiva], ['Motorizada', instMotor, setInstMotor, final.instalacaoMotorizadaEfetiva]] as const).map(([rot, val, set, linha]) => (
+                  <div key={rot} className="flex flex-col gap-1.5">
+                    <Label htmlFor={`inst-${rot}`}>{rot}</Label>
+                    <select id={`inst-${rot}`} value={val} onChange={(e) => set(e.target.value)} className={classeSelect}>
+                      <option value="">Regra da linha{linha ? `: ${textoInst(servicosInst, linha)}` : ''}</option>
+                      {val && !servicosInst.some((x) => x.sku === val) && <option value={val}>{textoInst(servicosInst, val)}</option>}
+                      {servicosInst.map((x) => <option key={x.sku} value={x.sku}>{textoInst(servicosInst, x.sku)}</option>)}
+                    </select>
+                  </div>
                 ))}
               </fieldset>
             )}
@@ -402,4 +438,10 @@ function CampoTecnicoForm({ campo: c, valor, mudar }: { campo: CampoTecnico; val
   return (
     <Campo rotulo={rotulo} nome={id} inputMode="decimal" value={String(valor ?? '')} onChange={(e) => mudar(e.target.value)} dica={c.dica} required={c.obrigatorio} />
   );
+}
+
+function textoInst(servicos: ServicoInstalacao[], sku: string): string {
+  const x = servicos.find((s) => s.sku === sku);
+  if (!x) return `${sku} (não cadastrado: não entra no preço)`;
+  return `${x.sku} · ${dinheiro(x.precoVendaUnitario)}${x.ativo ? '' : ' (inativo: não entra no preço)'} · ${x.nome}`;
 }

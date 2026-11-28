@@ -8,7 +8,7 @@
  * - Conflito (editado em dois lugares) não sobrescreve: o servidor grava como nova versão.
  */
 import {
-  aplicarPrecosBarra, calcularItem, criarCatalogo, descontoValeNaForma, descricaoComercial, totalizarOrcamento,
+  aplicarPrecosBarra, aplicarRegraInstalacao, calcularItem, criarCatalogo, descontoValeNaForma, descricaoComercial, totalizarOrcamento,
   type Ajuste, type RegraCartao, type Catalogo, type EntradaItem, type LinhaPrecoBarra, type Produto,
 } from '@sistema/motor-calculo/navegador';
 import { apagar, gravar, ler, todos } from './offline-db';
@@ -97,6 +97,8 @@ export type ProdutoCatalogo = {
   disponibilidade?: string; previsaoDisponivel?: string | null;
   precoVendaUnitario: string; custoUnitario?: string; metadata: Record<string, unknown>;
   barras: { tamanhoM: number; venda: string; custo?: string }[]; tabelaBarrasCompleta: boolean;
+  /** Regra de instalação da linha (Catálogo › Regras de instalação). Cache antigo pode vir sem. */
+  instalacao?: { manual: string; motorizada: string } | null;
 };
 
 let catalogoCache: { produtos: ProdutoCatalogo[]; catalogo: Catalogo } | null = null;
@@ -113,11 +115,11 @@ export async function carregarCatalogo(): Promise<{ produtos: ProdutoCatalogo[];
     produtos = (await ler<ProdutoCatalogo[]>('meta', 'catalogo')) ?? [];
   }
   // Quem não vê custo calcula com custo 0: no aparelho só o preço de venda vale.
-  const base: Produto[] = produtos.map((p) => ({
+  const base: Produto[] = produtos.map((p) => aplicarRegraInstalacao({
     sku: p.sku, nome: p.nome, unidade: p.unidade as Produto['unidade'], categoria: p.categoria,
     disponibilidade: p.disponibilidade ? { status: p.disponibilidade, previsao: p.previsaoDisponivel ?? null } : undefined,
     custoUnitario: p.custoUnitario ?? '0', precoVendaUnitario: p.precoVendaUnitario, metadata: p.metadata,
-  }));
+  }, p.instalacao));
   const linhas: LinhaPrecoBarra[] = produtos.flatMap((p) => p.barras.map((b) => ({ sku: p.sku, tamanhoM: String(b.tamanhoM), custo: b.custo ?? '0', venda: b.venda })));
   catalogoCache = { produtos, catalogo: criarCatalogo(aplicarPrecosBarra(base, linhas).produtos) };
   return catalogoCache;

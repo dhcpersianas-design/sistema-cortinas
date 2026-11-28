@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { and, asc, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
-import { d, MARKUP_PADRAO_PCT, precoVendaSugerido, STATUS_DISPONIBILIDADE } from '@sistema/motor-calculo';
+import { d, excecaoInstalacao, INSTALACAO_PADRAO, MARKUP_PADRAO_PCT, precoVendaSugerido, STATUS_DISPONIBILIDADE } from '@sistema/motor-calculo';
 import {
   categoriasProduto, fornecedores, historicoPrecosProduto, precosBarraTrilho, produtos, usuarios,
 } from '../db/schema.js';
@@ -11,7 +11,7 @@ import { parametro } from '../catalogo/parametros.js';
 import { mensagemErro, termoLike, textoOpcional } from '../cadastros/campos.js';
 import { aplicar, desfazer, lerArquivo, listarImportacoes, planilhaPrecos, analisar } from '../catalogo/importacao.js';
 import { ErroPlanilha } from '../planilhas/xlsx.js';
-import { carregarCategorias, erroCategoriaProduto, markupDe, type CategoriaArvore } from '../catalogo/categorias.js';
+import { carregarCategorias, erroCategoriaProduto, markupDe, regraInstalacaoDe, type CategoriaArvore } from '../catalogo/categorias.js';
 import { aplicarMarkup, erroMarkupCategoria, previaMarkup } from '../catalogo/markup-categoria.js';
 import { faltaConfirmacao, respostaConfirmacao } from '../catalogo/confirmacao.js';
 
@@ -88,6 +88,9 @@ const markupCampo = z.union([z.string(), z.number()]).nullable().transform((v, c
   if (!Number.isFinite(n) || n < 0 || n > 1000) { ctx.addIssue({ code: 'custom', message: 'Markup inválido (0 a 1000%)' }); return z.NEVER; }
   return n.toFixed(2);
 });
+const skuServico = z.string().trim().toUpperCase().max(30).nullish().transform((v) => (v ? v : null));
+const corpoRegraInstalacao = z.object({ manual: skuServico, motorizada: skuServico });
+
 const corpoEditarCategoria = z.object({
   nome: z.string().trim().min(2, 'Informe o nome').max(80).optional(),
   markupPct: markupCampo.optional(),
@@ -120,6 +123,8 @@ export async function rotasCatalogo(app: FastifyInstance) {
       markupPct: c?.markupEfetivo ?? null,
       // Produto que ficou numa categoria com subcategorias (ex.: persiana antiga sem tipo).
       faltaSubcategoria: c?.temSubcategorias ?? false,
+      // Regra de instalação da linha: o cálculo offline aplica igual ao servidor.
+      instalacao: regraInstalacaoDe(c),
     };
   }
 
@@ -267,6 +272,80 @@ export async function rotasCatalogo(app: FastifyInstance) {
       return previa.afetados;
     });
     return { ok: true, alterados, categoria: (await categorias(req.usuario!.lojaId)).find((x) => x.id === id) };
+  });
+
+  /**
+   * Regras de instalação (Gabriel, 28/11/2026): qual serviço entra na persiana manual e na
+   * motorizada, por linha. Mostra também os serviços padrão (se estão cadastrados), os serviços
+   * de instalação disponíveis e os produtos com exceção própria.
+   */
+  app.get('/api/catalogo/regras-instalacao', editarPrecos, async (req) => {
+    const cats = await categorias(req.usuario!.lojaId);
+    const idsServico = new Set(cats.filter((c) => c.principalId === 11 || c.id === 9).map((c) => c.id));
+    const todos = await app.db.select({
+      id: produtos.id, sku: produtos.sku, nome: produtos.nome, categoriaId: produtos.categoriaId,
+      precoVendaUnitario: produtos.precoVendaUnitario, custoUnitario: produtos.custoUnitario, unidade: produtos.unidadeMedida,
+      ativo: produtos.ativo, metadata: produtos.metadataTecnica,
+    }).from(produtos).orderBy(asc(produtos.sku));
+    const verCusto = pode(req.usuario!, 'custos.ver');
+    const servicoPublico = (p: (typeof todos)[number]) => ({
+      id: p.id, sku: p.sku, nome: p.nome, unidade: p.unidade, precoVendaUnitario: p.precoVendaUnitario,
+      ...(verCusto ? { custoUnitario: p.custoUnitario } : {}), ativo: p.ativo !== false,
+    });
+    const porSku = new Map(todos.map((p) => [p.sku, p]));
+    const usados = new Set<string>(Object.values(INSTALACAO_PADRAO));
+    for (const c of cats) { if (c.instalacaoManualSku) usados.add(c.instalacaoManualSku); if (c.instalacaoMotorizadaSku) usados.add(c.instalacaoMotorizadaSku); }
+    const persianas = new Set(cats.filter((c) => c.perfil === 'PERSIANA').map((c) => c.id));
+    const excecoes = todos.filter((p) => persianas.has(p.categoriaId)).map((p) => ({ p, e: excecaoInstalacao(p.metadata) }))
+      .filter(({ e }) => e.manual || e.motorizada)
+      .map(({ p, e }) => {
+        if (e.manual) usados.add(e.manual);
+        if (e.motorizada) usados.add(e.motorizada);
+        return { id: p.id, sku: p.sku, nome: p.nome, categoria: cats.find((c) => c.id === p.categoriaId)?.caminho ?? '', ativo: p.ativo !== false, manual: e.manual, motorizada: e.motorizada };
+      });
+    // Serviços: tudo da categoria Serviços + qualquer código usado numa regra (mesmo fora dela).
+    const servicos = todos.filter((p) => idsServico.has(p.categoriaId) || usados.has(p.sku)).map(servicoPublico);
+    const situacao = (sku: string) => {
+      const p = porSku.get(sku);
+      return { sku, produto: p ? servicoPublico(p) : null };
+    };
+    return {
+      padroes: [
+        { papel: 'Persiana manual', ...situacao(INSTALACAO_PADRAO.manual) },
+        { papel: 'Persiana motorizada', ...situacao(INSTALACAO_PADRAO.motorizada) },
+        { papel: 'Cortina até 3 m', ...situacao(INSTALACAO_PADRAO.cortina) },
+        { papel: 'Cortina acima de 3 m', ...situacao(INSTALACAO_PADRAO.cortinaAcima3m) },
+      ],
+      categorias: cats.filter((c) => c.perfil === 'PERSIANA').map((c) => ({
+        id: c.id, nome: c.nome, paiId: c.paiId, caminho: c.caminho, nivel: c.nivel,
+        manual: c.instalacaoManualSku, motorizada: c.instalacaoMotorizadaSku,
+        manualEfetiva: c.instalacaoManualEfetiva, manualOrigem: c.instalacaoManualOrigem,
+        motorizadaEfetiva: c.instalacaoMotorizadaEfetiva, motorizadaOrigem: c.instalacaoMotorizadaOrigem,
+      })),
+      servicos,
+      excecoes,
+    };
+  });
+
+  /** Grava a regra de instalação de uma linha de persiana (vazio = usa a de cima). */
+  app.put<{ Params: { id: string } }>('/api/catalogo/categorias/:id/instalacao', editarPrecos, async (req, res) => {
+    const corpo = corpoRegraInstalacao.safeParse(req.body);
+    if (!corpo.success) return res.code(400).send({ erro: mensagemErro(corpo.error) });
+    const cats = await categorias(req.usuario!.lojaId);
+    const c = cats.find((x) => x.id === Number(req.params.id));
+    if (!c) return res.code(404).send({ erro: 'Categoria não encontrada.' });
+    if (c.perfil !== 'PERSIANA') return res.code(400).send({ erro: 'Regra de instalação por linha só vale para persianas. Cortina usa o modelo pronto.' });
+    const avisos: string[] = [];
+    for (const sku of [corpo.data.manual, corpo.data.motorizada]) {
+      if (!sku) continue;
+      const [p] = await app.db.select({ ativo: produtos.ativo }).from(produtos).where(eq(produtos.sku, sku));
+      if (!p) return res.code(400).send({ erro: `O serviço ${sku} não existe no Catálogo. Cadastre-o antes.` });
+      if (p.ativo === false) avisos.push(`${sku} está inativo: enquanto estiver assim, a instalação não entra no preço.`);
+    }
+    await app.db.update(categoriasProduto)
+      .set({ instalacaoManualSku: corpo.data.manual, instalacaoMotorizadaSku: corpo.data.motorizada })
+      .where(eq(categoriasProduto.id, c.id));
+    return { ok: true, avisos };
   });
 
   app.get('/api/catalogo/preco-sugerido', editarPrecos, async (req, res) => {

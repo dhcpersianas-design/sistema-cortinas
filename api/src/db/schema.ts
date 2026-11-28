@@ -65,6 +65,9 @@ export const categoriasProduto = pgTable('categorias_produto', {
   paiId: integer('pai_id'),
   perfil: varchar('perfil', { length: 30 }).notNull().default('GENERICO'),
   markupPct: numeric('markup_pct', { precision: 7, scale: 2 }),
+  /** Regra de instalação da linha (vazio = a da categoria de cima; nenhuma = SRV-002/SRV-003). */
+  instalacaoManualSku: varchar('instalacao_manual_sku', { length: 30 }),
+  instalacaoMotorizadaSku: varchar('instalacao_motorizada_sku', { length: 30 }),
 });
 
 export const produtos = pgTable('produtos', {
