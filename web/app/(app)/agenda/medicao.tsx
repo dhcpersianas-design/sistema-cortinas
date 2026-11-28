@@ -18,14 +18,28 @@ type VaoForm = Omit<Vao, 'larguras' | 'alturas' | 'profundidadeCortineiroM'> & {
 const MODOS: [string, string][] = [['DENTRO_VAO', 'Dentro do vão (embutida)'], ['FORA_VAO', 'Fora do vão (parede)'], ['TETO', 'No teto / cortineiro']];
 const nomeModo = (m: string | null) => MODOS.find((x) => x[0] === m)?.[1] ?? '';
 
+/** Só a persiana DENTRO do vão pede 3 larguras e 3 alturas; fora do vão (parede) e teto/cortineiro pedem uma de cada. */
+const tresMedidas = (v: { tipo: Vao['tipo']; modo: Vao['modo'] }) => v.tipo === 'PERSIANA' && (v.modo ?? 'DENTRO_VAO') === 'DENTRO_VAO';
+
+/** Para uma medida só: põe no 1º campo a MENOR já preenchida (era a que o cálculo usava) e guarda as demais escondidas. */
+function menorPrimeiro(xs: string[]): string[] {
+  const valor = (x: string) => (x.trim() ? Number(interpretarMedida(x)?.metros ?? Infinity) : Infinity);
+  let k = -1;
+  xs.forEach((x, j) => { if (x.trim() && (k < 0 || valor(x) < valor(xs[k]!))) k = j; });
+  if (k <= 0) return xs;
+  return [xs[k]!, ...xs.filter((_, j) => j !== k)];
+}
+
 function vaoParaForm(v: Vao): VaoForm {
   const { profundidadeCortineiroM, ...resto } = v;
-  return {
+  const f: VaoForm = {
     ...resto,
     larguras: [0, 1, 2].map((i) => metrosParaCampo(v.larguras[i])),
     alturas: [0, 1, 2].map((i) => metrosParaCampo(v.alturas[i])),
     profundidade: metrosParaCampo(profundidadeCortineiroM),
   };
+  // Registro antigo de fora do vão/teto com 3 medidas: mostra a menor (a que o cálculo já usava).
+  return tresMedidas(f) ? f : { ...f, larguras: menorPrimeiro(f.larguras), alturas: menorPrimeiro(f.alturas) };
 }
 function vaoNovo(item?: ItemOrcamento): VaoForm {
   return {
@@ -50,9 +64,10 @@ function formParaVao(f: VaoForm, n: number): Vao | string {
     }
     return out.length ? out : `${rot}: informe a ${nome}.`;
   };
-  const l = conv(f.tipo === 'CORTINA' ? f.larguras.slice(0, 1) : f.larguras, 'largura');
+  const tres = tresMedidas(f);
+  const l = conv(tres ? f.larguras : f.larguras.slice(0, 1), 'largura');
   if (typeof l === 'string') return l;
-  const a = conv(f.tipo === 'CORTINA' ? f.alturas.slice(0, 1) : f.alturas, 'altura');
+  const a = conv(tres ? f.alturas : f.alturas.slice(0, 1), 'altura');
   if (typeof a === 'string') return a;
   if (l.some((x) => Number(x) > 15)) return `${rot}: largura acima de 15 m. Confira o que foi digitado.`;
   if (a.some((x) => Number(x) > 10)) return `${rot}: altura acima de 10 m. Confira o que foi digitado.`;
@@ -339,12 +354,26 @@ export function TelaMedicao({ id, admin, vendedores, onVoltar, onMudou }: {
                     {v.tipo === 'PERSIANA' ? (
                       <>
                         <label className="flex flex-col gap-1">Instalação
-                          <select className={classeSelect} value={v.modo ?? 'DENTRO_VAO'} onChange={(e) => mudarVao(i, { modo: e.target.value as Vao['modo'] })}>
+                          <select className={classeSelect} value={v.modo ?? 'DENTRO_VAO'} onChange={(e) => {
+                            const modo = e.target.value as Vao['modo'];
+                            // Ao passar para uma medida só: se o 1º campo estiver vazio, traz a medida já digitada; as outras ficam guardadas no lugar se voltar.
+                            const comPrimeiro = (xs: string[]) => (xs[0]?.trim() ? xs : menorPrimeiro(xs));
+                            mudarVao(i, tresMedidas({ tipo: 'PERSIANA', modo }) ? { modo } : { modo, larguras: comPrimeiro(v.larguras), alturas: comPrimeiro(v.alturas) });
+                          }}>
                             {MODOS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
                           </select>
                         </label>
-                        <Medidas rotulo="Largura" nomes={['em cima', 'no meio', 'embaixo']} valores={v.larguras} onChange={(x) => mudarVao(i, { larguras: x })} />
-                        <Medidas rotulo="Altura" nomes={['esquerda', 'no meio', 'direita']} valores={v.alturas} onChange={(x) => mudarVao(i, { alturas: x })} />
+                        {tresMedidas(v) ? (
+                          <>
+                            <Medidas rotulo="Largura" nomes={['em cima', 'no meio', 'embaixo']} valores={v.larguras} onChange={(x) => mudarVao(i, { larguras: x })} />
+                            <Medidas rotulo="Altura" nomes={['esquerda', 'no meio', 'direita']} valores={v.alturas} onChange={(x) => mudarVao(i, { alturas: x })} />
+                          </>
+                        ) : (
+                          <div className="grid grid-cols-2 gap-2">
+                            <CampoCm rotulo="Largura" valor={v.larguras[0] ?? ''} onChange={(x) => mudarVao(i, { larguras: [x, ...v.larguras.slice(1)] })} />
+                            <CampoCm rotulo="Altura" valor={v.alturas[0] ?? ''} onChange={(x) => mudarVao(i, { alturas: [x, ...v.alturas.slice(1)] })} />
+                          </div>
+                        )}
                         <label className="flex flex-col gap-1">Lado do comando
                           <select className={classeSelect} value={v.ladoComando ?? ''} onChange={(e) => mudarVao(i, { ladoComando: (e.target.value || null) as Vao['ladoComando'] })}>
                             <option value="">Não definido</option><option value="DIREITO">Direito</option><option value="ESQUERDO">Esquerdo</option>
