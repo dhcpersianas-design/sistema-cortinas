@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import {
-  Blinds, CalendarDays, Layers, ChartColumn, ChevronRight, ClipboardList, DatabaseBackup, Factory, FileText,
+  Blinds, CalendarDays, Fuel, Layers, ChartColumn, ChevronRight, ClipboardList, DatabaseBackup, Factory, FileText,
   PhoneCall, TriangleAlert, Truck, UserCog, Users, Wallet, Wrench, type LucideIcon,
 } from 'lucide-react';
 import { apiServidor, exigirUsuario } from '@/lib/sessao';
@@ -24,6 +24,7 @@ const MODULOS: Modulo[] = [
   { titulo: 'Modelos de cortina', descricao: 'Cortinas prontas: tecidos, trilho, acessórios e mão de obra para puxar no orçamento', permissao: 'catalogo.editar', href: '/catalogo/modelos', icone: Layers, grupo: 'Cadastros' },
   { titulo: 'Fornecedores', descricao: 'Fábricas, ateliês e instaladores terceirizados', permissao: 'fornecedores.ver', href: '/fornecedores', icone: Factory, grupo: 'Cadastros' },
   { titulo: 'Financeiro', descricao: 'Contas a receber e a pagar, taxas do cartão, DAS e limite do MEI', permissao: 'financeiro.gerenciar', href: '/financeiro', icone: Wallet, grupo: 'Gestão' },
+  { titulo: 'Combustível', descricao: 'Custo de combustível por cliente: medição, fábrica e instalação (interno)', permissao: 'financeiro.gerenciar', href: '/combustivel', icone: Fuel, grupo: 'Gestão' },
   { titulo: 'Relatórios', descricao: 'DRE, faturamento, lucro por pedido, fluxo de caixa e mais (PDF e Excel)', permissao: 'relatorios.ver', href: '/relatorios', icone: ChartColumn, grupo: 'Gestão' },
   { titulo: 'Equipe', descricao: 'Usuários, perfis e acesso a custos', permissao: 'usuarios.gerenciar', href: '/equipe', icone: UserCog, grupo: 'Gestão' },
   { titulo: 'Backups', descricao: 'Cópias de segurança do banco: baixar e conferir a cópia diária', permissao: 'backups.gerenciar', href: '/backups', icone: DatabaseBackup, grupo: 'Gestão' },
