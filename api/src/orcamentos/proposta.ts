@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
 import { sql } from 'drizzle-orm';
-import { d, garantiaDoItem, nomeBaseTecido, textoGarantia, SKUS_CORTINA_PADRAO, type GarantiaItem } from '@sistema/motor-calculo';
+import { d, garantiaDoItem, nomeBaseTecido, textoGarantia, SKUS_CORTINA_PADRAO, BARRA_PADRAO, type GarantiaItem } from '@sistema/motor-calculo';
 import { carregarCatalogoDoBanco } from '../catalogo/catalogo-banco.js';
 import type { Banco } from '../db/conexao.js';
 import { formatarTelefone } from '../cadastros/validacao.js';
@@ -101,6 +101,7 @@ export function descreverItem(i: Pick<ItemCompleto, 'tipo' | 'descricaoComercial
     add('Tecido', semLargura(nomeSku(e.tecido?.sku)));
     add('Forro', semLargura(nomeSku(e.forro?.sku ?? undefined)));
     add('Abertura', e.numFolhas === 2 ? 'Central (2 folhas)' : e.numFolhas === 1 ? 'Lateral (1 folha)' : null);
+    add('Barra', `${Math.round(Number(e.barra ?? BARRA_PADRAO) * 100)} cm`);
     if (e.trilhoMotorizado) {
       add('Trilho', nomeSku(e.trilhoMotorizado));
       add('Acionamento', 'Motorizado');

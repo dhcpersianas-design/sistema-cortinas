@@ -200,6 +200,7 @@ export async function pdfProducao(db: Banco, pedidoId: string, tipo: 'CORTINA' |
       pdf.pares([
         ['Largura do trilho', m2(e.larguraTrilho)], ['Altura pronta', m2(e.alturaPronta)],
         ['Folhas', String(e.numFolhas ?? '-')], ['Confecção', CONFECCAO[String(e.confeccao)] ?? String(e.confeccao ?? '-')],
+        ['Barra', `${Math.round(Number(e.barra ?? '0.20') * 100)} cm`],
         ['Cortineiro (profundidade)', e.profundidadeCortineiroM ? m2(e.profundidadeCortineiroM) : null],
         ['Trilho', trilho.sku ? `${trilho.sku}${trilho.vias ? ` · ${trilho.vias} via(s)` : ''}${trilho.varao ? ' · varão' : ''}` : null],
         ['Trilho motorizado', obj(esp.trilhoMotorizado).sku ? `${obj(esp.trilhoMotorizado).sku} · ${obj(esp.trilhoMotorizado).modelo ?? ''} ${obj(esp.trilhoMotorizado).cor ?? ''} · faixa até ${num(obj(esp.trilhoMotorizado).faixaAteM)} m` : null],
@@ -207,7 +208,7 @@ export async function pdfProducao(db: Banco, pedidoId: string, tipo: 'CORTINA' |
       ]);
       const camada = (rot: string, c: Esp, ent: Esp) => [
         rot, String(c.sku ?? '-'), `${num(c.larguraRolo)} m`, num(c.fator, 2), CORTE[String(c.modoCorte)] ?? String(c.modoCorte ?? '-'),
-        `${num(c.alturaCorte)} m`, c.numTiras ? String(c.numTiras) : '-', `${num(ent.margemBarra ?? (rot === 'Tecido' ? '0.30' : '0.20'))} m`, `${num(c.consumoML)} m`,
+        `${num(c.alturaCorte)} m`, c.numTiras ? String(c.numTiras) : '-', `${num(c.margemVertical ?? ent.margemBarra ?? (rot === 'Tecido' ? '0.30' : '0.20'))} m`, `${num(c.consumoML)} m`,
       ];
       const linhas = [camada('Tecido', tec, obj(e.tecido))];
       if (forro.sku) linhas.push(camada('Forro', forro, obj(e.forro)));
