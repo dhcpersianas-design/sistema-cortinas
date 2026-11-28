@@ -10,6 +10,7 @@ import { api } from '@/lib/cliente';
 import { FORMAS, metros, moeda } from '../orcamentos/formato';
 import { CartaoOrdem, type Ordem } from './ordens';
 import { FinanceiroPedido, type FinanceiroDoPedido } from './financeiro-pedido';
+import { CombustivelPedido } from './combustivel-pedido';
 import { CamposCartao, FORMAS_RECEB } from '../financeiro/comum';
 import { corStatus, dataBR, dataHoraBR, ETAPAS, hojeISO, isoParaLocal, localParaIso, STATUS_PEDIDO } from './formato';
 
@@ -322,6 +323,9 @@ function DetalhePedido({ id, admin, onVoltar }: { id: string; admin: boolean; on
         <FinanceiroPedido pedidoId={id} fin={p.financeiro} saldo={p.saldo} forma={p.formaPagamento} cancelado={p.status === 'CANCELADO'}
           onMudou={(m) => { setOk(m); setErro(null); carregar(); }} onErro={(m) => { setErro(m); setOk(null); }} />
       )}
+
+      {/* Custo de combustível: interno, só para quem tem acesso total (a API recusa o vendedor). */}
+      {p.financeiro && <CombustivelPedido pedidoId={id} clienteId={p.clienteId} />}
 
       {/* Documentos */}
       <Card>

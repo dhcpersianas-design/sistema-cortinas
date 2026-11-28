@@ -12,6 +12,10 @@ export interface Config {
   backupsManter?: number;
   /** Hora local (0-23) a partir da qual o backup diário roda. */
   backupHora?: number;
+  /** Chave do Google Maps (Routes API) para o km do custo de combustível. Sem ela, o km é digitado. */
+  chaveMapas?: string;
+  /** Só nos testes: troca o fetch usado para consultar o mapa. */
+  fetchMapas?: typeof fetch;
 }
 
 export function lerConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -26,5 +30,6 @@ export function lerConfig(env: NodeJS.ProcessEnv = process.env): Config {
     pastaBackups: env.BACKUP_PASTA || undefined,
     backupsManter: Number(env.BACKUP_MANTER ?? 14),
     backupHora: Number(env.BACKUP_HORA ?? 3),
+    chaveMapas: env.GOOGLE_MAPS_API_KEY?.trim() || undefined,
   };
 }

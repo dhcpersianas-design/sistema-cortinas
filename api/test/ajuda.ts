@@ -39,7 +39,7 @@ export async function criarUsuario(pool: pg.Pool, u: { email: string; perfil: 'A
   return rows[0]!.id;
 }
 
-export async function appTeste(limiteLoginPorMinuto = 1000, extra: { pastaBackups?: string; backupsManter?: number } = {}): Promise<FastifyInstance> {
+export async function appTeste(limiteLoginPorMinuto = 1000, extra: { pastaBackups?: string; backupsManter?: number; chaveMapas?: string; fetchMapas?: typeof fetch } = {}): Promise<FastifyInstance> {
   return criarApp({ databaseUrl: URL_TESTE, porta: 0, sessaoDias: 30, cookieSeguro: false, limiteLoginPorMinuto, ...extra }, { log: false });
 }
 

@@ -6,5 +6,6 @@
  *   0.0.1  sistema até 28/11/2026 (antes da regra nova de altura do tecido)
  *   0.0.2  regra de altura do tecido (sobra do rolo para a barra) e versão na tela inicial
  *   0.0.3  instalação com custo 0; 2ª peça em diante pela metade da venda; instalação fora do markup
+ *   0.0.4  custo de combustível por cliente (interno, só administrador)
  */
-export const VERSAO_SISTEMA = '0.0.3';
+export const VERSAO_SISTEMA = '0.0.4';
