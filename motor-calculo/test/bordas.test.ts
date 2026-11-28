@@ -165,10 +165,10 @@ describe('Cortina: sentido de corte', () => {
       larguraTrilho: d('3.00'), alturaPronta: d('4.50'), fator: d('2.5'), numFolhas: 2,
       larguraRolo: d('3.00'), permiteCorteHorizontal: true, margemBarra: d('0.30'),
     });
-    // 7,50 / 3,00 = 2,5 -> 3 tiras * 4,80 = 14,40
+    // 7,50 / 3,00 = 2,5 -> 3 tiras * 4,80 = 14,40 + 2 emendas * 0,05 = 14,50
     expect(r.modoCorte).toBe('VERTICAL_TIRAS');
     expect(r.numTiras!.toString()).toBe('3');
-    expect(r.quantidade.toFixed(2)).toBe('14.40');
+    expect(r.quantidade.toFixed(2)).toBe('14.50');
   });
 
   it('simetria de tiras com 2 folhas arredonda para número par', () => {
@@ -177,7 +177,7 @@ describe('Cortina: sentido de corte', () => {
       larguraRolo: d('3.00'), permiteCorteHorizontal: true, margemBarra: d('0.30'), exigirSimetriaTiras: true,
     });
     expect(r.numTiras!.toString()).toBe('4');
-    expect(r.quantidade.toFixed(2)).toBe('19.20');
+    expect(r.quantidade.toFixed(2)).toBe('19.40'); // 4 * 4,80 = 19,20 + 3 emendas * 0,05 = 19,35 -> 19,40;
   });
 
   it('tecido que não permite virar trama vai para tiras mesmo cabendo no rolo', () => {
@@ -185,9 +185,9 @@ describe('Cortina: sentido de corte', () => {
       larguraTrilho: d('2.00'), alturaPronta: d('2.50'), fator: d('2'), numFolhas: 1,
       larguraRolo: d('3.00'), permiteCorteHorizontal: false, margemBarra: d('0.30'),
     });
-    // 4,00 / 3,00 -> 2 tiras * 2,80 = 5,60
+    // 4,00 / 3,00 -> 2 tiras * 2,80 = 5,60 + 1 emenda * 0,05 = 5,65 -> 5,70
     expect(r.modoCorte).toBe('VERTICAL_TIRAS');
-    expect(r.quantidade.toFixed(2)).toBe('5.60');
+    expect(r.quantidade.toFixed(2)).toBe('5.70');
   });
 
   it('H_corte exatamente igual ao rolo ainda é horizontal (2,70 + 0,30 = 3,00)', () => {
@@ -203,7 +203,7 @@ describe('Cortina: sentido de corte', () => {
 
   it('fita wave em tiras usa largura esticada, não o consumo do tecido', () => {
     const r = calcularCortina(cortina({ alturaPronta: '4.50' }), catalogoSeed);
-    expect(qtd(r, 'TEC-001')).toBe('14.4');
+    expect(qtd(r, 'TEC-001')).toBe('14.5');
     expect(qtd(r, 'DES-003')).toBe('7.5');
     expect(codigos(r)).toContain('CORTE_EM_TIRAS');
   });

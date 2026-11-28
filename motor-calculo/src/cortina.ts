@@ -23,6 +23,8 @@ export const FATOR_FORRO_PADRAO = '1.8';
 export const BARRA_PADRAO = '0.20';
 export const BARRAS_CORTINA = ['0.20', '0.30', '0.40', '0.50', '0.60', '0.70'] as const;
 export const ACABAMENTO_SUPERIOR = '0.10';
+/** Corte em tiras: +5 cm de tecido por emenda, de segurança (Gabriel, 28/11/2026). Emendas = tiras - 1. */
+export const SOBRA_POR_EMENDA = '0.05';
 /** Forro corta com a mesma barra da cortina (sem os 10 cm de acabamento) e 5 cm mais curto. */
 export const FORRO_ACOMPANHA_BARRA = true;
 
@@ -239,6 +241,8 @@ export interface ResultadoTecido {
   /** Margem somada à altura pronta (barra + acabamento). */
   margemVertical: Decimal;
   numTiras?: Decimal;
+  /** Emendas entre tiras (tiras - 1); cada uma soma SOBRA_POR_EMENDA. */
+  emendas?: Decimal;
   log: string;
 }
 
@@ -276,7 +280,9 @@ export function calcularTecidoML(p: {
 
   let numTiras = larguraEsticada.div(p.larguraRolo).ceil();
   if (p.exigirSimetriaTiras && p.numFolhas === 2 && !numTiras.mod(2).isZero()) numTiras = numTiras.plus(1);
-  const bruto = numTiras.mul(alturaCorte);
+  const emendas = Decimal.max(numTiras.minus(1), 0);
+  const sobraEmendas = emendas.mul(SOBRA_POR_EMENDA);
+  const bruto = numTiras.mul(alturaCorte).plus(sobraEmendas);
   const qtd = ceilStep(bruto, passo);
   return {
     quantidade: qtd,
@@ -284,7 +290,8 @@ export function calcularTecidoML(p: {
     alturaCorte,
     margemVertical: p.margemBarra,
     numTiras,
-    log: `Corte Tiras (${numTiras.toString()} tiras * H_corte ${f2(alturaCorte)}m) = ${f2(qtd)} ML`,
+    emendas,
+    log: `Corte Tiras (${numTiras.toString()} tiras * H_corte ${f2(alturaCorte)}m + ${emendas.toString()} emenda(s) * ${f2(d(SOBRA_POR_EMENDA))}m) = ${f2(qtd)} ML`,
   };
 }
 
@@ -620,6 +627,7 @@ function fichaCorte(p: Produto, fator: Decimal, r: ResultadoTecido) {
     alturaCorte: f2(r.alturaCorte),
     margemVertical: f2(r.margemVertical),
     numTiras: r.numTiras?.toNumber(),
+    emendas: r.emendas?.toNumber(),
     consumoML: f2(r.quantidade),
   };
 }

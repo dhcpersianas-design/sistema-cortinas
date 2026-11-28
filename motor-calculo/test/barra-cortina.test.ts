@@ -45,10 +45,11 @@ describe('rolo 3,00 m com barra 20 cm (padrão)', () => {
     expect(r.especificacaoTecnica.barra).toBe('0.20');
     expect(r.alertas.map((a) => a.codigo)).not.toContain('CORTE_EM_TIRAS');
   });
-  it('2,71 m passa do rolo: tiras (3 tiras x 3,01 = 9,03 -> 9,10 m) com aviso', () => {
+  it('2,71 m passa do rolo: tiras (3 x 3,01 = 9,03 + 2 emendas x 0,05 = 9,13 -> 9,20 m) com aviso', () => {
     const r = calcularCortina(base('2.71'), cat);
     expect(ficha(r, 'tecido')).toMatchObject({ modoCorte: 'VERTICAL_TIRAS', alturaCorte: '3.01', numTiras: 3 });
-    expect(tecido(r).quantidade.toString()).toBe('9.1');
+    expect(tecido(r).quantidade.toString()).toBe('9.2');
+    expect(ficha(r, 'tecido').emendas).toBe(2);
     const a = r.alertas.find((x) => x.codigo === 'CORTE_EM_TIRAS')!;
     expect(a.severidade).toBe('ATENCAO');
     expect(a.mensagem).toContain('atende até 2.70 m com barra de 20 cm');
@@ -65,9 +66,9 @@ describe('barras maiores', () => {
     const ok = calcularCortina(base('2.50', { barra: '0.40' }), cat);
     expect(ficha(ok, 'tecido')).toMatchObject({ modoCorte: 'HORIZONTAL', alturaCorte: '3.00', margemVertical: '0.50' });
     const tiras = calcularCortina(base('2.60', { barra: '0.40' }), cat);
-    // 2,60 + 0,40 + 0,10 = 3,10 -> 3 tiras x 3,10 = 9,30 m
+    // 2,60 + 0,40 + 0,10 = 3,10 -> 3 tiras x 3,10 = 9,30 + 2 emendas x 0,05 = 9,40 m
     expect(ficha(tiras, 'tecido')).toMatchObject({ modoCorte: 'VERTICAL_TIRAS', alturaCorte: '3.10', numTiras: 3 });
-    expect(tecido(tiras).quantidade.toString()).toBe('9.3');
+    expect(tecido(tiras).quantidade.toString()).toBe('9.4');
   });
   it.each([
     ['0.30', '2.60'], ['0.40', '2.50'], ['0.50', '2.40'], ['0.60', '2.30'], ['0.70', '2.20'],
@@ -88,10 +89,10 @@ describe('rolo 3,30 m', () => {
     expect(ficha(r, 'tecido')).toMatchObject({ modoCorte: 'HORIZONTAL', alturaCorte: '3.30' });
     expect(tecido(r, 'TEC-330').quantidade.toString()).toBe('8.4');
   });
-  it('3,01 m vai em tiras: 3 tiras x 3,31 = 9,93 -> 10,00 m', () => {
+  it('3,01 m vai em tiras: 3 x 3,31 = 9,93 + 0,10 de emendas = 10,03 -> 10,10 m', () => {
     const r = calcularCortina(largo('3.01'), cat);
     expect(ficha(r, 'tecido')).toMatchObject({ modoCorte: 'VERTICAL_TIRAS', alturaCorte: '3.31', numTiras: 3 });
-    expect(tecido(r, 'TEC-330').quantidade.toString()).toBe('10');
+    expect(tecido(r, 'TEC-330').quantidade.toString()).toBe('10.1');
   });
   it('2,71 m que não cabe no rolo 3,00 cabe no 3,30', () => {
     expect(ficha(calcularCortina(largo('2.71'), cat), 'tecido').modoCorte).toBe('HORIZONTAL');
@@ -117,9 +118,22 @@ describe('forro acompanha a barra', () => {
   });
   it('forro também vai em tiras quando passa do rolo (barra 70 cm, 2,40: 2,40 - 0,05 + 0,70 = 3,05)', () => {
     const r = calcularCortina(comForro('2.40', '0.70'), cat);
-    // 5,40 / 3,00 -> 2 tiras x 3,05 = 6,10 m
+    // 5,40 / 3,00 -> 2 tiras x 3,05 = 6,10 + 1 emenda x 0,05 = 6,15 -> 6,20 m
     expect(ficha(r, 'forro')).toMatchObject({ modoCorte: 'VERTICAL_TIRAS', alturaCorte: '3.05', numTiras: 2 });
-    expect(tecido(r, 'FOR-300').quantidade.toString()).toBe('6.1');
+    expect(tecido(r, 'FOR-300').quantidade.toString()).toBe('6.2');
+  });
+});
+
+describe('emendas no corte em tiras (+5 cm cada)', () => {
+  it('tecido deitado não tem emenda', () => {
+    const r = calcularCortina(base('2.70'), cat);
+    expect(ficha(r, 'tecido').emendas).toBeUndefined();
+    expect(tecido(r).quantidade.toString()).toBe('8.4');
+  });
+  it('1 tira não tem emenda: trilho 1,00, fator 2,8 = 2,80 < rolo 3,00 -> 1 x 3,01 = 3,10', () => {
+    const r = calcularCortina(base('2.71', { larguraTrilho: '1.00' }), cat);
+    expect(ficha(r, 'tecido')).toMatchObject({ numTiras: 1, emendas: 0 });
+    expect(tecido(r).quantidade.toString()).toBe('3.1');
   });
 });
 

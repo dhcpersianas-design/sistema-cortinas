@@ -17,6 +17,7 @@ export {
   BARRA_PADRAO,
   BARRAS_CORTINA,
   ACABAMENTO_SUPERIOR,
+  SOBRA_POR_EMENDA,
   margemTecido,
   margemForro,
   alturaMaximaNoRolo,
