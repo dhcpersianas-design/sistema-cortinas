@@ -1,153 +1,150 @@
 import { describe, expect, it } from 'vitest';
 import {
-  alturaMaximaNoRolo, calcularCortina, criarCatalogo, ErroEntrada, margemForro, margemTecido, PRODUTOS_SEED,
+  alturaMaximaNoRolo, calcularCortina, criarCatalogo, ErroEntrada, margemForro, margemTecido, PRODUTOS_SEED, sobraParaBarra,
   type EntradaCortina,
 } from '../src/index.js';
 
 /**
- * Tamanho da barra (Gabriel, 28/11/2026): altura de corte = altura pronta + barra + 10 cm.
- * Rolo 3,00 m com barra 20 cm atende até 2,70 m; rolo 3,30 m até 3,00 m; acima, corte em tiras.
- * Forro / tecido secundário: obrigatoriamente a mesma altura de corte do tecido principal.
+ * Regra do padrão x por altura (Gabriel, 28/11/2026, Ver. 0.0.2):
+ * - Principal wave/prega: sobra = rolo - altura - 0,12. Barra escolhida cabe na sobra -> padrão; senão tiras.
+ * - Secundário franzido: sobra = rolo - altura - 0,05; sem exigência de barra (a barra é a sobra).
+ * - "Secundário segue a barra do principal": altura + 0,05 + barra do principal; não cabe -> tiras.
+ * - Costuras não mudam a mão de obra.
  */
 const cat = criarCatalogo([
   ...PRODUTOS_SEED,
+  { sku: 'LINHO-300', nome: 'Linho Sintético', unidade: 'ML', custoUnitario: '40.00', precoVendaUnitario: '100.00', metadata: { largura_rolo: 3.0, permite_corte_horizontal: true } },
+  { sku: 'SEMI-280', nome: 'Semi Blackout Gabardine 70%', unidade: 'ML', custoUnitario: '30.00', precoVendaUnitario: '80.00', metadata: { largura_rolo: 2.8, permite_corte_horizontal: true, eh_forro: true } },
   { sku: 'TEC-330', nome: 'Linho Rolo Largo', unidade: 'ML', custoUnitario: '50.00', precoVendaUnitario: '120.00', metadata: { largura_rolo: 3.3, permite_corte_horizontal: true } },
-  { sku: 'FOR-300', nome: 'Forro Rolo 3,00', unidade: 'ML', custoUnitario: '20.00', precoVendaUnitario: '50.00', metadata: { largura_rolo: 3.0, permite_corte_horizontal: true, eh_forro: true } },
 ]);
 
 // Largura 3,00 m, Wave 2,8 -> 8,40 m de tecido esticado.
 const base = (h: string, extra: Partial<EntradaCortina> = {}): EntradaCortina => ({
-  larguraTrilho: '3.00', alturaPronta: h, numFolhas: 2, confeccao: 'WAVE', tecido: { sku: 'TEC-001' }, skus: { trilho: 'TRI-002' }, ...extra,
+  larguraTrilho: '3.00', alturaPronta: h, numFolhas: 2, confeccao: 'WAVE', tecido: { sku: 'LINHO-300' }, skus: { trilho: 'TRI-002' }, ...extra,
 });
-const tecido = (r: ReturnType<typeof calcularCortina>, sku = 'TEC-001') => r.componentes.find((c) => c.sku === sku)!;
+const qtd = (r: ReturnType<typeof calcularCortina>, sku: string) => r.componentes.find((c) => c.sku === sku)!.quantidade.toString();
 const ficha = (r: ReturnType<typeof calcularCortina>, camada: 'tecido' | 'forro') => r.especificacaoTecnica[camada] as Record<string, unknown>;
+const conclusao = (r: ReturnType<typeof calcularCortina>) => r.especificacaoTecnica.conclusaoCorte as string[];
 
-describe('margens da barra', () => {
-  it('tecido = barra + 10 cm; forro igual ao tecido', () => {
-    expect(margemTecido().toString()).toBe('0.3');
-    expect(margemTecido('0.40').toString()).toBe('0.5');
-    expect(margemForro().toString()).toBe('0.3');
-    expect(margemForro('0.70').toString()).toBe('0.8');
+describe('contas da sobra', () => {
+  it('margens: principal barra + 12 cm; secundário com a barra do principal barra + 5 cm', () => {
+    expect(margemTecido().toFixed(2)).toBe('0.32');
+    expect(margemTecido('0.40').toFixed(2)).toBe('0.52');
+    expect(margemTecido('0.20', 'FRANZIDO').toFixed(2)).toBe('0.25');
+    expect(margemForro().toFixed(2)).toBe('0.25');
   });
-  it('altura máxima sem tiras: rolo - barra - 10 cm', () => {
-    expect(alturaMaximaNoRolo('3.00').toFixed(2)).toBe('2.70');
-    expect(alturaMaximaNoRolo('3.30').toFixed(2)).toBe('3.00');
-    expect(alturaMaximaNoRolo('3.00', '0.40').toFixed(2)).toBe('2.50');
-    expect(alturaMaximaNoRolo('3.30', '0.70').toFixed(2)).toBe('2.50');
+  it('exemplos do Gabriel: linho 3,00 - 2,60 - 0,12 = 0,28; semi blackout 2,80 - 2,60 - 0,05 = 0,15', () => {
+    expect(sobraParaBarra('3.00', '2.60').toFixed(2)).toBe('0.28');
+    expect(sobraParaBarra('2.80', '2.60', '0.05').toFixed(2)).toBe('0.15');
+  });
+  it('altura máxima sem tiras: rolo - barra - 12 cm', () => {
+    expect(alturaMaximaNoRolo('3.00').toFixed(2)).toBe('2.68');
+    expect(alturaMaximaNoRolo('3.30').toFixed(2)).toBe('2.98');
+    expect(alturaMaximaNoRolo('3.00', '0.28').toFixed(2)).toBe('2.60');
   });
 });
 
-describe('rolo 3,00 m com barra 20 cm (padrão)', () => {
-  it('2,70 m cabe no rolo: 2,70 + 0,20 + 0,10 = 3,00 (tecido deitado)', () => {
-    const r = calcularCortina(base('2.70'), cat);
-    expect(ficha(r, 'tecido')).toMatchObject({ modoCorte: 'HORIZONTAL', alturaCorte: '3.00', margemVertical: '0.30' });
-    expect(tecido(r).quantidade.toString()).toBe('8.4');
-    expect(r.especificacaoTecnica.barra).toBe('0.20');
+describe('exemplo 1: Linho Sintético rolo 3,00, altura 2,60', () => {
+  it('barra padrão 20 cm: padrão, corte 2,92, conclusão "cabe até 28 cm"', () => {
+    const r = calcularCortina(base('2.60'), cat);
+    expect(ficha(r, 'tecido')).toMatchObject({ modoCorte: 'HORIZONTAL', alturaCorte: '2.92', margemVertical: '0.32', barra: '0.20' });
+    expect(qtd(r, 'LINHO-300')).toBe('8.4');
+    expect(conclusao(r)).toEqual(['Tecido principal no padrão, barra 20 cm (cabe até 28 cm).']);
     expect(r.alertas.map((a) => a.codigo)).not.toContain('CORTE_EM_TIRAS');
   });
-  it('2,71 m passa do rolo: tiras (3 x 3,01 = 9,03 + 2 emendas x 0,05 = 9,13 -> 9,20 m) com aviso', () => {
-    const r = calcularCortina(base('2.71'), cat);
-    expect(ficha(r, 'tecido')).toMatchObject({ modoCorte: 'VERTICAL_TIRAS', alturaCorte: '3.01', numTiras: 3 });
-    expect(tecido(r).quantidade.toString()).toBe('9.2');
-    expect(ficha(r, 'tecido').emendas).toBe(2);
+  it('barra de 28 cm ainda é padrão (corte = 3,00)', () => {
+    const r = calcularCortina(base('2.60', { barra: '0.28' }), cat);
+    expect(ficha(r, 'tecido')).toMatchObject({ modoCorte: 'HORIZONTAL', alturaCorte: '3.00' });
+    expect(conclusao(r)[0]).toBe('Tecido principal no padrão, barra 28 cm.');
+  });
+  it('barra de 30 cm não cabe (sobra 28): por altura, 3 partes de 3,02 + 2 emendas x 0,05 = 9,16 -> 9,20', () => {
+    const r = calcularCortina(base('2.60', { barra: '0.30' }), cat);
+    expect(ficha(r, 'tecido')).toMatchObject({ modoCorte: 'VERTICAL_TIRAS', alturaCorte: '3.02', numTiras: 3, emendas: 2 });
+    expect(qtd(r, 'LINHO-300')).toBe('9.2');
     const a = r.alertas.find((x) => x.codigo === 'CORTE_EM_TIRAS')!;
     expect(a.severidade).toBe('ATENCAO');
-    expect(a.mensagem).toContain('atende até 2.70 m com barra de 20 cm');
-  });
-  it('sem barra informada é igual a barra de 20 cm', () => {
-    const r1 = calcularCortina(base('2.50'), cat);
-    const r2 = calcularCortina(base('2.50', { barra: '0.20' }), cat);
-    expect(tecido(r1).quantidade.toString()).toBe(tecido(r2).quantidade.toString());
+    expect(a.mensagem).toContain('sobra de 0.28 m para a barra, menor que a barra de 30 cm');
+    expect(conclusao(r)[0]).toBe('Tecido principal por altura (corte em tiras): 3 parte(s) de 3.02 m, barra 30 cm.');
   });
 });
 
-describe('barras maiores', () => {
-  it('barra 40 cm: rolo 3,00 atende até 2,50', () => {
-    const ok = calcularCortina(base('2.50', { barra: '0.40' }), cat);
-    expect(ficha(ok, 'tecido')).toMatchObject({ modoCorte: 'HORIZONTAL', alturaCorte: '3.00', margemVertical: '0.50' });
-    const tiras = calcularCortina(base('2.60', { barra: '0.40' }), cat);
-    // 2,60 + 0,40 + 0,10 = 3,10 -> 3 tiras x 3,10 = 9,30 + 2 emendas x 0,05 = 9,40 m
-    expect(ficha(tiras, 'tecido')).toMatchObject({ modoCorte: 'VERTICAL_TIRAS', alturaCorte: '3.10', numTiras: 3 });
-    expect(tecido(tiras).quantidade.toString()).toBe('9.4');
+describe('exemplo 2: secundário Semi Blackout rolo 2,80, altura 2,60', () => {
+  const comSemi = (extra: Partial<EntradaCortina> = {}) => base('2.60', { forro: { sku: 'SEMI-280' }, ...extra });
+  it('sem a opção: padrão com barra de 15 cm (sobra), sem aviso', () => {
+    const r = calcularCortina(comSemi(), cat);
+    expect(ficha(r, 'forro')).toMatchObject({ modoCorte: 'HORIZONTAL', alturaCorte: '2.80', barra: '0.15' });
+    // Fator 1,8: 3,00 x 1,8 = 5,40 m
+    expect(qtd(r, 'SEMI-280')).toBe('5.4');
+    expect(conclusao(r)[1]).toBe('Tecido secundário no padrão, barra 15 cm (sobra do rolo).');
+    expect(r.alertas.map((a) => a.codigo)).not.toContain('CORTE_EM_TIRAS');
   });
+  it('com a opção "segue a barra do principal" (20 cm): por altura, 2 partes de 2,85 + 1 emenda = 5,75 -> 5,80', () => {
+    const r = calcularCortina(comSemi({ secundarioMesmaBarra: true }), cat);
+    // 5,40 / 2,80 -> 2 tiras de 2,60 + 0,05 + 0,20 = 2,85
+    expect(ficha(r, 'forro')).toMatchObject({ modoCorte: 'VERTICAL_TIRAS', alturaCorte: '2.85', numTiras: 2, emendas: 1, barra: '0.20' });
+    expect(qtd(r, 'SEMI-280')).toBe('5.8');
+    expect(conclusao(r)[1]).toBe('Tecido secundário por altura (corte em tiras): 2 parte(s) de 2.85 m, barra 20 cm, mesma barra do principal.');
+    // Marcado pelo vendedor: não é anormalidade, sem aviso.
+    expect(r.alertas.map((a) => a.codigo)).not.toContain('CORTE_EM_TIRAS');
+    expect(r.especificacaoTecnica.secundarioMesmaBarra).toBe(true);
+  });
+  it('com a opção e o rolo comportando a barra, segue no padrão (forro rolo 3,00: 2,85 <= 3,00)', () => {
+    const r = calcularCortina(base('2.60', { forro: { sku: 'TEC-002' }, secundarioMesmaBarra: true }), cat);
+    expect(ficha(r, 'forro')).toMatchObject({ modoCorte: 'HORIZONTAL', alturaCorte: '2.85', barra: '0.20' });
+    expect(conclusao(r)[1]).toBe('Tecido secundário no padrão, barra 20 cm, mesma do principal.');
+  });
+  it('sem a opção e sem sobra (altura 2,80 no rolo 2,80): por altura com aviso', () => {
+    const r = calcularCortina(base('2.80', { tecido: { sku: 'TEC-330' }, forro: { sku: 'SEMI-280' } }), cat);
+    expect(ficha(r, 'forro')).toMatchObject({ modoCorte: 'VERTICAL_TIRAS', alturaCorte: '3.05' });
+    expect(r.alertas.find((a) => a.codigo === 'CORTE_EM_TIRAS')!.mensagem).toContain('Tecido secundário');
+  });
+  it('sobra zero ainda é padrão (altura 2,75 no rolo 2,80 = barra 0)', () => {
+    const r = calcularCortina(base('2.75', { tecido: { sku: 'TEC-330' }, forro: { sku: 'SEMI-280' } }), cat);
+    expect(ficha(r, 'forro')).toMatchObject({ modoCorte: 'HORIZONTAL', alturaCorte: '2.80', barra: '0.00' });
+  });
+});
+
+describe('costuras não mudam a mão de obra', () => {
+  it('padrão e por altura pagam a mesma confecção (largura x fator)', () => {
+    const padrao = calcularCortina(base('2.60', { barra: '0.20', forro: { sku: 'SEMI-280' } }), cat);
+    const tiras = calcularCortina(base('2.60', { barra: '0.30', forro: { sku: 'SEMI-280' }, secundarioMesmaBarra: true }), cat);
+    expect(qtd(tiras, 'LINHO-300')).not.toBe(qtd(padrao, 'LINHO-300'));
+    expect(qtd(tiras, 'MDO-001')).toBe(qtd(padrao, 'MDO-001'));
+    expect(qtd(tiras, 'MDO-002')).toBe(qtd(padrao, 'MDO-002'));
+    expect(qtd(tiras, 'MDO-001')).toBe('8.4');
+    expect(qtd(tiras, 'MDO-002')).toBe('5.4');
+  });
+});
+
+describe('bordas', () => {
   it.each([
-    ['0.30', '2.60'], ['0.40', '2.50'], ['0.50', '2.40'], ['0.60', '2.30'], ['0.70', '2.20'],
+    ['0.20', '2.68'], ['0.30', '2.58'], ['0.40', '2.48'], ['0.50', '2.38'], ['0.60', '2.28'], ['0.70', '2.18'],
   ])('barra %s: rolo 3,00 atende exatamente até %s m', (barra, hMax) => {
     expect(ficha(calcularCortina(base(hMax, { barra }), cat), 'tecido').modoCorte).toBe('HORIZONTAL');
     const acima = (Number(hMax) + 0.01).toFixed(2);
     expect(ficha(calcularCortina(base(acima, { barra }), cat), 'tecido').modoCorte).toBe('VERTICAL_TIRAS');
   });
+  it('rolo 3,30 com barra 20 cm: até 2,98 m', () => {
+    expect(ficha(calcularCortina(base('2.98', { tecido: { sku: 'TEC-330' } }), cat), 'tecido').modoCorte).toBe('HORIZONTAL');
+    expect(ficha(calcularCortina(base('2.99', { tecido: { sku: 'TEC-330' } }), cat), 'tecido').modoCorte).toBe('VERTICAL_TIRAS');
+  });
+  it('principal franzido usa 5 cm de acabamento: rolo 3,00 com barra 20 até 2,75', () => {
+    expect(ficha(calcularCortina(base('2.75', { confeccao: 'FRANZIDO' }), cat), 'tecido')).toMatchObject({ modoCorte: 'HORIZONTAL', alturaCorte: '3.00' });
+    expect(ficha(calcularCortina(base('2.76', { confeccao: 'FRANZIDO' }), cat), 'tecido').modoCorte).toBe('VERTICAL_TIRAS');
+  });
+  it('1 tira não tem emenda: trilho 1,00, fator 2,8 = 2,80 < rolo 3,00 -> 1 x 3,03 = 3,10', () => {
+    const r = calcularCortina(base('2.71', { larguraTrilho: '1.00' }), cat);
+    expect(ficha(r, 'tecido')).toMatchObject({ numTiras: 1, emendas: 0 });
+    expect(qtd(r, 'LINHO-300')).toBe('3.1');
+  });
+  it('sem barra informada é igual a barra de 20 cm', () => {
+    expect(qtd(calcularCortina(base('2.50'), cat), 'LINHO-300')).toBe(qtd(calcularCortina(base('2.50', { barra: '0.20' }), cat), 'LINHO-300'));
+  });
   it('barra acima de 1,00 m é erro de digitação', () => {
     expect(() => calcularCortina(base('2.50', { barra: '20' }), cat)).toThrow(ErroEntrada);
   });
-});
-
-describe('rolo 3,30 m', () => {
-  const largo = (h: string, extra: Partial<EntradaCortina> = {}) => base(h, { tecido: { sku: 'TEC-330' }, ...extra });
-  it('barra 20 cm: até 3,00 m deitado (3,00 + 0,20 + 0,10 = 3,30)', () => {
-    const r = calcularCortina(largo('3.00'), cat);
-    expect(ficha(r, 'tecido')).toMatchObject({ modoCorte: 'HORIZONTAL', alturaCorte: '3.30' });
-    expect(tecido(r, 'TEC-330').quantidade.toString()).toBe('8.4');
-  });
-  it('3,01 m vai em tiras: 3 x 3,31 = 9,93 + 0,10 de emendas = 10,03 -> 10,10 m', () => {
-    const r = calcularCortina(largo('3.01'), cat);
-    expect(ficha(r, 'tecido')).toMatchObject({ modoCorte: 'VERTICAL_TIRAS', alturaCorte: '3.31', numTiras: 3 });
-    expect(tecido(r, 'TEC-330').quantidade.toString()).toBe('10.1');
-  });
-  it('2,71 m que não cabe no rolo 3,00 cabe no 3,30', () => {
-    expect(ficha(calcularCortina(largo('2.71'), cat), 'tecido').modoCorte).toBe('HORIZONTAL');
-  });
-  it('barra 40 cm: até 2,80 m', () => {
-    expect(ficha(calcularCortina(largo('2.80', { barra: '0.40' }), cat), 'tecido').modoCorte).toBe('HORIZONTAL');
-    expect(ficha(calcularCortina(largo('2.81', { barra: '0.40' }), cat), 'tecido').modoCorte).toBe('VERTICAL_TIRAS');
-  });
-});
-
-describe('forro na mesma altura do tecido principal (obrigatório)', () => {
-  const comForro = (h: string, barra?: string) => base(h, { forro: { sku: 'FOR-300' }, ...(barra ? { barra } : {}) });
-  it('barra 20 cm: cortina 2,60 -> tecido e forro cortam 2,90', () => {
-    const r = calcularCortina(comForro('2.60'), cat);
-    expect(ficha(r, 'tecido').alturaCorte).toBe('2.90');
-    expect(ficha(r, 'forro')).toMatchObject({ alturaCorte: '2.90', margemVertical: '0.30', modoCorte: 'HORIZONTAL' });
-  });
-  it('barra 40 cm: cortina 2,50 -> tecido e forro cortam 3,00 (cabem no rolo 3,00)', () => {
-    const r = calcularCortina(comForro('2.50', '0.40'), cat);
-    expect(ficha(r, 'tecido').alturaCorte).toBe('3.00');
-    expect(ficha(r, 'forro')).toMatchObject({ alturaCorte: '3.00', margemVertical: '0.50', modoCorte: 'HORIZONTAL' });
-    // Forro 1,8: 3,00 x 1,8 = 5,40 m
-    expect(tecido(r, 'FOR-300').quantidade.toString()).toBe('5.4');
-  });
-  it('forro limite 2,70 no rolo 3,00; 2,71 vai em tiras junto com o tecido', () => {
-    expect(ficha(calcularCortina(comForro('2.70'), cat), 'forro').modoCorte).toBe('HORIZONTAL');
-    const r = calcularCortina(comForro('2.71'), cat);
-    // 5,40 / 3,00 -> 2 tiras x 3,01 = 6,02 + 1 emenda x 0,05 = 6,07 -> 6,10 m
-    expect(ficha(r, 'forro')).toMatchObject({ modoCorte: 'VERTICAL_TIRAS', alturaCorte: '3.01', numTiras: 2 });
-    expect(tecido(r, 'FOR-300').quantidade.toString()).toBe('6.1');
-    expect(r.alertas.filter((a) => a.codigo === 'CORTE_EM_TIRAS')).toHaveLength(2);
-  });
-  it('forro com rolo mais estreito que o tecido vai em tiras na mesma altura', () => {
-    // TEC-003 (rolo 2,80) com cortina 2,60: 2,60 + 0,20 + 0,10 = 2,90 > 2,80
-    const r = calcularCortina(base('2.60', { forro: { sku: 'TEC-003' } }), cat);
-    expect(ficha(r, 'forro')).toMatchObject({ modoCorte: 'VERTICAL_TIRAS', alturaCorte: '2.90' });
-  });
-});
-
-describe('emendas no corte em tiras (+5 cm cada)', () => {
-  it('tecido deitado não tem emenda', () => {
-    const r = calcularCortina(base('2.70'), cat);
-    expect(ficha(r, 'tecido').emendas).toBeUndefined();
-    expect(tecido(r).quantidade.toString()).toBe('8.4');
-  });
-  it('1 tira não tem emenda: trilho 1,00, fator 2,8 = 2,80 < rolo 3,00 -> 1 x 3,01 = 3,10', () => {
-    const r = calcularCortina(base('2.71', { larguraTrilho: '1.00' }), cat);
-    expect(ficha(r, 'tecido')).toMatchObject({ numTiras: 1, emendas: 0 });
-    expect(tecido(r).quantidade.toString()).toBe('3.1');
-  });
-});
-
-describe('compatibilidade', () => {
   it('margemBarra informada à mão continua valendo (orçamentos antigos)', () => {
-    const r = calcularCortina(base('2.60', { barra: '0.70', tecido: { sku: 'TEC-001', margemBarra: '0.30' } }), cat);
+    const r = calcularCortina(base('2.60', { barra: '0.70', tecido: { sku: 'LINHO-300', margemBarra: '0.30' } }), cat);
     expect(ficha(r, 'tecido').alturaCorte).toBe('2.90');
   });
 });

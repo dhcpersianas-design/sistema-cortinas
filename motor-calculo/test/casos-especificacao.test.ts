@@ -46,9 +46,9 @@ describe('Caso de teste 1 (seção 6): Cortina Wave linho c/ forro, trilho duplo
   });
 
   it('usa corte horizontal nas duas camadas e não gera alertas', () => {
-    expect(r.especificacaoTecnica.tecido).toMatchObject({ modoCorte: 'HORIZONTAL', alturaCorte: '2.90' });
-    // Forro na mesma altura do tecido (Gabriel, 28/11/2026).
-    expect(r.especificacaoTecnica.forro).toMatchObject({ modoCorte: 'HORIZONTAL', alturaCorte: '2.90' });
+    expect(r.especificacaoTecnica.tecido).toMatchObject({ modoCorte: 'HORIZONTAL', alturaCorte: '2.90' }); // margemBarra fixa 0,30 da especificação
+    // Forro (rolo 3,00) no padrão: usa a sobra do rolo como barra (3,00 - 2,60 - 0,05 = 0,35).
+    expect(r.especificacaoTecnica.forro).toMatchObject({ modoCorte: 'HORIZONTAL', alturaCorte: '3.00', barra: '0.35' });
     expect(r.alertas).toEqual([]);
   });
 });
