@@ -208,7 +208,7 @@ export async function pdfProducao(db: Banco, pedidoId: string, tipo: 'CORTINA' |
       ]);
       const camada = (rot: string, c: Esp, ent: Esp) => [
         rot, String(c.sku ?? '-'), `${num(c.larguraRolo)} m`, num(c.fator, 2), CORTE[String(c.modoCorte)] ?? String(c.modoCorte ?? '-'),
-        `${num(c.alturaCorte)} m`, c.numTiras ? String(c.numTiras) : '-', `${num(c.margemVertical ?? ent.margemBarra ?? (rot === 'Tecido' ? '0.30' : '0.20'))} m`, `${num(c.consumoML)} m`,
+        `${num(c.alturaCorte)} m`, c.numTiras ? String(c.numTiras) : '-', `${num(c.margemVertical ?? ent.margemBarra ?? '0.30')} m`, `${num(c.consumoML)} m`,
       ];
       const linhas = [camada('Tecido', tec, obj(e.tecido))];
       if (forro.sku) linhas.push(camada('Forro', forro, obj(e.forro)));
@@ -217,8 +217,7 @@ export async function pdfProducao(db: Banco, pedidoId: string, tipo: 'CORTINA' |
         { titulo: 'Corte', peso: 2.2 }, { titulo: 'Alt. corte', peso: 0.9 }, { titulo: 'Tiras', peso: 0.6 },
         { titulo: 'Cab.+barra', peso: 1 }, { titulo: 'Consumo', peso: 0.9 },
       ], linhas);
-      const descForro = obj(e.forro).desconto;
-      if (forro.sku && descForro) pdf.texto(`Forro ${num(descForro)} m mais curto que o tecido.`, { tamanho: 8.5 });
+      if (forro.sku) pdf.texto('Forro na mesma altura do tecido.', { tamanho: 8.5 });
     } else {
       const vao = obj(esp.vaoBruto);
       pdf.pares([

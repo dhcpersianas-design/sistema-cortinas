@@ -14,7 +14,7 @@ const entradaCaso1 = {
   numFolhas: 2 as const,
   confeccao: 'WAVE' as const,
   tecido: { sku: 'TEC-001', fator: '2.5', margemBarra: '0.30' },
-  forro: { sku: 'TEC-002', fator: '2.0', margemBarra: '0.20', desconto: '0.05' },
+  forro: { sku: 'TEC-002', fator: '2.0' },
   skus: { trilho: 'TRI-002' },
 };
 
@@ -47,7 +47,8 @@ describe('Caso de teste 1 (seção 6): Cortina Wave linho c/ forro, trilho duplo
 
   it('usa corte horizontal nas duas camadas e não gera alertas', () => {
     expect(r.especificacaoTecnica.tecido).toMatchObject({ modoCorte: 'HORIZONTAL', alturaCorte: '2.90' });
-    expect(r.especificacaoTecnica.forro).toMatchObject({ modoCorte: 'HORIZONTAL', alturaCorte: '2.75' });
+    // Forro na mesma altura do tecido (Gabriel, 28/11/2026).
+    expect(r.especificacaoTecnica.forro).toMatchObject({ modoCorte: 'HORIZONTAL', alturaCorte: '2.90' });
     expect(r.alertas).toEqual([]);
   });
 });

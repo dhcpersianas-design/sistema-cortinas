@@ -50,7 +50,8 @@ export const entradaCortina = z.object({
   /** Tamanho da barra (m): padrão 0,20; opções 0,30 a 0,70. */
   barra: num.refine((v) => Number(v) >= 0 && Number(v) <= 1, 'Barra fora do normal (0 a 1,00 m). Confira se digitou em metros.').optional(),
   tecido: camada,
-  forro: camada.extend({ desconto: num.optional() }).optional(),
+  // Forro sempre na mesma altura do tecido principal: sem margem nem desconto próprios.
+  forro: z.object({ sku, fator: num.optional() }).optional(),
   skus: z.record(z.string(), sku).optional(),
   folgaBainhaLateral: num.optional(),
   arredondamentoML: num.optional(),

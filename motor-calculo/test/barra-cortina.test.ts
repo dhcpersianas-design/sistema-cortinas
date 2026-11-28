@@ -7,7 +7,7 @@ import {
 /**
  * Tamanho da barra (Gabriel, 28/11/2026): altura de corte = altura pronta + barra + 10 cm.
  * Rolo 3,00 m com barra 20 cm atende até 2,70 m; rolo 3,30 m até 3,00 m; acima, corte em tiras.
- * Forro acompanha a barra (continua 5 cm mais curto, sem os 10 cm de acabamento).
+ * Forro / tecido secundário: obrigatoriamente a mesma altura de corte do tecido principal.
  */
 const cat = criarCatalogo([
   ...PRODUTOS_SEED,
@@ -23,11 +23,11 @@ const tecido = (r: ReturnType<typeof calcularCortina>, sku = 'TEC-001') => r.com
 const ficha = (r: ReturnType<typeof calcularCortina>, camada: 'tecido' | 'forro') => r.especificacaoTecnica[camada] as Record<string, unknown>;
 
 describe('margens da barra', () => {
-  it('tecido = barra + 10 cm; forro = barra', () => {
+  it('tecido = barra + 10 cm; forro igual ao tecido', () => {
     expect(margemTecido().toString()).toBe('0.3');
     expect(margemTecido('0.40').toString()).toBe('0.5');
-    expect(margemForro().toString()).toBe('0.2');
-    expect(margemForro('0.70').toString()).toBe('0.7');
+    expect(margemForro().toString()).toBe('0.3');
+    expect(margemForro('0.70').toString()).toBe('0.8');
   });
   it('altura máxima sem tiras: rolo - barra - 10 cm', () => {
     expect(alturaMaximaNoRolo('3.00').toFixed(2)).toBe('2.70');
@@ -103,24 +103,32 @@ describe('rolo 3,30 m', () => {
   });
 });
 
-describe('forro acompanha a barra', () => {
+describe('forro na mesma altura do tecido principal (obrigatório)', () => {
   const comForro = (h: string, barra?: string) => base(h, { forro: { sku: 'FOR-300' }, ...(barra ? { barra } : {}) });
-  it('barra 20 cm: forro corta altura - 5 cm + 20 cm (como antes)', () => {
+  it('barra 20 cm: cortina 2,60 -> tecido e forro cortam 2,90', () => {
     const r = calcularCortina(comForro('2.60'), cat);
-    expect(ficha(r, 'forro')).toMatchObject({ alturaCorte: '2.75', margemVertical: '0.20', modoCorte: 'HORIZONTAL' });
+    expect(ficha(r, 'tecido').alturaCorte).toBe('2.90');
+    expect(ficha(r, 'forro')).toMatchObject({ alturaCorte: '2.90', margemVertical: '0.30', modoCorte: 'HORIZONTAL' });
   });
-  it('barra 40 cm: cortina 2,60 -> tecido 3,10 e forro 2,95', () => {
-    const r = calcularCortina(comForro('2.60', '0.40'), cat);
-    expect(ficha(r, 'tecido').alturaCorte).toBe('3.10');
-    expect(ficha(r, 'forro')).toMatchObject({ alturaCorte: '2.95', margemVertical: '0.40', modoCorte: 'HORIZONTAL' });
+  it('barra 40 cm: cortina 2,50 -> tecido e forro cortam 3,00 (cabem no rolo 3,00)', () => {
+    const r = calcularCortina(comForro('2.50', '0.40'), cat);
+    expect(ficha(r, 'tecido').alturaCorte).toBe('3.00');
+    expect(ficha(r, 'forro')).toMatchObject({ alturaCorte: '3.00', margemVertical: '0.50', modoCorte: 'HORIZONTAL' });
     // Forro 1,8: 3,00 x 1,8 = 5,40 m
     expect(tecido(r, 'FOR-300').quantidade.toString()).toBe('5.4');
   });
-  it('forro também vai em tiras quando passa do rolo (barra 70 cm, 2,40: 2,40 - 0,05 + 0,70 = 3,05)', () => {
-    const r = calcularCortina(comForro('2.40', '0.70'), cat);
-    // 5,40 / 3,00 -> 2 tiras x 3,05 = 6,10 + 1 emenda x 0,05 = 6,15 -> 6,20 m
-    expect(ficha(r, 'forro')).toMatchObject({ modoCorte: 'VERTICAL_TIRAS', alturaCorte: '3.05', numTiras: 2 });
-    expect(tecido(r, 'FOR-300').quantidade.toString()).toBe('6.2');
+  it('forro limite 2,70 no rolo 3,00; 2,71 vai em tiras junto com o tecido', () => {
+    expect(ficha(calcularCortina(comForro('2.70'), cat), 'forro').modoCorte).toBe('HORIZONTAL');
+    const r = calcularCortina(comForro('2.71'), cat);
+    // 5,40 / 3,00 -> 2 tiras x 3,01 = 6,02 + 1 emenda x 0,05 = 6,07 -> 6,10 m
+    expect(ficha(r, 'forro')).toMatchObject({ modoCorte: 'VERTICAL_TIRAS', alturaCorte: '3.01', numTiras: 2 });
+    expect(tecido(r, 'FOR-300').quantidade.toString()).toBe('6.1');
+    expect(r.alertas.filter((a) => a.codigo === 'CORTE_EM_TIRAS')).toHaveLength(2);
+  });
+  it('forro com rolo mais estreito que o tecido vai em tiras na mesma altura', () => {
+    // TEC-003 (rolo 2,80) com cortina 2,60: 2,60 + 0,20 + 0,10 = 2,90 > 2,80
+    const r = calcularCortina(base('2.60', { forro: { sku: 'TEC-003' } }), cat);
+    expect(ficha(r, 'forro')).toMatchObject({ modoCorte: 'VERTICAL_TIRAS', alturaCorte: '2.90' });
   });
 });
 
