@@ -58,9 +58,9 @@ describe('Persiana: mínimos de fábrica', () => {
     expect(r.componentes[0]!.quantidade.toFixed(4)).toBe('1.9337');
   });
 
-  it('manual usa SRV-002, sem motor nem controle', () => {
+  it('manual usa INS-001 (rolo), sem motor nem controle', () => {
     const r = calcularPersiana(persiana(), catalogoSeed);
-    expect(r.componentes.map((c) => c.sku)).toEqual(['PER-001', 'SRV-002']);
+    expect(r.componentes.map((c) => c.sku)).toEqual(['PER-001', 'INS-001']);
   });
 });
 
@@ -131,7 +131,7 @@ describe('Persiana: alertas técnicos', () => {
     expect(qtd(r, 'PER-001')).toBe('6'); // 2 x (1,50 x 2,00)
     expect(qtd(r, 'MOT-001')).toBe('2');
     expect(qtd(r, 'MOT-002')).toBe('1'); // controle não é 1:1
-    expect(qtd(r, 'SRV-003')).toBe('2');
+    expect(qtd(r, 'INS-008')).toBe('2');
   });
 
   it('mínimo de área vale por peça ao dividir', () => {
@@ -155,7 +155,7 @@ describe('Persiana: acabamentos e automação', () => {
 
   it('segunda persiana do ambiente com qtdControles = 0 e hub opcional', () => {
     const r = calcularPersiana(persiana({ acionamento: 'MOTORIZADO', qtdControles: 0, qtdHubs: 1 }), catalogoSeed);
-    expect(r.componentes.map((c) => c.sku)).toEqual(['PER-001', 'MOT-001', 'MOT-003', 'SRV-003']);
+    expect(r.componentes.map((c) => c.sku)).toEqual(['PER-001', 'MOT-001', 'MOT-003', 'INS-008']);
   });
 });
 
@@ -243,7 +243,7 @@ describe('Cortina: deslizantes, garras e trilho', () => {
     const r = calcularCortina(cortina({ larguraTrilho: '6.00' }), catalogoSeed);
     expect(qtd(r, 'TRI-002')).toBe('6');
     expect(qtd(r, 'FIX-003')).toBeUndefined();
-    expect(codigos(r)).toEqual(['INSTALACAO_ACIMA_3M']);
+    expect(codigos(r)).toEqual([]);
   });
 
   it('decompõe em barras de 6 m + resto arredondado ao metro', () => {
@@ -260,7 +260,7 @@ describe('Cortina: deslizantes, garras e trilho', () => {
     const r = calcularCortina(cortina({ larguraTrilho: '6.10' }), catalogoSeed);
     expect(qtd(r, 'TRI-002')).toBe('7');
     expect(qtd(r, 'FIX-003')).toBeUndefined();
-    expect(codigos(r)).toEqual(['TRILHO_ACIMA_BARRA_MAX', 'INSTALACAO_ACIMA_3M']);
+    expect(codigos(r)).toEqual(['TRILHO_ACIMA_BARRA_MAX']);
     expect(r.alertas[0]!.mensagem).toContain('1 barra(s) de 6 m + 1 barra(s) de 1 m');
     expect((r.especificacaoTecnica.trilho as { barras: unknown }).barras).toEqual([
       { tamanhoM: '6.00', quantidade: 1 },
@@ -292,7 +292,7 @@ describe('Cortina: deslizantes, garras e trilho', () => {
       cortina({ confeccao: 'PREGA', tecido: { sku: 'TEC-001', fator: '2.5' }, skus: { trilho: 'TRI-001', maoObraTecido: 'MDO-003' } }),
       catalogoSeed,
     );
-    expect(r.componentes.map((c) => c.sku)).toEqual(['TEC-001', 'MDO-003', 'TRI-001', 'DES-002', 'FIX-001', 'FIX-002', 'SRV-001']);
+    expect(r.componentes.map((c) => c.sku)).toEqual(['TEC-001', 'MDO-003', 'TRI-001', 'DES-002', 'FIX-001', 'FIX-002', 'INS-010']);
     expect(qtd(r, 'DES-002')).toBe('30');
     expect(qtd(r, 'FIX-001')).toBe('2');
   });
@@ -305,27 +305,23 @@ describe('Cortina: deslizantes, garras e trilho', () => {
   });
 });
 
-describe('Cortina: faixas de instalação (v1.1)', () => {
-  it('até 3,00 m usa SRV-001; acima usa SRV-004 (2x), sem tamanho máximo', () => {
-    const inst = (l: string) => {
-      const r = calcularCortina(cortina({ larguraTrilho: l }), catalogoSeed);
-      return r.componentes.filter((c) => c.sku.startsWith('SRV-')).map((c) => `${c.sku}:${c.precoTotal.toFixed(2)}`);
-    };
-    expect(inst('3.00')).toEqual(['SRV-001:180.00']);
-    expect(inst('3.01')).toEqual(['SRV-004:360.00']);
-    expect(inst('9.50')).toEqual(['SRV-004:360.00']);
+describe('Cortina: instalação pela tabela (sem regra por tamanho)', () => {
+  const inst = (o: Parameters<typeof cortina>[0]) =>
+    calcularCortina(cortina(o), catalogoSeed).componentes.filter((c) => c.sku.startsWith('INS-')).map((c) => `${c.sku}:${c.precoTotal.toFixed(2)}`);
+  it('wave usa a de cordão; prega e franzida a de prega; qualquer largura', () => {
+    expect(inst({ larguraTrilho: '3.00' })).toEqual(['INS-011:80.00']);
+    expect(inst({ larguraTrilho: '9.50' })).toEqual(['INS-011:80.00']);
+    expect(inst({ confeccao: 'PREGA', skus: { trilho: 'TRI-001', maoObraTecido: 'MDO-003' } })).toEqual(['INS-010:70.00']);
+    expect(inst({ confeccao: 'FRANZIDO', skus: { trilho: 'TRI-001', maoObraTecido: 'MDO-003' } })).toEqual(['INS-010:70.00']);
   });
 
-  it('SRV-004 vale 2x o SRV-001 no catálogo fictício', () => {
-    const a = catalogoSeed.obter('SRV-001');
-    const b = catalogoSeed.obter('SRV-004');
-    expect(d(b.precoVendaUnitario).eq(d(a.precoVendaUnitario).mul(2))).toBe(true);
-    expect(d(b.custoUnitario).eq(d(a.custoUnitario).mul(2))).toBe(true);
+  it('o modelo pronto pode trocar (wave no sistema de botão)', () => {
+    expect(inst({ modelo: { nome: 'Wave botão', acessorios: [], instalacao: 'INS-012' } })).toEqual(['INS-012:100.00']);
   });
 });
 
 describe('Cortina: pé-direito alto, cortineiro e forro', () => {
-  it('H > 3,00 aplica multiplicador do SKU na mão de obra e alerta andaime', () => {
+  it('H > 3,00 aplica multiplicador do SKU na mão de obra (sem adicional de instalação)', () => {
     const r = calcularCortina(cortina({ alturaPronta: '3.20', forro: { sku: 'TEC-002', fator: '2' } }), catalogoSeed);
     const mdo1 = r.componentes.find((c) => c.sku === 'MDO-001')!;
     const mdo2 = r.componentes.find((c) => c.sku === 'MDO-002')!;
@@ -333,13 +329,12 @@ describe('Cortina: pé-direito alto, cortineiro e forro', () => {
     expect(mdo1.precoUnitario.toFixed(2)).toBe('71.50'); // 55 x 1,30
     expect(mdo2.precoUnitario.toFixed(2)).toBe('50.00'); // 40 x 1,25
     expect(codigos(r)).toContain('PE_DIREITO_ALTO');
-    expect(qtd(r, 'SRV-006')).toBe('1');
+    expect(r.componentes.filter((c) => c.sku.startsWith('INS-')).map((c) => c.sku)).toEqual(['INS-011']); // sem adicional de instalação
   });
 
   it('3,00 exatos não aplica adicional', () => {
     const r = calcularCortina(cortina({ alturaPronta: '3.00' }), catalogoSeed);
     expect(codigos(r)).not.toContain('PE_DIREITO_ALTO');
-    expect(qtd(r, 'SRV-006')).toBeUndefined();
   });
 
   it('cortineiro raso para Wave com forro em trilho duplo', () => {

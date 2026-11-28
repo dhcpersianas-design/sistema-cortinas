@@ -7,7 +7,7 @@ import { classeSelect, Mensagens } from '@/components/cadastro/campos';
 import { api } from '@/lib/cliente';
 import { dinheiro } from '@/lib/utils';
 
-type Servico = { id: string; sku: string; nome: string; unidade: string; precoVendaUnitario: string; custoUnitario?: string; ativo: boolean };
+type Servico = { id: string; sku: string; nome: string; unidade: string; precoVendaUnitario: string; custoUnitario?: string; ativo: boolean; valorACombinar?: boolean };
 type Padrao = { papel: string; sku: string; produto: Servico | null };
 type Linha = {
   id: number; nome: string; paiId: number | null; caminho: string; nivel: number;
@@ -15,11 +15,11 @@ type Linha = {
   manualEfetiva: string; manualOrigem: string; motorizadaEfetiva: string; motorizadaOrigem: string;
 };
 type Excecao = { id: string; sku: string; nome: string; categoria: string; ativo: boolean; manual: string | null; motorizada: string | null };
-type Dados = { padroes: Padrao[]; categorias: Linha[]; servicos: Servico[]; excecoes: Excecao[] };
+type Dados = { padroes: Padrao[]; categorias: Linha[]; servicos: Servico[]; avulsos: Servico[]; excecoes: Excecao[] };
 
 const ID_INSTALACAO = 9;
 
-/** "SRV-002 · Instalação Persiana Manual · R$ 140,00" (ou o aviso de que falta cadastrar). */
+/** "INS-001 · R$ 65,00 · Instalação Persiana Rolo / Romana" (ou o aviso de que falta cadastrar). */
 export function textoServico(servicos: Servico[], sku: string | null | undefined): string {
   if (!sku) return '—';
   const s = servicos.find((x) => x.sku === sku);
@@ -30,8 +30,9 @@ export function textoServico(servicos: Servico[], sku: string | null | undefined
 /**
  * Regras de instalação (Gabriel, 28/11/2026).
  * Em cada linha de persiana o Gabriel escolhe o serviço da instalação manual e da motorizada.
- * Em branco = igual à linha de cima; nenhuma = padrão SRV-002 / SRV-003.
- * O produto pode ter exceção própria (no cadastro do produto). Cortina: modelo pronto.
+ * Em branco = igual à linha de cima. O produto pode ter exceção própria (no cadastro do produto).
+ * Cortina: pelo tipo (prega/franzida, wave, trilho motorizado), exceção no modelo pronto.
+ * No orçamento: a instalação mais cara é cobrada cheia e as demais peças, a preço de custo.
  */
 export function RegrasInstalacao() {
   const [dados, setDados] = useState<Dados | null>(null);
@@ -64,11 +65,13 @@ export function RegrasInstalacao() {
 
       <Card>
         <CardHeader>
-          <CardTitle>1. Serviços de instalação padrão</CardTitle>
+          <CardTitle>1. Como a instalação é cobrada</CardTitle>
           <CardDescription>
-            O orçamento soma a instalação sozinho. Estes são os serviços usados quando nenhuma regra diz outra coisa.
-            O valor cobrado é o <strong>preço de venda</strong> do serviço no Catálogo (para mudar o valor, edite o serviço).
-            Serviço que falta ou está inativo <strong>não entra no preço</strong> e o vendedor vê um aviso.
+            O orçamento soma a instalação sozinho, 1 por peça. No orçamento inteiro (todos os ambientes, persianas e cortinas
+            juntas), <strong>a peça com a instalação mais cara paga o valor cheio</strong> e <strong>todas as outras peças pagam o
+            preço de custo</strong> da instalação delas. Ex.: persiana R$ 65 + cortina R$ 80 = R$ 80 + R$ 32,50 = R$ 112,50.
+            O valor cheio é o <strong>preço de venda</strong> do serviço e o reduzido é o <strong>custo</strong> (edite o serviço para mudar).
+            Abaixo, os serviços usados quando nenhuma regra diz outra coisa.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -79,7 +82,7 @@ export function RegrasInstalacao() {
                   <span className="font-medium">{p.papel}</span>
                   <span className="text-sm">
                     {p.produto
-                      ? <>{p.sku} · {p.produto.nome} · <strong>{dinheiro(p.produto.precoVendaUnitario)}</strong>{p.produto.unidade === 'PC' ? ' por peça' : ''}
+                      ? <>{p.sku} · {p.produto.nome} · <strong>{dinheiro(p.produto.precoVendaUnitario)}</strong>{p.produto.custoUnitario ? ` (demais peças ${dinheiro(p.produto.custoUnitario)})` : ''}
                         {!p.produto.ativo && <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-0.5 text-xs text-amber-700 dark:text-amber-400">inativo: não entra no preço</span>}</>
                       : <><span className="font-mono">{p.sku}</span> <span className="ml-1 rounded bg-destructive/15 px-1.5 py-0.5 text-xs text-destructive">falta cadastrar: não entra no preço</span></>}
                   </span>
@@ -98,8 +101,7 @@ export function RegrasInstalacao() {
           <CardTitle>2. Persianas: instalação por linha</CardTitle>
           <CardDescription>
             Escolha o serviço que entra em cada linha, separado para manual e motorizada. Em branco = igual à linha de cima.
-            Ex.: se a instalação do Painel custa diferente, cadastre um serviço novo em Serviços › Instalação
-            (ex.: SRV-010 Instalação Painel) e escolha aqui. A quantidade é sempre 1 por peça.
+            Para um valor novo, cadastre o serviço em Serviços › Instalação e escolha aqui. A quantidade é sempre 1 por peça.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -148,13 +150,40 @@ export function RegrasInstalacao() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Cortinas</CardTitle>
+          <CardTitle>4. Cortinas</CardTitle>
           <CardDescription>
-            Cortina usa a instalação “Cortina até 3 m” ou, com trilho acima de 3 m, a “Cortina acima de 3 m” (serviços do item 1).
-            Para um modelo com instalação diferente, escolha o serviço no próprio modelo em{' '}
+            Cortina prega ou franzida usa “Cortina prega / franzida”; wave usa “Cortina wave” (com cordão); cortina com trilho
+            motorizado usa “Cortina com trilho motorizado” (serviços do item 1). Sem regra por tamanho. Para um modelo com instalação
+            diferente (ex.: wave no sistema de botão), escolha o serviço no próprio modelo em{' '}
             <Link className="underline" href="/catalogo/modelos">Modelos de cortina</Link>.
           </CardDescription>
         </CardHeader>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>5. Serviços à parte (o vendedor inclui no orçamento)</CardTitle>
+          <CardDescription>
+            Não entram sozinhos e não entram na regra da 2ª peça. No orçamento: “+ item” › Serviço. Os “a combinar” pedem o valor na hora
+            (o custo fica sendo a metade). Ex.: taxa de retorno (instalador foi e não teve acesso: cobra a taxa + a instalação),
+            andaime, ajudante, escada/içamento.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {!dados ? null : dados.avulsos.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum.</p> : (
+            <div className="flex flex-col divide-y">
+              {dados.avulsos.map((a) => (
+                <div key={a.sku} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                  <span>{a.sku} · {a.nome}</span>
+                  <span className="flex items-center gap-2">
+                    <strong>{a.valorACombinar ? 'a combinar' : `${dinheiro(a.precoVendaUnitario)}${a.unidade === 'PC' ? ' por peça' : ''}`}</strong>
+                    <Button asChild size="sm" variant="outline"><Link href={`/catalogo/${a.id}`}>Editar</Link></Button>
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
       </Card>
     </div>
   );
@@ -186,9 +215,9 @@ function LinhaRegra({ l, pai, servicos, salvar }: { l: Linha; pai?: Linha; servi
     <div className="grid items-end gap-2 py-3 sm:grid-cols-[10rem_1fr_1fr_auto]" style={{ paddingLeft: `${Math.max(0, l.nivel - 1) * 1.25}rem` }}>
       <span className={l.paiId === null ? 'font-semibold' : 'font-medium'}>{l.paiId === null ? 'Todas as persianas' : l.nome}</span>
       <SelectServico id={`man-${l.id}`} rotulo="Manual" valor={manual} mudar={setManual} servicos={servicos}
-        herdado={deCima(pai?.manualEfetiva ?? 'SRV-002', pai?.manualOrigem)} />
+        herdado={deCima(pai?.manualEfetiva ?? 'INS-001', pai?.manualOrigem)} />
       <SelectServico id={`mot-${l.id}`} rotulo="Motorizada" valor={motor} mudar={setMotor} servicos={servicos}
-        herdado={deCima(pai?.motorizadaEfetiva ?? 'SRV-003', pai?.motorizadaOrigem)} />
+        herdado={deCima(pai?.motorizadaEfetiva ?? 'INS-008', pai?.motorizadaOrigem)} />
       <Button size="sm" variant={mudou ? 'default' : 'outline'} disabled={!mudou} onClick={() => salvar(l, manual, motor)}>Salvar</Button>
     </div>
   );

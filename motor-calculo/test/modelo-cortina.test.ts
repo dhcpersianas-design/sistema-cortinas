@@ -39,7 +39,7 @@ describe('regras do modelo de cortina', () => {
     expect(q('MDO-001')).toEqual([2.5]); // valor x largura do trilho, cortina inteira
     expect(q('MDO-002')).toEqual([]); // sem mão de obra separada do forro
     expect(q('DES-001')).toEqual([]); // códigos fixos não entram
-    expect(q('SRV-001')).toEqual([1]);
+    expect(q('INS-011')).toEqual([1]);
     expect(r.alertas.filter((a) => a.codigo === 'SKU_AUXILIAR_AUSENTE')).toEqual([]);
   });
 

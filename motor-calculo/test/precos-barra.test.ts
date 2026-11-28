@@ -32,7 +32,7 @@ describe('Planilha de preços por barra', () => {
       { larguraTrilho: '3.00', alturaPronta: '2.60', numFolhas: 2, confeccao: 'WAVE', tecido: { sku: 'TEC-001', fator: '2.5' }, forro: { sku: 'TEC-002', fator: '2.0' } },
       catalogo,
     );
-    expect(r.vendaTotalItem.toFixed(2)).toBe('2745.40');
+    expect(r.vendaTotalItem.toFixed(2)).toBe('2645.40');
   });
 
   it('aceita formato brasileiro (R$, milhar, vírgula decimal)', () => {

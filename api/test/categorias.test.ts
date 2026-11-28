@@ -38,12 +38,13 @@ describe('migração 0011: produtos atuais vão para as novas categorias sem per
       await migrar(p);
       const { rows } = await p.query(`SELECT p.sku, c.nome, p.custo_unitario, p.preco_venda_unitario, p.metadata_tecnica
         , p.ativo FROM produtos p JOIN categorias_produto c ON c.id = p.categoria_id
-        WHERE p.sku !~ '^(ARM|COR|SLI)[A-Z]{3}-[0-9]{4}$' ORDER BY p.sku`);
+        WHERE p.sku !~ '^(ARM|COR|SLI)[A-Z]{3}-[0-9]{4}$' AND p.sku NOT LIKE 'INS-%' ORDER BY p.sku`);
       expect(rows.map((r) => [r.sku, r.nome])).toEqual([
         ['ACP-001', 'Peças e Acabamentos'], ['PX-1', 'Persianas'], ['SRV-001', 'Instalação'], ['SVK-002', 'Horizontal'], ['TEC-001', 'Tecidos'], ['TEC10', 'Vertical'],
       ]);
-      // 0014 (Gabriel, 27/11/2026): produtos antigos inativados; serviços continuam ativos.
-      expect(rows.filter((r) => r.ativo).map((r) => r.sku)).toEqual(['SRV-001']);
+      // 0014 (Gabriel, 27/11/2026): produtos antigos inativados. 0021 (28/11/2026): instalação antiga também
+      // (a tabela real entra como INS-...).
+      expect(rows.filter((r) => r.ativo).map((r) => r.sku)).toEqual([]);
       const novos = await p.query(`SELECT sku, nome, custo_unitario, preco_venda_unitario FROM produtos WHERE sku IN ('ARMTEC-0001', 'SLIPER-0001') ORDER BY sku`);
       // venda = custo x (1 + markup da categoria); aqui o markup padrão vigente é 120%.
       expect(novos.rows).toEqual([

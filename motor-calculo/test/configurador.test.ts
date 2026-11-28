@@ -25,8 +25,8 @@ const persiana: EntradaItem = {
 describe('calcularItem', () => {
   it('sem ajustes reproduz o caso 1 da especificação', () => {
     const r = calcularItem(cortina, [], catalogoSeed);
-    expect(r.vendaTotal.toFixed(2)).toBe('2745.40');
-    expect(r.custoTotal.toFixed(2)).toBe('1053.95');
+    expect(r.vendaTotal.toFixed(2)).toBe('2645.40');
+    expect(r.custoTotal.toFixed(2)).toBe('1013.95');
     expect(r.componentes.every((c) => c.origem === 'MOTOR' && c.quantidadeOverride === null)).toBe(true);
     expect(r.larguraProducao.toFixed(2)).toBe('3.00');
   });
@@ -34,7 +34,7 @@ describe('calcularItem', () => {
   it('aplica quantidade, remoção, inclusão e troca na ordem', () => {
     const r = calcularItem(cortina, [
       { tipo: 'QUANTIDADE', sku: 'FIX-002', quantidade: 9 },
-      { tipo: 'REMOVER', sku: 'SRV-001' },
+      { tipo: 'REMOVER', sku: 'INS-011' },
       { tipo: 'ADICIONAR', sku: 'FIX-003', quantidade: 1 },
       { tipo: 'SUBSTITUIR', sku: 'TEC-002', novoSku: 'TEC-003' },
     ], catalogoSeed);
@@ -42,25 +42,25 @@ describe('calcularItem', () => {
     expect(por['FIX-002']!.quantidade.toString()).toBe('9');
     expect(por['FIX-002']!.quantidadeCalculada!.toString()).toBe('7');
     expect(por['FIX-002']!.precoTotal.toFixed(2)).toBe('58.50');
-    expect(por['SRV-001']).toBeUndefined();
+    expect(por['INS-011']).toBeUndefined();
     expect(por['FIX-003']).toMatchObject({ origem: 'MANUAL', quantidadeCalculada: null });
     expect(por['TEC-002']).toBeUndefined();
     expect(por['TEC-003']!.quantidade.toString()).toBe('6');
     expect(por['TEC-003']!.precoTotal.toFixed(2)).toBe('750.00');
-    // 2745.40 + 13 (2 garras) - 180 (instalação) + 18 (emenda) + 300 (125x6 - 75x6)
+    // 2645.40 + 13 (2 garras) - 80 (instalação) + 18 (emenda) + 300 (125x6 - 75x6)
     expect(r.vendaTotal.toFixed(2)).toBe('2896.40');
   });
 
   it('recusa ajuste inválido', () => {
     expect(() => calcularItem(cortina, [{ tipo: 'QUANTIDADE', sku: 'DES-001', quantidade: '2.5' }], catalogoSeed)).toThrow(/inteira/);
     expect(() => calcularItem(cortina, [{ tipo: 'REMOVER', sku: 'NAO-EXISTE' }], catalogoSeed)).toThrow(/não está/);
-    expect(() => calcularItem(cortina, [{ tipo: 'SUBSTITUIR', sku: 'TEC-001', novoSku: 'SRV-002' }], catalogoSeed)).toThrow(/unidade/);
+    expect(() => calcularItem(cortina, [{ tipo: 'SUBSTITUIR', sku: 'TEC-001', novoSku: 'INS-001' }], catalogoSeed)).toThrow(/unidade/);
     expect(() => calcularItem(cortina, [{ tipo: 'ADICIONAR', sku: 'TEC-001', quantidade: 1 }], catalogoSeed)).toThrow(/já está/);
   });
 
   it('persiana guarda a medida de produção', () => {
     const r = calcularItem(persiana, [], catalogoSeed);
-    expect(r.vendaTotal.toFixed(2)).toBe('2316.60');
+    expect(r.vendaTotal.toFixed(2)).toBe('2156.60');
     expect(r.alturaProducao.toFixed(2)).toBe('1.00');
   });
 });
@@ -73,30 +73,30 @@ describe('descricaoComercial', () => {
 });
 
 describe('totalizarOrcamento e trava de margem', () => {
-  const itens = [{ vendaTotal: '2745.40', custoTotal: '1053.95' }, { vendaTotal: '2316.60', custoTotal: '964.60' }];
+  const itens = [{ vendaTotal: '2645.40', custoTotal: '1013.95' }, { vendaTotal: '2156.60', custoTotal: '899.60' }];
 
   it('sem desconto: margem líquida = bruta quando não há taxa nem comissão', () => {
     const t = totalizarOrcamento(itens, { descontoTipo: 'PERCENTUAL', descontoValor: 0 });
-    expect(t.total.toFixed(2)).toBe('5062.00');
-    expect(t.margemLiquidaPct.toFixed(2)).toBe('60.12');
+    expect(t.total.toFixed(2)).toBe('4802.00');
+    expect(t.margemLiquidaPct.toFixed(2)).toBe('60.15');
     expect(t.semaforo).toBe('VERDE');
   });
 
   it('desconto %, taxa e comissão entram na margem líquida', () => {
     const t = totalizarOrcamento(itens, { descontoTipo: 'PERCENTUAL', descontoValor: 10 }, { taxaPagamentoPct: '3.5', comissaoPct: 5 });
-    expect(t.descontoValor.toFixed(2)).toBe('506.20');
-    expect(t.total.toFixed(2)).toBe('4555.80');
-    expect(t.taxaPagamento.toFixed(2)).toBe('159.45');
-    expect(t.comissao.toFixed(2)).toBe('227.79');
-    // 4555.80 - 2018.55 - 159.45 - 227.79 = 2150.01
-    expect(t.lucroLiquido.toFixed(2)).toBe('2150.01');
-    expect(t.margemLiquidaPct.toFixed(2)).toBe('47.19');
+    expect(t.descontoValor.toFixed(2)).toBe('480.20');
+    expect(t.total.toFixed(2)).toBe('4321.80');
+    expect(t.taxaPagamento.toFixed(2)).toBe('151.26');
+    expect(t.comissao.toFixed(2)).toBe('216.09');
+    // 4321.80 - 1913.55 - 151.26 - 216.09 = 2040.90
+    expect(t.lucroLiquido.toFixed(2)).toBe('2040.90');
+    expect(t.margemLiquidaPct.toFixed(2)).toBe('47.22');
   });
 
   it('desconto grande deixa vermelho e exige senha do ADMIN', () => {
     const t = totalizarOrcamento(itens, { descontoTipo: 'VALOR', descontoValor: '2000' });
     expect(t.semaforo).toBe('VERMELHO');
-    expect(t.descontoPct.toFixed(2)).toBe('39.51');
+    expect(t.descontoPct.toFixed(2)).toBe('41.65');
     const c = checarLiberacao(t, '10');
     expect(c.exige).toBe(true);
     expect(c.motivos).toHaveLength(2);

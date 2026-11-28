@@ -40,7 +40,6 @@ export const modeloItem = z.object({
   acessorios: z.array(acessorioModelo).max(30),
   maoObra: sku.optional(),
   instalacao: sku.optional(),
-  instalacaoAcima3m: sku.optional(),
 });
 
 export const entradaCortina = z.object({
@@ -97,7 +96,7 @@ export const entradaPersiana = z.object({
 
 /** Item só de serviço (sem produto): instalação, conserto, visita técnica... */
 export const entradaServico = z.object({
-  servicos: z.array(z.object({ sku, quantidade: num })).min(1, 'Escolha pelo menos um serviço.').max(20),
+  servicos: z.array(z.object({ sku, quantidade: num, valor: num.optional() })).min(1, 'Escolha pelo menos um serviço.').max(20),
   descricao: textoCurto(300).optional(),
 });
 

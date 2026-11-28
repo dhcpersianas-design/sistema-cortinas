@@ -1,4 +1,4 @@
--- Catálogo FICTÍCIO da especificação (seções 7 e 8): 32 SKUs em 9 categorias (SRV-004/005 viraram uma faixa só; controles de 1, 6 e 16 canais).
+-- Catálogo FICTÍCIO da especificação (seções 7 e 8). Controles de 1, 6 e 16 canais. Instalação: tabela real da migração 0021.
 -- Só para desenvolvimento, testes e demonstração. Não rodar no banco de produção.
 -- Idempotente: SKUs já existentes não são alterados.
 INSERT INTO produtos (sku, categoria_id, nome, unidade_medida, custo_unitario, preco_venda_unitario, metadata_tecnica) VALUES
@@ -37,13 +37,6 @@ INSERT INTO produtos (sku, categoria_id, nome, unidade_medida, custo_unitario, p
   -- Controles de 1, 6 e 16 canais (Gabriel, 27/11/2026: cada canal aciona 1 peça). Valores fictícios.
   ('MOT-004', 8, 'Controle Remoto RF 1 Canal',     'PC',  55.00,  140.00, '{"canais": 1, "escopo": "AMBIENTE_OU_ORCAMENTO"}'),
   ('MOT-005', 8, 'Controle Remoto RF 6 Canais',    'PC',  85.00,  210.00, '{"canais": 6, "escopo": "AMBIENTE_OU_ORCAMENTO"}'),
-  ('MOT-006', 8, 'Controle Remoto RF 16 Canais',   'PC', 120.00,  290.00, '{"canais": 16, "escopo": "AMBIENTE_OU_ORCAMENTO"}'),
-  -- 9. Servicos de Instalacao
-  ('SRV-001', 9, 'Instalacao Cortina ate 3,00m',   'UN',  80.00,  180.00, '{"tipo": "CORTINA"}'),
-  ('SRV-002', 9, 'Instalacao Persiana Manual',     'PC',  60.00,  140.00, '{"tipo": "PERSIANA_MANUAL"}'),
-  ('SRV-003', 9, 'Instalacao Persiana Motorizada', 'PC', 110.00,  250.00, '{"tipo": "PERSIANA_MOTORIZADA"}'),
-  -- Decisão do Gabriel (27/11/2026): sem tamanho máximo; acima de 3,00 m custa 2x a
-  -- instalação normal (SRV-001). Valores fictícios. Substitui SRV-004/SRV-005 da v1.1.
-  ('SRV-004', 9, 'Instalacao Cortina acima 3,00m', 'UN', 160.00,  360.00, '{"tipo": "CORTINA", "larg_min_m": 3.01, "multiplicador_sobre": "SRV-001", "multiplicador": 2}'),
-  ('SRV-006', 9, 'Adicional Pe-Direito Alto >3m',  'UN',  60.00,  150.00, '{"tipo": "ADICIONAL", "alt_min_m": 3.01}')
+  ('MOT-006', 8, 'Controle Remoto RF 16 Canais',   'PC', 120.00,  290.00, '{"canais": 16, "escopo": "AMBIENTE_OU_ORCAMENTO"}')
+  -- 9. Serviços de instalação: vêm da migração 0021 (tabela real, INS-...).
 ON CONFLICT (sku) DO NOTHING;

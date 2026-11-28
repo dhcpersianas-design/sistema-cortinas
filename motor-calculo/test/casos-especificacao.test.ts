@@ -33,16 +33,16 @@ describe('Caso de teste 1 (seção 6): Cortina Wave linho c/ forro, trilho duplo
       'DES-003': ['7.5', '26.25', '75.00'],
       'FIX-001': ['4', '10.00', '32.00'],
       'FIX-002': ['7', '14.00', '45.50'],
-      'SRV-001': ['1', '80.00', '180.00'],
+      'INS-011': ['1', '40.00', '80.00'],
     });
     expect(r.componentes).toHaveLength(11);
   });
 
   it('bate os totais até o centavo', () => {
-    expect(r.custoTotalItem.toFixed(2)).toBe('1053.95');
-    expect(r.vendaTotalItem.toFixed(2)).toBe('2745.40');
-    expect(r.lucroBrutoItem.toFixed(2)).toBe('1691.45');
-    expect(r.margemBrutaPct.toFixed(2)).toBe('61.61');
+    expect(r.custoTotalItem.toFixed(2)).toBe('1013.95');
+    expect(r.vendaTotalItem.toFixed(2)).toBe('2645.40');
+    expect(r.lucroBrutoItem.toFixed(2)).toBe('1631.45');
+    expect(r.margemBrutaPct.toFixed(2)).toBe('61.67');
   });
 
   it('usa corte horizontal nas duas camadas e não gera alertas', () => {
@@ -71,15 +71,15 @@ describe('Caso de teste 2 (seção 6): Persiana Rolo Tela Solar motorizada c/ ba
       'ACP-001': ['1.4', '72.80', '189.00'],
       'MOT-001': ['1', '480.00', '1150.00'],
       'MOT-002': ['1', '75.00', '190.00'],
-      'SRV-003': ['1', '110.00', '250.00'],
+      'INS-008': ['1', '45.00', '90.00'],
     });
   });
 
   it('bate os totais até o centavo', () => {
-    expect(r.custoTotalItem.toFixed(2)).toBe('964.60');
-    expect(r.vendaTotalItem.toFixed(2)).toBe('2316.60');
-    expect(r.lucroBrutoItem.toFixed(2)).toBe('1352.00');
-    expect(r.margemBrutaPct.toFixed(2)).toBe('58.36');
+    expect(r.custoTotalItem.toFixed(2)).toBe('899.60');
+    expect(r.vendaTotalItem.toFixed(2)).toBe('2156.60');
+    expect(r.lucroBrutoItem.toFixed(2)).toBe('1257.00');
+    expect(r.margemBrutaPct.toFixed(2)).toBe('58.29');
   });
 
   it('leva lado do comando e enrolamento para a ficha técnica', () => {
@@ -100,14 +100,14 @@ describe('Orçamento com os dois itens', () => {
         ),
       },
     ]);
-    expect(o.vendaTotal.toFixed(2)).toBe('5062.00');
-    expect(o.custoTotal.toFixed(2)).toBe('2018.55');
-    expect(o.margemBrutaPct.toFixed(2)).toBe('60.12');
+    expect(o.vendaTotal.toFixed(2)).toBe('4802.00');
+    expect(o.custoTotal.toFixed(2)).toBe('1913.55');
+    expect(o.margemBrutaPct.toFixed(2)).toBe('60.15');
   });
 
   it('serializa como strings decimais (sem float)', () => {
     const j = paraJSON(calcularCortina(entradaCaso1, catalogoSeed));
-    expect(j.vendaTotalItem).toBe('2745.40');
+    expect(j.vendaTotalItem).toBe('2645.40');
     expect(j.componentes[0]).toMatchObject({ quantidade: '7.50', custoUnitario: '42.0000', precoTotal: '825.00' });
     expect(JSON.stringify(j)).not.toMatch(/\d\.\d{5,}/);
   });

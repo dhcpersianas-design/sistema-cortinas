@@ -33,19 +33,18 @@ const corpoModelo = z.object({
   acessorios: z.array(acessorioModelo).max(30).default([]),
   maoObraSku: skuOpcional,
   instalacaoSku: skuOpcional,
-  instalacaoAcima3Sku: skuOpcional,
   ativo: z.boolean().default(true),
 });
 
 type Linha = {
   id: string; nome: string; confeccao: string; tecidoSku: string; tecidoFator: string | null;
   secundarioSku: string | null; secundarioFator: string | null; trilhoSku: string; acessorios: unknown[];
-  maoObraSku: string | null; instalacaoSku: string | null; instalacaoAcima3Sku: string | null; ativo: boolean; atualizadoEm: string;
+  maoObraSku: string | null; instalacaoSku: string | null; ativo: boolean; atualizadoEm: string;
 };
 
 const SELECT = sql`SELECT id, nome, confeccao, tecido_sku AS "tecidoSku", tecido_fator AS "tecidoFator",
   secundario_sku AS "secundarioSku", secundario_fator AS "secundarioFator", trilho_sku AS "trilhoSku", acessorios,
-  mao_obra_sku AS "maoObraSku", instalacao_sku AS "instalacaoSku", instalacao_acima3_sku AS "instalacaoAcima3Sku",
+  mao_obra_sku AS "maoObraSku", instalacao_sku AS "instalacaoSku",
   ativo, atualizado_em AS "atualizadoEm" FROM modelos_cortina`;
 
 /** Nome repetido (o erro do Postgres pode vir dentro de `cause`, conforme o driver). */
@@ -56,7 +55,7 @@ export async function rotasModelosCortina(app: FastifyInstance) {
 
   /** Todo SKU do modelo precisa existir no Catálogo (ativo ou não). */
   async function skusFaltando(m: z.infer<typeof corpoModelo>): Promise<string[]> {
-    const todos = [m.tecidoSku, m.secundarioSku, m.trilhoSku, m.maoObraSku, m.instalacaoSku, m.instalacaoAcima3Sku, ...m.acessorios.map((a) => a.sku)]
+    const todos = [m.tecidoSku, m.secundarioSku, m.trilhoSku, m.maoObraSku, m.instalacaoSku, ...m.acessorios.map((a) => a.sku)]
       .filter((x): x is string => Boolean(x));
     const unicos = [...new Set(todos)];
     const { rows } = await app.db.execute(sql`SELECT sku FROM produtos WHERE sku IN (${sql.join(unicos.map((s) => sql`${s}`), sql`, `)})`);
@@ -89,9 +88,9 @@ export async function rotasModelosCortina(app: FastifyInstance) {
     if (faltam.length) return res.code(400).send({ erro: `Não achei no Catálogo: ${faltam.join(', ')}.` });
     try {
       const { rows } = await app.db.execute(sql`INSERT INTO modelos_cortina (nome, confeccao, tecido_sku, tecido_fator, secundario_sku, secundario_fator,
-          trilho_sku, acessorios, mao_obra_sku, instalacao_sku, instalacao_acima3_sku, ativo)
+          trilho_sku, acessorios, mao_obra_sku, instalacao_sku, ativo)
         VALUES (${m.nome}, ${m.confeccao}, ${m.tecidoSku}, ${m.tecidoFator}, ${m.secundarioSku}, ${m.secundarioFator},
-          ${m.trilhoSku}, ${JSON.stringify(m.acessorios)}::jsonb, ${m.maoObraSku}, ${m.instalacaoSku}, ${m.instalacaoAcima3Sku}, ${m.ativo})
+          ${m.trilhoSku}, ${JSON.stringify(m.acessorios)}::jsonb, ${m.maoObraSku}, ${m.instalacaoSku}, ${m.ativo})
         RETURNING id`);
       return res.code(201).send({ id: (rows[0] as { id: string }).id });
     } catch (e) {
@@ -113,7 +112,7 @@ export async function rotasModelosCortina(app: FastifyInstance) {
       const { rows } = await app.db.execute(sql`UPDATE modelos_cortina SET nome = ${m.nome}, confeccao = ${m.confeccao},
           tecido_sku = ${m.tecidoSku}, tecido_fator = ${m.tecidoFator}, secundario_sku = ${m.secundarioSku}, secundario_fator = ${m.secundarioFator},
           trilho_sku = ${m.trilhoSku}, acessorios = ${JSON.stringify(m.acessorios)}::jsonb, mao_obra_sku = ${m.maoObraSku},
-          instalacao_sku = ${m.instalacaoSku}, instalacao_acima3_sku = ${m.instalacaoAcima3Sku}, ativo = ${m.ativo}, atualizado_em = NOW()
+          instalacao_sku = ${m.instalacaoSku}, ativo = ${m.ativo}, atualizado_em = NOW()
         WHERE id = ${req.params.id} RETURNING id`);
       if (rows.length === 0) return res.code(404).send({ erro: 'Modelo não encontrado.' });
       return { id: req.params.id };

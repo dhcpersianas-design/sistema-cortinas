@@ -54,8 +54,10 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
   const [tipo, setTipo] = useState<'CORTINA' | 'PERSIANA' | 'SERVICO'>(inicial?.tipo ?? 'CORTINA');
   // Cortina motorizada = trilho motorizado Slim (sistema completo) no lugar do trilho comum.
   const [cortinaMotor, setCortinaMotor] = useState<boolean>(Boolean(e.trilhoMotorizado));
-  const [servicos, setServicos] = useState<{ sku: string; quantidade: string }[]>(() =>
-    inicial?.tipo === 'SERVICO' && Array.isArray(e.servicos) ? e.servicos.map((x: { sku: string; quantidade: unknown }) => ({ sku: x.sku, quantidade: String(x.quantidade).replace('.', ',') })) : [{ sku: '', quantidade: '1' }]);
+  const [servicos, setServicos] = useState<{ sku: string; quantidade: string; valor?: string }[]>(() =>
+    inicial?.tipo === 'SERVICO' && Array.isArray(e.servicos)
+      ? e.servicos.map((x: { sku: string; quantidade: unknown; valor?: unknown }) => ({ sku: x.sku, quantidade: String(x.quantidade).replace('.', ','), ...(x.valor != null ? { valor: String(x.valor).replace('.', ',') } : {}) }))
+      : [{ sku: '', quantidade: '1' }]);
   const [confeccao, setConfeccao] = useState<string>(e.confeccao ?? 'WAVE');
   // Modelo pronto: tecidos, trilho, acessórios e mão de obra vêm do modelo. Item antigo de um modelo
   // que já foi excluído continua com a cópia guardada nele.
@@ -68,7 +70,7 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
     return {
       id: modeloId, nome: e.modelo.nome, confeccao: e.confeccao, tecidoSku: e.tecido?.sku, tecidoFator: null,
       secundarioSku: e.forro?.sku ?? null, secundarioFator: null, trilhoSku: e.skus?.trilho, acessorios: e.modelo.acessorios ?? [],
-      maoObraSku: e.modelo.maoObra ?? null, instalacaoSku: e.modelo.instalacao ?? null, instalacaoAcima3Sku: e.modelo.instalacaoAcima3m ?? null, ativo: true,
+      maoObraSku: e.modelo.maoObra ?? null, instalacaoSku: e.modelo.instalacao ?? null, ativo: true,
     } as ModeloCortina;
   }, [modeloId, modelos]); // eslint-disable-line react-hooks/exhaustive-deps
   const confeccaoAtual = modeloAtual?.confeccao ?? confeccao;
@@ -93,6 +95,8 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
     setMudancas((n) => n + 1);
   };
 
+  /** Serviço "a combinar" (taxa de retorno, andaime...): o vendedor digita o valor. */
+  const aCombinar = (sku: string) => produtos.some((p) => p.sku === sku && p.metadata?.['valor_a_combinar'] === true);
   const porCategoria = useMemo(() => {
     // Pelo tipo da categoria (perfil); cache antigo sem perfil cai no nome da categoria.
     // Fora de linha some da lista, a não ser que já esteja escolhido neste item (aí aparece com o aviso).
@@ -252,7 +256,10 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
             vistos.add(x.sku);
             const q = x.quantidade.trim().replace(',', '.');
             if (!/^\d+(\.\d+)?$/.test(q) || Number(q) <= 0) throw new Error('Quantidade do serviço: use um número maior que zero.');
-            return { sku: x.sku, quantidade: q };
+            if (!aCombinar(x.sku)) return { sku: x.sku, quantidade: q };
+            const v = (x.valor ?? '').trim().replace(/^R\$\s*/, '').replace(/\./g, '').replace(',', '.');
+            if (!/^\d+(\.\d{1,2})?$/.test(v) || Number(v) <= 0) throw new Error('Serviço a combinar: digite o valor (ex.: 150,00).');
+            return { sku: x.sku, quantidade: q, valor: v };
           }),
           ...(s('descricaoServico') ? { descricao: s('descricaoServico') } : {}),
         };
@@ -324,6 +331,13 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
                   valor={linha.sku} vazio="Escolha…" opcoes={porCategoria.servicos.map((p) => opcaoProduto(p))}
                   onEscolher={(v) => setServicos((l) => l.map((x, i) => (i === n ? { ...x, sku: v } : x)))} />
               </div>
+              {aCombinar(linha.sku) && (
+                <div className="flex w-32 flex-col gap-1.5">
+                  <Label htmlFor={`valor-servico-${n}`}>Valor (R$) *</Label>
+                  <Input id={`valor-servico-${n}`} inputMode="decimal" value={linha.valor ?? ''} placeholder="a combinar"
+                    onChange={(ev) => setServicos((l) => l.map((x, i) => (i === n ? { ...x, valor: ev.target.value } : x)))} />
+                </div>
+              )}
               <div className="flex w-24 flex-col gap-1.5">
                 <Label htmlFor={`qtd-servico-${n}`}>Quantidade</Label>
                 <Input id={`qtd-servico-${n}`} inputMode="decimal" value={linha.quantidade}

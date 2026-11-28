@@ -64,4 +64,4 @@ export {
   MODELOS_ACIONAMENTO, adicionaisDoModelo, acionamentosDoModelo, avisosDoModelo, limitesDoModelo, adicionaisAplicados, textoAdicional, bandosDoModelo, rotuloBando, bandoIncluso, adicionalCompativel, adicionaisCompativeis, adicionalAutomatico, motivoAutomatico, linhaTemAlivioProprio, temGuiaLateral, temBando,
   type AdicionalModelo, type LimitesModelo, type TipoAdicional,
 } from './linha-persiana.js';
-export { INSTALACAO_PADRAO, aplicarRegraInstalacao, excecaoInstalacao, comExcecaoInstalacao, type RegraInstalacao } from './instalacao.js';
+export { INSTALACAO_PADRAO, aplicarRegraInstalacao, excecaoInstalacao, comExcecaoInstalacao, ehInstalacaoPeca, marcarInstalacaoPeca, precificarInstalacoes, type RegraInstalacao, type ComponenteInstalacao } from './instalacao.js';

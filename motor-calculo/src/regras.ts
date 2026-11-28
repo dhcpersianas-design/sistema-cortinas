@@ -110,9 +110,6 @@ export function regrasDoModelo(e: ModeloEscolhido, obter: Obter): RegraModelo[] 
     if (e.confeccao === 'WAVE' && ehVarao) add('Wave em varão', 'Cortina Wave não funciona em varão: escolha um trilho.');
   }
   if (e.confeccao === 'WAVE') add('Cortineiro de gesso', 'Wave pede no mínimo 15 cm de profundidade (18 cm com forro em trilho duplo).');
-  const instAcima = obter(SKUS_CORTINA_PADRAO.instalacaoAcima3m);
-  const lInst = num(instAcima, 'larg_min_m');
-  add('Instalação', `Cortina com mais de ${m(lInst ? Math.floor(lInst) : 3)} de largura usa a instalação acima de 3 m (valor maior).`);
-  add('Pé-direito alto', 'Altura acima de 3,00 m soma adicional na confecção e de andaime/escada.');
+  add('Pé-direito alto', 'Altura acima de 3,00 m soma adicional na confecção. Andaime, ajudante ou escada: inclua como serviço à parte.');
   return r;
 }

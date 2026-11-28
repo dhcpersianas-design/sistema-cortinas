@@ -38,12 +38,28 @@ export const PRODUTOS_SEED: Produto[] = [
   { sku: 'MOT-002', nome: 'Controle Remoto RF 5 Canais', unidade: 'PC', custoUnitario: '75.00', precoVendaUnitario: '190.00', metadata: { canais: 5, escopo: 'AMBIENTE_OU_ORCAMENTO' } },
   { sku: 'MOT-003', nome: 'Hub Wi-Fi Alexa / Google Home', unidade: 'PC', custoUnitario: '190.00', precoVendaUnitario: '450.00', metadata: { escopo: 'ORCAMENTO' } },
 
-  { sku: 'SRV-001', nome: 'Instalacao Cortina ate 3,00m', unidade: 'UN', custoUnitario: '80.00', precoVendaUnitario: '180.00', metadata: { tipo: 'CORTINA' } },
-  { sku: 'SRV-002', nome: 'Instalacao Persiana Manual', unidade: 'PC', custoUnitario: '60.00', precoVendaUnitario: '140.00', metadata: { tipo: 'PERSIANA_MANUAL' } },
-  { sku: 'SRV-003', nome: 'Instalacao Persiana Motorizada', unidade: 'PC', custoUnitario: '110.00', precoVendaUnitario: '250.00', metadata: { tipo: 'PERSIANA_MOTORIZADA' } },
-  // v1.1 (valores fictícios, a definir pela loja)
-  { sku: 'SRV-004', nome: 'Instalacao Cortina acima 3,00m', unidade: 'UN', custoUnitario: '160.00', precoVendaUnitario: '360.00', metadata: { tipo: 'CORTINA', larg_min_m: 3.01, multiplicador_sobre: 'SRV-001', multiplicador: 2 } },
-  { sku: 'SRV-006', nome: 'Adicional Pe-Direito Alto >3m', unidade: 'UN', custoUnitario: '60.00', precoVendaUnitario: '150.00', metadata: { tipo: 'ADICIONAL', alt_min_m: 3.01 } },
+  // Tabela real de instalação (Gabriel, 28/11/2026): venda da tabela, custo = metade.
+  { sku: 'INS-001', nome: 'Instalação Persiana Rolo / Romana', unidade: 'PC', custoUnitario: '32.50', precoVendaUnitario: '65.00', metadata: {instalacao_peca: true} },
+  { sku: 'INS-002', nome: 'Instalação Persiana Vertical Tecido / PH 25 mm', unidade: 'PC', custoUnitario: '30.00', precoVendaUnitario: '60.00', metadata: {instalacao_peca: true} },
+  { sku: 'INS-003', nome: 'Instalação Persiana Vertical PVC / PH 50 mm', unidade: 'PC', custoUnitario: '32.50', precoVendaUnitario: '65.00', metadata: {instalacao_peca: true} },
+  { sku: 'INS-004', nome: 'Instalação Persiana Painel', unidade: 'PC', custoUnitario: '40.00', precoVendaUnitario: '80.00', metadata: {instalacao_peca: true} },
+  { sku: 'INS-005', nome: 'Instalação Caixa Box manual (70, 90 e Quadrada)', unidade: 'PC', custoUnitario: '67.50', precoVendaUnitario: '135.00', metadata: {instalacao_peca: true} },
+  { sku: 'INS-006', nome: 'Instalação Caixa Box Quadrada motorizada', unidade: 'PC', custoUnitario: '90.00', precoVendaUnitario: '180.00', metadata: {instalacao_peca: true} },
+  { sku: 'INS-007', nome: 'Instalação Caixa Box 70 / 90 motorizada', unidade: 'PC', custoUnitario: '75.00', precoVendaUnitario: '150.00', metadata: {instalacao_peca: true} },
+  { sku: 'INS-008', nome: 'Instalação Persiana Motorizada', unidade: 'PC', custoUnitario: '45.00', precoVendaUnitario: '90.00', metadata: {instalacao_peca: true} },
+  { sku: 'INS-010', nome: 'Instalação Cortina Prega / Franzida', unidade: 'UN', custoUnitario: '35.00', precoVendaUnitario: '70.00', metadata: {instalacao_peca: true} },
+  { sku: 'INS-011', nome: 'Instalação Cortina Wave com cordão (rosário)', unidade: 'UN', custoUnitario: '40.00', precoVendaUnitario: '80.00', metadata: {instalacao_peca: true} },
+  { sku: 'INS-012', nome: 'Instalação Cortina Wave no sistema de botão', unidade: 'UN', custoUnitario: '50.00', precoVendaUnitario: '100.00', metadata: {instalacao_peca: true} },
+  { sku: 'INS-013', nome: 'Instalação Trilho Motorizado', unidade: 'UN', custoUnitario: '75.00', precoVendaUnitario: '150.00', metadata: {instalacao_peca: true} },
+  { sku: 'INS-020', nome: 'Canaleta (por vão)', unidade: 'UN', custoUnitario: '12.50', precoVendaUnitario: '25.00', metadata: {avulso: true} },
+  { sku: 'INS-021', nome: 'Remoção de peça já instalada', unidade: 'PC', custoUnitario: '15.00', precoVendaUnitario: '30.00', metadata: {avulso: true} },
+  { sku: 'INS-022', nome: 'Taxa de retorno', unidade: 'UN', custoUnitario: '0.00', precoVendaUnitario: '0.00', metadata: {avulso: true, valor_a_combinar: true} },
+  { sku: 'INS-023', nome: 'Trilho curvo / ático', unidade: 'UN', custoUnitario: '0.00', precoVendaUnitario: '0.00', metadata: {avulso: true, valor_a_combinar: true} },
+  { sku: 'INS-024', nome: 'Pé-direito duplo', unidade: 'UN', custoUnitario: '0.00', precoVendaUnitario: '0.00', metadata: {avulso: true, valor_a_combinar: true} },
+  { sku: 'INS-025', nome: 'Subida por escada / içamento', unidade: 'UN', custoUnitario: '0.00', precoVendaUnitario: '0.00', metadata: {avulso: true, valor_a_combinar: true} },
+  { sku: 'INS-026', nome: 'Aluguel de andaime', unidade: 'UN', custoUnitario: '0.00', precoVendaUnitario: '0.00', metadata: {avulso: true, valor_a_combinar: true} },
+  { sku: 'INS-027', nome: 'Ajudante (instalação difícil)', unidade: 'UN', custoUnitario: '0.00', precoVendaUnitario: '0.00', metadata: {avulso: true, valor_a_combinar: true} },
+  { sku: 'INS-028', nome: 'Manutenção de persianas e venezianas', unidade: 'UN', custoUnitario: '0.00', precoVendaUnitario: '0.00', metadata: {avulso: true, valor_a_combinar: true} },
 ];
 
 export function criarCatalogo(produtos: Produto[]): Catalogo {

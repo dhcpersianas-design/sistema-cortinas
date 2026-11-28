@@ -69,11 +69,17 @@ describe('configurador de orçamento', () => {
     expect(o.itens).toHaveLength(2);
     expect(o.itens[0].componentes).toHaveLength(11);
     expect(o.itens[0].descricaoComercial).toBe('Cortina Wave em Linho Sintetico Gaze c/ forro Forro Microfibra 80% (3,00 m x 2,60 m)');
-    expect(o.itens[0].vendaTotal).toBe('2745.40');
-    expect(o.itens[1].vendaTotal).toBe('2316.60');
-    expect(o.totais.total).toBe('5062.00');
-    expect(o.totais.custoTotal).toBe('2018.55');
-    expect(o.totais.margemLiquidaPct).toBe('60.12');
+    expect(o.itens[0].vendaTotal).toBe('2605.40');
+    expect(o.itens[1].vendaTotal).toBe('2156.60');
+    expect(o.totais.total).toBe('4762.00');
+    expect(o.totais.custoTotal).toBe('1913.55');
+    expect(o.totais.margemLiquidaPct).toBe('59.82');
+    // Instalação (Gabriel, 28/11/2026): a persiana motorizada (R$ 90) é a mais cara e paga cheio;
+    // a cortina wave (R$ 80) vai pelo custo (R$ 40).
+    const inst = (n: number) => o.itens[n].componentes.find((c: { sku: string }) => c.sku.startsWith('INS-'));
+    expect([inst(0).sku, inst(0).precoTotal, inst(0).precoUnitario]).toEqual(['INS-011', '40.00', '80.0000']);
+    expect([inst(1).sku, inst(1).precoTotal]).toEqual(['INS-008', '90.00']);
+    expect(inst(0).formulaLog).toMatch(/^Instalação: 1 com valor reduzido/);
     expect(o.totais.semaforo).toBe('VERDE');
     expect(o.condicoes.validadeAte).toBeTruthy();
     expect(o.condicoes.prazoEntregaDias).toBe(12);
@@ -115,7 +121,7 @@ describe('configurador de orçamento', () => {
     const garra = o.itens[0].componentes.find((c: { sku: string }) => c.sku === 'FIX-002');
     expect(garra).toMatchObject({ quantidade: '9.0000', quantidadeCalculada: '7.0000', quantidadeOverride: '9.0000', origem: 'MOTOR' });
     expect(o.itens[0].componentes.find((c: { sku: string }) => c.sku === 'FIX-003').origem).toBe('MANUAL');
-    expect(o.itens[0].vendaTotal).toBe('2776.40');
+    expect(o.itens[0].vendaTotal).toBe('2636.40');
     const eventos = (await req(admin, 'GET', `/api/orcamentos/${id}/auditoria`)).json().eventos;
     expect(eventos.map((e: { descricao: string }) => e.descricao)).toEqual(expect.arrayContaining([
       'Sala: Quantidade de FIX-002 alterada para 9 (motivo: parede irregular).',
@@ -129,10 +135,10 @@ describe('configurador de orçamento', () => {
       const atual = (await req(admin, 'GET', `/api/orcamentos/${id}`)).json().orcamento;
       const itens = atual.itens.map((i: Record<string, unknown>) => ({ id: i.id, ambiente: i.ambiente, tipo: i.tipo, entrada: i.entrada, ajustes: i.ajustes }));
       const r = await req(admin, 'PUT', `/api/orcamentos/${id}`, { clienteId: clienteAna, titulo: 'Novo título', itens, atualizadoEmBase: atual.atualizadoEm });
-      expect(r.json().orcamento.itens[0].vendaTotal).toBe('2776.40');
+      expect(r.json().orcamento.itens[0].vendaTotal).toBe('2636.40');
       // Pedindo para atualizar, recalcula com o preço novo
       const r2 = await req(admin, 'PUT', `/api/orcamentos/${id}`, { clienteId: clienteAna, itens, atualizarPrecos: true, atualizadoEmBase: r.json().orcamento.atualizadoEm });
-      expect(r2.json().orcamento.itens[0].vendaTotal).not.toBe('2776.40');
+      expect(r2.json().orcamento.itens[0].vendaTotal).not.toBe('2636.40');
       const r3 = await req(admin, 'PUT', `/api/orcamentos/${id}`, { clienteId: clienteAna, itens, atualizarPrecos: true, atualizadoEmBase: r2.json().orcamento.atualizadoEm });
       expect(r3.statusCode).toBe(200);
     } finally {
@@ -141,7 +147,7 @@ describe('configurador de orçamento', () => {
     const atual = (await req(admin, 'GET', `/api/orcamentos/${id}`)).json().orcamento;
     const itens = atual.itens.map((i: Record<string, unknown>) => ({ id: i.id, ambiente: i.ambiente, tipo: i.tipo, entrada: i.entrada, ajustes: i.ajustes }));
     const r = await req(admin, 'PUT', `/api/orcamentos/${id}`, { clienteId: clienteAna, itens, atualizarPrecos: true, atualizadoEmBase: atual.atualizadoEm });
-    expect(r.json().orcamento.itens[0].vendaTotal).toBe('2776.40');
+    expect(r.json().orcamento.itens[0].vendaTotal).toBe('2636.40');
   });
 
   it('medida absurda (cm digitado como m) é recusada', async () => {
@@ -374,21 +380,21 @@ describe('proposta em PDF', () => {
   it('dados da proposta: agrupada por ambiente, sem custo, componentes só se pedir', async () => {
     const p = (await montarProposta(app.db, id, false))!;
     expect(p.ambientes.map((a) => a.nome)).toEqual(['Sala', 'Quarto']);
-    expect(p.ambientes[0]!.itens[0]).toMatchObject({ valor: 'R$ 2.745,40', medidas: '3,00 × 2,60 m (L × A)', titulo: 'Cortina Wave', icone: 'CORTINA', pecas: 1 });
+    expect(p.ambientes[0]!.itens[0]).toMatchObject({ valor: 'R$ 2.605,40', medidas: '3,00 × 2,60 m (L × A)', titulo: 'Cortina Wave', icone: 'CORTINA', pecas: 1 });
     expect(p.ambientes[0]!.itens[0]!.detalhes.map((x) => x.rotulo)).toEqual(expect.arrayContaining(['Tecido', 'Forro', 'Abertura', 'Trilho / varão']));
     // Sem barra informada: 20 cm (padrão), logo depois da abertura.
     expect(p.ambientes[0]!.itens[0]!.detalhes).toContainEqual({ rotulo: 'Barra', valor: '20 cm' });
     expect(p.ambientes[1]!.itens[0]!.detalhes).toContainEqual({ rotulo: 'Acionamento', valor: 'Motorizado' });
     expect(p.loja).toMatchObject({ telefone: '(41) 98837-5657', email: 'dhc@dhcpersianas.com.br', instagram: '@dhcpersianas' });
     expect(p.ambientes[0]!.itens[0]!.componentes).toBeUndefined();
-    expect(p.total).toBe('R$ 5.062,00');
-    expect(p.condicoesPagamento).toBe('Cartão de crédito parcelado em 3x de R$ 1.687,34 sem juros');
+    expect(p.total).toBe('R$ 4.762,00');
+    expect(p.condicoesPagamento).toBe('Cartão de crédito parcelado em 3x de R$ 1.587,34 sem juros');
     expect(p.avisoConferencia).toBe(true);
     expect(p.rascunho).toBe(true);
     expect(p.garantia).toBe('Contra defeitos de fabricação e instalação, no prazo indicado para cada item abaixo.');
     expect(p.ambientes.map((a) => a.itens[0]!.garantia)).toEqual(['', '2 anos; motor 5 anos']); // cortina não tem garantia
     expect(p.prazoEntrega).toMatch(/^12 dias úteis \(sem contar sábado e domingo\)/);
-    expect(JSON.stringify(p)).not.toMatch(/custo|1053|2018/i);
+    expect(JSON.stringify(p)).not.toMatch(/custo|1013|1913/i);
     const det = (await montarProposta(app.db, id, true))!;
     expect(det.ambientes[0]!.itens[0]!.componentes).toHaveLength(11);
     expect(det.ambientes[0]!.itens[0]!.componentes![5]).toEqual({ descricao: 'Deslizante Wave c/ Cordao 6.7cm', quantidade: '48 UN' });
@@ -416,12 +422,30 @@ describe('proposta em PDF', () => {
     const { caminho, url, whatsapp } = l.json();
     expect(url).toMatch(/^https:\/\/loja\.exemplo\.com\/api\/propostas\//);
     expect(whatsapp).toMatch(/^https:\/\/wa\.me\/5511987654321\?text=/);
-    expect(decodeURIComponent(whatsapp)).toContain('R$ 5.062,00');
+    expect(decodeURIComponent(whatsapp)).toContain('R$ 4.762,00');
     const pub = await app.inject({ method: 'GET', url: caminho });
     expect(pub.statusCode).toBe(200);
     expect(pub.headers['content-type']).toBe('application/pdf');
     expect((await app.inject({ method: 'GET', url: '/api/propostas/tokeninvalidoaaaaaaaaaaaaaa' })).statusCode).toBe(404);
     await pool.query('UPDATE orcamento_links_publicos SET expira_em = NOW() - interval \'1 day\'');
     expect((await app.inject({ method: 'GET', url: caminho })).statusCode).toBe(404);
+  });
+});
+
+describe('instalação no orçamento (Gabriel, 28/11/2026)', () => {
+  it('instalação: sozinha a cortina paga cheio; com mais peças só a mais cara paga cheio', async () => {
+    const idI = randomUUID();
+    const d1 = documento(clienteAna);
+    const so = { ...d1, itens: [d1.itens[0]] };
+    let o = (await req(admin, 'PUT', `/api/orcamentos/${idI}`, so)).json().orcamento;
+    const inst = (it: { componentes: { sku: string; precoTotal: string }[] }) => it.componentes.find((c) => c.sku.startsWith('INS-'))!.precoTotal;
+    expect(inst(o.itens[0])).toBe('80.00');
+    // + 2 persianas manuais de rolo (R$ 65 cada) no quarto: cortina continua cheia, persianas a R$ 32,50
+    const pers = { id: randomUUID(), ambiente: 'Quarto', tipo: 'PERSIANA', ajustes: [],
+      entrada: { ...persiana, acionamento: 'MANUAL', medida: { tipo: 'PRODUCAO', largura: '2.00', altura: '1.00' }, numPecas: 2 } };
+    const r = await req(admin, 'PUT', `/api/orcamentos/${idI}`, { ...so, itens: [...so.itens, pers], atualizadoEmBase: o.atualizadoEm });
+    expect(r.statusCode, r.body).toBe(200);
+    o = r.json().orcamento;
+    expect(o.itens.map(inst)).toEqual(['80.00', '65.00']); // 2 x 32,50
   });
 });

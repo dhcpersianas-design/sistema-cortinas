@@ -105,3 +105,8 @@ export function regraInstalacaoDe(c: CategoriaArvore | undefined): { manual: str
   if (!c || c.perfil !== 'PERSIANA') return null;
   return { manual: c.instalacaoManualEfetiva, motorizada: c.instalacaoMotorizadaEfetiva };
 }
+
+/** Serviços › Instalação (id 9) e o que estiver dentro dela. */
+export function ehCategoriaInstalacao(c: Pick<CategoriaArvore, 'id' | 'caminho'> | undefined): boolean {
+  return !!c && (c.id === ID_INSTALACAO || c.caminho.startsWith('Serviços › Instalação'));
+}

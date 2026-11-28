@@ -71,9 +71,11 @@ Consequências no banco:
   mas não há tela nem regra de várias lojas.
 - **Nota fiscal fora do sistema** (portal do governo). O pedido só guarda número, chave e
   arquivo da NF-e/NFS-e, como já previa a v1.1.
-- **Instalação de cortina sem tamanho máximo:** acima de 3,00 m custa 2x a instalação normal.
-  No catálogo de exemplo, SRV-004 e SRV-005 viraram uma faixa só (SRV-004, 2x SRV-001,
-  valores fictícios). O motor de cálculo escolhe a faixa (e o SRV-006 de pé-direito alto) sozinho.
+- **Instalação (tabela real, Gabriel 28/11/2026):** serviços INS-... (venda da tabela, custo = metade),
+  ligados a cada linha de persiana em Catálogo › Regras de instalação (exceção por produto) e, na cortina,
+  ao tipo (prega/franzida, wave com cordão, trilho motorizado; exceção no modelo pronto). No orçamento
+  inteiro, a peça com a instalação mais cara paga cheio e as demais pagam o custo (`precificarInstalacoes`).
+  Sem regra por tamanho: acréscimos (andaime, ajudante, retorno...) entram como serviço à parte.
 - **Offline na obra:** a base do PWA já está pronta. Arquitetura em [`offline.md`](offline.md).
 - **Markup padrão de 100%** (venda sugerida = 2x o custo), parâmetro `MARKUP_PADRAO_PCT`.
   É só a sugestão de preço ao cadastrar/reajustar produto (`precoVendaSugerido` do motor); o semáforo

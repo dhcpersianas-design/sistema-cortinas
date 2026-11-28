@@ -26,12 +26,12 @@ type Acessorio = { sku: string; aplica: Aplica; regra: string; quantidade?: stri
 type Rascunho = {
   id?: string; nome: string; confeccao: 'WAVE' | 'PREGA' | 'FRANZIDO';
   tecidoSku: string; tecidoFator: string; secundarioSku: string; secundarioFator: string; trilhoSku: string;
-  acessorios: Acessorio[]; maoObraSku: string; instalacaoSku: string; instalacaoAcima3Sku: string; ativo: boolean;
+  acessorios: Acessorio[]; maoObraSku: string; instalacaoSku: string; ativo: boolean;
 };
 
 const VAZIO: Rascunho = {
   nome: '', confeccao: 'WAVE', tecidoSku: '', tecidoFator: '', secundarioSku: '', secundarioFator: '', trilhoSku: '',
-  acessorios: [], maoObraSku: '', instalacaoSku: '', instalacaoAcima3Sku: '', ativo: true,
+  acessorios: [], maoObraSku: '', instalacaoSku: '', ativo: true,
 };
 const CONFECCAO = { WAVE: 'Wave', PREGA: 'Prega macho', FRANZIDO: 'Franzido' } as const;
 const PARTES: { aplica: Aplica; titulo: string; dica: string }[] = [
@@ -92,7 +92,7 @@ export function ModelosCortina() {
       id: m.id, nome: m.nome, confeccao: m.confeccao, tecidoSku: m.tecidoSku, tecidoFator: campo(m.tecidoFator),
       secundarioSku: m.secundarioSku ?? '', secundarioFator: campo(m.secundarioFator), trilhoSku: m.trilhoSku,
       acessorios: m.acessorios.map((a) => ({ ...a, quantidade: a.quantidade ? campo(a.quantidade) : undefined })),
-      maoObraSku: m.maoObraSku ?? '', instalacaoSku: m.instalacaoSku ?? '', instalacaoAcima3Sku: m.instalacaoAcima3Sku ?? '', ativo: m.ativo,
+      maoObraSku: m.maoObraSku ?? '', instalacaoSku: m.instalacaoSku ?? '', ativo: m.ativo,
     } : { ...VAZIO });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -107,7 +107,7 @@ export function ModelosCortina() {
       trilhoSku: r.trilhoSku,
       acessorios: r.acessorios.filter((a) => a.sku && (a.aplica !== 'SECUNDARIO' || r.secundarioSku))
         .map((a) => ({ sku: a.sku, aplica: a.aplica, regra: a.regra, ...(a.regra === 'FIXA' ? { quantidade: (a.quantidade || '1').replace(',', '.') } : {}) })),
-      maoObraSku: r.maoObraSku || null, instalacaoSku: r.instalacaoSku || null, instalacaoAcima3Sku: r.instalacaoAcima3Sku || null, ativo: r.ativo,
+      maoObraSku: r.maoObraSku || null, instalacaoSku: r.instalacaoSku || null, ativo: r.ativo,
     };
     try {
       if (!r.tecidoSku) throw new Error('Escolha o tecido primário.');
@@ -201,7 +201,7 @@ function EditorModelo({ r, mudar, produtos, catalogo, onSalvar, onCancelar }: {
     tecidos: ativos.filter((p) => p.perfil === 'TECIDO' || (!p.perfil && /^tecido/i.test(p.categoria))),
     trilhos: ativos.filter((p) => (p.perfil === 'TRILHO' || (!p.perfil && /^trilho/i.test(p.categoria))) && p.metadata?.trilho_motorizado !== true),
     maoObra: ativos.filter((p) => p.perfil === 'CONFECCAO' || /^m[aã]o de obra/i.test(p.categoria)),
-    instalacao: ativos.filter((p) => p.perfil === 'INSTALACAO' || /instala/i.test(p.nome)),
+    instalacao: ativos.filter((p) => (p.perfil === 'INSTALACAO' || /instala/i.test(p.nome)) && p.metadata?.['avulso'] !== true),
     acessorios: ativos.filter((p) => p.perfil !== 'PERSIANA' && p.metadata?.trilho_motorizado !== true),
   }), [ativos]);
 
@@ -213,7 +213,7 @@ function EditorModelo({ r, mudar, produtos, catalogo, onSalvar, onCancelar }: {
         id: r.id ?? 'novo', nome: r.nome || 'Modelo', confeccao: r.confeccao, tecidoSku: r.tecidoSku, tecidoFator: r.tecidoFator.replace(',', '.') || null,
         secundarioSku: r.secundarioSku || null, secundarioFator: r.secundarioFator.replace(',', '.') || null, trilhoSku: r.trilhoSku,
         acessorios: r.acessorios.filter((a) => a.sku).map((a) => ({ ...a, quantidade: a.quantidade?.replace(',', '.') })) as ModeloCortina['acessorios'],
-        maoObraSku: r.maoObraSku || null, instalacaoSku: r.instalacaoSku || null, instalacaoAcima3Sku: r.instalacaoAcima3Sku || null, ativo: true,
+        maoObraSku: r.maoObraSku || null, instalacaoSku: r.instalacaoSku || null, ativo: true,
       };
       const entrada = {
         larguraTrilho: '2.50', alturaPronta: '2.60', numFolhas: 2, confeccao: m.confeccao,
@@ -308,8 +308,7 @@ function EditorModelo({ r, mudar, produtos, catalogo, onSalvar, onCancelar }: {
           Cobra o valor do serviço x a largura do trilho e cobre a cortina toda ({r.secundarioSku ? 'primário + secundário' : 'só 1 tecido'}).
           Cortina de 1 tecido usa outro modelo, com o serviço de 1 tecido.
         </p>
-        {sel('m-inst', 'Instalação até 3 m (opcional)', r.instalacaoSku, (v) => set({ instalacaoSku: v }), grupo.instalacao, 'Padrão (SRV-001)')}
-        {sel('m-inst3', 'Instalação acima de 3 m (opcional)', r.instalacaoAcima3Sku, (v) => set({ instalacaoAcima3Sku: v }), grupo.instalacao, 'Padrão (SRV-004)')}
+        {sel('m-inst', 'Instalação (opcional)', r.instalacaoSku, (v) => set({ instalacaoSku: v }), grupo.instalacao, 'Pelo tipo: prega/franzida ou wave com cordão')}
         <label className="flex items-center gap-2 text-sm sm:col-span-2">
           <input type="checkbox" checked={r.ativo} onChange={(e) => set({ ativo: e.target.checked })} /> Ativo (aparece para o vendedor no orçamento)
         </label>

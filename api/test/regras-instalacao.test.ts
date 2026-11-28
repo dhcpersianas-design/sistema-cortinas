@@ -13,7 +13,7 @@ const rolo = (acionamento: 'MANUAL' | 'MOTORIZADO', sku = 'PER-001') => ({
 });
 const req = (method: 'GET' | 'POST' | 'PUT' | 'PATCH', url: string, payload?: object, cookie = admin) =>
   app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
-const instalacao = (r: { componentes: { sku: string; precoTotal: string }[] }) => r.componentes.filter((c) => c.sku.startsWith('SRV-'));
+const instalacao = (r: { componentes: { sku: string; precoTotal: string }[] }) => r.componentes.filter((c) => /^(SRV|INS)-/.test(c.sku));
 
 beforeAll(async () => {
   pool = await bancoLimpo();
@@ -28,18 +28,18 @@ beforeAll(async () => {
 afterAll(async () => { await app.close(); await pool.end(); });
 
 describe('regras de instalação por linha', () => {
-  it('sem regra: persiana manual usa o padrão SRV-002', async () => {
+  it('persiana manual de rolo usa INS-001 (Rolo / Romana)', async () => {
     const r = (await req('POST', '/api/calculo/persiana', rolo('MANUAL'))).json();
-    expect(instalacao(r).map((c) => c.sku)).toEqual(['SRV-002']);
+    expect(instalacao(r)).toEqual([expect.objectContaining({ sku: 'INS-001', precoTotal: '65.00' })]);
   });
 
   it('tela mostra os padrões, as linhas de persiana e os serviços', async () => {
     const r = await req('GET', '/api/catalogo/regras-instalacao');
     expect(r.statusCode).toBe(200);
     const d = r.json();
-    expect(d.padroes.map((p: { sku: string }) => p.sku)).toEqual(['SRV-002', 'SRV-003', 'SRV-001', 'SRV-004']);
+    expect(d.padroes.map((p: { sku: string }) => p.sku)).toEqual(['INS-001', 'INS-008', 'INS-010', 'INS-011', 'INS-013']);
     expect(d.padroes[0].produto.precoVendaUnitario).toBeTruthy();
-    expect(d.categorias.find((c: { id: number }) => c.id === 29).manualEfetiva).toBe('SRV-002');
+    expect(d.categorias.find((c: { id: number }) => c.id === 29).manualEfetiva).toBe('INS-001');
     expect(d.servicos.map((s: { sku: string }) => s.sku)).toContain('SRV-010');
   });
 
@@ -55,14 +55,14 @@ describe('regras de instalação por linha', () => {
     const man = (await req('POST', '/api/calculo/persiana', rolo('MANUAL'))).json();
     expect(instalacao(man)).toEqual([expect.objectContaining({ sku: 'SRV-010', precoTotal: '99.00' })]);
     const mot = (await req('POST', '/api/calculo/persiana', rolo('MOTORIZADO'))).json();
-    expect(instalacao(mot).map((c) => c.sku)).toEqual(['SRV-003']);
+    expect(instalacao(mot).map((c) => c.sku)).toEqual(['INS-008']);
     const linhas = (await req('GET', '/api/catalogo/regras-instalacao')).json().categorias;
     expect(linhas.find((c: { id: number }) => c.id === 29)).toMatchObject({ manualEfetiva: 'SRV-010', manualOrigem: 'Rolo' });
   });
 
   it('lista de produtos leva a regra (cálculo offline aplica igual)', async () => {
     const ps = (await req('GET', '/api/catalogo/produtos')).json().produtos;
-    expect(ps.find((p: { sku: string }) => p.sku === 'PER-001').instalacao).toEqual({ manual: 'SRV-010', motorizada: 'SRV-003' });
+    expect(ps.find((p: { sku: string }) => p.sku === 'PER-001').instalacao).toEqual({ manual: 'SRV-010', motorizada: 'INS-008' });
     expect(ps.find((p: { sku: string }) => p.sku === 'TEC-001').instalacao).toBeNull();
   });
 
@@ -87,6 +87,6 @@ describe('regras de instalação por linha', () => {
   it('em branco volta a seguir a linha de cima', async () => {
     await req('PUT', '/api/catalogo/categorias/24/instalacao', { manual: null, motorizada: null });
     const linhas = (await req('GET', '/api/catalogo/regras-instalacao')).json().categorias;
-    expect(linhas.find((c: { id: number }) => c.id === 29)).toMatchObject({ manualEfetiva: 'SRV-002', manualOrigem: 'padrão' });
+    expect(linhas.find((c: { id: number }) => c.id === 29)).toMatchObject({ manualEfetiva: 'INS-001', manualOrigem: 'Persianas' });
   });
 });
