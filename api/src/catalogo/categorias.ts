@@ -1,5 +1,5 @@
 import { asc } from 'drizzle-orm';
-import { MARKUP_PADRAO_PCT } from '@sistema/motor-calculo';
+import { INSTALACAO_PADRAO, MARKUP_PADRAO_PCT } from '@sistema/motor-calculo';
 import type { Banco } from '../db/conexao.js';
 import { categoriasProduto } from '../db/schema.js';
 import { parametro } from './parametros.js';
@@ -36,6 +36,14 @@ export interface CategoriaArvore {
   markupOrigem: string;
   temSubcategorias: boolean;
   trilho: boolean;
+  /** Regra de instalação própria (null = herda). */
+  instalacaoManualSku: string | null;
+  instalacaoMotorizadaSku: string | null;
+  /** Serviço que vale de fato e de onde vem (nome da categoria, ou "padrão"). */
+  instalacaoManualEfetiva: string;
+  instalacaoManualOrigem: string;
+  instalacaoMotorizadaEfetiva: string;
+  instalacaoMotorizadaOrigem: string;
 }
 
 type Exec = Pick<Banco, 'select'>;
@@ -51,6 +59,8 @@ export async function carregarCategorias(db: Exec, lojaId: string | null): Promi
     const cadeia = [c];
     for (let p = c.paiId != null ? porId.get(c.paiId) : undefined; p && cadeia.length < 10; p = p.paiId != null ? porId.get(p.paiId) : undefined) cadeia.unshift(p);
     const comMarkup = [...cadeia].reverse().find((x) => x.markupPct != null);
+    const comManual = [...cadeia].reverse().find((x) => x.instalacaoManualSku);
+    const comMotor = [...cadeia].reverse().find((x) => x.instalacaoMotorizadaSku);
     resultado.push({
       id: c.id, nome: c.nome, paiId: c.paiId ?? null,
       principalId: cadeia[0]!.id, principal: cadeia[0]!.nome,
@@ -61,6 +71,12 @@ export async function carregarCategorias(db: Exec, lojaId: string | null): Promi
       markupOrigem: comMarkup ? comMarkup.nome : 'padrão',
       temSubcategorias: comFilhas.has(c.id),
       trilho: c.perfil === 'TRILHO',
+      instalacaoManualSku: c.instalacaoManualSku ?? null,
+      instalacaoMotorizadaSku: c.instalacaoMotorizadaSku ?? null,
+      instalacaoManualEfetiva: comManual?.instalacaoManualSku ?? INSTALACAO_PADRAO.manual,
+      instalacaoManualOrigem: comManual ? comManual.nome : 'padrão',
+      instalacaoMotorizadaEfetiva: comMotor?.instalacaoMotorizadaSku ?? INSTALACAO_PADRAO.motorizada,
+      instalacaoMotorizadaOrigem: comMotor ? comMotor.nome : 'padrão',
     });
   }
   // Ordem da árvore: cada categoria logo depois da de cima.
@@ -82,4 +98,10 @@ export function erroCategoriaProduto(categorias: CategoriaArvore[], categoriaId:
   if (!c) return 'Categoria inválida.';
   if (c.temSubcategorias) return `Escolha a subcategoria de ${c.caminho}.`;
   return null;
+}
+
+/** Regra de instalação que vale para os produtos desta categoria (só persiana; senão null). */
+export function regraInstalacaoDe(c: CategoriaArvore | undefined): { manual: string; motorizada: string } | null {
+  if (!c || c.perfil !== 'PERSIANA') return null;
+  return { manual: c.instalacaoManualEfetiva, motorizada: c.instalacaoMotorizadaEfetiva };
 }

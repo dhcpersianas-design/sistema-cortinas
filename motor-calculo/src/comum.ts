@@ -36,7 +36,9 @@ export function obterAuxiliar(catalogo: Catalogo, sku: string, alertas: Alerta[]
       alertas.push({
         codigo: 'SKU_AUXILIAR_AUSENTE',
         severidade: 'ATENCAO',
-        mensagem: `${oQue} NÃO foi cobrado(a) neste item: o código ${sku} não está cadastrado (ou está inativo) no Catálogo. Cadastre ${sku} com o seu preço para entrar automaticamente, ou inclua o valor à mão.`,
+        mensagem: /instala/i.test(oQue)
+          ? `${oQue} NÃO foi cobrado(a) neste item: o serviço ${sku} não está cadastrado (ou está inativo) no Catálogo. Cadastre ${sku} com o seu preço, ou escolha outro serviço em Catálogo › Regras de instalação, ou inclua o valor à mão.`
+          : `${oQue} NÃO foi cobrado(a) neste item: o código ${sku} não está cadastrado (ou está inativo) no Catálogo. Cadastre ${sku} com o seu preço para entrar automaticamente, ou inclua o valor à mão.`,
         skuSugerido: sku,
       });
     }

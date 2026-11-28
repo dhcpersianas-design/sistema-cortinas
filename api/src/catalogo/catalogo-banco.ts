@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm';
-import { aplicarPrecosBarra, criarCatalogo, type Catalogo, type LinhaPrecoBarra, type Produto } from '@sistema/motor-calculo';
+import { aplicarPrecosBarra, aplicarRegraInstalacao, criarCatalogo, type Catalogo, type LinhaPrecoBarra, type Produto } from '@sistema/motor-calculo';
 import type { Banco } from '../db/conexao.js';
 import { precosBarraTrilho, produtos } from '../db/schema.js';
-import { carregarCategorias } from './categorias.js';
+import { carregarCategorias, regraInstalacaoDe } from './categorias.js';
 
 /**
  * Monta o `Catalogo` do motor de cálculo a partir do banco: produtos ativos +
@@ -11,9 +11,10 @@ import { carregarCategorias } from './categorias.js';
  */
 export async function carregarCatalogoDoBanco(db: Banco): Promise<{ catalogo: Catalogo; avisos: string[]; skusComTabela: string[] }> {
   const linhasProdutos = await db.select().from(produtos).where(eq(produtos.ativo, true));
-  const caminho = new Map((await carregarCategorias(db, null)).map((c) => [c.id, c.caminho]));
-  const base: Produto[] = linhasProdutos.map((p) => ({
-    categoria: caminho.get(p.categoriaId),
+  const cats = new Map((await carregarCategorias(db, null)).map((c) => [c.id, c]));
+  // Regra de instalação da linha (Catálogo › Regras de instalação); a exceção do produto vence.
+  const base: Produto[] = linhasProdutos.map((p) => aplicarRegraInstalacao({
+    categoria: cats.get(p.categoriaId)?.caminho,
     disponibilidade: { status: p.disponibilidade, previsao: p.previsaoDisponivel },
     sku: p.sku,
     nome: p.nome,
@@ -21,7 +22,7 @@ export async function carregarCatalogoDoBanco(db: Banco): Promise<{ catalogo: Ca
     custoUnitario: p.custoUnitario,
     precoVendaUnitario: p.precoVendaUnitario,
     metadata: p.metadataTecnica,
-  }));
+  }, regraInstalacaoDe(cats.get(p.categoriaId))));
   const barras = await db
     .select({ sku: produtos.sku, tamanhoM: precosBarraTrilho.tamanhoM, custo: precosBarraTrilho.custo, venda: precosBarraTrilho.venda })
     .from(precosBarraTrilho)
