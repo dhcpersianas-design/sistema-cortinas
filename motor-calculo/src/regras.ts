@@ -8,7 +8,7 @@
 import { d } from './decimal.js';
 import { SKUS_CORTINA_PADRAO } from './cortina.js';
 import { SKUS_PERSIANA_PADRAO } from './persiana.js';
-import { acionamentosDoModelo, adicionaisDoModelo, avisosDoModelo, bandoIncluso, bandosDoModelo, MODELOS_ACIONAMENTO, rotuloBando, textoAdicional } from './linha-persiana.js';
+import { acionamentosDoModelo, adicionaisDoModelo, adicionalAutomatico, linhaTemAlivioProprio, avisosDoModelo, bandoIncluso, bandosDoModelo, MODELOS_ACIONAMENTO, rotuloBando, textoAdicional } from './linha-persiana.js';
 import type { Produto } from './tipos.js';
 
 export interface RegraModelo {
@@ -63,7 +63,10 @@ export function regrasDoModelo(e: ModeloEscolhido, obter: Obter): RegraModelo[] 
     if (area) add('Área mínima cobrada', `${m2(area)} por peça. Peça menor é cobrada como ${m2(area)}.`);
     for (const t of avisosDoModelo(p)) add('Atenção', t);
     const ads = adicionaisDoModelo(p);
-    if (ads.length) add('Opcionais', ads.map(textoAdicional).join('; ') + '.');
+    const manuais = ads.filter((a) => !adicionalAutomatico(a));
+    const autos = ads.filter((a) => adicionalAutomatico(a));
+    if (manuais.length) add('Opcionais', manuais.map(textoAdicional).join('; ') + '.');
+    if (autos.length) add('Entram sozinhos pela medida', autos.map(textoAdicional).join('; ') + '.');
     if (bandoIncluso(p)) add('Bandô', 'Já vem com a peça (não soma bandô avulso).');
     else if (bandosDoModelo(p).length) add(rotuloBando(p), `Opcional, vendido à parte: marque "${rotuloBando(p)}" e escolha o modelo.`);
     const acs = acionamentosDoModelo(p);
@@ -76,7 +79,7 @@ export function regrasDoModelo(e: ModeloEscolhido, obter: Obter): RegraModelo[] 
     if (p.metadata?.['enrolavel'] === false) return r;
     const redutor = obter(SKUS_PERSIANA_PADRAO.redutorPeso);
     const lRed = num(redutor, 'sugerir_largura_maior_m') ?? 2.4;
-    if (e.acionamento !== 'MOTORIZADO') add('Manual largo', `Acima de ${m(lRed)} no manual, sugerido redutor de peso (mola de alívio) ou motor.`);
+    if (e.acionamento !== 'MOTORIZADO' && !linhaTemAlivioProprio(p)) add('Manual largo', `Acima de ${m(lRed)} no manual, sugerido redutor de peso (mola de alívio) ou motor.`);
     add('Proporção', 'Altura maior que 2,5 vezes a largura tem risco de o tecido enrolar torto (telescopagem).');
     return r;
   }
