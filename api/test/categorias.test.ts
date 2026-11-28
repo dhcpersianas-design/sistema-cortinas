@@ -112,6 +112,13 @@ describe('categorias e markup por categoria', () => {
     }
   });
 
+  it('Instalação não usa markup (custo 0, venda digitada)', async () => {
+    const r = await req(admin, 'POST', '/api/catalogo/categorias/9/markup/previa', { markupPct: 90 });
+    expect(r.statusCode).toBe(400);
+    expect(r.json().erro).toMatch(/Instalação não usa markup/);
+    expect((await req(admin, 'PATCH', '/api/catalogo/categorias/9', { markupPct: 90 })).statusCode).toBe(400);
+  });
+
   it('mudar o markup da subcategoria recalcula a venda dos produtos dela, com histórico', async () => {
     const previa = (await req(admin, 'POST', '/api/catalogo/categorias/28/markup/previa', { markupPct: '120' })).json();
     expect(previa).toMatchObject({ caminho: 'Persianas › Rolo › Double Vision', markupAntes: '100', markupDepois: '120', afetados: 1 });
@@ -144,7 +151,14 @@ describe('categorias e markup por categoria', () => {
     expect(await novo('TX-1', 1)).toBe('250.0000');   // Tecidos 150%
     expect(await novo('PH-1', 20)).toBe('180.5000');  // Horizontal herda Persianas 80,5%
     expect(await novo('PDV-1', 28)).toBe('220.0000'); // Double Vision 120%
-    expect(await novo('SRV-X', 9)).toBe('200.0000');  // Serviços 100%
+    // Instalação (Serviços › Instalação): custo 0 e venda digitada; o markup não vale (Gabriel, 28/11/2026).
+    const semVenda = await req(admin, 'POST', '/api/catalogo/produtos', { sku: 'SRV-X', categoriaId: 9, nome: 'SRV-X', unidadeMedida: 'UN', custoUnitario: '0' });
+    expect(semVenda.statusCode).toBe(400);
+    expect(semVenda.json().erro).toMatch(/preço de venda/);
+    const comVenda = await req(admin, 'POST', '/api/catalogo/produtos', { sku: 'SRV-X', categoriaId: 9, nome: 'SRV-X', unidadeMedida: 'UN', custoUnitario: '0', precoVendaUnitario: '70' });
+    expect(comVenda.statusCode, comVenda.body).toBe(201);
+    expect(comVenda.json().precoVendaUnitario).toBe('70.0000');
+    expect((await req(admin, 'GET', '/api/catalogo/preco-sugerido?custo=10&categoriaId=9')).statusCode).toBe(400);
     expect((await req(admin, 'GET', '/api/catalogo/preco-sugerido?custo=10&categoriaId=1')).json()).toMatchObject({ markupPct: '150', precoVendaSugerido: '25.00' });
   });
 

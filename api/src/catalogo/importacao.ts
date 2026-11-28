@@ -3,7 +3,7 @@ import { d, dataBr, MARKUP_PADRAO_PCT, nomeBaseTecido, ROTULO_DISPONIBILIDADE, P
 import type { Banco } from '../db/conexao.js';
 import { historicoPrecosProduto, precosBarraTrilho, produtos } from '../db/schema.js';
 import { parametro } from './parametros.js';
-import { carregarCategorias, markupDe } from './categorias.js';
+import { carregarCategorias, ehCategoriaInstalacao, markupDe } from './categorias.js';
 import {
   decodificarTexto, ErroPlanilha, escreverXlsx, lerCsv, lerXlsx, type Celula,
 } from '../planilhas/xlsx.js';
@@ -215,6 +215,8 @@ export async function analisar(db: Exec, lojaId: string, arquivo: string, lido: 
   const nomeCategoria = new Map(categorias.map((c) => [c.id, c.caminho]));
   const ehTrilho = (id: number) => categorias.find((c) => c.id === id)?.trilho ?? false;
   const markupCat = (id: number) => markupDe(categorias, id, markupPct);
+  // Instalação: custo 0 e venda digitada (Gabriel, 28/11/2026); o markup não vale.
+  const ehInstalacao = (id: number) => ehCategoriaInstalacao(categorias.find((c) => c.id === id));
   const ehFinal = (id: number) => categorias.some((c) => c.id === id && !c.temSubcategorias);
   const acharCategoria = (t: string) => {
     const n = norm(t);
@@ -322,7 +324,10 @@ export async function analisar(db: Exec, lojaId: string, arquivo: string, lido: 
       if (!dados.categoriaId || !nomeCategoria.has(dados.categoriaId)) it.erros.push('Produto novo: preencha a Categoria.');
       else if (!ehFinal(dados.categoriaId)) it.erros.push(`Produto novo: escolha a subcategoria de ${nomeCategoria.get(dados.categoriaId)} (ex.: ${categorias.filter((c) => c.paiId === dados.categoriaId).map((c) => c.nome).slice(0, 3).join(', ')}).`);
       if (!dados.unidadeMedida) it.erros.push('Produto novo: preencha a Unidade (M2, ML, UN ou PC).');
+      const instalacao = !!dados.categoriaId && ehInstalacao(dados.categoriaId);
+      if (instalacao && !dados.custoUnitario) dados.custoUnitario = '0.0000';
       if (!dados.custoUnitario) it.erros.push('Produto novo: preencha o Custo.');
+      if (instalacao && !dados.precoVendaUnitario) it.erros.push('Instalação: preencha a Venda (não usa markup).');
       if (it.erros.length) continue;
       if (!dados.precoVendaUnitario) {
         const m = markupCat(dados.categoriaId!);
@@ -372,7 +377,7 @@ export async function analisar(db: Exec, lojaId: string, arquivo: string, lido: 
       continue;
     }
     // Custo mudou e a coluna Venda veio vazia: recalcula a venda pelo markup da categoria (decisões do Gabriel, 27/11/2026).
-    if (depois.custoUnitario && !l.venda) {
+    if (depois.custoUnitario && !l.venda && !ehInstalacao(depois.categoriaId ?? atual.categoriaId)) {
       const m = markupCat(depois.categoriaId ?? atual.categoriaId);
       const sugerida = precoVendaSugerido(depois.custoUnitario, m).toFixed(4);
       if (!d(sugerida).eq(d(atual.precoVendaUnitario))) {

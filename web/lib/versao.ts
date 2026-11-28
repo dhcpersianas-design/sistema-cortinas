@@ -5,5 +5,6 @@
  * (0.0.2 -> 0.0.3 ...) no mesmo PR da mudança. Histórico:
  *   0.0.1  sistema até 28/11/2026 (antes da regra nova de altura do tecido)
  *   0.0.2  regra de altura do tecido (sobra do rolo para a barra) e versão na tela inicial
+ *   0.0.3  instalação com custo 0; 2ª peça em diante pela metade da venda; instalação fora do markup
  */
-export const VERSAO_SISTEMA = '0.0.2';
+export const VERSAO_SISTEMA = '0.0.3';

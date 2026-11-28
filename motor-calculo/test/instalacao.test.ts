@@ -25,7 +25,7 @@ describe('regras de instalação', () => {
   });
 });
 
-describe('2ª peça em diante a preço de custo (Gabriel, 28/11/2026)', () => {
+describe('2ª peça em diante pela metade da venda (Gabriel, 28/11/2026)', () => {
   const cat = catalogoSeed;
   const comp = (sku: string, q: string) => {
     const p = cat.obter(sku);
@@ -34,13 +34,13 @@ describe('2ª peça em diante a preço de custo (Gabriel, 28/11/2026)', () => {
   const totais = (its: { componentes: { sku: string; precoTotal: unknown }[] }[]) =>
     its.flatMap((i) => i.componentes.filter((c) => c.sku.startsWith('INS-')).map((c) => `${c.sku}:${String(c.precoTotal)}`));
 
-  it('a instalação mais cara do orçamento paga cheio, as outras pagam o custo', () => {
+  it('a instalação mais cara do orçamento paga cheio, as outras pagam a metade da venda', () => {
     const r = precificarInstalacoes([{ componentes: [comp('PER-001', '1'), comp('INS-001', '1')] }, { componentes: [comp('INS-011', '1')] }], cat);
     expect(totais(r)).toEqual(['INS-001:32.50', 'INS-011:80.00']); // 80 + 32,50 = 112,50
     expect(r[0]!.componentes[0]!.precoTotal).toBe(comp('PER-001', '1').precoTotal); // produto não muda
   });
 
-  it('várias peças no mesmo item: 1 cheia + o resto a custo', () => {
+  it('várias peças no mesmo item: 1 cheia + o resto pela metade', () => {
     expect(totais(precificarInstalacoes([{ componentes: [comp('INS-001', '3')] }], cat))).toEqual(['INS-001:130.00']); // 65 + 2 x 32,50
   });
 
@@ -54,14 +54,21 @@ describe('2ª peça em diante a preço de custo (Gabriel, 28/11/2026)', () => {
     expect(r2[0]!.componentes[0]!.formulaLog).toBe('Instalação: 1 com valor reduzido (2ª peça em diante) · 1 UN');
   });
 
+  it('instalação tem custo 0 e a metade vem da venda (mesmo se o cadastro tiver custo)', () => {
+    expect(PRODUTOS_SEED.filter((p) => p.sku.startsWith('INS-')).every((p) => Number(p.custoUnitario) === 0)).toBe(true);
+    const comCusto = criarCatalogo(PRODUTOS_SEED.map((p) => (p.sku === 'INS-001' ? { ...p, custoUnitario: '65.00' } : p)));
+    const c = { ...comp('INS-001', '2'), custoUnitario: '65.00' };
+    expect(totais(precificarInstalacoes([{ componentes: [c] }], comCusto))).toEqual(['INS-001:97.50']); // 65 + 32,50
+  });
+
   it('canaleta, remoção e serviços a combinar ficam fora da regra', () => {
     expect(totais(precificarInstalacoes([{ componentes: [comp('INS-001', '1'), comp('INS-020', '2'), comp('INS-021', '1')] }], cat)))
       .toEqual(['INS-001:65.00', 'INS-020:50.00', 'INS-021:30.00']);
   });
 
-  it('serviço a combinar pede o valor; custo = metade', () => {
+  it('serviço a combinar pede o valor; custo 0', () => {
     const r = calcularItem({ tipo: 'SERVICO', entrada: { servicos: [{ sku: 'INS-022', quantidade: '1', valor: '120' }] } }, [], cat);
-    expect([r.vendaTotal.toFixed(2), r.custoTotal.toFixed(2)]).toEqual(['120.00', '60.00']);
+    expect([r.vendaTotal.toFixed(2), r.custoTotal.toFixed(2)]).toEqual(['120.00', '0.00']);
     expect(() => calcularItem({ tipo: 'SERVICO', entrada: { servicos: [{ sku: 'INS-022', quantidade: '1' }] } }, [], cat)).toThrow(/digite o valor/);
   });
 });

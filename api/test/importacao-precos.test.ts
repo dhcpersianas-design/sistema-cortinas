@@ -152,6 +152,7 @@ describe('importação de preços', () => {
   });
 
   it('código fixo que falta no catálogo pode ser criado só com o preço', async () => {
+    await pool.query(`DELETE FROM historico_precos_produto WHERE produto_id IN (SELECT id FROM produtos WHERE sku = 'INS-020')`);
     await pool.query(`DELETE FROM produtos WHERE sku = 'INS-020'`);
     const buf = escreverXlsx([{ nome: 'Produtos', linhas: [['SKU', 'Nome', 'Categoria', 'Unidade', 'Custo', 'Venda'], ['INS-020', '', '', '', 70, 160], ['SRV-777', 'Sem preço', 'Servicos', 'UN', null, null]] }]);
     const r = await post(admin, '/api/catalogo/importacao/aplicar', corpo('srv.xlsx', buf));
@@ -163,6 +164,7 @@ describe('importação de preços', () => {
   });
 
   it('planilha para baixar traz o catálogo, os códigos fixos que faltam e as barras', async () => {
+    await pool.query(`DELETE FROM historico_precos_produto WHERE produto_id IN (SELECT id FROM produtos WHERE sku = 'INS-008')`);
     await pool.query(`DELETE FROM produtos WHERE sku = 'INS-008'`);
     const r = await app.inject({ method: 'GET', url: '/api/catalogo/importacao/planilha', headers: { cookie: admin } });
     expect(r.statusCode).toBe(200);

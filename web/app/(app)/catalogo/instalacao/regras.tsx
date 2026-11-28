@@ -32,7 +32,7 @@ export function textoServico(servicos: Servico[], sku: string | null | undefined
  * Em cada linha de persiana o Gabriel escolhe o serviço da instalação manual e da motorizada.
  * Em branco = igual à linha de cima. O produto pode ter exceção própria (no cadastro do produto).
  * Cortina: pelo tipo (prega/franzida, wave, trilho motorizado), exceção no modelo pronto.
- * No orçamento: a instalação mais cara é cobrada cheia e as demais peças, a preço de custo.
+ * No orçamento: a instalação mais cara é cobrada cheia e as demais peças, pela metade da venda. Custo sempre 0.
  */
 export function RegrasInstalacao() {
   const [dados, setDados] = useState<Dados | null>(null);
@@ -68,9 +68,9 @@ export function RegrasInstalacao() {
           <CardTitle>1. Como a instalação é cobrada</CardTitle>
           <CardDescription>
             O orçamento soma a instalação sozinho, 1 por peça. No orçamento inteiro (todos os ambientes, persianas e cortinas
-            juntas), <strong>a peça com a instalação mais cara paga o valor cheio</strong> e <strong>todas as outras peças pagam o
-            preço de custo</strong> da instalação delas. Ex.: persiana R$ 65 + cortina R$ 80 = R$ 80 + R$ 32,50 = R$ 112,50.
-            O valor cheio é o <strong>preço de venda</strong> do serviço e o reduzido é o <strong>custo</strong> (edite o serviço para mudar).
+            juntas), <strong>a peça com a instalação mais cara paga o valor cheio</strong> e <strong>todas as outras peças pagam a
+            metade do preço de venda</strong> da instalação delas. Ex.: persiana R$ 65 + cortina R$ 80 = R$ 80 + R$ 32,50 = R$ 112,50.
+            Você mesmo instala, então a instalação tem <strong>custo 0</strong> e não usa markup (edite o serviço para mudar a venda).
             Abaixo, os serviços usados quando nenhuma regra diz outra coisa.
           </CardDescription>
         </CardHeader>
@@ -82,7 +82,7 @@ export function RegrasInstalacao() {
                   <span className="font-medium">{p.papel}</span>
                   <span className="text-sm">
                     {p.produto
-                      ? <>{p.sku} · {p.produto.nome} · <strong>{dinheiro(p.produto.precoVendaUnitario)}</strong>{p.produto.custoUnitario ? ` (demais peças ${dinheiro(p.produto.custoUnitario)})` : ''}
+                      ? <>{p.sku} · {p.produto.nome} · <strong>{dinheiro(p.produto.precoVendaUnitario)}</strong>{` (demais peças ${dinheiro((Number(p.produto.precoVendaUnitario) / 2).toFixed(2))})`}
                         {!p.produto.ativo && <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-0.5 text-xs text-amber-700 dark:text-amber-400">inativo: não entra no preço</span>}</>
                       : <><span className="font-mono">{p.sku}</span> <span className="ml-1 rounded bg-destructive/15 px-1.5 py-0.5 text-xs text-destructive">falta cadastrar: não entra no preço</span></>}
                   </span>
@@ -165,7 +165,7 @@ export function RegrasInstalacao() {
           <CardTitle>5. Serviços à parte (o vendedor inclui no orçamento)</CardTitle>
           <CardDescription>
             Não entram sozinhos e não entram na regra da 2ª peça. No orçamento: “+ item” › Serviço. Os “a combinar” pedem o valor na hora
-            (o custo fica sendo a metade). Ex.: taxa de retorno (instalador foi e não teve acesso: cobra a taxa + a instalação),
+            (custo 0). Ex.: taxa de retorno (instalador foi e não teve acesso: cobra a taxa + a instalação),
             andaime, ajudante, escada/içamento.
           </CardDescription>
         </CardHeader>

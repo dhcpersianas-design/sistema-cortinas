@@ -127,7 +127,10 @@ export function EditorProduto({ id, inicial }: { id: string | null; inicial?: { 
   const final = ultima && !ultima.temSubcategorias ? ultima : undefined;
   const perfil = ultima?.perfil ?? 'GENERICO';
   const modelo = modeloCadastro(perfil);
-  const markup = final?.markupEfetivo ?? ultima?.markupEfetivo;
+  // Serviços › Instalação: o Gabriel instala, então custo 0 e venda digitada (sem markup).
+  const ehInstalacao = !!ultima && (ultima.id === 9 || ultima.caminho.startsWith('Serviços › Instalação'));
+  const markup = ehInstalacao ? undefined : final?.markupEfetivo ?? ultima?.markupEfetivo;
+  useEffect(() => { if (ehInstalacao && !id && custo === '') setCusto('0,00'); }, [ehInstalacao, id, custo]);
 
   function escolherNivel(nivel: number, valor: string) {
     const novo = valor ? [...caminho.slice(0, nivel), Number(valor)] : caminho.slice(0, nivel);
@@ -273,11 +276,16 @@ export function EditorProduto({ id, inicial }: { id: string | null; inicial?: { 
             ) : <div className="hidden sm:block" />}
             <Campo rotulo="Custo unitário (R$) *" nome="custo" required inputMode="decimal" value={custo} onChange={(e) => setCusto(e.target.value)} placeholder="0,00" />
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="venda">Venda unitária (R$)</Label>
+              <Label htmlFor="venda">Venda unitária (R$){ehInstalacao ? ' *' : ''}</Label>
               <div className="flex gap-2">
-                <Input id="venda" inputMode="decimal" value={venda} onChange={(e) => setVenda(e.target.value)} placeholder={markup ? `em branco = custo + ${markup}%` : 'em branco = pelo markup'} />
-                <Button type="button" variant="outline" onClick={sugerir} disabled={!custo}>Sugerir</Button>
+                <Input id="venda" inputMode="decimal" required={ehInstalacao} value={venda} onChange={(e) => setVenda(e.target.value)} placeholder={ehInstalacao ? '0,00' : markup ? `em branco = custo + ${markup}%` : 'em branco = pelo markup'} />
+                {!ehInstalacao && <Button type="button" variant="outline" onClick={sugerir} disabled={!custo}>Sugerir</Button>}
               </div>
+              {ehInstalacao && (
+                <span className="text-xs text-muted-foreground">
+                  Instalação não usa markup: custo 0 (você instala). No orçamento, a instalação mais cara cobra esta venda cheia e as outras peças cobram a metade.
+                </span>
+              )}
               {markup && (
                 <span className="text-xs text-muted-foreground">
                   Markup {final?.markupOrigem && final.markupOrigem !== final.nome ? `(vem de ${final.markupOrigem}) ` : 'da categoria '}{markup}% · venda = custo × {(1 + Number(markup) / 100).toLocaleString('pt-BR')}

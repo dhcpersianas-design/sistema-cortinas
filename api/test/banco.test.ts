@@ -40,7 +40,7 @@ describe('migrações e seed da especificação', () => {
 
   it('catálogo de exemplo tem 27 SKUs + os 21 serviços de instalação da tabela real (INS-...)', async () => {
     expect(await contar('SELECT COUNT(*) n FROM produtos')).toBe(48);
-    expect(await contar(`SELECT COUNT(*) n FROM produtos WHERE sku LIKE 'INS-%' AND custo_unitario * 2 = preco_venda_unitario`)).toBe(21);
+    expect(await contar(`SELECT COUNT(*) n FROM produtos WHERE sku LIKE 'INS-%' AND custo_unitario = 0`)).toBe(21);
   });
 
   it('status de medição da v1.1: AGUARDANDO_MEDICAO (orçamento) e CONFERENCIA_MEDIDAS (pedido)', async () => {

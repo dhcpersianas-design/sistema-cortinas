@@ -100,7 +100,7 @@ export type ProdutoCatalogo = {
   /** Regra de instalação da linha (Catálogo › Regras de instalação). Cache antigo pode vir sem. */
   instalacao?: { manual: string; motorizada: string } | null;
   /** Serviço de instalação de peça e o valor da 2ª peça em diante (= custo). Cache antigo pode vir sem. */
-  instalacaoPeca?: boolean; precoDemaisPecas?: string | null;
+  instalacaoPeca?: boolean;
 };
 
 let catalogoCache: { produtos: ProdutoCatalogo[]; catalogo: Catalogo } | null = null;
@@ -121,7 +121,7 @@ export async function carregarCatalogo(): Promise<{ produtos: ProdutoCatalogo[];
     sku: p.sku, nome: p.nome, unidade: p.unidade as Produto['unidade'], categoria: p.categoria,
     disponibilidade: p.disponibilidade ? { status: p.disponibilidade, previsao: p.previsaoDisponivel ?? null } : undefined,
     custoUnitario: p.custoUnitario ?? '0', precoVendaUnitario: p.precoVendaUnitario, metadata: p.metadata,
-  }, p.instalacao)).map((b, n) => (produtos[n]!.instalacaoPeca ? marcarInstalacaoPeca(b, produtos[n]!.precoDemaisPecas) : b));
+  }, p.instalacao)).map((b, n) => (produtos[n]!.instalacaoPeca ? marcarInstalacaoPeca(b) : b));
   const linhas: LinhaPrecoBarra[] = produtos.flatMap((p) => p.barras.map((b) => ({ sku: p.sku, tamanhoM: String(b.tamanhoM), custo: b.custo ?? '0', venda: b.venda })));
   catalogoCache = { produtos, catalogo: criarCatalogo(aplicarPrecosBarra(base, linhas).produtos) };
   return catalogoCache;
@@ -179,7 +179,7 @@ export function calcularLocal(o: Orcamento, catalogo: Catalogo, verCusto: boolea
       })),
     };
   });
-  // Instalação: a mais cara do orçamento cheia, as outras peças a preço de custo (igual ao servidor).
+  // Instalação: a mais cara do orçamento cheia, as outras peças pela metade da venda (igual ao servidor).
   const itens = precificarInstalacoes(calculados, catalogo).map((i) => ({
     ...i, vendaTotal: i.componentes.reduce((s, c) => s.plus(d(c.precoTotal)), d(0)).toFixed(2),
   }));

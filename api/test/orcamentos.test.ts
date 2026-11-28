@@ -72,10 +72,10 @@ describe('configurador de orçamento', () => {
     expect(o.itens[0].vendaTotal).toBe('2605.40');
     expect(o.itens[1].vendaTotal).toBe('2156.60');
     expect(o.totais.total).toBe('4762.00');
-    expect(o.totais.custoTotal).toBe('1913.55');
-    expect(o.totais.margemLiquidaPct).toBe('59.82');
+    expect(o.totais.custoTotal).toBe('1828.55');
+    expect(o.totais.margemLiquidaPct).toBe('61.60');
     // Instalação (Gabriel, 28/11/2026): a persiana motorizada (R$ 90) é a mais cara e paga cheio;
-    // a cortina wave (R$ 80) vai pelo custo (R$ 40).
+    // a cortina wave (R$ 80) vai pela metade da venda (R$ 40). Custo da instalação = 0.
     const inst = (n: number) => o.itens[n].componentes.find((c: { sku: string }) => c.sku.startsWith('INS-'));
     expect([inst(0).sku, inst(0).precoTotal, inst(0).precoUnitario]).toEqual(['INS-011', '40.00', '80.0000']);
     expect([inst(1).sku, inst(1).precoTotal]).toEqual(['INS-008', '90.00']);
@@ -231,7 +231,7 @@ describe('trava de desconto e margem', () => {
   });
 
   it('margem vermelha não mostra o % para quem não vê custo', async () => {
-    const r = await req(ana, 'PUT', `/api/orcamentos/${id}`, { clienteId: clienteAna, itens, atualizadoEmBase: atualizadoEm, condicoes: { descontoTipo: 'PERCENTUAL', descontoValor: '40' } });
+    const r = await req(ana, 'PUT', `/api/orcamentos/${id}`, { clienteId: clienteAna, itens, atualizadoEmBase: atualizadoEm, condicoes: { descontoTipo: 'PERCENTUAL', descontoValor: '45' } });
     const o = r.json().orcamento;
     atualizadoEm = o.atualizadoEm;
     expect(o.totais.semaforo).toBe('VERMELHO');
@@ -245,10 +245,10 @@ describe('trava de desconto e margem', () => {
     expect(r.statusCode, r.body).toBe(200);
     expect(r.json().orcamento.liberacao).toMatchObject({ pendente: false, liberado: true, liberadoPorNome: 'admin' });
     // Mais desconto depois da liberação: volta a exigir
-    const r2 = await req(ana, 'PUT', `/api/orcamentos/${id}`, { clienteId: clienteAna, itens, atualizadoEmBase: r.json().orcamento.atualizadoEm, condicoes: { descontoTipo: 'PERCENTUAL', descontoValor: '45' } });
+    const r2 = await req(ana, 'PUT', `/api/orcamentos/${id}`, { clienteId: clienteAna, itens, atualizadoEmBase: r.json().orcamento.atualizadoEm, condicoes: { descontoTipo: 'PERCENTUAL', descontoValor: '50' } });
     expect(r2.json().orcamento.liberacao.pendente).toBe(true);
     // Volta ao que foi liberado: vale de novo
-    const r3 = await req(ana, 'PUT', `/api/orcamentos/${id}`, { clienteId: clienteAna, itens, atualizadoEmBase: r2.json().orcamento.atualizadoEm, condicoes: { descontoTipo: 'PERCENTUAL', descontoValor: '40' } });
+    const r3 = await req(ana, 'PUT', `/api/orcamentos/${id}`, { clienteId: clienteAna, itens, atualizadoEmBase: r2.json().orcamento.atualizadoEm, condicoes: { descontoTipo: 'PERCENTUAL', descontoValor: '45' } });
     expect(r3.json().orcamento.liberacao.pendente).toBe(false);
     const ev = (await req(ana, 'GET', `/api/orcamentos/${id}/auditoria`)).json().eventos;
     expect(ev.find((e: { acao: string }) => e.acao === 'LIBERACAO_MARGEM').descricao).toBe('Liberado pelo administrador.');
