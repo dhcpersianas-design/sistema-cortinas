@@ -14,7 +14,7 @@ import {
   parametrosMargem, salvarDocumento, tetoDoOrcamento, TRANSICOES,
 } from '../orcamentos/servico.js';
 import { dinheiroBR, gerarPdf, montarProposta } from '../orcamentos/proposta.js';
-import { regraCartao } from '../financeiro/servico.js';
+import { regraCartao, regraCartaoParcelas } from '../financeiro/servico.js';
 
 /**
  * Orçamentos (configurador por ambiente) e proposta em PDF.
@@ -103,10 +103,13 @@ export async function rotasOrcamentos(app: FastifyInstance) {
       orcamentos,
       parametros: {
         limites: p.limites, aliquotaImpostoPct: p.aliquotaImpostoPct, comissaoPct: p.comissaoPct, descontoMaxPct: p.descontoMaxPct,
-        taxas, validadeDias: (await parametro(app.db, u.lojaId, 'VALIDADE_ORCAMENTO_DIAS')) ?? '15',
+        taxas, cartao: await regraCartaoParcelas(app.db, u.lojaId), validadeDias: (await parametro(app.db, u.lojaId, 'VALIDADE_ORCAMENTO_DIAS')) ?? '15',
       },
     };
   });
+
+  /** Parcelas do crédito (até 3x sem juros, depois taxa embutida): o app guarda para usar sem internet. */
+  app.get('/api/orcamentos/regra-cartao', ver, async (req) => regraCartaoParcelas(app.db, req.usuario!.lojaId));
 
   // ---------------------------------------------------------------- um orçamento
   app.get<{ Params: { id: string } }>('/api/orcamentos/:id', ver, async (req, res) => {

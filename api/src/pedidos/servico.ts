@@ -170,7 +170,7 @@ async function previsaoEntrega(tx: Exec, p: Pick<CabecalhoPedido, 'lojaId' | 'pr
 
 // ------------------------------------------------------------------ aprovação (orçamento -> pedido)
 
-export type EntradaAprovacao = { formaPagamento?: string | null; medidasConferidas?: boolean; observacao?: string };
+export type EntradaAprovacao = { formaPagamento?: string | null; parcelas?: number; medidasConferidas?: boolean; observacao?: string };
 
 /**
  * Aprova a versão enviada do orçamento e cria o pedido (1 por projeto).
@@ -206,7 +206,9 @@ export async function aprovarOrcamento(db: Banco, u: UsuarioSessao, orcamentoId:
         ${status}::status_pedido_enum, ${previsao}::date, ${forma ?? null}::forma_pagamento_enum, ${valor}, ${valor}, ${c.titulo}, ${u.id},
         ${conferidas ? sql`NOW()` : null}, ${conferidas ? u.id : null})
       RETURNING id`);
-    await tx.execute(sql`UPDATE orcamentos SET status = 'APROVADO', data_aprovacao = NOW(), congelado_em = COALESCE(congelado_em, NOW()),
+    // Parcelas combinadas na aprovação: só o crédito parcelado tem mais de 1 (o financeiro lê daqui).
+    const parcelas = forma === 'CREDITO_PARCELADO' ? Math.max(2, e.parcelas ?? c.parcelas ?? 2) : 1;
+    await tx.execute(sql`UPDATE orcamentos SET status = 'APROVADO', parcelas = ${parcelas}, data_aprovacao = NOW(), congelado_em = COALESCE(congelado_em, NOW()),
       atualizado_em = date_trunc('milliseconds', clock_timestamp()) WHERE id = ${c.id}`);
     await tx.execute(sql`UPDATE clientes SET ultima_compra_em = NOW() WHERE id = ${c.clienteId}`);
     if (conferidas) await marcarMedicoesConferidas(tx, c.grupoId, u.id);

@@ -173,6 +173,8 @@ export async function montarProposta(db: Banco, id: string, detalhar: boolean): 
       if (fp === 'CREDITO_PARCELADO' && (c.parcelas ?? 1) > 1) {
         const n = c.parcelas!;
         linhasPg.push(`${forma} em ${await parcelaTxt(n)}${n <= regra.semJuros ? ' sem juros' : ''}`);
+      } else if (fp === 'CREDITO_AVISTA') {
+        linhasPg.push(`${forma}: 1x de ${dinheiroBR(cheio.toFixed(2))}`);
       } else {
         linhasPg.push(`${forma}: ${dinheiroBR(cheio.toFixed(2))}`);
       }
