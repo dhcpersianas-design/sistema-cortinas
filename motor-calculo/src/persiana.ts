@@ -27,8 +27,8 @@ export const SKUS_PERSIANA_PADRAO: SkusPersiana = {
   motor: 'MOT-001',
   controle: 'MOT-002',
   hub: 'MOT-003',
-  instalacaoManual: 'SRV-002',
-  instalacaoMotorizada: 'SRV-003',
+  instalacaoManual: 'INS-001',
+  instalacaoMotorizada: 'INS-008',
 };
 
 export interface FolgasInstalacao {

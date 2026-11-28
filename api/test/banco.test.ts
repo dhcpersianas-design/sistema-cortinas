@@ -38,8 +38,9 @@ describe('migrações e seed da especificação', () => {
     });
   });
 
-  it('catálogo de exemplo tem os 32 SKUs (instalação de cortina em 2 faixas; controles de 1, 6 e 16 canais)', async () => {
-    expect(await contar('SELECT COUNT(*) n FROM produtos')).toBe(32);
+  it('catálogo de exemplo tem 27 SKUs + os 21 serviços de instalação da tabela real (INS-...)', async () => {
+    expect(await contar('SELECT COUNT(*) n FROM produtos')).toBe(48);
+    expect(await contar(`SELECT COUNT(*) n FROM produtos WHERE sku LIKE 'INS-%' AND custo_unitario * 2 = preco_venda_unitario`)).toBe(21);
   });
 
   it('status de medição da v1.1: AGUARDANDO_MEDICAO (orçamento) e CONFERENCIA_MEDIDAS (pedido)', async () => {

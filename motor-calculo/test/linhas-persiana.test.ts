@@ -101,18 +101,18 @@ describe('linhas de persiana das tabelas de fornecedor', () => {
 
 describe('item só de serviço', () => {
   it('soma os serviços escolhidos, sem medidas', () => {
-    const r = calcularItem({ tipo: 'SERVICO', entrada: { servicos: [{ sku: 'SRV-002', quantidade: '3' }] } }, [], cat);
-    const srv = PRODUTOS_SEED.find((p) => p.sku === 'SRV-002')!;
+    const r = calcularItem({ tipo: 'SERVICO', entrada: { servicos: [{ sku: 'INS-001', quantidade: '3' }] } }, [], cat);
+    const srv = PRODUTOS_SEED.find((p) => p.sku === 'INS-001')!;
     expect(r.tipo).toBe('SERVICO');
     expect(r.vendaTotal.toFixed(2)).toBe((Number(srv.precoVendaUnitario) * 3).toFixed(2));
     expect(r.larguraProducao.toNumber()).toBe(0);
-    expect(descricaoComercial({ tipo: 'SERVICO', entrada: { servicos: [{ sku: 'SRV-002', quantidade: '3' }] } }, cat)).toBe(`${srv.nome} (3)`);
-    expect(descricaoComercial({ tipo: 'SERVICO', entrada: { servicos: [{ sku: 'SRV-002', quantidade: '1' }], descricao: 'Instalação das persianas do cliente' } }, cat)).toBe('Instalação das persianas do cliente');
+    expect(descricaoComercial({ tipo: 'SERVICO', entrada: { servicos: [{ sku: 'INS-001', quantidade: '3' }] } }, cat)).toBe(`${srv.nome} (3)`);
+    expect(descricaoComercial({ tipo: 'SERVICO', entrada: { servicos: [{ sku: 'INS-001', quantidade: '1' }], descricao: 'Instalação das persianas do cliente' } }, cat)).toBe('Instalação das persianas do cliente');
   });
 
   it('sem serviço ou quantidade quebrada em peça dá erro', () => {
     expect(() => calcularItem({ tipo: 'SERVICO', entrada: { servicos: [] } }, [], cat)).toThrow(/pelo menos um/);
-    expect(() => calcularItem({ tipo: 'SERVICO', entrada: { servicos: [{ sku: 'SRV-002', quantidade: '1.5' }] } }, [], cat)).toThrow(/inteira/);
+    expect(() => calcularItem({ tipo: 'SERVICO', entrada: { servicos: [{ sku: 'INS-001', quantidade: '1.5' }] } }, [], cat)).toThrow(/inteira/);
   });
 });
 
@@ -185,7 +185,7 @@ describe('bandô e sanefa vendidos à parte', () => {
   const vert = (extra: Record<string, unknown>) => calcularPersiana({ ...base, sku: 'TST-VERT', medida: { tipo: 'PRODUCAO', largura: '2.00', altura: '2.00' }, acionamento: 'MANUAL', ...extra }, c3);
 
   it('sem marcar não soma; marcando usa a 1ª sanefa ou a escolhida', () => {
-    expect(vert({}).componentes.map((c) => c.sku).filter((s) => !s.startsWith('SRV'))).toEqual(['TST-VERT']);
+    expect(vert({}).componentes.map((c) => c.sku).filter((s) => !s.startsWith('INS'))).toEqual(['TST-VERT']);
     expect(vert({ possuiBando: true }).componentes.map((c) => c.sku)).toContain('TST-SAN-AL');
     const pvc = vert({ possuiBando: true, skuBando: 'TST-SAN-PVC' });
     expect(pvc.componentes.find((c) => c.sku === 'TST-SAN-PVC')!.custoTotal.toFixed(2)).toBe('57.50');
@@ -196,7 +196,7 @@ describe('bandô e sanefa vendidos à parte', () => {
 
   it('Caixa Box já vem com bandô: não soma avulso', () => {
     const r = calcularPersiana({ ...base, sku: 'TST-BOX', medida: { tipo: 'PRODUCAO', largura: '1.20', altura: '1.50' }, acionamento: 'MANUAL', possuiBando: true }, c3);
-    expect(r.componentes.map((c) => c.sku).filter((s) => !s.startsWith('SRV'))).toEqual(['TST-BOX']);
+    expect(r.componentes.map((c) => c.sku).filter((s) => !s.startsWith('INS'))).toEqual(['TST-BOX']);
     expect(r.alertas.map((a) => a.codigo)).toContain('BANDO_INCLUSO');
   });
 });

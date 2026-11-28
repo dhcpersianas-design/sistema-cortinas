@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
 import {
-  calcularItem, checarLiberacao, d, descontoValeNaForma, descricaoComercial, garantiaDoItem, ErroEntrada, LIMITES_SEMAFORO_PADRAO, ratearDesconto, tetoDesconto, totalizarOrcamento,
+  calcularItem, checarLiberacao, d, descontoValeNaForma, precificarInstalacoes, descricaoComercial, garantiaDoItem, ErroEntrada, LIMITES_SEMAFORO_PADRAO, ratearDesconto, tetoDesconto, totalizarOrcamento,
   type Ajuste, type Catalogo, type Decimal, type EntradaItem,
 } from '@sistema/motor-calculo';
 import type { Banco } from '../db/conexao.js';
@@ -538,16 +538,19 @@ export async function salvarDocumento(db: Banco, u: UsuarioSessao, id: string, e
     const cat = async () => (catalogo ??= (await carregarCatalogoDoBanco(tx as unknown as Banco)).catalogo);
     await tx.execute(sql`DELETE FROM orcamento_itens_compostos WHERE orcamento_id = ${alvo}`);
     let recalculados = 0;
+    // Monta todos os itens antes de gravar: a regra da instalação olha o orçamento inteiro.
+    type ParaGravar = { itemId: string; dados: Parameters<typeof inserirItem>[3]; componentes: ComponenteGravar[] };
+    const paraGravar: ParaGravar[] = [];
     for (const [n, item] of e.itens.entries()) {
       const hash = hashItem(item);
       const b = baseItens.get(item.id);
       const itemId = alvo === id ? item.id : randomUUID();
       const entradaMotor = { tipo: item.tipo, entrada: item.entrada } as EntradaItem;
       if (b && b.hash === hash && !e.atualizarPrecos) {
-        await inserirItem(tx, alvo, itemId, {
+        paraGravar.push({ itemId, dados: {
           ...b, ambiente: item.ambiente, ordem: n + 1, hash,
           descricaoComercial: item.descricaoComercial || b.descricaoComercial,
-        }, b.componentes);
+        }, componentes: b.componentes });
         continue;
       }
       let r;
@@ -558,7 +561,7 @@ export async function salvarDocumento(db: Banco, u: UsuarioSessao, id: string, e
         throw erro;
       }
       recalculados++;
-      await inserirItem(tx, alvo, itemId, {
+      paraGravar.push({ itemId, dados: {
         ambiente: item.ambiente, tipo: item.tipo, ordem: n + 1, hash,
         descricaoComercial: item.descricaoComercial || descricaoComercial(entradaMotor, await cat()),
         larguraBruta: r.larguraBruta ? f(r.larguraBruta, 4) : null, alturaBruta: r.alturaBruta ? f(r.alturaBruta, 4) : null,
@@ -568,14 +571,20 @@ export async function salvarDocumento(db: Banco, u: UsuarioSessao, id: string, e
         // Garantia congelada no item (vai para o PDF): regra do Gabriel, 27/11/2026. Cortina não tem (28/11/2026).
         especificacaoTecnica: { ...r.especificacaoTecnica, garantia: garantiaDoItem(r.componentes.map((c) => c.sku), await cat(), item.tipo) },
         custoTotal: f(r.custoTotal, 2), vendaTotal: f(r.vendaTotal, 2),
-      }, r.componentes.map((c) => ({
+      }, componentes: r.componentes.map((c) => ({
         sku: c.sku, descricao: c.descricao, unidade: c.unidade,
         quantidadeCalculada: c.quantidadeCalculada ? f(c.quantidadeCalculada, 4) : null,
         quantidadeOverride: c.quantidadeOverride ? f(c.quantidadeOverride, 4) : null,
         quantidade: f(c.quantidade, 4), formulaLog: c.formulaLog,
         custoUnitario: f(c.custoUnitario, 4), custoTotal: f(c.custoTotal, 2),
         precoUnitario: f(c.precoUnitario, 4), precoTotal: f(c.precoTotal, 2), origem: c.origem,
-      })));
+      })) });
+    }
+    // Instalação (Gabriel, 28/11/2026): a peça com a instalação mais cara paga cheio; as demais, o custo.
+    const precificados = paraGravar.length ? precificarInstalacoes(paraGravar, await cat()) : paraGravar;
+    for (const g of precificados) {
+      const vendaTotal = g.componentes.reduce((t, c) => t.plus(d(c.precoTotal)), d(0)).toFixed(2);
+      await inserirItem(tx, alvo, g.itemId, { ...g.dados, vendaTotal }, g.componentes);
     }
 
     const t = await recalcularTotais(tx, alvo);

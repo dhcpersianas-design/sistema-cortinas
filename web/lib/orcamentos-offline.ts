@@ -8,7 +8,7 @@
  * - Conflito (editado em dois lugares) não sobrescreve: o servidor grava como nova versão.
  */
 import {
-  aplicarPrecosBarra, aplicarRegraInstalacao, calcularItem, criarCatalogo, descontoValeNaForma, descricaoComercial, totalizarOrcamento,
+  aplicarPrecosBarra, aplicarRegraInstalacao, calcularItem, d, marcarInstalacaoPeca, precificarInstalacoes, criarCatalogo, descontoValeNaForma, descricaoComercial, totalizarOrcamento,
   type Ajuste, type RegraCartao, type Catalogo, type EntradaItem, type LinhaPrecoBarra, type Produto,
 } from '@sistema/motor-calculo/navegador';
 import { apagar, gravar, ler, todos } from './offline-db';
@@ -99,6 +99,8 @@ export type ProdutoCatalogo = {
   barras: { tamanhoM: number; venda: string; custo?: string }[]; tabelaBarrasCompleta: boolean;
   /** Regra de instalação da linha (Catálogo › Regras de instalação). Cache antigo pode vir sem. */
   instalacao?: { manual: string; motorizada: string } | null;
+  /** Serviço de instalação de peça e o valor da 2ª peça em diante (= custo). Cache antigo pode vir sem. */
+  instalacaoPeca?: boolean; precoDemaisPecas?: string | null;
 };
 
 let catalogoCache: { produtos: ProdutoCatalogo[]; catalogo: Catalogo } | null = null;
@@ -119,7 +121,7 @@ export async function carregarCatalogo(): Promise<{ produtos: ProdutoCatalogo[];
     sku: p.sku, nome: p.nome, unidade: p.unidade as Produto['unidade'], categoria: p.categoria,
     disponibilidade: p.disponibilidade ? { status: p.disponibilidade, previsao: p.previsaoDisponivel ?? null } : undefined,
     custoUnitario: p.custoUnitario ?? '0', precoVendaUnitario: p.precoVendaUnitario, metadata: p.metadata,
-  }, p.instalacao));
+  }, p.instalacao)).map((b, n) => (produtos[n]!.instalacaoPeca ? marcarInstalacaoPeca(b, produtos[n]!.precoDemaisPecas) : b));
   const linhas: LinhaPrecoBarra[] = produtos.flatMap((p) => p.barras.map((b) => ({ sku: p.sku, tamanhoM: String(b.tamanhoM), custo: b.custo ?? '0', venda: b.venda })));
   catalogoCache = { produtos, catalogo: criarCatalogo(aplicarPrecosBarra(base, linhas).produtos) };
   return catalogoCache;
@@ -132,7 +134,7 @@ export type ModeloCortina = {
   id: string; nome: string; confeccao: 'WAVE' | 'PREGA' | 'FRANZIDO';
   tecidoSku: string; tecidoFator: string | null; secundarioSku: string | null; secundarioFator: string | null;
   trilhoSku: string; acessorios: AcessorioModeloCortina[];
-  maoObraSku: string | null; instalacaoSku: string | null; instalacaoAcima3Sku: string | null; ativo: boolean;
+  maoObraSku: string | null; instalacaoSku: string | null; ativo: boolean;
 };
 
 /** Modelos prontos (Gabriel, 28/11/2026). Com internet vêm da API; sem, da cópia no aparelho. */
@@ -154,13 +156,12 @@ export function modeloParaItem(m: ModeloCortina) {
     acessorios: m.acessorios.map((a) => ({ sku: a.sku, aplica: a.aplica, regra: a.regra, ...(a.quantidade ? { quantidade: String(a.quantidade) } : {}) })),
     ...(m.maoObraSku ? { maoObra: m.maoObraSku } : {}),
     ...(m.instalacaoSku ? { instalacao: m.instalacaoSku } : {}),
-    ...(m.instalacaoAcima3Sku ? { instalacaoAcima3m: m.instalacaoAcima3Sku } : {}),
   };
 }
 
 /** Recalcula no aparelho (provisório). Lança erro do motor se a entrada é inválida. */
 export function calcularLocal(o: Orcamento, catalogo: Catalogo, verCusto: boolean): Orcamento {
-  const itens = o.itens.map((i) => {
+  const calculados = o.itens.map((i) => {
     const e = { tipo: i.tipo, entrada: i.entrada } as unknown as EntradaItem;
     const r = calcularItem(e, i.ajustes, catalogo);
     return {
@@ -178,6 +179,10 @@ export function calcularLocal(o: Orcamento, catalogo: Catalogo, verCusto: boolea
       })),
     };
   });
+  // Instalação: a mais cara do orçamento cheia, as outras peças a preço de custo (igual ao servidor).
+  const itens = precificarInstalacoes(calculados, catalogo).map((i) => ({
+    ...i, vendaTotal: i.componentes.reduce((s, c) => s.plus(d(c.precoTotal)), d(0)).toFixed(2),
+  }));
   const t = totalizarOrcamento(itens.map((i) => ({ vendaTotal: i.vendaTotal!, custoTotal: i.custoTotal ?? '0' })), {
     descontoTipo: o.condicoes.descontoTipo, acrescimo: o.condicoes.acrescimo || '0',
     // Desconto só vale no PIX (mesma regra do servidor).

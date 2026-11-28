@@ -109,17 +109,17 @@ describe('contas a receber e a pagar do pedido', () => {
 
   it('aprovar cria o plano: 50% de sinal hoje + 50% de saldo, e a comissão da vendedora', async () => {
     pedido = await pedidoAprovado(ana, clienteAna);
-    expect(pedido.valorTotal).toBe('5062.00');
+    expect(pedido.valorTotal).toBe('4762.00');
     const { lanc, p } = await fin(pedido.id);
     const rec = lanc.filter((l) => l.tipo === 'RECEITA');
-    expect(rec.map((l) => [l.origem, l.valor, l.status])).toEqual([['SINAL', '2531.00', 'PREVISTO'], ['SALDO', '2531.00', 'PREVISTO']]);
+    expect(rec.map((l) => [l.origem, l.valor, l.status])).toEqual([['SINAL', '2381.00', 'PREVISTO'], ['SALDO', '2381.00', 'PREVISTO']]);
     expect(rec[0]!.vencimento).toBe(hoje);
     const com = lanc.find((l) => l.origem === 'COMISSAO')!;
-    expect(com.valor).toBe('253.10'); // 5% de 5.062,00
-    expect(p.saldo).toBe('5062.00');
+    expect(com.valor).toBe('238.10'); // 5% de 4.762,00
+    expect(p.saldo).toBe('4762.00');
     // Vendedor vê o saldo do cliente, mas não o financeiro
     const pv = (await req(ana, 'GET', `/api/pedidos/${pedido.id}`)).json().pedido;
-    expect(pv.saldo).toBe('5062.00');
+    expect(pv.saldo).toBe('4762.00');
     expect(pv.financeiro).toBeNull();
   });
 
@@ -130,8 +130,8 @@ describe('contas a receber e a pagar do pedido', () => {
     const rec = lanc.filter((l) => l.tipo === 'RECEITA');
     // 3.000 pagos: sinal (2.531) + 469 do saldo -> sobra 2.062 em aberto
     expect(rec.find((l) => l.status === 'LIQUIDADO')!.valor).toBe('3000.00');
-    expect(rec.filter((l) => l.status === 'PREVISTO').map((l) => l.valor)).toEqual(['2062.00']);
-    expect(p.saldo).toBe('2062.00');
+    expect(rec.filter((l) => l.status === 'PREVISTO').map((l) => l.valor)).toEqual(['1762.00']);
+    expect(p.saldo).toBe('1762.00');
     const pagar = lanc.filter((l) => l.origem === 'ORDEM_COMPRA');
     expect(pagar.length).toBe(p.compras.length);
     for (const o of p.compras) {
@@ -163,15 +163,15 @@ describe('contas a receber e a pagar do pedido', () => {
   });
 
   it('receber o saldo no crédito 3x gera 3 repasses com a taxa; desfazer volta a cobrar', async () => {
-    const r = await req(admin, 'POST', `/api/pedidos/${pedido.id}/receber`, { valor: '2062.00', forma: 'CREDITO_PARCELADO', parcelas: 3, data: hoje });
+    const r = await req(admin, 'POST', `/api/pedidos/${pedido.id}/receber`, { valor: '1762.00', forma: 'CREDITO_PARCELADO', parcelas: 3, data: hoje });
     expect(r.statusCode, r.body).toBe(200);
-    // Até 3x é sem juros: o cliente passa o valor cheio (2.062) e a loja paga a taxa.
-    expect(r.json().cobrado).toBe('2062.00');
+    // Até 3x é sem juros: o cliente passa o valor cheio (1.762) e a loja paga a taxa.
+    expect(r.json().cobrado).toBe('1762.00');
     let { lanc, p } = await fin(pedido.id);
     const cartao = lanc.filter((l) => l.cartao);
-    expect(cartao.map((l) => l.valor)).toEqual(['687.34', '687.33', '687.33']);
-    expect(cartao.reduce((s, l) => s.plus(d(l.taxa)), d(0)).toFixed(2)).toBe('92.79'); // 4,5% de 2.062
-    expect(cartao.reduce((s, l) => s.plus(d(l.liquido)), d(0)).toFixed(2)).toBe('1969.21');
+    expect(cartao.map((l) => l.valor)).toEqual(['587.34', '587.33', '587.33']);
+    expect(cartao.reduce((s, l) => s.plus(d(l.taxa)), d(0)).toFixed(2)).toBe('79.29'); // 4,5% de 1.762
+    expect(cartao.reduce((s, l) => s.plus(d(l.liquido)), d(0)).toFixed(2)).toBe('1682.71');
     expect(cartao.map((l) => l.vencimento)).toEqual([somarDias(hoje, 30), somarDias(hoje, 60), somarDias(hoje, 90)]);
     expect(p.saldo).toBe('0.00');
     // Valor maior que o saldo: recusado
@@ -181,9 +181,9 @@ describe('contas a receber e a pagar do pedido', () => {
     expect(des.statusCode, des.body).toBe(200);
     ({ lanc, p } = await fin(pedido.id));
     expect(lanc.filter((l) => l.cartao)).toEqual([]);
-    expect(p.saldo).toBe('2062.00');
+    expect(p.saldo).toBe('1762.00');
     // Recebe de novo em PIX
-    expect((await req(admin, 'POST', `/api/pedidos/${pedido.id}/receber`, { valor: '2062', forma: 'PIX', data: hoje })).statusCode).toBe(200);
+    expect((await req(admin, 'POST', `/api/pedidos/${pedido.id}/receber`, { valor: '1762', forma: 'PIX', data: hoje })).statusCode).toBe(200);
   });
 
   it('simulação do cartão: crédito de 4x a 12x embute a taxa (tabela Visa/Master); até 3x e débito não; vendedor não vê a taxa', async () => {
@@ -207,10 +207,10 @@ describe('contas a receber e a pagar do pedido', () => {
     const custo = lanc.filter((l) => ['ORDEM_COMPRA', 'INSTALACAO'].includes(l.origem)).reduce((s, l) => s.plus(d(l.valor)), d(0));
     expect(lucro.custoEstimado).toBe(false);
     expect(lucro.custoReal).toBe(custo.toFixed(2));
-    expect(lucro.comissao).toBe('253.10');
+    expect(lucro.comissao).toBe('238.10');
     // O recebimento no cartão foi desfeito e pago no PIX: não sobra taxa embutida na venda.
-    expect(lucro.venda).toBe('5062.00');
-    expect(lucro.lucro).toBe(d(lucro.venda).minus(custo).minus(d(lucro.taxas)).minus(d('253.10')).toFixed(2));
+    expect(lucro.venda).toBe('4762.00');
+    expect(lucro.lucro).toBe(d(lucro.venda).minus(custo).minus(d(lucro.taxas)).minus(d('238.10')).toFixed(2));
     expect(Number(lucro.desvio)).toBeGreaterThan(0); // tecido custou mais que o previsto
   });
 
@@ -234,7 +234,7 @@ describe('contas a receber e a pagar do pedido', () => {
 describe('aditivo, cancelamento e cartão na aprovação', () => {
   it('aditivo que reduz o valor depois de pago vira devolução ao cliente', async () => {
     const p = await pedidoAprovado(ana, clienteAna);
-    expect((await req(admin, 'POST', `/api/pedidos/${p.id}/liberar-compras`, { valor: '5062', forma: 'PIX', recebidoEm: hoje })).statusCode).toBe(200);
+    expect((await req(admin, 'POST', `/api/pedidos/${p.id}/liberar-compras`, { valor: '4762', forma: 'PIX', recebidoEm: hoje })).statusCode).toBe(200);
     const a = (await req(ana, 'POST', `/api/pedidos/${p.id}/aditivo`, { motivo: 'Tirou a persiana' })).json();
     const o = (await req(ana, 'GET', `/api/orcamentos/${a.orcamentoId}`)).json().orcamento;
     const itens = o.itens.filter((i: { tipo: string }) => i.tipo === 'CORTINA')
@@ -245,7 +245,7 @@ describe('aditivo, cancelamento e cartão na aprovação', () => {
     expect(c.json().resultado.avisos.join(' ')).toContain('devolução');
     const { lanc } = await fin(p.id);
     const dev = lanc.find((l) => l.origem === 'DEVOLUCAO')!;
-    expect(d(dev.valor).toFixed(2)).toBe(d('5062').minus(d(c.json().pedido.valorTotal)).toFixed(2));
+    expect(d(dev.valor).toFixed(2)).toBe(d('4762').minus(d(c.json().pedido.valorTotal)).toFixed(2));
   });
 
   it('cancelar o pedido cancela as cobranças em aberto e a comissão', async () => {
@@ -332,7 +332,7 @@ describe('lançamentos avulsos, despesas fixas e MEI', () => {
     let mei = (await req(admin, 'GET', '/api/financeiro/mei')).json().mei;
     expect(mei.limite).toBe('110000.00');
     expect(mei.nivel).toBe('OK');
-    expect((await req(admin, 'PUT', '/api/financeiro/parametros', { valores: { LIMITE_FATURAMENTO_ANUAL_MEI: '20000' } })).statusCode).toBe(200);
+    expect((await req(admin, 'PUT', '/api/financeiro/parametros', { valores: { LIMITE_FATURAMENTO_ANUAL_MEI: '15000' } })).statusCode).toBe(200);
     mei = (await req(admin, 'GET', '/api/financeiro/mei')).json().mei;
     expect(mei.nivel).toBe('ESTOUROU');
     expect(mei.mensagem).toContain('contador');

@@ -15,6 +15,11 @@ beforeAll(async () => {
   await criarUsuario(pool, { email: 'admin@loja.com', perfil: 'ADMIN' });
   await criarUsuario(pool, { email: 'vendedor@loja.com', perfil: 'VENDEDOR', podeVerCustos: true });
   app = await appTeste();
+  // Os testes de importação usam os serviços antigos do exemplo (a migração 0021 os inativou e o exemplo não os tem mais).
+  await pool.query(`INSERT INTO produtos (sku, categoria_id, nome, unidade_medida, custo_unitario, preco_venda_unitario, metadata_tecnica) VALUES
+    ('SRV-001', 9, 'Instalacao Cortina ate 3,00m', 'UN', 80, 180, '{}'), ('SRV-002', 9, 'Instalacao Persiana Manual', 'PC', 60, 140, '{}'),
+    ('SRV-003', 9, 'Instalacao Persiana Motorizada', 'PC', 110, 250, '{}'), ('SRV-006', 9, 'Adicional Pe-Direito Alto >3m', 'UN', 60, 150, '{}')
+    ON CONFLICT (sku) DO UPDATE SET ativo = true, custo_unitario = EXCLUDED.custo_unitario, preco_venda_unitario = EXCLUDED.preco_venda_unitario`);
   admin = await entrar(app, 'admin@loja.com');
   vendedor = await entrar(app, 'vendedor@loja.com');
 });
@@ -147,26 +152,26 @@ describe('importação de preços', () => {
   });
 
   it('código fixo que falta no catálogo pode ser criado só com o preço', async () => {
-    await pool.query(`DELETE FROM produtos WHERE sku = 'SRV-006'`);
-    const buf = escreverXlsx([{ nome: 'Produtos', linhas: [['SKU', 'Nome', 'Categoria', 'Unidade', 'Custo', 'Venda'], ['SRV-006', '', '', '', 70, 160], ['SRV-777', 'Sem preço', 'Servicos', 'UN', null, null]] }]);
+    await pool.query(`DELETE FROM produtos WHERE sku = 'INS-020'`);
+    const buf = escreverXlsx([{ nome: 'Produtos', linhas: [['SKU', 'Nome', 'Categoria', 'Unidade', 'Custo', 'Venda'], ['INS-020', '', '', '', 70, 160], ['SRV-777', 'Sem preço', 'Servicos', 'UN', null, null]] }]);
     const r = await post(admin, '/api/catalogo/importacao/aplicar', corpo('srv.xlsx', buf));
     expect(r.statusCode, r.body).toBe(201);
     expect(r.json().previa.itens[1].acao).toBe('IGNORADA');
-    const p = await produto('SRV-006');
+    const p = await produto('INS-020');
     expect(p).toMatchObject({ categoria_id: 9, unidade_medida: 'UN', preco_venda_unitario: '160.0000' });
-    expect(p.metadata_tecnica).toMatchObject({ tipo: 'ADICIONAL' });
+    expect(p.metadata_tecnica).toMatchObject({ avulso: true });
   });
 
   it('planilha para baixar traz o catálogo, os códigos fixos que faltam e as barras', async () => {
-    await pool.query(`DELETE FROM produtos WHERE sku = 'SRV-003'`);
+    await pool.query(`DELETE FROM produtos WHERE sku = 'INS-008'`);
     const r = await app.inject({ method: 'GET', url: '/api/catalogo/importacao/planilha', headers: { cookie: admin } });
     expect(r.statusCode).toBe(200);
     const abas = lerXlsx(r.rawPayload);
     expect(abas.map((a) => a.nome)).toEqual(['Produtos', 'Barras de trilho', 'Instruções']);
     const skus = abas[0]!.linhas.map((l) => l[0]?.texto);
     expect(skus).toContain('TEC-001');
-    const srv3 = abas[0]!.linhas.find((l) => l[0]?.texto === 'SRV-003')!;
-    expect(srv3.map((c) => c?.texto ?? '')).toEqual(['SRV-003', 'Instalacao Persiana Motorizada', 'Serviços > Instalação', 'PC']);
+    const srv3 = abas[0]!.linhas.find((l) => l[0]?.texto === 'INS-008')!;
+    expect(srv3.map((c) => c?.texto ?? '')).toEqual(['INS-008', 'Instalação Persiana Motorizada', 'Serviços > Instalação', 'PC']);
     expect(abas[1]!.linhas.filter((l) => l[0]?.texto === 'TRI-002')).toHaveLength(6);
 
     // A planilha baixada, enviada de volta sem mexer, não muda nada.

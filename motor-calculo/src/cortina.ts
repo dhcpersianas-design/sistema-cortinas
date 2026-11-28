@@ -66,11 +66,12 @@ export interface SkusCortina {
   terminal: string;
   /** Garra (trilho) ou suporte (varão). */
   fixacao: string;
-  instalacao: string;
-  /** Instalação de cortina com trilho acima de 3,00 m (sem tamanho máximo). */
-  instalacaoAcima3m: string;
-  /** Adicional de andaime/escada especial quando H_pronta > 3,00 m. */
-  adicionalPeDireitoAlto: string;
+  /** Instalação de cortina prega/franzida (tabela do Gabriel, 28/11/2026). */
+  instalacaoPrega: string;
+  /** Instalação de cortina wave com cordão (rosário). */
+  instalacaoWave: string;
+  /** Instalação de cortina com trilho motorizado. */
+  instalacaoTrilhoMotorizado: string;
   /** Controle remoto da cortina motorizada. */
   controle?: string;
 }
@@ -84,9 +85,9 @@ export const SKUS_CORTINA_PADRAO: SkusCortina = {
   fitaWave: 'DES-003',
   terminal: 'FIX-001',
   fixacao: 'FIX-002',
-  instalacao: 'SRV-001',
-  instalacaoAcima3m: 'SRV-004',
-  adicionalPeDireitoAlto: 'SRV-006',
+  instalacaoPrega: 'INS-010',
+  instalacaoWave: 'INS-011',
+  instalacaoTrilhoMotorizado: 'INS-013',
 };
 
 /**
@@ -127,9 +128,8 @@ export interface ModeloCortinaItem {
   acessorios: AcessorioModelo[];
   /** Mão de obra da confecção da cortina inteira (todos os tecidos) = valor x largura do trilho. */
   maoObra?: string;
-  /** Instalação até 3 m e acima de 3 m (em branco: SRV-001 / SRV-004). */
+  /** Instalação própria do modelo (ex.: wave no sistema de botão). Em branco: pelo tipo de confecção. */
   instalacao?: string;
-  instalacaoAcima3m?: string;
 }
 
 /** Arredonda para cima ao número par (62,5 -> 64; 31,25 -> 32). */
@@ -421,7 +421,7 @@ export function calcularCortina(e: EntradaCortina, catalogo: Catalogo): Resultad
     alertas.push({
       codigo: 'PE_DIREITO_ALTO',
       severidade: 'ATENCAO',
-      mensagem: `Altura pronta ${f2(H)}m acima de ${f2(limitePD)}m: adicional na mão de obra e adicional de andaime/escada especial incluídos.`,
+      mensagem: `Altura pronta ${f2(H)}m acima de ${f2(limitePD)}m: adicional na mão de obra (confecção) incluído.`,
     });
   }
 
@@ -518,21 +518,13 @@ export function calcularCortina(e: EntradaCortina, catalogo: Catalogo): Resultad
     }
   }
 
-  // ---------- Passo B8: instalação (faixas v1.1) ----------
-  // Até 3,00 m: SRV-001. Acima: SRV-004 (sem tamanho máximo; 2x o valor de SRV-001).
-  const acima3 = L.gt(3);
-  const skuInst = acima3 ? (modelo?.instalacaoAcima3m || skus.instalacaoAcima3m) : (modelo?.instalacao || skus.instalacao);
-  const pInst = obterAuxiliar(catalogo, skuInst, alertas,
-    acima3 ? 'A instalação de cortina acima de 3 m' : 'A instalação de cortina');
-  if (pInst) comps.push(componente(pInst, new Decimal(1), `1 UN por cortina (trilho ${f2(L)}m ${acima3 ? '> 3,00m' : '<= 3,00m'})`));
-  if (acima3) {
-    alertas.push({ codigo: 'INSTALACAO_ACIMA_3M', severidade: 'INFO',
-      mensagem: `Trilho de ${f2(L)}m (acima de 3,00m): entra a instalação de cortina acima de 3 m (valor maior).` });
-  }
-  if (peDireitoAlto) {
-    const pPD = obterAuxiliar(catalogo, skus.adicionalPeDireitoAlto, alertas, 'O adicional de andaime/escada');
-    if (pPD) comps.push(componente(pPD, new Decimal(1), `Adicional andaime/escada: H_pronta ${f2(H)}m > ${f2(limitePD)}m`));
-  }
+  // ---------- Passo B8: instalação (tabela do Gabriel, 28/11/2026) ----------
+  // Sem regra por tamanho. Trilho motorizado: instalação do trilho motorizado. Senão, a do modelo
+  // pronto (ex.: wave no sistema de botão) ou pelo tipo: wave com cordão, ou prega/franzida.
+  const skuInst = pMotor ? skus.instalacaoTrilhoMotorizado
+    : modelo?.instalacao || (e.confeccao === 'WAVE' ? skus.instalacaoWave : skus.instalacaoPrega);
+  const pInst = obterAuxiliar(catalogo, skuInst, alertas, 'A instalação da cortina');
+  if (pInst) comps.push(componente(pInst, new Decimal(1), '1 UN por cortina'));
 
   // ---------- Alerta de cortineiro ----------
   if (e.profundidadeCortineiroM !== undefined && e.confeccao === 'WAVE') {

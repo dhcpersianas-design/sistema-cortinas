@@ -91,7 +91,7 @@ describe('aprovação: orçamento vira pedido', () => {
     const p = r.json().pedido;
     expect(p.numero).toMatch(/^PED-\d{4}-0001$/);
     expect(p.status).toBe('CONFERENCIA_MEDIDAS');
-    expect(p.valorTotal).toBe('5062.00');
+    expect(p.valorTotal).toBe('4762.00');
     expect(p.previsaoEntrega).toBeNull();
     expect(p.custoPrevisto).toBeUndefined(); // vendedor sem "ver custos"
     expect(p.acoes).toEqual(expect.arrayContaining(['CONFERIR_SEM_ALTERACAO', 'ABRIR_ADITIVO']));
@@ -151,16 +151,16 @@ describe('fluxo completo: medição com aditivo, compras, produção, agenda e a
     const s = await req(ana, 'PUT', `/api/orcamentos/${rascId}`, { clienteId: clienteAna, titulo: o.titulo, condicoes: o.condicoes, itens, atualizadoEmBase: o.atualizadoEm });
     expect(s.statusCode, s.body).toBe(200);
     const novoTotal = s.json().orcamento.totais.total;
-    expect(Number(novoTotal)).toBeGreaterThan(5062);
+    expect(Number(novoTotal)).toBeGreaterThan(4762);
 
     const c = await req(ana, 'POST', `/api/pedidos/${pedidoId}/aditivo/confirmar`, {});
     expect(c.statusCode, c.body).toBe(200);
     const p = c.json().pedido;
     expect(p.status).toBe('AGUARDANDO_SINAL');
     expect(p.valorTotal).toBe(novoTotal);
-    expect(p.valorOriginal).toBe('5062.00');
+    expect(p.valorOriginal).toBe('4762.00');
     expect(p.orcamentoId).toBe(rascId);
-    expect(p.aditivos[0]).toMatchObject({ status: 'CONFIRMADO', tipo: 'CONFERENCIA_MEDIDAS', valorAnterior: '5062.00', valorNovo: novoTotal });
+    expect(p.aditivos[0]).toMatchObject({ status: 'CONFIRMADO', tipo: 'CONFERENCIA_MEDIDAS', valorAnterior: '4762.00', valorNovo: novoTotal });
     expect(c.json().resultado.avisos.join(' ')).toContain('passa a dever mais');
     expect(p.previsaoEntrega).toBeTruthy();
     // A versão do aditivo agora está aprovada e congelada

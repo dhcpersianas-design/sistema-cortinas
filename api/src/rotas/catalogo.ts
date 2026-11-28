@@ -11,7 +11,7 @@ import { parametro } from '../catalogo/parametros.js';
 import { mensagemErro, termoLike, textoOpcional } from '../cadastros/campos.js';
 import { aplicar, desfazer, lerArquivo, listarImportacoes, planilhaPrecos, analisar } from '../catalogo/importacao.js';
 import { ErroPlanilha } from '../planilhas/xlsx.js';
-import { carregarCategorias, erroCategoriaProduto, markupDe, regraInstalacaoDe, type CategoriaArvore } from '../catalogo/categorias.js';
+import { carregarCategorias, ehCategoriaInstalacao, erroCategoriaProduto, markupDe, regraInstalacaoDe, type CategoriaArvore } from '../catalogo/categorias.js';
 import { aplicarMarkup, erroMarkupCategoria, previaMarkup } from '../catalogo/markup-categoria.js';
 import { faltaConfirmacao, respostaConfirmacao } from '../catalogo/confirmacao.js';
 
@@ -125,6 +125,8 @@ export async function rotasCatalogo(app: FastifyInstance) {
       faltaSubcategoria: c?.temSubcategorias ?? false,
       // Regra de instalação da linha: o cálculo offline aplica igual ao servidor.
       instalacao: regraInstalacaoDe(c),
+      // Serviço de instalação de peça: entra na regra "2ª peça em diante a preço de custo".
+      instalacaoPeca: ehCategoriaInstalacao(c),
     };
   }
 
@@ -158,8 +160,13 @@ export async function rotasCatalogo(app: FastifyInstance) {
   function produtoPublico(req: FastifyRequest, p: Record<string, unknown>, barras: { tamanhoM: number; custo: string; venda: string }[]) {
     const base = filtrarCusto(req, p, ['custoUnitario']);
     if (!pode(req.usuario!, 'fornecedores.ver')) { delete base.fornecedorPadraoId; delete base.fornecedorNome; }
+    // Instalação de peça: o valor das demais peças (= custo) vai para todos, porque é preço de venda
+    // ao cliente da 2ª peça em diante e o cálculo offline do vendedor precisa dele.
+    const meta = p.metadata as Record<string, unknown> | undefined;
+    const precoDemaisPecas = p.instalacaoPeca && meta?.['avulso'] !== true ? p.custoUnitario ?? null : null;
     return {
       ...base,
+      precoDemaisPecas,
       // A tabela só vale no cálculo quando os 6 tamanhos estão preenchidos (regra do motor).
       tabelaBarrasCompleta: barras.length === 6,
       barras: barras.map((b) => filtrarCusto(req, b, ['custo'])),
@@ -281,7 +288,7 @@ export async function rotasCatalogo(app: FastifyInstance) {
    */
   app.get('/api/catalogo/regras-instalacao', editarPrecos, async (req) => {
     const cats = await categorias(req.usuario!.lojaId);
-    const idsServico = new Set(cats.filter((c) => c.principalId === 11 || c.id === 9).map((c) => c.id));
+    const idsInstalacao = new Set(cats.filter((c) => ehCategoriaInstalacao(c)).map((c) => c.id));
     const todos = await app.db.select({
       id: produtos.id, sku: produtos.sku, nome: produtos.nome, categoriaId: produtos.categoriaId,
       precoVendaUnitario: produtos.precoVendaUnitario, custoUnitario: produtos.custoUnitario, unidade: produtos.unidadeMedida,
@@ -291,7 +298,9 @@ export async function rotasCatalogo(app: FastifyInstance) {
     const servicoPublico = (p: (typeof todos)[number]) => ({
       id: p.id, sku: p.sku, nome: p.nome, unidade: p.unidade, precoVendaUnitario: p.precoVendaUnitario,
       ...(verCusto ? { custoUnitario: p.custoUnitario } : {}), ativo: p.ativo !== false,
+      valorACombinar: p.metadata?.['valor_a_combinar'] === true,
     });
+    const avulso = (p: (typeof todos)[number]) => p.metadata?.['avulso'] === true;
     const porSku = new Map(todos.map((p) => [p.sku, p]));
     const usados = new Set<string>(Object.values(INSTALACAO_PADRAO));
     for (const c of cats) { if (c.instalacaoManualSku) usados.add(c.instalacaoManualSku); if (c.instalacaoMotorizadaSku) usados.add(c.instalacaoMotorizadaSku); }
@@ -303,8 +312,10 @@ export async function rotasCatalogo(app: FastifyInstance) {
         if (e.motorizada) usados.add(e.motorizada);
         return { id: p.id, sku: p.sku, nome: p.nome, categoria: cats.find((c) => c.id === p.categoriaId)?.caminho ?? '', ativo: p.ativo !== false, manual: e.manual, motorizada: e.motorizada };
       });
-    // Serviços: tudo da categoria Serviços + qualquer código usado numa regra (mesmo fora dela).
-    const servicos = todos.filter((p) => idsServico.has(p.categoriaId) || usados.has(p.sku)).map(servicoPublico);
+    // Serviços de instalação de peça (ativos) + qualquer código usado numa regra (mesmo inativo ou fora dela).
+    const servicos = todos.filter((p) => (idsInstalacao.has(p.categoriaId) && p.ativo !== false && !avulso(p)) || usados.has(p.sku)).map(servicoPublico);
+    // Serviços à parte que o vendedor inclui à mão (canaleta, remoção, retorno, a combinar).
+    const avulsos = todos.filter((p) => idsInstalacao.has(p.categoriaId) && p.ativo !== false && avulso(p)).map(servicoPublico);
     const situacao = (sku: string) => {
       const p = porSku.get(sku);
       return { sku, produto: p ? servicoPublico(p) : null };
@@ -313,8 +324,9 @@ export async function rotasCatalogo(app: FastifyInstance) {
       padroes: [
         { papel: 'Persiana manual', ...situacao(INSTALACAO_PADRAO.manual) },
         { papel: 'Persiana motorizada', ...situacao(INSTALACAO_PADRAO.motorizada) },
-        { papel: 'Cortina até 3 m', ...situacao(INSTALACAO_PADRAO.cortina) },
-        { papel: 'Cortina acima de 3 m', ...situacao(INSTALACAO_PADRAO.cortinaAcima3m) },
+        { papel: 'Cortina prega / franzida', ...situacao(INSTALACAO_PADRAO.cortinaPrega) },
+        { papel: 'Cortina wave', ...situacao(INSTALACAO_PADRAO.cortinaWave) },
+        { papel: 'Cortina com trilho motorizado', ...situacao(INSTALACAO_PADRAO.trilhoMotorizado) },
       ],
       categorias: cats.filter((c) => c.perfil === 'PERSIANA').map((c) => ({
         id: c.id, nome: c.nome, paiId: c.paiId, caminho: c.caminho, nivel: c.nivel,
@@ -323,6 +335,7 @@ export async function rotasCatalogo(app: FastifyInstance) {
         motorizadaEfetiva: c.instalacaoMotorizadaEfetiva, motorizadaOrigem: c.instalacaoMotorizadaOrigem,
       })),
       servicos,
+      avulsos,
       excecoes,
     };
   });

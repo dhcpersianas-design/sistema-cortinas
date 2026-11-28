@@ -30,13 +30,13 @@ describe('orçamento só de serviço', () => {
     const r = await req(ana, 'PUT', `/api/orcamentos/${id}`, {
       clienteId: cliente,
       itens: [{ id: randomUUID(), ambiente: 'Sala', tipo: 'SERVICO', ajustes: [],
-        entrada: { servicos: [{ sku: 'SRV-002', quantidade: '2' }], descricao: 'Reinstalação de 2 persianas do cliente' } }],
+        entrada: { servicos: [{ sku: 'INS-001', quantidade: '2' }], descricao: 'Reinstalação de 2 persianas do cliente' } }],
     });
     expect(r.statusCode, r.body).toBe(200);
     const o = r.json().orcamento;
     expect(o.itens[0].tipo).toBe('SERVICO');
     expect(o.itens[0].descricaoComercial).toBe('Reinstalação de 2 persianas do cliente');
-    expect(o.itens[0].componentes.map((c: { sku: string }) => c.sku)).toEqual(['SRV-002']);
+    expect(o.itens[0].componentes.map((c: { sku: string }) => c.sku)).toEqual(['INS-001']);
     expect(Number(o.totais.total)).toBeGreaterThan(0);
     const dados = await montarProposta(app.db, id, false);
     const item = dados!.ambientes[0]!.itens[0]!;
@@ -66,7 +66,7 @@ describe('excluir produto', () => {
     expect(ok.statusCode, ok.body).toBe(200);
     expect((await pool.query(`SELECT 1 FROM produtos WHERE sku = 'APAGAR-1'`)).rowCount).toBe(0);
 
-    const usado = (await pool.query(`SELECT id FROM produtos WHERE sku = 'SRV-002'`)).rows[0].id;
+    const usado = (await pool.query(`SELECT id FROM produtos WHERE sku = 'INS-001'`)).rows[0].id;
     const r = await req(admin, 'DELETE', `/api/catalogo/produtos/${usado}`);
     expect(r.statusCode).toBe(409);
     expect(r.json().erro).toMatch(/não pode ser excluído/);

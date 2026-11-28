@@ -1,8 +1,8 @@
 import { eq } from 'drizzle-orm';
-import { aplicarPrecosBarra, aplicarRegraInstalacao, criarCatalogo, type Catalogo, type LinhaPrecoBarra, type Produto } from '@sistema/motor-calculo';
+import { aplicarPrecosBarra, aplicarRegraInstalacao, criarCatalogo, marcarInstalacaoPeca, type Catalogo, type LinhaPrecoBarra, type Produto } from '@sistema/motor-calculo';
 import type { Banco } from '../db/conexao.js';
 import { precosBarraTrilho, produtos } from '../db/schema.js';
-import { carregarCategorias, regraInstalacaoDe } from './categorias.js';
+import { carregarCategorias, ehCategoriaInstalacao, regraInstalacaoDe } from './categorias.js';
 
 /**
  * Monta o `Catalogo` do motor de cálculo a partir do banco: produtos ativos +
@@ -13,6 +13,7 @@ export async function carregarCatalogoDoBanco(db: Banco): Promise<{ catalogo: Ca
   const linhasProdutos = await db.select().from(produtos).where(eq(produtos.ativo, true));
   const cats = new Map((await carregarCategorias(db, null)).map((c) => [c.id, c]));
   // Regra de instalação da linha (Catálogo › Regras de instalação); a exceção do produto vence.
+  const instalacao = new Set([...cats.values()].filter((c) => ehCategoriaInstalacao(c)).map((c) => c.id));
   const base: Produto[] = linhasProdutos.map((p) => aplicarRegraInstalacao({
     categoria: cats.get(p.categoriaId)?.caminho,
     disponibilidade: { status: p.disponibilidade, previsao: p.previsaoDisponivel },
@@ -22,7 +23,7 @@ export async function carregarCatalogoDoBanco(db: Banco): Promise<{ catalogo: Ca
     custoUnitario: p.custoUnitario,
     precoVendaUnitario: p.precoVendaUnitario,
     metadata: p.metadataTecnica,
-  }, regraInstalacaoDe(cats.get(p.categoriaId))));
+  }, regraInstalacaoDe(cats.get(p.categoriaId)))).map((p, n) => (instalacao.has(linhasProdutos[n]!.categoriaId) ? marcarInstalacaoPeca(p, null) : p));
   const barras = await db
     .select({ sku: produtos.sku, tamanhoM: precosBarraTrilho.tamanhoM, custo: precosBarraTrilho.custo, venda: precosBarraTrilho.venda })
     .from(precosBarraTrilho)

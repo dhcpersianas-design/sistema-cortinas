@@ -34,7 +34,7 @@ type Unidade = typeof UNIDADES[number];
 const RE_SKU = /^[A-Z0-9][A-Z0-9._-]{1,29}$/;
 
 /** Códigos fixos que o cálculo usa sozinho (serviços, acessórios, confecção). Tecidos e persianas são escolhidos pelo vendedor. */
-const PREFIXO_CATEGORIA: Record<string, number> = { TRI: 2, DES: 3, FIX: 4, MDO: 5, ACP: 31, MOT: 8, SRV: 9 };
+const PREFIXO_CATEGORIA: Record<string, number> = { TRI: 2, DES: 3, FIX: 4, MDO: 5, ACP: 31, MOT: 8, SRV: 9, INS: 9 };
 export const SKUS_FIXOS = PRODUTOS_SEED.filter((p) => PREFIXO_CATEGORIA[p.sku.slice(0, 3)] !== undefined);
 
 // ------------------------------------------------------------------ leitura do arquivo
