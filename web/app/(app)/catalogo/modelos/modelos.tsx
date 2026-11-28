@@ -8,8 +8,11 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { classeSelect, Mensagens } from '@/components/cadastro/campos';
 import { avisar } from '@/components/aviso-flutuante';
+import { SeletorProduto } from '@/components/seletor-produto';
+import { opcaoProduto } from '@/lib/opcao-produto';
 import { api } from '@/lib/cliente';
 import { dinheiro } from '@/lib/utils';
+import { semAcento } from '@/lib/texto';
 import { carregarCatalogo, modeloParaItem, type ModeloCortina, type ProdutoCatalogo } from '@/lib/orcamentos-offline';
 import { calcularItem, REGRAS_ACESSORIO, type Catalogo, type EntradaItem } from '@sistema/motor-calculo/navegador';
 
@@ -57,6 +60,7 @@ export function ModelosCortina() {
   const [editando, setEditando] = useState<Rascunho | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [excluir, setExcluir] = useState<string | null>(null);
+  const [busca, setBusca] = useState('');
 
   async function recarregar() {
     try { setModelos((await api<{ modelos: ModeloCortina[] }>('/api/catalogo/modelos-cortina?inativos=1')).modelos); }
@@ -68,6 +72,19 @@ export function ModelosCortina() {
   }, []);
 
   const nome = (sku: string | null | undefined) => (sku ? produtos.find((p) => p.sku === sku)?.nome ?? sku : '');
+  // Busca por nome do modelo ou dos produtos dele, sem ligar para acento; lista sempre de A a Z.
+  const visiveis = useMemo(() => {
+    const partes = semAcento(busca.trim()).split(/\s+/).filter(Boolean);
+    const nomeDe = (sku: string) => produtos.find((p) => p.sku === sku)?.nome ?? sku;
+    return [...(modelos ?? [])]
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true, sensitivity: 'base' }))
+      .filter((m) => {
+        if (!partes.length) return true;
+        const alvo = semAcento([m.nome, CONFECCAO[m.confeccao], m.tecidoSku, m.secundarioSku, m.trilhoSku, m.maoObraSku, ...m.acessorios.map((a) => a.sku)]
+          .flatMap((x) => (x ? [x, nomeDe(x)] : [])).join(' '));
+        return partes.every((t) => alvo.includes(t));
+      });
+  }, [modelos, busca, produtos]);
 
   function abrir(m?: ModeloCortina) {
     setErro(null);
@@ -133,8 +150,13 @@ export function ModelosCortina() {
       {modelos === null ? <p className="text-sm text-muted-foreground">Carregando…</p> : modelos.length === 0 && !editando ? (
         <p className="rounded-lg border bg-card px-4 py-6 text-center text-sm text-muted-foreground">Nenhum modelo ainda. Toque em <strong>Novo modelo</strong> para montar o primeiro.</p>
       ) : (
+        <>
+        {modelos.length > 0 && (
+          <Input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar modelo pelo nome, tecido ou trilho" aria-label="Buscar modelo" />
+        )}
+        {busca.trim() && visiveis.length === 0 && <p className="text-sm text-muted-foreground">Nenhum modelo encontrado com “{busca.trim()}”.</p>}
         <div className="grid gap-3 md:grid-cols-2">
-          {modelos.map((m) => (
+          {visiveis.map((m) => (
             <Card key={m.id} className={m.ativo ? '' : 'opacity-60'}>
               <CardHeader className="pb-2">
                 <CardTitle className="flex flex-wrap items-center gap-2 text-base">
@@ -164,6 +186,7 @@ export function ModelosCortina() {
             </Card>
           ))}
         </div>
+        </>
       )}
     </div>
   );
@@ -208,21 +231,13 @@ function EditorModelo({ r, mudar, produtos, catalogo, onSalvar, onCancelar }: {
     }
   }, [r, catalogo, produtos]);
 
-  const opcoes = (lista: ProdutoCatalogo[]) => lista.map((p) => <option key={p.sku} value={p.sku}>{p.nome} ({p.sku})</option>);
-  const porCategoria = (lista: ProdutoCatalogo[]) => {
-    const g = new Map<string, ProdutoCatalogo[]>();
-    for (const p of lista) g.set(p.categoria, [...(g.get(p.categoria) ?? []), p]);
-    return [...g.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([c, ps]) => <optgroup key={c} label={c}>{opcoes(ps)}</optgroup>);
-  };
+  // Menu em pastas (categoria › subcategoria › produto) com busca, igual ao orçamento.
+  const opcoes = (lista: ProdutoCatalogo[]) => lista.map((p) => opcaoProduto(p));
   const sel = (id: string, rotulo: string, valor: string, onChange: (v: string) => void, lista: ProdutoCatalogo[], vazio: string, largo = false) => (
-    <div className={`flex flex-col gap-1.5 ${largo ? 'sm:col-span-2' : ''}`}>
-      <Label htmlFor={id}>{rotulo}</Label>
-      <select id={id} value={valor} onChange={(e) => onChange(e.target.value)} className={classeSelect}>
-        <option value="">{vazio}</option>
-        {opcoes(lista)}
-        {valor && !lista.some((p) => p.sku === valor) && <option value={valor}>{valor} (fora da lista)</option>}
-      </select>
-    </div>
+    <SeletorProduto id={id} rotulo={rotulo} valor={valor} vazio={vazio} onEscolher={onChange} largo={largo}
+      opcoes={valor && !lista.some((p) => p.sku === valor)
+        ? [...opcoes(lista), { valor, rotulo: `${valor} (fora da lista)`, caminho: [] }]
+        : opcoes(lista)} />
   );
 
   function mudarAcessorio(i: number, p: Partial<Acessorio>) {
@@ -267,11 +282,9 @@ function EditorModelo({ r, mudar, produtos, catalogo, onSalvar, onCancelar }: {
             <p className="text-xs text-muted-foreground">{pt.dica}</p>
             {r.acessorios.map((a, i) => a.aplica !== pt.aplica ? null : (
               <div key={i} className="grid gap-2 sm:grid-cols-[1fr_18rem_5rem_auto] sm:items-end">
-                <select aria-label="Produto" value={a.sku} className={classeSelect}
-                  onChange={(e) => mudarAcessorio(i, { sku: e.target.value, regra: regraSugerida(produtos.find((p) => p.sku === e.target.value), pt.aplica) })}>
-                  <option value="">Escolha o produto…</option>
-                  {porCategoria(grupo.acessorios)}
-                </select>
+                <SeletorProduto id={`m-acess-${i}`} rotulo="Produto" semRotulo titulo="Acessórios" valor={a.sku} vazio="Escolha o produto…"
+                  onEscolher={(v) => mudarAcessorio(i, { sku: v, regra: regraSugerida(produtos.find((p) => p.sku === v), pt.aplica) })}
+                  opcoes={opcoes(grupo.acessorios)} />
                 <select aria-label="Como calcula" value={a.regra} onChange={(e) => mudarAcessorio(i, { regra: e.target.value })} className={classeSelect}>
                   {Object.entries(REGRAS_ACESSORIO)
                     .filter(([k]) => k !== 'ENTRETELA' || (pt.aplica === 'PRIMARIO' && r.confeccao === 'WAVE') || a.regra === k)
