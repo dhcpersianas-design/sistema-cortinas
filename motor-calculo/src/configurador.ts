@@ -330,6 +330,35 @@ export function descontoValeNaForma(forma: string | null | undefined): boolean {
   return !forma || forma === 'PIX';
 }
 
+/** Regra do cartão de crédito (tabela Visa/Master) para montar as parcelas no aparelho. */
+export interface RegraCartao {
+  /** Até quantas parcelas é "sem juros" (a loja paga a taxa). */
+  semJuros: number;
+  /** REPASSAR_TAXA_CARTAO ligado: acima do "sem juros" a taxa vai embutida no valor. */
+  repassa: boolean;
+  /** Taxa total (MDR + antecipação, %) por número de parcelas: 1 = crédito à vista. */
+  taxas: Record<string, string>;
+}
+export interface OpcaoParcela { parcelas: number; semJuros: boolean; valorParcela: string; total: string }
+
+/**
+ * Parcelas do crédito sobre o valor cheio (Gabriel, 28/11/2026): até `semJuros` o cliente paga o
+ * valor cheio dividido; acima, a taxa vai embutida (mesma conta da API: valor / (1 - taxa), para cima).
+ * O cliente vê só o valor da parcela, nunca a taxa.
+ */
+export function opcoesParcelas(valorCheio: Numerico, regra: RegraCartao, de = 2, ate = 12): OpcaoParcela[] {
+  const v = d(valorCheio);
+  const r: OpcaoParcela[] = [];
+  if (v.lte(0)) return r;
+  for (let n = de; n <= ate; n++) {
+    const embute = regra.repassa && n > regra.semJuros;
+    const pct = d(regra.taxas[String(n)] ?? '0');
+    const total = embute && pct.gt(0) ? v.div(d(1).minus(pct.div(100))).toDecimalPlaces(2, Decimal.ROUND_UP) : dinheiro(v);
+    r.push({ parcelas: n, semJuros: !embute, total: total.toFixed(2), valorParcela: total.div(n).toDecimalPlaces(2, Decimal.ROUND_UP).toFixed(2) });
+  }
+  return r;
+}
+
 export interface TetoDesconto {
   /** Maior desconto (R$, sobre o subtotal) que ainda deixa a margem líquida >= alvoPct. */
   valor: Decimal;

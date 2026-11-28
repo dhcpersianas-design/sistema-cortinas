@@ -93,6 +93,13 @@ export async function regraCartao(db: Exec, lojaId: string) {
       ligado && forma === 'CREDITO_PARCELADO' && Math.max(2, parcelas ?? 2) > semJuros,
   };
 }
+/** Regra do cartão com as taxas (Visa/Master) de 1x a 12x, para o app montar as parcelas sem internet. */
+export async function regraCartaoParcelas(db: Exec, lojaId: string) {
+  const regra = await regraCartao(db, lojaId);
+  const taxas: Record<string, string> = {};
+  for (let n = 1; n <= 12; n++) taxas[String(n)] = (await taxaDe(db, n === 1 ? 'CREDITO_AVISTA' : 'CREDITO_PARCELADO', n, 'VISA_MASTER')).pct.toFixed(4);
+  return { semJuros: regra.semJuros, repassa: regra.ligado, taxas };
+}
 export type Bandeira = (typeof BANDEIRAS)[number];
 
 export async function taxaDe(db: Exec, forma: string | null, parcelas = 1, bandeira: string | null = 'VISA_MASTER'): Promise<Taxa> {

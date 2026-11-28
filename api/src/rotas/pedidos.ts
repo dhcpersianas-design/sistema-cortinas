@@ -63,6 +63,7 @@ export async function rotasPedidos(app: FastifyInstance) {
     if (!uuid.safeParse(req.params.id).success) return res.code(404).send({ erro: 'Orçamento não encontrado.' });
     const corpo = z.object({
       formaPagamento: z.enum(FORMAS).nullish(),
+      parcelas: z.number().int().min(1).max(12).optional(),
       medidasConferidas: z.boolean().optional(),
       observacao: textoOpcional(200),
     }).safeParse(req.body ?? {});

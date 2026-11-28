@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { sugerirControles, type Ajuste, type Catalogo } from '@sistema/motor-calculo/navegador';
+import { opcoesParcelas, sugerirControles, type Ajuste, type Catalogo, type RegraCartao } from '@sistema/motor-calculo/navegador';
 import { Button } from '@/components/ui/button';
 import { classeBotaoPdf, classeBotaoWhatsapp, IconePdf, IconeWhatsapp } from '@/components/icones-acao';
 import { Badge } from '@/components/ui/badge';
@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { classeSelect, classeTextarea, Mensagens } from '@/components/cadastro/campos';
 import {
-  abrirOrcamento, calcularLocal, carregarCatalogo, carregarModelosCortina, chamar, ErroApi, gravarOrcamento,
+  abrirOrcamento, calcularLocal, carregarCatalogo, carregarModelosCortina, carregarRegraCartao, chamar, ErroApi, gravarOrcamento,
   type Item, type ModeloCortina, type Orcamento, type ProdutoCatalogo,
 } from '@/lib/orcamentos-offline';
 import { FormItem } from './form-item';
@@ -39,7 +39,10 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
   const [historico, setHistorico] = useState<{ eventos: Evento[]; versoes: Versao[] } | null>(null);
   const [motivoPerda, setMotivoPerda] = useState('');
   const [podeAprovar, setPodeAprovar] = useState(false);
-  const [aprovacao, setAprovacao] = useState<{ medidasConferidas: boolean; formaPagamento: string } | null>(null);
+  const [aprovacao, setAprovacao] = useState<{ medidasConferidas: boolean; formaPagamento: string; parcelas: number } | null>(null);
+  const [regraCartao, setRegraCartao] = useState<RegraCartao | null>(null);
+  /** Forma, parcelas e acréscimo enquanto o vendedor mexe no formulário (antes de salvar). */
+  const [pg, setPg] = useState({ forma: '', parcelas: 1, acrescimo: '0' });
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -47,12 +50,16 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
       const [r, cat] = await Promise.all([abrirOrcamento(id), carregarCatalogo().catch(() => null)]);
       if (cat) { setProdutos(cat.produtos); setCatalogo(cat.catalogo); }
       carregarModelosCortina().then(setModelos).catch(() => {});
+      carregarRegraCartao().then(setRegraCartao).catch(() => {});
       if (r) { setDoc(r.orcamento); setTransicoes(r.transicoes); setPodeAprovar(Boolean(r.podeAprovar)); }
       setHistorico(null);
     } catch (e) { setErro((e as Error).message); }
     setCarregando(false);
   }, [id]);
   useEffect(() => { carregar(); }, [carregar]);
+  useEffect(() => {
+    if (doc) setPg({ forma: doc.condicoes.formaPagamento ?? '', parcelas: doc.condicoes.parcelas || 1, acrescimo: doc.condicoes.acrescimo });
+  }, [doc]);
 
   const ambientes = useMemo(() => [...new Set(doc?.itens.map((i) => i.ambiente) ?? [])], [doc]);
   const grupos = useMemo(() => {
@@ -152,6 +159,7 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
     try {
       const r = await chamar<{ pedido: { id: string } }>(`/api/orcamentos/${id}/aprovar`, 'POST', {
         medidasConferidas: aprovacao.medidasConferidas, formaPagamento: aprovacao.formaPagamento || null,
+        parcelas: aprovacao.formaPagamento === 'CREDITO_PARCELADO' ? aprovacao.parcelas : 1,
       });
       window.location.href = `/pedidos?p=${r.pedido.id}`;
     } catch (e) {
@@ -232,6 +240,11 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
   }
   function ajustar(item: Item, ajustes: Ajuste[]) {
     aplicar({ ...doc!, itens: doc!.itens.map((i) => (i.id === item.id ? { ...i, ajustes } : i)) }, { mensagem: 'Componente ajustado.' });
+  }
+  function mudouCondicao(e: React.FormEvent<HTMLFormElement>) {
+    const el = e.target as HTMLInputElement;
+    if (el.name === 'formaPagamento') setPg((x) => ({ ...x, forma: el.value, parcelas: el.value === 'CREDITO_PARCELADO' ? Math.max(2, x.parcelas) : 1 }));
+    else if (el.name === 'acrescimo') setPg((x) => ({ ...x, acrescimo: el.value }));
   }
   function salvarCondicoes(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -418,7 +431,7 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
       <Card>
         <CardHeader><CardTitle>Condições da proposta</CardTitle></CardHeader>
         <CardContent>
-          <form onSubmit={salvarCondicoes} className="grid gap-4 sm:grid-cols-2" key={`${doc.id}-${doc.atualizadoEm}`}>
+          <form onSubmit={salvarCondicoes} onChange={mudouCondicao} className="grid gap-4 sm:grid-cols-2" key={`${doc.id}-${doc.atualizadoEm}`}>
             <fieldset disabled={!editavel} className="contents">
               <Campo nome="titulo" rotulo="Projeto / obra" valor={doc.titulo} largo />
               <div className="flex flex-col gap-1.5">
@@ -438,7 +451,8 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
                   {FORMAS.map(([v, r]) => <option key={v} value={v}>{r}</option>)}
                 </select>
               </div>
-              <Campo nome="parcelas" rotulo="Parcelas" valor={String(doc.condicoes.parcelas)} tipo="number" />
+              <CampoParcelas forma={pg.forma} parcelas={pg.parcelas} cheio={valorCheio(t?.subtotal, pg.acrescimo)} regra={regraCartao}
+                onParcelas={(n) => setPg((x) => ({ ...x, parcelas: n }))} />
               <Campo nome="validadeAte" rotulo="Validade" valor={doc.condicoes.validadeAte} tipo="date" />
               <Campo nome="prazoEntregaDias" rotulo="Prazo de entrega (dias úteis)" valor={doc.condicoes.prazoEntregaDias == null ? '' : String(doc.condicoes.prazoEntregaDias)} tipo="number" />
               <Campo nome="condicoesPagamentoTexto" rotulo="Condições de pagamento (texto)" valor={doc.condicoes.condicoesPagamentoTexto} largo dica="Ex.: 50% de sinal e 50% na instalação" />
@@ -490,7 +504,7 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
           {podeAprovar && ultimaVersao && (
             <div className="space-y-2 border-t pt-3">
               {!aprovacao ? (
-                <Button disabled={salvando} onClick={() => setAprovacao({ medidasConferidas: doc.condicoes.medidasConferidas, formaPagamento: doc.condicoes.formaPagamento ?? '' })}>
+                <Button disabled={salvando} onClick={() => setAprovacao({ medidasConferidas: doc.condicoes.medidasConferidas, formaPagamento: doc.condicoes.formaPagamento ?? '', parcelas: Math.max(2, doc.condicoes.parcelas || 2) })}>
                   Cliente aprovou: virar pedido
                 </Button>
               ) : (
@@ -510,6 +524,8 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
                       {FORMAS.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
                     </select>
                   </label>
+                  <CampoParcelas forma={aprovacao.formaPagamento} parcelas={aprovacao.parcelas} cheio={valorCheio(t?.subtotal, doc.condicoes.acrescimo)}
+                    regra={regraCartao} onParcelas={(n) => setAprovacao({ ...aprovacao, parcelas: n })} semNome />
                   <div className="flex flex-wrap gap-2">
                     <Button disabled={salvando} onClick={aprovar}>Confirmar aprovação</Button>
                     <Button variant="ghost" onClick={() => setAprovacao(null)}>Cancelar</Button>
@@ -561,6 +577,50 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
 
 function Linha({ rotulo, valor, forte }: { rotulo: string; valor: string; forte?: boolean }) {
   return <div className={`flex justify-between ${forte ? 'text-base font-semibold' : ''}`}><span>{rotulo}</span><span>{valor}</span></div>;
+}
+
+/** Valor cheio (sem o desconto do PIX): subtotal + acréscimo. É a base das parcelas no cartão. */
+function valorCheio(subtotal: string | undefined, acrescimo: string): number {
+  const txt = String(acrescimo ?? '0').trim();
+  const a = Number(txt.includes(',') ? txt.replace(/\./g, '').replace(',', '.') : txt || '0');
+  return Math.max(0, Number(subtotal ?? 0) + (Number.isFinite(a) ? a : 0));
+}
+
+/**
+ * Parcelas pela forma de pagamento (Gabriel, 28/11/2026): PIX e débito não têm parcelas; crédito à vista
+ * mostra "1x de"; crédito parcelado é uma lista de 2x a 12x (até 3x sem juros, depois com a taxa embutida).
+ * Mostra só o valor da parcela, nunca a taxa.
+ */
+function CampoParcelas({ forma, parcelas, cheio, regra, onParcelas, semNome }: {
+  forma: string; parcelas: number; cheio: number; regra: RegraCartao | null; onParcelas: (n: number) => void; semNome?: boolean;
+}) {
+  const nome = semNome ? undefined : 'parcelas';
+  if (forma === 'CREDITO_AVISTA') {
+    return (
+      <div className="flex flex-col gap-1.5">
+        <Label>Parcelas</Label>
+        <div className="flex h-10 items-center rounded-md border bg-muted/40 px-3 text-sm">1x de {moeda(cheio.toFixed(2))}</div>
+        {nome && <input type="hidden" name={nome} value="1" />}
+      </div>
+    );
+  }
+  if (forma !== 'CREDITO_PARCELADO') return nome ? <input type="hidden" name={nome} value="1" /> : null;
+  const r = regra ?? { semJuros: 3, repassa: true, taxas: {} };
+  const opcoes = opcoesParcelas(cheio.toFixed(2), r);
+  const escolhida = Math.min(12, Math.max(2, parcelas));
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={nome}>Parcelas</Label>
+      <select id={nome} name={nome} value={escolhida} onChange={(e) => onParcelas(Number(e.target.value))} className={classeSelect}>
+        {opcoes.length === 0
+          ? Array.from({ length: 11 }, (_, i) => i + 2).map((n) => <option key={n} value={n}>{n}x</option>)
+          : opcoes.map((o) => (
+            <option key={o.parcelas} value={o.parcelas}>{o.parcelas}x {o.semJuros ? 'sem juros' : 'com juros'} de {moeda(o.valorParcela)}</option>
+          ))}
+      </select>
+      {!regra && <span className="text-xs text-muted-foreground">Taxas do cartão não carregadas: abra o app com internet uma vez.</span>}
+    </div>
+  );
 }
 
 function Campo({ nome, rotulo, valor, largo, tipo, dica }: { nome: string; rotulo: string; valor: string | null | undefined; largo?: boolean; tipo?: string; dica?: string }) {

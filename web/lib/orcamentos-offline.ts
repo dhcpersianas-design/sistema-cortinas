@@ -9,7 +9,7 @@
  */
 import {
   aplicarPrecosBarra, calcularItem, criarCatalogo, descontoValeNaForma, descricaoComercial, totalizarOrcamento,
-  type Ajuste, type Catalogo, type EntradaItem, type LinhaPrecoBarra, type Produto,
+  type Ajuste, type RegraCartao, type Catalogo, type EntradaItem, type LinhaPrecoBarra, type Produto,
 } from '@sistema/motor-calculo/navegador';
 import { apagar, gravar, ler, todos } from './offline-db';
 
@@ -269,6 +269,20 @@ export async function baixarPacote(): Promise<void> {
   for (const o of p.orcamentos) { if (!locais.get(o.id)?.pendente) await gravar('orcamentos', o); }
   await gravar('meta', p.parametros, 'parametrosOrcamento');
   await gravar('meta', new Date().toISOString(), 'orcamentosBaixadosEm');
+}
+
+/** Regra do crédito (sem juros até 3x, depois taxa embutida). Sem internet, usa a cópia do aparelho. */
+export async function carregarRegraCartao(): Promise<RegraCartao | null> {
+  try {
+    const r = await chamar<RegraCartao>('/api/orcamentos/regra-cartao');
+    await gravar('meta', r, 'regraCartao');
+    return r;
+  } catch (e) {
+    if (!semRede(e) && (e as ErroApi).status !== 503) return null;
+    const local = await ler<RegraCartao>('meta', 'regraCartao');
+    if (local) return local;
+    return (await ler<{ cartao?: RegraCartao }>('meta', 'parametrosOrcamento'))?.cartao ?? null;
+  }
 }
 
 export async function abrirOrcamento(id: string): Promise<{ orcamento: Orcamento; transicoes: string[]; podeAprovar?: boolean; offline: boolean } | null> {
