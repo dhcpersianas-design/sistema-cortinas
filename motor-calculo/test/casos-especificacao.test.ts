@@ -33,16 +33,16 @@ describe('Caso de teste 1 (seção 6): Cortina Wave linho c/ forro, trilho duplo
       'DES-003': ['7.5', '26.25', '75.00'],
       'FIX-001': ['4', '10.00', '32.00'],
       'FIX-002': ['7', '14.00', '45.50'],
-      'INS-011': ['1', '40.00', '80.00'],
+      'INS-011': ['1', '0.00', '80.00'],
     });
     expect(r.componentes).toHaveLength(11);
   });
 
   it('bate os totais até o centavo', () => {
-    expect(r.custoTotalItem.toFixed(2)).toBe('1013.95');
+    expect(r.custoTotalItem.toFixed(2)).toBe('973.95');
     expect(r.vendaTotalItem.toFixed(2)).toBe('2645.40');
-    expect(r.lucroBrutoItem.toFixed(2)).toBe('1631.45');
-    expect(r.margemBrutaPct.toFixed(2)).toBe('61.67');
+    expect(r.lucroBrutoItem.toFixed(2)).toBe('1671.45');
+    expect(r.margemBrutaPct.toFixed(2)).toBe('63.18');
   });
 
   it('usa corte horizontal nas duas camadas e não gera alertas', () => {
@@ -72,15 +72,15 @@ describe('Caso de teste 2 (seção 6): Persiana Rolo Tela Solar motorizada c/ ba
       'ACP-001': ['1.4', '72.80', '189.00'],
       'MOT-001': ['1', '480.00', '1150.00'],
       'MOT-002': ['1', '75.00', '190.00'],
-      'INS-008': ['1', '45.00', '90.00'],
+      'INS-008': ['1', '0.00', '90.00'],
     });
   });
 
   it('bate os totais até o centavo', () => {
-    expect(r.custoTotalItem.toFixed(2)).toBe('899.60');
+    expect(r.custoTotalItem.toFixed(2)).toBe('854.60');
     expect(r.vendaTotalItem.toFixed(2)).toBe('2156.60');
-    expect(r.lucroBrutoItem.toFixed(2)).toBe('1257.00');
-    expect(r.margemBrutaPct.toFixed(2)).toBe('58.29');
+    expect(r.lucroBrutoItem.toFixed(2)).toBe('1302.00');
+    expect(r.margemBrutaPct.toFixed(2)).toBe('60.37');
   });
 
   it('leva lado do comando e enrolamento para a ficha técnica', () => {
@@ -102,8 +102,8 @@ describe('Orçamento com os dois itens', () => {
       },
     ]);
     expect(o.vendaTotal.toFixed(2)).toBe('4802.00');
-    expect(o.custoTotal.toFixed(2)).toBe('1913.55');
-    expect(o.margemBrutaPct.toFixed(2)).toBe('60.15');
+    expect(o.custoTotal.toFixed(2)).toBe('1828.55');
+    expect(o.margemBrutaPct.toFixed(2)).toBe('61.92');
   });
 
   it('serializa como strings decimais (sem float)', () => {

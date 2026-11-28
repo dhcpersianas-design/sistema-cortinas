@@ -2,7 +2,7 @@ import { eq, inArray, sql } from 'drizzle-orm';
 import { d, precoVendaSugerido } from '@sistema/motor-calculo';
 import type { Banco } from '../db/conexao.js';
 import { categoriasProduto, historicoPrecosProduto, precosBarraTrilho, produtos } from '../db/schema.js';
-import type { CategoriaArvore } from './categorias.js';
+import { ehCategoriaInstalacao, type CategoriaArvore } from './categorias.js';
 
 /**
  * Mudar o markup de uma subcategoria RECALCULA a venda de todos os produtos dela
@@ -31,6 +31,8 @@ export interface PreviaMarkup {
 /** Erro se a categoria não pode ter o markup mudado. */
 export function erroMarkupCategoria(c: CategoriaArvore | undefined): string | null {
   if (!c) return 'Categoria não encontrada.';
+  // Instalação: custo 0 (o Gabriel instala) e venda digitada; o markup zeraria a venda.
+  if (ehCategoriaInstalacao(c)) return 'Instalação não usa markup: o custo é 0 e a venda é a da sua tabela. Mude a venda de cada serviço no cadastro dele.';
   if (c.temSubcategorias) {
     return `Escolha uma subcategoria de ${c.caminho} para mudar o markup (ex.: ${c.caminho.startsWith('Persianas') ? 'Horizontal, Vertical' : 'uma das de dentro'}).`;
   }

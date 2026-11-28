@@ -26,7 +26,7 @@ describe('calcularItem', () => {
   it('sem ajustes reproduz o caso 1 da especificação', () => {
     const r = calcularItem(cortina, [], catalogoSeed);
     expect(r.vendaTotal.toFixed(2)).toBe('2645.40');
-    expect(r.custoTotal.toFixed(2)).toBe('1013.95');
+    expect(r.custoTotal.toFixed(2)).toBe('973.95');
     expect(r.componentes.every((c) => c.origem === 'MOTOR' && c.quantidadeOverride === null)).toBe(true);
     expect(r.larguraProducao.toFixed(2)).toBe('3.00');
   });

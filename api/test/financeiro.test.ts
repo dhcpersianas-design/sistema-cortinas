@@ -142,7 +142,7 @@ describe('contas a receber e a pagar do pedido', () => {
     expect((await req(admin, 'POST', `/api/pedidos/${p2.id}/liberar-compras`, { valor: '9999', forma: 'PIX', recebidoEm: hoje })).statusCode).toBe(400);
   });
 
-  it('ordem recebida com custo real atualiza a conta a pagar; instalador entra ao agendar', async () => {
+  it('ordem recebida com custo real atualiza a conta a pagar; instalação sem custo não gera conta a pagar', async () => {
     const { p } = await fin(pedido.id);
     const tec = p.compras.find((o: { fornecedorId: string }) => o.fornecedorId === tecidos);
     for (const o of p.compras) {
@@ -154,9 +154,8 @@ describe('contas a receber e a pagar do pedido', () => {
     const { lanc } = await fin(pedido.id);
     const oc = lanc.find((l) => l.origem === 'ORDEM_COMPRA' && l.fornecedor === 'Tecidos Brasil' && l.valor === '900.00');
     expect(oc).toBeTruthy();
-    const inst = lanc.find((l) => l.origem === 'INSTALACAO')!;
-    expect(inst.fornecedor).toBe('Zé Instalações');
-    expect(Number(inst.valor)).toBeGreaterThan(0);
+    // O Gabriel instala: custo da instalação é 0, então não nasce conta a pagar ao agendar.
+    expect(lanc.find((l) => l.origem === 'INSTALACAO')).toBeUndefined();
     // Saldo do cliente passa a vencer no dia da instalação
     const saldo = lanc.find((l) => l.tipo === 'RECEITA' && l.status === 'PREVISTO')!;
     expect(saldo.vencimento).toBe(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(quando)));

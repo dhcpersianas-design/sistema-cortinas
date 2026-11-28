@@ -30,7 +30,7 @@ export type EntradaItem =
 export interface EntradaServico {
   /**
    * `valor`: preço de 1 unidade digitado pelo vendedor, só para serviço "a combinar"
-   * (metadata.valor_a_combinar: taxa de retorno, andaime, ajudante...). Custo = metade (Gabriel, 28/11/2026).
+   * (metadata.valor_a_combinar: taxa de retorno, andaime, ajudante...). Custo 0: o Gabriel instala (28/11/2026).
    */
   servicos: { sku: string; quantidade: Numerico; valor?: Numerico }[];
   /** Texto para o cliente (ex.: "Instalação de 3 persianas do cliente"). Vazio = nomes dos serviços. */
@@ -48,8 +48,8 @@ export function calcularServico(e: EntradaServico, catalogo: Catalogo): Resultad
     if (p.metadata?.['valor_a_combinar'] === true) {
       const v = s.valor == null || String(s.valor).trim() === '' ? null : d(s.valor);
       if (!v || !v.isFinite() || v.lte(0)) throw new ErroEntrada(`${p.nome}: é valor a combinar, digite o valor.`);
-      const combinado = { ...p, precoVendaUnitario: v.toFixed(2), custoUnitario: v.div(2).toFixed(4) };
-      return componente(combinado, q, `serviço a combinar: ${q.toString()} ${p.unidade} x R$ ${v.toFixed(2)} (custo = metade)`);
+      const combinado = { ...p, precoVendaUnitario: v.toFixed(2), custoUnitario: '0.0000' };
+      return componente(combinado, q, `serviço a combinar: ${q.toString()} ${p.unidade} x R$ ${v.toFixed(2)}`);
     }
     return componente(p, q, `serviço: ${q.toString()} ${p.unidade}`);
   });

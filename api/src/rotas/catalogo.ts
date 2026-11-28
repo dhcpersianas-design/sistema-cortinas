@@ -125,7 +125,7 @@ export async function rotasCatalogo(app: FastifyInstance) {
       faltaSubcategoria: c?.temSubcategorias ?? false,
       // Regra de instalação da linha: o cálculo offline aplica igual ao servidor.
       instalacao: regraInstalacaoDe(c),
-      // Serviço de instalação de peça: entra na regra "2ª peça em diante a preço de custo".
+      // Serviço de instalação de peça: entra na regra "2ª peça em diante pela metade da venda".
       instalacaoPeca: ehCategoriaInstalacao(c),
     };
   }
@@ -160,13 +160,8 @@ export async function rotasCatalogo(app: FastifyInstance) {
   function produtoPublico(req: FastifyRequest, p: Record<string, unknown>, barras: { tamanhoM: number; custo: string; venda: string }[]) {
     const base = filtrarCusto(req, p, ['custoUnitario']);
     if (!pode(req.usuario!, 'fornecedores.ver')) { delete base.fornecedorPadraoId; delete base.fornecedorNome; }
-    // Instalação de peça: o valor das demais peças (= custo) vai para todos, porque é preço de venda
-    // ao cliente da 2ª peça em diante e o cálculo offline do vendedor precisa dele.
-    const meta = p.metadata as Record<string, unknown> | undefined;
-    const precoDemaisPecas = p.instalacaoPeca && meta?.['avulso'] !== true ? p.custoUnitario ?? null : null;
     return {
       ...base,
-      precoDemaisPecas,
       // A tabela só vale no cálculo quando os 6 tamanhos estão preenchidos (regra do motor).
       tabelaBarrasCompleta: barras.length === 6,
       barras: barras.map((b) => filtrarCusto(req, b, ['custo'])),
@@ -366,7 +361,11 @@ export async function rotasCatalogo(app: FastifyInstance) {
     const c = valor.safeParse(q.custo ?? '');
     if (!c.success) return res.code(400).send({ erro: mensagemErro(c.error) });
     const padrao = await markupPadrao(req.usuario!.lojaId);
-    const m = q.categoriaId ? markupDe(await categorias(req.usuario!.lojaId), Number(q.categoriaId), padrao) : padrao;
+    const cats = q.categoriaId ? await categorias(req.usuario!.lojaId) : [];
+    if (q.categoriaId && ehCategoriaInstalacao(cats.find((x) => x.id === Number(q.categoriaId)))) {
+      return res.code(400).send({ erro: 'Instalação não usa markup: digite o preço de venda.' });
+    }
+    const m = q.categoriaId ? markupDe(cats, Number(q.categoriaId), padrao) : padrao;
     return { custo: c.data, markupPct: m, precoVendaSugerido: precoVendaSugerido(c.data, m).toFixed(2) };
   });
 
@@ -416,7 +415,11 @@ export async function rotasCatalogo(app: FastifyInstance) {
     if (erroPrev) return res.code(400).send({ erro: erroPrev });
     const [existe] = await app.db.select({ id: produtos.id }).from(produtos).where(eq(produtos.sku, dados.sku));
     if (existe) return res.code(409).send({ erro: `Já existe produto com o SKU ${dados.sku}.` });
-    const venda = precoVendaUnitario ?? precoVendaSugerido(dados.custoUnitario, markupDe(await categorias(req.usuario!.lojaId), dados.categoriaId)).toFixed(4);
+    const cats = await categorias(req.usuario!.lojaId);
+    if (precoVendaUnitario == null && ehCategoriaInstalacao(cats.find((x) => x.id === dados.categoriaId))) {
+      return res.code(400).send({ erro: 'Instalação: preencha o preço de venda (o custo é 0 e não usa markup).' });
+    }
+    const venda = precoVendaUnitario ?? precoVendaSugerido(dados.custoUnitario, markupDe(cats, dados.categoriaId)).toFixed(4);
     const novo = await app.db.transaction(async (tx) => {
       const [p] = await tx.insert(produtos).values({ ...dados, precoVendaUnitario: venda }).returning({ id: produtos.id });
       await tx.insert(historicoPrecosProduto).values({

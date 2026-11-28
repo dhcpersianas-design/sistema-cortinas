@@ -29,19 +29,19 @@ afterAll(async () => { await app.close(); await pool.end(); });
 const post = async (cookie: string, url: string, payload: object) => app.inject({ method: 'POST', url, headers: { cookie }, payload });
 
 describe('motor de cálculo com o catálogo do banco', () => {
-  it('Caso 1 da especificação: R$ 2.645,40 e margem 61,67%', async () => {
+  it('Caso 1 da especificação: R$ 2.645,40 e margem 63,18% (instalação sem custo)', async () => {
     const r = (await post(await entrar(app, 'admin@loja.com'), '/api/calculo/cortina', caso1)).json();
     expect(r.vendaTotalItem).toBe('2645.40');
-    expect(r.custoTotalItem).toBe('1013.95');
-    expect(r.margemBrutaPct).toBe('61.67');
+    expect(r.custoTotalItem).toBe('973.95');
+    expect(r.margemBrutaPct).toBe('63.18');
     expect(r.semaforo).toBe('VERDE');
     expect(r.componentes).toHaveLength(11);
   });
 
-  it('Caso 2 da especificação: R$ 2.156,60 e margem 58,29%', async () => {
+  it('Caso 2 da especificação: R$ 2.156,60 e margem 60,37%', async () => {
     const r = (await post(await entrar(app, 'admin@loja.com'), '/api/calculo/persiana', caso2)).json();
     expect(r.vendaTotalItem).toBe('2156.60');
-    expect(r.margemBrutaPct).toBe('58.29');
+    expect(r.margemBrutaPct).toBe('60.37');
   });
 
   it('vendedor sem pode_ver_custos não recebe custo, lucro nem margem; só o semáforo', async () => {
@@ -56,7 +56,7 @@ describe('motor de cálculo com o catálogo do banco', () => {
 
   it('vendedor com pode_ver_custos vê a margem', async () => {
     const r = (await post(await entrar(app, 'gerente@loja.com'), '/api/calculo/cortina', caso1)).json();
-    expect(r.margemBrutaPct).toBe('61.67');
+    expect(r.margemBrutaPct).toBe('63.18');
   });
 
   it('cortina larga usa a mesma instalação da tabela (sem regra por tamanho)', async () => {

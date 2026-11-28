@@ -23,7 +23,7 @@ export async function carregarCatalogoDoBanco(db: Banco): Promise<{ catalogo: Ca
     custoUnitario: p.custoUnitario,
     precoVendaUnitario: p.precoVendaUnitario,
     metadata: p.metadataTecnica,
-  }, regraInstalacaoDe(cats.get(p.categoriaId)))).map((p, n) => (instalacao.has(linhasProdutos[n]!.categoriaId) ? marcarInstalacaoPeca(p, null) : p));
+  }, regraInstalacaoDe(cats.get(p.categoriaId)))).map((p, n) => (instalacao.has(linhasProdutos[n]!.categoriaId) ? marcarInstalacaoPeca(p) : p));
   const barras = await db
     .select({ sku: produtos.sku, tamanhoM: precosBarraTrilho.tamanhoM, custo: precosBarraTrilho.custo, venda: precosBarraTrilho.venda })
     .from(precosBarraTrilho)

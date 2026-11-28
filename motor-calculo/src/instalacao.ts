@@ -62,7 +62,7 @@ export function aplicarRegraInstalacao(p: Produto, regra: RegraInstalacao | null
   return { ...p, metadata: { ...(p.metadata ?? {}), skus: novo } };
 }
 
-// ------------------------------------------------------------------ 2ª peça em diante a preço de custo
+// ------------------------------------------------------------------ 2ª peça em diante pela metade da venda
 
 /**
  * Serviço de instalação de peça (persiana ou cortina) que entra na regra da 2ª peça.
@@ -72,10 +72,10 @@ export function ehInstalacaoPeca(p: Produto | undefined): boolean {
   return p?.metadata?.['instalacao_peca'] === true && p.metadata?.['avulso'] !== true;
 }
 
-/** Marca o produto como instalação de peça e guarda o valor das demais peças (= custo). */
-export function marcarInstalacaoPeca(p: Produto, precoDemaisPecas: Numerico | null | undefined): Produto {
+/** Marca o produto como instalação de peça (entra na regra da 2ª peça). */
+export function marcarInstalacaoPeca(p: Produto): Produto {
   if (p.metadata?.['avulso'] === true) return p;
-  return { ...p, metadata: { ...(p.metadata ?? {}), instalacao_peca: true, ...(precoDemaisPecas != null ? { preco_demais_pecas: String(precoDemaisPecas) } : {}) } };
+  return { ...p, metadata: { ...(p.metadata ?? {}), instalacao_peca: true } };
 }
 
 export interface ComponenteInstalacao {
@@ -92,8 +92,9 @@ const PREFIXO_LOG = /^Instalação: [^·]*· /;
 
 /**
  * Regra do Gabriel (28/11/2026): no orçamento inteiro (todos os ambientes, persianas e cortinas
- * juntas), a peça com a instalação mais cara paga o valor cheio e TODAS as outras peças pagam o
- * preço de custo da instalação delas. Ex.: persiana 100 + cortina 200 = 200 + 50 (custo) = 250.
+ * juntas), a peça com a instalação mais cara paga o preço de venda cheio e TODAS as outras peças
+ * pagam a METADE do preço de venda da instalação delas. Ex.: persiana 100 + cortina 200 = 200 + 50 = 250.
+ * O próprio Gabriel instala: o custo da instalação é sempre 0 (não entra no custo do orçamento).
  *
  * Mexe só no `precoTotal` (e no texto) dos componentes de instalação: o `precoUnitario` continua
  * o cheio, então rodar de novo dá o mesmo resultado. Devolve os itens com os componentes novos.
@@ -108,9 +109,7 @@ export function precificarInstalacoes<C extends ComponenteInstalacao, I extends 
     const q = d(c.quantidade);
     if (q.lte(0)) return;
     const cheio = d(c.precoUnitario);
-    const meta = p!.metadata?.['preco_demais_pecas'];
-    const reduzido = meta != null && String(meta) !== '' ? d(String(meta)) : d(c.custoUnitario ?? p!.custoUnitario);
-    refs.push({ i, j, q, cheio, reduzido: Decimal.min(reduzido, cheio) });
+    refs.push({ i, j, q, cheio, reduzido: dinheiro(cheio.div(2)) });
   }));
   if (refs.length === 0) return itens;
   // A peça mais cara (empate: a primeira na ordem do orçamento) é a única cobrada cheia.
