@@ -174,6 +174,8 @@ export async function montarProposta(db: Banco, id: string, detalhar: boolean): 
       if (fp === 'CREDITO_PARCELADO' && (c.parcelas ?? 1) > 1) {
         const n = c.parcelas!;
         linhasPg.push(`${forma} em ${await parcelaTxt(n)}${n <= regra.semJuros ? ' sem juros' : ''}`);
+      } else if (fp === 'CREDITO_AVISTA') {
+        linhasPg.push(`${forma}: 1x de ${dinheiroBR(cheio.toFixed(2))}`);
       } else {
         linhasPg.push(`${forma}: ${dinheiroBR(cheio.toFixed(2))}`);
       }
@@ -238,6 +240,9 @@ export const CORES = {
   secundario: '#5C5651',
   destaque: '#A8402C',
   coral: '#EC5242',
+  /** Pontas do degradê das letras DHC da logo (só no nome da loja, em tamanho grande e negrito). */
+  logoInicio: '#EC5242',
+  logoFim: '#F2915A',
   linha: '#E2DBD3',
   painel: '#F2EDE7',
   icone: '#7A6F66',
@@ -329,10 +334,21 @@ export function gerarPdf(p: DadosProposta, opcoes: { comprimir?: boolean } = {})
     const xDir = x0 + largura - larguraDir;
     if (existsSync(LOGO)) doc.image(LOGO, x0 - 6, M - 8, { width: 168 });
     let yEsq = M - 8 + 168 * (120 / 400) + 6;
-    fonte('B', 13).text(p.loja.nome, x0, yEsq, { width: largura - larguraDir - 10 });
-    const contato = [p.loja.cnpj ? `CNPJ ${p.loja.cnpj}` : null, p.loja.telefone, p.loja.email].filter(Boolean).join('  ·  ');
-    if (contato) fonte('N', 8.5, CORES.secundario).text(contato, { width: largura - larguraDir + 30 });
-    if (p.loja.instagram) fonte('N', 8.5, CORES.secundario).text(p.loja.instagram);
+    // Nome da loja em maiúsculas, negrito, com o degradê da logo (coral → pêssego, da esquerda para a direita).
+    const nomeLoja = p.loja.nome.toUpperCase();
+    const larguraNome = largura - larguraDir - 10;
+    doc.font('B').fontSize(15);
+    const espacoNome = 0.6;
+    const wNome = Math.min(doc.widthOfString(nomeLoja, { characterSpacing: espacoNome }), larguraNome);
+    const degrade = doc.linearGradient(x0, 0, x0 + wNome, 0).stop(0, CORES.logoInicio).stop(1, CORES.logoFim);
+    doc.fillColor(degrade).text(nomeLoja, x0, yEsq, { width: larguraNome, characterSpacing: espacoNome });
+    doc.y += 1;
+    // Contato em duas linhas curtas (CNPJ · telefone / e-mail · Instagram): nunca invade a coluna da direita nem é cortado.
+    const contato = [
+      [p.loja.cnpj ? `CNPJ ${p.loja.cnpj}` : null, p.loja.telefone],
+      [p.loja.email, p.loja.instagram],
+    ].map((l) => l.filter(Boolean).join('  ·  ')).filter(Boolean);
+    for (const l of contato) fonte('N', 8.5, CORES.secundario).text(l, x0, doc.y, { width: larguraNome });
     yEsq = doc.y;
 
     fonte('B', 15).text('PROPOSTA COMERCIAL', xDir, M, { width: larguraDir, align: 'right', characterSpacing: 0.5 });

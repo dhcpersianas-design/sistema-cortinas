@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { classeSelect } from '@/components/cadastro/campos';
+import { SeletorProduto, type OpcaoMenu } from '@/components/seletor-produto';
+import { partesCaminho } from '@/lib/arvore-produtos';
 import {
   BARRAS_CORTINA, BARRA_PADRAO, MODELOS_ACIONAMENTO, acionamentosDoModelo, adicionaisCompativeis, bandosDoModelo, calcularItem, regrasDoModelo, rotuloBando,
   temBando, temGuiaLateral, textoAdicional, textoDisponibilidade, type Catalogo, type EntradaItem,
@@ -85,6 +87,11 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
     if (['persiana', 'tecido', 'forro', 'trilho', 'acionamento', 'trilhoMotorizado', 'modeloAcionamento'].includes(t.name)) setEscolha((x) => ({ ...x, [t.name]: t.value }));
     setMudancas((n) => n + 1);
   }
+  /** Escolha feita no menu de produtos (não dispara o onChange do form): mesmo efeito do select. */
+  const aoEscolher = (nome: string) => (valor: string) => {
+    if (nome in escolha) setEscolha((x) => ({ ...x, [nome]: valor }));
+    setMudancas((n) => n + 1);
+  };
 
   const porCategoria = useMemo(() => {
     // Pelo tipo da categoria (perfil); cache antigo sem perfil cai no nome da categoria.
@@ -313,12 +320,9 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
           {servicos.map((linha, n) => (
             <div key={n} className="flex flex-wrap items-end gap-2 sm:col-span-2">
               <div className="flex min-w-48 flex-1 flex-col gap-1.5">
-                <Label htmlFor={`servico-${n}`}>Serviço {servicos.length > 1 ? n + 1 : ''}</Label>
-                <select id={`servico-${n}`} value={linha.sku} className={classeSelect}
-                  onChange={(ev) => setServicos((l) => l.map((x, i) => (i === n ? { ...x, sku: ev.target.value } : x)))}>
-                  <option value="">Escolha…</option>
-                  {porCategoria.servicos.map((p) => <option key={p.sku} value={p.sku}>{p.nome} ({p.sku}){sufixoStatus(p)}</option>)}
-                </select>
+                <SeletorProduto id={`servico-${n}`} rotulo={`Serviço ${servicos.length > 1 ? n + 1 : ''}`.trim()} titulo="Serviços"
+                  valor={linha.sku} vazio="Escolha…" opcoes={porCategoria.servicos.map((p) => opcaoProduto(p))}
+                  onEscolher={(v) => setServicos((l) => l.map((x, i) => (i === n ? { ...x, sku: v } : x)))} />
               </div>
               <div className="flex w-24 flex-col gap-1.5">
                 <Label htmlFor={`qtd-servico-${n}`}>Quantidade</Label>
@@ -376,15 +380,15 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
             </div>
             <Selecao nome="numFolhas" rotulo="Folhas" valor={String(e.numFolhas ?? 2)} opcoes={[['2', '2 folhas'], ['1', '1 folha']]} />
               <Selecao nome="barra" rotulo="Tamanho da barra" valor={opcaoBarra(e.barra)} opcoes={BARRAS_CORTINA.map((b) => [b, `${Math.round(Number(b) * 100)} cm${b === BARRA_PADRAO ? ' (padrão)' : ''}`])} />
-            <Selecao nome="tecido" rotulo="Tecido" valor={e.tecido?.sku} opcoes={porCategoria.tecidos.map((p) => [p.sku, `${p.nome} (${p.sku})${sufixoStatus(p)}`])} />
+            <SeletorProduto nome="tecido" rotulo="Tecido" valorInicial={e.tecido?.sku} onEscolher={aoEscolher('tecido')} opcoes={porCategoria.tecidos.map((p) => opcaoProduto(p))} />
             <CampoTexto nome="fator" rotulo="Fator de franzimento" valor={e.tecido?.fator ? String(e.tecido.fator).replace('.', ',') : ''}
               dica={`Em branco: ${{ WAVE: '2,8', PREGA: '3,0', FRANZIDO: '2,5' }[confeccao] ?? ''} (padrão da loja)`} />
-            <Selecao nome="forro" rotulo="Forro" valor={e.forro?.sku ?? ''} opcoes={[['', 'Sem forro'], ...porCategoria.forros.map((p) => [p.sku, `${p.nome} (${p.sku})${sufixoStatus(p)}`] as [string, string])]} />
+            <SeletorProduto nome="forro" rotulo="Forro" valorInicial={e.forro?.sku ?? ''} vazio="Sem forro" onEscolher={aoEscolher('forro')} opcoes={porCategoria.forros.map((p) => opcaoProduto(p))} />
             <CampoTexto nome="fatorForro" rotulo="Fator do forro" valor={e.forro?.fator ? String(e.forro.fator).replace('.', ',') : ''} dica="Em branco: 1,8 (padrão da loja)" />
             {porCategoria.maoObra.length > 0 && (
-              <Selecao key={`mdo-${confeccao}`} nome="maoObra" rotulo="Mão de obra da confecção" largo
-                valor={e.skus?.maoObraTecido && e.confeccao === confeccao ? e.skus.maoObraTecido : (confeccao === 'WAVE' ? 'MDO-001' : porCategoria.maoObra.find((p) => /prega/i.test(p.nome))?.sku)}
-                opcoes={porCategoria.maoObra.map((p) => [p.sku, `${p.nome} (${p.sku})${sufixoStatus(p)}`])} />
+              <SeletorProduto key={`mdo-${confeccao}`} nome="maoObra" rotulo="Mão de obra da confecção" largo onEscolher={aoEscolher('maoObra')}
+                valorInicial={e.skus?.maoObraTecido && e.confeccao === confeccao ? e.skus.maoObraTecido : (confeccao === 'WAVE' ? 'MDO-001' : porCategoria.maoObra.find((p) => /prega/i.test(p.nome))?.sku)}
+                opcoes={porCategoria.maoObra.map((p) => opcaoProduto(p))} />
             )}
             </>
           )}
@@ -400,20 +404,22 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
           </div>
           {cortinaMotor ? (
             <>
-              <Selecao nome="trilhoMotorizado" rotulo="Trilho motorizado" largo valor={e.trilhoMotorizado ?? porCategoria.trilhosMotorizados.find((p) => p.metadata?.modelo === (confeccaoAtual === 'WAVE' ? 'WAVE' : 'FRANZIDA'))?.sku}
-                opcoes={porCategoria.trilhosMotorizados.map((p) => [p.sku, Array.isArray(p.metadata?.faixas_skus)
-                  ? `${String(p.nome).replace(/ - ATÉ [\d,.]+ ?MT?/i, '')} · faixa escolhida pela largura${sufixoStatus(p)}`
-                  : `${p.nome} (${p.sku})${sufixoStatus(p)}`])} />
+              <SeletorProduto nome="trilhoMotorizado" rotulo="Trilho motorizado" largo onEscolher={aoEscolher('trilhoMotorizado')}
+                valorInicial={e.trilhoMotorizado ?? porCategoria.trilhosMotorizados.find((p) => p.metadata?.modelo === (confeccaoAtual === 'WAVE' ? 'WAVE' : 'FRANZIDA'))?.sku}
+                opcoes={porCategoria.trilhosMotorizados.map((p) => Array.isArray(p.metadata?.faixas_skus)
+                  ? { ...opcaoProduto(p, String(p.nome).replace(/ - ATÉ [\d,.]+ ?MT?/i, '')), detalhe: `Faixa escolhida pela largura${sufixoStatus(p)}` }
+                  : opcaoProduto(p))} />
               <Selecao nome="controle" rotulo="Controle remoto (não vem com o trilho)" valor={controlePadrao} largo
                 opcoes={[['', 'Sem controle neste item (usa o de outra peça)'], ...porCategoria.controles.map((p) => [p.sku, `${p.nome} (${p.metadata.canais} canal/is)`] as [string, string])]} />
             </>
           ) : modeloAtual ? null : (
-            <Selecao nome="trilho" rotulo="Trilho / varão" valor={e.skus?.trilho} opcoes={porCategoria.trilhos.map((p) => [p.sku, `${p.nome} (${p.sku})${p.tabelaBarrasCompleta ? ' · por barra' : ''}${sufixoStatus(p)}`])} largo />
+            <SeletorProduto nome="trilho" rotulo="Trilho / varão" valorInicial={e.skus?.trilho} onEscolher={aoEscolher('trilho')} largo
+              opcoes={porCategoria.trilhos.map((p) => ({ ...opcaoProduto(p), detalhe: `${p.sku}${p.tabelaBarrasCompleta ? ' · por barra' : ''}${sufixoStatus(p)}` }))} />
           )}
         </>
       ) : (
         <>
-          <Selecao nome="persiana" rotulo="Persiana" valor={e.sku} opcoes={porCategoria.persianas.map((p) => [p.sku, `${p.nome} (${p.sku})${sufixoStatus(p)}`])} largo />
+          <SeletorProduto nome="persiana" rotulo="Persiana" valorInicial={e.sku} onEscolher={aoEscolher('persiana')} opcoes={porCategoria.persianas.map((p) => opcaoProduto(p))} largo />
           <Selecao nome="modoMedida" rotulo="A medida é" valor={e.medida?.tipo === 'VAO_BRUTO' ? e.medida.modo : 'PRODUCAO'} largo
             opcoes={[['PRODUCAO', 'Medida final da persiana'], ['DENTRO_VAO', 'Vão bruto, instalação dentro do vão'], ['FORA_VAO', 'Vão bruto, instalação fora do vão'], ['TETO', 'Vão bruto, instalação no teto']]} />
           <CampoMedida nome="largura" rotulo={`Largura (${medidaRotulo})`} valor={deMetros(Array.isArray(e.medida?.largura) ? e.medida.largura[0] : e.medida?.largura, unidade)} key={`pl${unidade}`} />
@@ -538,6 +544,11 @@ function CampoTexto({ nome, rotulo, valor, dica }: { nome: string; rotulo: strin
 }
 
 /** " · EM FALTA, previsão 10/12/2026" na lista de escolha (só o vendedor vê). */
+/** Produto como linha do menu em níveis: o caminho da categoria vira as pastas. */
+function opcaoProduto(p: ProdutoCatalogo, rotulo?: string): OpcaoMenu {
+  return { valor: p.sku, rotulo: rotulo ?? p.nome, detalhe: `${p.sku}${sufixoStatus(p)}`, caminho: partesCaminho(p.categoria) };
+}
+
 function sufixoStatus(p: ProdutoCatalogo): string {
   if (!p.disponibilidade || p.disponibilidade === 'DISPONIVEL') return '';
   return ` · ${textoDisponibilidade(p.disponibilidade, p.previsaoDisponivel).toUpperCase()}`;

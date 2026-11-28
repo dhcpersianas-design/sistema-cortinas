@@ -72,7 +72,7 @@ describe('linhas de persiana das tabelas de fornecedor', () => {
     const consulta = alertas('3.50', '1.00');
     expect(consulta.find((a) => a.codigo === 'SOB_CONSULTA')!.severidade).toBe('ATENCAO');
     expect(alertas('6.50', '1.00').find((a) => a.codigo === 'LARGURA_EXCEDE_ROLO')!.severidade).toBe('CRITICO');
-    expect(alertas('2.00', '2.00').map((a) => a.codigo)).toContain('SUGERIR_ADICIONAL');
+    expect(alertas('2.00', '2.00').map((a) => a.codigo)).toContain('ADICIONAL_AUTOMATICO');
     expect(() => alertas('1.00', '1.00', ['NAO_EXISTE'])).toThrow(/não existe/);
   });
 
@@ -205,25 +205,66 @@ describe('opcionais compatíveis com o acionamento e o modelo', () => {
   const ROLO: Produto = { sku: 'TST-ROLO', nome: 'Rolo Tohu', unidade: 'M2', custoUnitario: '142.31', precoVendaUnitario: '284.62',
     metadata: { acionamentos: ['D', 'E', 'SPT'], bandos: ['TST-BD-AL', 'TST-BD-MAG'],
       adicionais: [
-        { codigo: 'COMANDO_ALIVIO', rotulo: 'Comando de alívio', tipo: 'CUSTO_PECA', valor: 70.62, apenas_manual: true, sugerir_area_acima: 6 },
-        { codigo: 'SUPORTE_INTERMEDIARIO', rotulo: 'Suporte intermediário', tipo: 'CUSTO_PECA', valor: 26.75, apenas_modelos: ['SPT'] },
+        { codigo: 'COMANDO_ALIVIO', rotulo: 'Comando de alívio', tipo: 'CUSTO_PECA', valor: 70.62, apenas_manual: true, automatico: { area_acima: 6 } },
+        { codigo: 'MOLA_ALIVIO', rotulo: 'Mola de alívio', tipo: 'CUSTO_PECA', valor: 101.65, apenas_manual: true, automatico: { area_acima: 8 } },
+        { codigo: 'SUPORTE_INTERMEDIARIO', rotulo: 'Suporte intermediário', tipo: 'CUSTO_PECA', valor: 26.75, apenas_modelos: ['SPT'], automatico: { modelos: ['SPT'] } },
+        { codigo: 'SEM_BARRA', rotulo: 'Sem barra estabilizadora', tipo: 'PCT', valor: -5 },
       ] } };
   const BD_AL: Produto = { sku: 'TST-BD-AL', nome: 'Bandô alumínio', unidade: 'ML', custoUnitario: '58.85', precoVendaUnitario: '117.70' };
   const BD_MAG: Produto = { sku: 'TST-BD-MAG', nome: 'Bandô Magnus', unidade: 'ML', custoUnitario: '214', precoVendaUnitario: '428', metadata: { somente_motorizado: true } };
   const c4 = criarCatalogo([...PRODUTOS_SEED, ROLO, BD_AL, BD_MAG]);
   const rolo = (extra: Record<string, unknown>) => calcularPersiana({ ...base, sku: 'TST-ROLO', medida: { tipo: 'PRODUCAO', largura: '1.50', altura: '1.50' }, acionamento: 'MANUAL', ...extra }, c4);
 
-  it('lista só os opcionais que encaixam', () => {
-    expect(adicionaisCompativeis(ROLO, { motorizado: false }).map((a) => a.codigo)).toEqual(['COMANDO_ALIVIO']);
-    expect(adicionaisCompativeis(ROLO, { motorizado: true, modelo: 'SPT' }).map((a) => a.codigo)).toEqual(['SUPORTE_INTERMEDIARIO']);
+  it('para marcar, só os manuais (sem barra); os da regra não aparecem', () => {
+    expect(adicionaisCompativeis(ROLO, { motorizado: false }).map((a) => a.codigo)).toEqual(['SEM_BARRA']);
+    expect(adicionaisCompativeis(ROLO, { motorizado: true, modelo: 'SPT' }).map((a) => a.codigo)).toEqual(['SEM_BARRA']);
     expect(bandosDoModelo(ROLO, { motorizado: false, obter: (s) => c4.obter(s) })).toEqual(['TST-BD-AL']);
     expect(bandosDoModelo(ROLO, { motorizado: true, obter: (s) => c4.obter(s) })).toEqual(['TST-BD-AL', 'TST-BD-MAG']);
   });
 
-  it('recusa opcional ou bandô que não encaixa; 1,50 x 1,50 manual não tem alerta', () => {
-    expect(() => rolo({ acionamento: 'MOTORIZADO', adicionais: ['COMANDO_ALIVIO'] })).toThrow(/só no acionamento manual/);
-    expect(() => rolo({ adicionais: ['SUPORTE_INTERMEDIARIO'], modeloAcionamento: 'D' })).toThrow(/só no modelo SPT/);
+  it('recusa bandô que não encaixa; 1,50 x 1,50 manual não tem alerta nem opcional automático', () => {
     expect(() => rolo({ possuiBando: true, skuBando: 'TST-BD-MAG' })).toThrow(/só para persiana motorizada/);
-    expect(rolo({}).alertas).toEqual([]);
+    const r = rolo({});
+    expect(r.alertas).toEqual([]);
+    expect(r.componentes.find((c) => c.sku === 'TST-ROLO')!.custoTotal.toFixed(2)).toBe('320.20'); // 2,25 m² x 142,31
+  });
+
+  it('acima de 6 m² entra o comando de alívio sozinho, com custo e aviso no item', () => {
+    const r = rolo({ medida: { tipo: 'PRODUCAO', largura: '2.50', altura: '2.60' } }); // 6,50 m²
+    const c = r.componentes.find((x) => x.sku === 'TST-ROLO')!;
+    // 6,50 x 142,31 = 925,02 + 70,62 = 995,64 ; venda 1850,03 + 141,24 = 1991,27
+    expect(c.custoTotal.toFixed(2)).toBe('995.64');
+    expect(c.precoTotal.toFixed(2)).toBe('1991.27');
+    const aviso = r.alertas.filter((a) => a.codigo === 'ADICIONAL_AUTOMATICO');
+    expect(aviso).toHaveLength(1);
+    expect(aviso[0]!.mensagem).toMatch(/^Incluído automaticamente: Comando de alívio .*6,50 m², acima de 6 m²/);
+    expect(r.especificacaoTecnica['adicionais']).toEqual(['Comando de alívio']);
+    expect(r.alertas.map((a) => a.codigo)).not.toContain('SUGERIR_REDUTOR_PESO');
+  });
+
+  it('acima de 8 m² entram comando e mola; no motorizado nenhum dos dois', () => {
+    const grande = { medida: { tipo: 'PRODUCAO', largura: '3.00', altura: '3.00' } };
+    expect(rolo(grande).especificacaoTecnica['adicionais']).toEqual(['Comando de alívio', 'Mola de alívio']);
+    expect(rolo(grande).alertas.filter((a) => a.codigo === 'ADICIONAL_AUTOMATICO')).toHaveLength(2);
+    const mot = rolo({ ...grande, acionamento: 'MOTORIZADO' });
+    expect(mot.especificacaoTecnica['adicionais']).toEqual([]);
+  });
+
+  it('modelo SPT soma o suporte intermediário sozinho, sem alerta', () => {
+    const r = rolo({ modeloAcionamento: 'SPT' });
+    expect(r.especificacaoTecnica['adicionais']).toEqual(['Suporte intermediário']);
+    expect(r.alertas).toEqual([]);
+    expect(rolo({ modeloAcionamento: 'D' }).especificacaoTecnica['adicionais']).toEqual([]);
+  });
+
+  it('orçamento antigo com comando marcado à mão: quem decide é a medida', () => {
+    expect(rolo({ adicionais: ['COMANDO_ALIVIO', 'SEM_BARRA'] }).especificacaoTecnica['adicionais']).toEqual(['Sem barra estabilizadora']);
+  });
+
+  it('formato antigo sugerir_area_acima também entra sozinho', () => {
+    const VELHO: Produto = { ...ROLO, sku: 'TST-ROLO-V', metadata: { adicionais: [{ codigo: 'COMANDO_ALIVIO', rotulo: 'Comando de alívio', tipo: 'CUSTO_PECA', valor: 70.62, sugerir_area_acima: 6 }] } };
+    const r = calcularPersiana({ ...base, sku: 'TST-ROLO-V', medida: { tipo: 'PRODUCAO', largura: '2.50', altura: '2.60' }, acionamento: 'MANUAL' }, criarCatalogo([...PRODUTOS_SEED, VELHO]));
+    expect(r.especificacaoTecnica['adicionais']).toEqual(['Comando de alívio']);
+    expect(adicionaisCompativeis(VELHO, { motorizado: false })).toEqual([]);
   });
 });

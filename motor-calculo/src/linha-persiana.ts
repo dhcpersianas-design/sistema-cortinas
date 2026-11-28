@@ -32,9 +32,16 @@ export interface AdicionalModelo {
   tipo: TipoAdicional;
   /** PCT: 15 = +15% (negativo = desconto). Demais: valor de CUSTO em R$ (a venda segue o markup do produto). */
   valor: number;
-  /** Entra sozinho quando a condição vale (o vendedor não precisa marcar). */
-  automatico?: { larg_menor_que?: number; motorizado?: boolean };
-  /** Avisa o vendedor para marcar quando a área da peça passar disto (m²). */
+  /**
+   * Entra sozinho quando a condição vale; o vendedor não marca nem desmarca (Gabriel, 28/11/2026:
+   * passou da medida, o item entra no produto com o custo e o detalhe do item avisa).
+   *  - larg_menor_que: largura da peça abaixo disto (m)
+   *  - area_acima:     área da peça (largura x altura) acima disto (m²), ex.: comando de alívio > 6 m²
+   *  - modelos:        modelo de acionamento escolhido, ex.: suporte intermediário no SPT
+   *  - motorizado:     acionamento motorizado
+   */
+  automatico?: { larg_menor_que?: number; area_acima?: number; modelos?: string[]; motorizado?: boolean };
+  /** Formato antigo de `automatico.area_acima` (antes só avisava). Lido como automático. */
   sugerir_area_acima?: number;
   /** Texto que vai na descrição do item para o cliente (ex.: "cascata"). Sem ele, fica só interno. */
   descricao?: string;
@@ -54,9 +61,52 @@ export function adicionalCompativel(a: AdicionalModelo, ctx: { motorizado: boole
   return true;
 }
 
+/** O opcional entra sozinho pela regra (não aparece para marcar)? */
+export function adicionalAutomatico(a: AdicionalModelo): boolean {
+  return !!a.automatico || a.sugerir_area_acima !== undefined;
+}
+
 /** Opcionais que o vendedor pode marcar agora (compatíveis e não automáticos). */
 export function adicionaisCompativeis(p: Pick<Produto, 'metadata'> | undefined, ctx: { motorizado: boolean; modelo?: string }): AdicionalModelo[] {
-  return p ? adicionaisDoModelo(p as Produto).filter((a) => !a.automatico && adicionalCompativel(a, ctx)) : [];
+  return p ? adicionaisDoModelo(p as Produto).filter((a) => !adicionalAutomatico(a) && adicionalCompativel(a, ctx)) : [];
+}
+
+/** A linha já tem opcional automático por área (comando/mola de alívio): dispensa o redutor de peso genérico. */
+export function linhaTemAlivioProprio(p: Pick<Produto, 'metadata'> | undefined): boolean {
+  return adicionaisDoModelo(p).some((a) => a.automatico?.area_acima !== undefined || a.sugerir_area_acima !== undefined);
+}
+
+/**
+ * Por que o opcional automático entra nesta peça (texto curto para o detalhe do item), ou null se não entra.
+ * Só vale se o opcional também encaixa no acionamento (ex.: comando de alívio só no manual).
+ */
+export function motivoAutomatico(
+  a: AdicionalModelo,
+  ctx: { larguraPeca: Decimal; alturaPeca?: Decimal; motorizado: boolean; modelo?: string },
+): string | null {
+  if (!adicionalAutomatico(a) || !adicionalCompativel(a, ctx)) return null;
+  const auto = a.automatico ?? {};
+  const areaAcima = auto.area_acima ?? a.sugerir_area_acima;
+  const conds: string[] = [];
+  if (auto.motorizado) {
+    if (!ctx.motorizado) return null;
+    conds.push('acionamento motorizado');
+  }
+  if (auto.larg_menor_que !== undefined) {
+    if (!ctx.larguraPeca.lt(auto.larg_menor_que)) return null;
+    conds.push(`largura ${br(ctx.larguraPeca)} m, menor que ${br(auto.larg_menor_que)} m`);
+  }
+  if (areaAcima !== undefined) {
+    if (!ctx.alturaPeca) return null;
+    const area = ctx.larguraPeca.mul(ctx.alturaPeca);
+    if (!area.gt(areaAcima)) return null;
+    conds.push(`peça com ${br(area)} m², acima de ${br(areaAcima).replace(',00', '')} m²`);
+  }
+  if (auto.modelos?.length) {
+    if (!(ctx.modelo && auto.modelos.includes(ctx.modelo))) return null;
+    conds.push(`modelo ${ctx.modelo}`);
+  }
+  return conds.length ? conds.join(' e ') : null;
 }
 
 export interface LimitesModelo {
@@ -88,6 +138,8 @@ const numero = (v: unknown): number | undefined => {
   const n = Number(v);
   return Number.isFinite(n) ? n : undefined;
 };
+
+const br = (x: Decimal | number) => d(x).toFixed(2).replace('.', ',');
 
 export function adicionaisDoModelo(p: Pick<Produto, 'metadata'> | undefined): AdicionalModelo[] {
   const lista = p?.metadata?.['adicionais'];
@@ -123,33 +175,28 @@ export function limitesDoModelo(p: Pick<Produto, 'metadata'>, motorizado: boolea
   return out;
 }
 
-/** Adicionais que valem no item: os marcados pelo vendedor + os automáticos cuja condição vale. */
+/**
+ * Adicionais que valem no item: os marcados pelo vendedor + os automáticos cuja condição vale.
+ * Um automático marcado à mão (orçamento antigo, de quando era opcional) é ignorado: quem decide é a medida.
+ */
 export function adicionaisAplicados(
   p: Produto,
   escolhidos: string[] | undefined,
-  ctx: { larguraPeca: Decimal; motorizado: boolean; modelo?: string },
+  ctx: { larguraPeca: Decimal; alturaPeca?: Decimal; motorizado: boolean; modelo?: string },
 ): AdicionalModelo[] {
   const todos = adicionaisDoModelo(p);
   const marcados = new Set(escolhidos ?? []);
   for (const c of marcados) {
     const a = todos.find((x) => x.codigo === c);
     if (!a) throw new ErroEntrada(`Opcional "${c}" não existe para ${p.nome}.`);
+    if (adicionalAutomatico(a)) continue;
     if (!adicionalCompativel(a, ctx)) {
       const onde = a.apenas_manual ? 'só no acionamento manual' : a.apenas_motorizado ? 'só na motorizada' : `só no modelo ${a.apenas_modelos?.join(' ou ')}`;
       throw new ErroEntrada(`O opcional "${a.rotulo}" serve ${onde}.`);
     }
   }
-  return todos.filter((a) => {
-    if (marcados.has(a.codigo)) return true;
-    const auto = a.automatico;
-    if (!auto) return false;
-    if (auto.motorizado) return ctx.motorizado;
-    if (auto.larg_menor_que !== undefined) return ctx.larguraPeca.lt(auto.larg_menor_que);
-    return false;
-  });
+  return todos.filter((a) => (adicionalAutomatico(a) ? motivoAutomatico(a, ctx) !== null : marcados.has(a.codigo)));
 }
-
-const br = (x: Decimal | number) => d(x).toFixed(2).replace('.', ',');
 
 export function textoAdicional(a: AdicionalModelo): string {
   const v = Number(a.valor);

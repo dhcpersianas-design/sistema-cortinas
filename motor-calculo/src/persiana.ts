@@ -2,7 +2,7 @@ import { Decimal, d, ErroEntrada, naoNegativo, positivo, ZERO, type Numerico } f
 import { componente, f2, fecharResultado, metaNum, obterAuxiliar } from './comum.js';
 import {
   acionamentosDoModelo, adicionaisAplicados, textoAdicional, adicionaisDoModelo, limitesDoModelo, somarAdicionais,
-  bandosDoModelo, rotuloBando, bandoIncluso, adicionalCompativel,
+  bandosDoModelo, rotuloBando, bandoIncluso, motivoAutomatico, linhaTemAlivioProprio,
 } from './linha-persiana.js';
 import type { Alerta, Catalogo, ComponenteCalculado, Produto, ResultadoCalculo } from './tipos.js';
 
@@ -166,11 +166,15 @@ export function calcularPersiana(e: EntradaPersiana, catalogo: Catalogo): Result
   if (e.modeloAcionamento && modelosOk.length > 0 && !modelosOk.includes(e.modeloAcionamento)) {
     throw new ErroEntrada(`Modelo de acionamento ${e.modeloAcionamento} não existe para ${pPer.nome} (use ${modelosOk.join(', ')}).`);
   }
-  const adicionais = adicionaisAplicados(pPer, e.adicionais, { larguraPeca: L, motorizado, modelo: e.modeloAcionamento });
+  const ctxAdicional = { larguraPeca: L, alturaPeca: H, motorizado, modelo: e.modeloAcionamento };
+  const adicionais = adicionaisAplicados(pPer, e.adicionais, ctxAdicional);
+  // Passou da medida: o opcional entra sozinho e o detalhe do item avisa (dentro do padrão, nada aparece).
   for (const a of adicionais) {
-    if (a.automatico?.larg_menor_que !== undefined) {
+    const porMedida = a.automatico?.larg_menor_que !== undefined || a.automatico?.area_acima !== undefined || a.sugerir_area_acima !== undefined;
+    const motivo = porMedida ? motivoAutomatico(a, ctxAdicional) : null;
+    if (motivo) {
       alertas.push({ codigo: 'ADICIONAL_AUTOMATICO', severidade: 'ATENCAO',
-        mensagem: `Largura ${f2(L)}m menor que ${f2(d(a.automatico.larg_menor_que))}m: a fábrica cobra "${textoAdicional(a)}" (já somado).` });
+        mensagem: `Incluído automaticamente: ${textoAdicional(a)}, ${motivo}${numPecas > 1 ? ' (em cada peça)' : ''}. Já somado no preço.` });
     }
   }
   const lim = limitesDoModelo(pPer, motorizado, adicionais.map((a) => a.codigo));
@@ -236,13 +240,6 @@ export function calcularPersiana(e: EntradaPersiana, catalogo: Catalogo): Result
     alertas.push({ codigo: 'SEM_GARANTIA', severidade: 'ATENCAO',
       mensagem: `Largura ${f2(L)}m acima de ${f2(d(semGarantia as number))}m: a fábrica não dá garantia neste modelo. Avise o cliente.` });
   }
-  const escolhidos = new Set(adicionais.map((a) => a.codigo));
-  for (const a of adicionaisDoModelo(pPer)) {
-    if (a.sugerir_area_acima !== undefined && !escolhidos.has(a.codigo) && adicionalCompativel(a, { motorizado, modelo: e.modeloAcionamento }) && L.mul(H).gt(a.sugerir_area_acima)) {
-      alertas.push({ codigo: 'SUGERIR_ADICIONAL', severidade: 'ATENCAO',
-        mensagem: `Peça com ${f2(L.mul(H))}m² (acima de ${f2(d(a.sugerir_area_acima))}m²): a fábrica recomenda "${a.rotulo}". Marque o opcional.` });
-    }
-  }
   const limiteRedutor = (() => {
     try {
       return metaNum(catalogo.obter(skus.redutorPeso), 'sugerir_largura_maior_m', '2.40');
@@ -251,7 +248,9 @@ export function calcularPersiana(e: EntradaPersiana, catalogo: Catalogo): Result
     }
   })();
   const enrolavel = pPer.metadata?.['enrolavel'] !== false;
-  const sugereRedutor = enrolavel && L.gt(limiteRedutor) && e.acionamento === 'MANUAL';
+  // Linha com regra própria de alívio por área (ex.: rolo: comando > 6 m², mola > 8 m²) não usa o redutor genérico.
+  const alivioProprio = linhaTemAlivioProprio(pPer);
+  const sugereRedutor = enrolavel && !alivioProprio && L.gt(limiteRedutor) && e.acionamento === 'MANUAL';
   if (sugereRedutor && !e.incluirRedutorPeso) {
     alertas.push({
       codigo: 'SUGERIR_REDUTOR_PESO',

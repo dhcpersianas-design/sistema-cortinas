@@ -3,7 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { gerarPdf, type DadosProposta } from '../src/orcamentos/proposta.js';
 
 const exemplo: DadosProposta = {
-  loja: { nome: 'DHC Persianas & Cortinas', cnpj: '64.656.181/0001-91', telefone: '(41) 98837-5657', email: 'dhc@dhcpersianas.com.br', instagram: '@dhcpersianas' },
+  loja: { nome: 'dhcpersianas', cnpj: '64.656.181/0001-91', telefone: '(41) 98837-5657', email: 'dhc@dhcpersianas.com.br', instagram: '@dhcpersianas' },
   codigo: 'ORC-2026-1003', versao: 1, data: '26/11/2026', validadeAte: '11/12/2026', titulo: 'Apartamento 302', rascunho: false,
   cliente: { nome: 'Gabrielly', telefone: '(41) 99649-0200', endereco: 'Rua Rosamelia de Oliveira 666, Bloco 3 - Apto 4, Campo Comprido, Curitiba - PR' },
   vendedor: 'Gabriel',

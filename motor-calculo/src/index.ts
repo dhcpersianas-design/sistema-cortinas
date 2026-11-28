@@ -53,7 +53,7 @@ export { carregarCatalogo, CAMINHO_PRECOS_BARRA } from './carregar.js';
 export { precoVendaSugerido, semaforoMargem, MARKUP_PADRAO_PCT, LIMITES_SEMAFORO_PADRAO, type CorSemaforo, type LimitesSemaforo } from './precificacao.js';
 export {
   calcularItem, calcularServico, type EntradaServico, aplicarAjustes, descricaoComercial, garantiaMesesProduto, garantiaDoItem, textoGarantia, sugerirControles,
-  type GarantiaItem, type OpcaoControle, ratear, ratearDesconto, totalizarOrcamento, checarLiberacao, tetoDesconto, descontoValeNaForma, type TetoDesconto,
+  type GarantiaItem, type OpcaoControle, ratear, ratearDesconto, totalizarOrcamento, checarLiberacao, tetoDesconto, descontoValeNaForma, type TetoDesconto, opcoesParcelas, type RegraCartao, type OpcaoParcela,
   type EntradaItem, type Ajuste, type ComponenteItem, type ResultadoItem, type LinhaParaRateio,
   type CondicoesOrcamento, type ParametrosMargem, type TotaisOrcamento, type ChecagemLiberacao,
 } from './configurador.js';
@@ -61,6 +61,6 @@ export { regrasDoModelo, type RegraModelo, type ModeloEscolhido } from './regras
 export { MODELOS_CADASTRO, ALTERACAO_EM_MASSA, modeloCadastro, metadataDosCampos, nomeBaseTecido, nomeComLarguraRolo, type PerfilCadastro, type CampoTecnico, type ModeloCadastro } from './cadastro.js';
 export { STATUS_DISPONIBILIDADE, ROTULO_DISPONIBILIDADE, alertasDisponibilidade, textoDisponibilidade, dataBr, type StatusDisponibilidade } from './disponibilidade.js';
 export {
-  MODELOS_ACIONAMENTO, adicionaisDoModelo, acionamentosDoModelo, avisosDoModelo, limitesDoModelo, adicionaisAplicados, textoAdicional, bandosDoModelo, rotuloBando, bandoIncluso, adicionalCompativel, adicionaisCompativeis, temGuiaLateral, temBando,
+  MODELOS_ACIONAMENTO, adicionaisDoModelo, acionamentosDoModelo, avisosDoModelo, limitesDoModelo, adicionaisAplicados, textoAdicional, bandosDoModelo, rotuloBando, bandoIncluso, adicionalCompativel, adicionaisCompativeis, adicionalAutomatico, motivoAutomatico, linhaTemAlivioProprio, temGuiaLateral, temBando,
   type AdicionalModelo, type LimitesModelo, type TipoAdicional,
 } from './linha-persiana.js';

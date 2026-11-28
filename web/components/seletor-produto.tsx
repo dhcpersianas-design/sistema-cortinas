@@ -1,0 +1,181 @@
+'use client';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ArrowLeft, Check, ChevronDown, ChevronRight, Folder, Search, X } from 'lucide-react';
+import { Label } from '@/components/ui/label';
+import { buscarOpcoes, caminhoAte, montarArvore, type NoMenu, type OpcaoMenu } from '@/lib/arvore-produtos';
+
+export type { OpcaoMenu } from '@/lib/arvore-produtos';
+
+type Props = {
+  /** Nome do campo no formulário (vai num input escondido, como um select faria). */
+  nome?: string;
+  id?: string;
+  rotulo: string;
+  opcoes: OpcaoMenu[];
+  /** Valor inicial (modo livre). Sem valor: a primeira opção, igual a um select. */
+  valorInicial?: string;
+  /** Modo controlado: o pai guarda o valor. */
+  valor?: string;
+  /** Opção "nenhum" no topo do menu (ex.: "Sem forro", "Escolha…"). */
+  vazio?: string;
+  onEscolher?: (valor: string) => void;
+  largo?: boolean;
+  /** Título do topo do menu (ex.: "Persianas"). */
+  titulo?: string;
+};
+
+/**
+ * Escolha de produto por menu em níveis: categoria › subcategoria › produto, com Voltar
+ * em cada nível e busca por nome ou código. No celular abre em tela cheia.
+ * Substitui o select aberto, que ficava enorme no iPhone (Gabriel, 28/11/2026).
+ */
+export function SeletorProduto({ nome, id, rotulo, opcoes, valorInicial, valor, vazio, onEscolher, largo, titulo }: Props) {
+  const controlado = valor !== undefined;
+  const [interno, setInterno] = useState<string>(() => {
+    // Igual a um select: valor que não está na lista cai na primeira opção (ou no "nenhum").
+    if (valorInicial !== undefined && (opcoes.some((o) => o.valor === valorInicial) || (valorInicial === '' && vazio !== undefined))) return valorInicial;
+    return vazio !== undefined ? '' : opcoes[0]?.valor ?? '';
+  });
+  const atual = controlado ? valor : interno;
+  const [aberto, setAberto] = useState(false);
+  // Item novo (valor só por ser o 1º da lista): o menu abre no topo. Já escolhido: abre na pasta dele.
+  const [tocado, setTocado] = useState(() => valorInicial !== undefined && opcoes.some((o) => o.valor === valorInicial));
+  const escolhida = opcoes.find((o) => o.valor === atual);
+  const idCampo = id ?? nome ?? rotulo;
+
+  function escolher(v: string) {
+    if (!controlado) setInterno(v);
+    setTocado(true);
+    setAberto(false);
+    onEscolher?.(v);
+  }
+
+  return (
+    <div className={`flex flex-col gap-1.5 ${largo ? 'sm:col-span-2' : ''}`}>
+      <Label htmlFor={idCampo}>{rotulo}</Label>
+      {nome && <input type="hidden" name={nome} value={atual} />}
+      <button id={idCampo} type="button" onClick={() => setAberto(true)} aria-haspopup="dialog"
+        className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-input bg-card px-3 py-2 text-left text-base outline-none transition-shadow focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 sm:min-h-10 sm:text-sm">
+        <span className="min-w-0 flex-1">
+          {escolhida ? (
+            <>
+              <span className="block truncate">{escolhida.rotulo}</span>
+              {escolhida.detalhe && <span className="block truncate text-xs text-muted-foreground">{escolhida.detalhe}</span>}
+            </>
+          ) : (
+            <span className="text-muted-foreground">{atual === '' && vazio !== undefined ? vazio : atual || 'Escolha…'}</span>
+          )}
+        </span>
+        <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      </button>
+      {aberto && (
+        <MenuProduto titulo={titulo ?? rotulo} opcoes={opcoes} atual={atual} vazio={vazio} abrirEm={controlado || tocado ? atual : ''}
+          onEscolher={escolher} onFechar={() => setAberto(false)} />
+      )}
+    </div>
+  );
+}
+
+function MenuProduto({ titulo, opcoes, atual, vazio, abrirEm, onEscolher, onFechar }: {
+  titulo: string; opcoes: OpcaoMenu[]; atual: string; vazio?: string; abrirEm: string;
+  onEscolher: (v: string) => void; onFechar: () => void;
+}) {
+  const raiz = useMemo(() => montarArvore(opcoes, titulo), [opcoes, titulo]);
+  // Abre já na pasta do produto escolhido; Voltar sobe um nível.
+  const [pilha, setPilha] = useState<NoMenu[]>(() => caminhoAte(raiz, abrirEm) ?? [raiz]);
+  const [busca, setBusca] = useState('');
+  const lista = useRef<HTMLDivElement>(null);
+  const no = pilha[pilha.length - 1]!;
+  const achados = useMemo(() => buscarOpcoes(opcoes, busca), [opcoes, busca]);
+  const buscando = busca.trim() !== '';
+
+  useEffect(() => {
+    const antes = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const tecla = (ev: KeyboardEvent) => { if (ev.key === 'Escape') onFechar(); };
+    window.addEventListener('keydown', tecla);
+    return () => { document.body.style.overflow = antes; window.removeEventListener('keydown', tecla); };
+  }, [onFechar]);
+  useEffect(() => { lista.current?.scrollTo({ top: 0 }); }, [pilha.length, buscando]);
+
+  function voltar() {
+    if (buscando) return setBusca('');
+    if (pilha.length > 1) return setPilha((p) => p.slice(0, -1));
+    onFechar();
+  }
+
+  const linha = 'flex min-h-12 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-base transition-colors hover:bg-muted active:bg-muted sm:text-sm';
+  const item = (o: OpcaoMenu, comCaminho = false) => (
+    <li key={o.valor}>
+      <button type="button" onClick={() => onEscolher(o.valor)} className={`${linha} ${o.valor === atual ? 'bg-muted font-medium' : ''}`}>
+        <span className="min-w-0 flex-1">
+          <span className="block">{o.rotulo}</span>
+          {(o.detalhe || comCaminho) && (
+            <span className="block text-xs text-muted-foreground">{[comCaminho ? o.caminho.join(' › ') : '', o.detalhe].filter(Boolean).join(' · ')}</span>
+          )}
+        </span>
+        {o.valor === atual && <Check aria-label="escolhido" className="size-4 shrink-0 text-primary" />}
+      </button>
+    </li>
+  );
+
+  return createPortal(
+    <div className="fixed inset-0 z-[60] flex bg-black/50 sm:items-center sm:justify-center sm:p-4" onClick={onFechar}>
+      <div role="dialog" aria-modal="true" aria-label={titulo} onClick={(ev) => ev.stopPropagation()}
+        className="flex h-full w-full flex-col bg-card pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-card-foreground sm:h-[80vh] sm:max-w-lg sm:rounded-xl sm:border sm:pt-0 sm:pb-0 sm:shadow-marca">
+        <div className="flex items-center gap-2 border-b px-2 py-2">
+          <button type="button" onClick={voltar} className="flex min-h-11 items-center gap-1 rounded-lg px-2 text-base font-medium hover:bg-muted sm:text-sm">
+            <ArrowLeft aria-hidden className="size-5" /> Voltar
+          </button>
+          <p className="min-w-0 flex-1 truncate text-center text-sm font-semibold">
+            {buscando ? 'Busca' : no.nome}
+          </p>
+          <button type="button" onClick={onFechar} aria-label="Fechar" className="flex size-11 items-center justify-center rounded-lg hover:bg-muted">
+            <X aria-hidden className="size-5" />
+          </button>
+        </div>
+        <div className="border-b px-3 py-2">
+          <label className="flex min-h-11 items-center gap-2 rounded-lg border border-input bg-background px-3 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25">
+            <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+            <input type="search" value={busca} onChange={(ev) => setBusca(ev.target.value)} placeholder="Buscar pelo nome ou código"
+              enterKeyHint="search" className="h-10 min-w-0 flex-1 bg-transparent text-base outline-none sm:text-sm" />
+          </label>
+          {!buscando && pilha.length > 1 && (
+            <p className="mt-1.5 truncate text-xs text-muted-foreground">{pilha.map((n) => n.nome).join(' › ')}</p>
+          )}
+        </div>
+        <div ref={lista} className="flex-1 overflow-y-auto overscroll-contain p-2">
+          {buscando ? (
+            achados.length ? <ul className="flex flex-col">{achados.map((o) => item(o, true))}</ul>
+              : <p className="p-4 text-center text-sm text-muted-foreground">Nada encontrado com “{busca.trim()}”.</p>
+          ) : (
+            <ul className="flex flex-col">
+              {pilha.length === 1 && vazio !== undefined && (
+                <li>
+                  <button type="button" onClick={() => onEscolher('')} className={`${linha} ${atual === '' ? 'bg-muted font-medium' : ''}`}>
+                    <span className="flex-1 text-muted-foreground">{vazio}</span>
+                    {atual === '' && <Check aria-label="escolhido" className="size-4 shrink-0 text-primary" />}
+                  </button>
+                </li>
+              )}
+              {no.pastas.map((p) => (
+                <li key={p.id}>
+                  <button type="button" onClick={() => setPilha((s) => [...s, p])} className={linha}>
+                    <Folder aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1 font-medium">{p.nome}</span>
+                    <span className="text-xs text-muted-foreground">{p.total}</span>
+                    <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                  </button>
+                </li>
+              ))}
+              {no.itens.map((o) => item(o))}
+              {no.total === 0 && vazio === undefined && <p className="p-4 text-center text-sm text-muted-foreground">Nenhum produto aqui.</p>}
+            </ul>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
