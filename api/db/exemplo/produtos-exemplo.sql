@@ -4,7 +4,7 @@
 INSERT INTO produtos (sku, categoria_id, nome, unidade_medida, custo_unitario, preco_venda_unitario, metadata_tecnica) VALUES
   -- 1. Tecidos
   ('TEC-001', 1, 'Linho Sintetico Gaze',           'ML',  42.00,  110.00, '{"largura_rolo": 3.00, "permite_corte_horizontal": true, "eh_forro": false}'),
-  ('TEC-002', 1, 'Forro Microfibra 80%',           'ML',  28.00,   75.00, '{"largura_rolo": 2.80, "permite_corte_horizontal": true, "eh_forro": true}'),
+  ('TEC-002', 1, 'Forro Microfibra 80%',           'ML',  28.00,   75.00, '{"largura_rolo": 3.00, "permite_corte_horizontal": true, "eh_forro": true}'),
   ('TEC-003', 1, 'Blackout Emborrachado 100%',     'ML',  48.00,  125.00, '{"largura_rolo": 2.80, "permite_corte_horizontal": true, "eh_forro": true}'),
   -- 2. Trilhos e Varoes
   ('TRI-001', 2, 'Trilho Suico Max Simples',       'ML',  16.00,   45.00, '{"vias": 1, "min_ml": 1.00, "barra_max": 6.00}'),

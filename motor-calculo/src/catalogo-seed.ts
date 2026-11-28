@@ -7,7 +7,7 @@ import { ErroSkuNaoEncontrado } from './decimal.js';
  */
 export const PRODUTOS_SEED: Produto[] = [
   { sku: 'TEC-001', nome: 'Linho Sintetico Gaze', unidade: 'ML', custoUnitario: '42.00', precoVendaUnitario: '110.00', metadata: { largura_rolo: 3.0, permite_corte_horizontal: true, eh_forro: false } },
-  { sku: 'TEC-002', nome: 'Forro Microfibra 80%', unidade: 'ML', custoUnitario: '28.00', precoVendaUnitario: '75.00', metadata: { largura_rolo: 2.8, permite_corte_horizontal: true, eh_forro: true } },
+  { sku: 'TEC-002', nome: 'Forro Microfibra 80%', unidade: 'ML', custoUnitario: '28.00', precoVendaUnitario: '75.00', metadata: { largura_rolo: 3.0, permite_corte_horizontal: true, eh_forro: true } },
   { sku: 'TEC-003', nome: 'Blackout Emborrachado 100%', unidade: 'ML', custoUnitario: '48.00', precoVendaUnitario: '125.00', metadata: { largura_rolo: 2.8, permite_corte_horizontal: true, eh_forro: true } },
 
   { sku: 'TRI-001', nome: 'Trilho Suico Max Simples', unidade: 'ML', custoUnitario: '16.00', precoVendaUnitario: '45.00', metadata: { vias: 1, min_ml: 1.0, barra_max: 6.0 } },

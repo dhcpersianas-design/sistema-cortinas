@@ -18,7 +18,7 @@ const hoje = hojeLoja();
 const cortina = {
   larguraTrilho: '3.00', alturaPronta: '2.60', numFolhas: 2, confeccao: 'WAVE',
   tecido: { sku: 'TEC-001', fator: '2.5', margemBarra: '0.30' },
-  forro: { sku: 'TEC-002', fator: '2.0', margemBarra: '0.20', desconto: '0.05' },
+  forro: { sku: 'TEC-002', fator: '2.0' },
   skus: { trilho: 'TRI-002' },
 };
 const persiana = {
