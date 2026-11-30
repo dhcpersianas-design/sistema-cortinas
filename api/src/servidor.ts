@@ -1,6 +1,7 @@
 import { criarApp } from './app.js';
 import { lerConfig } from './config.js';
 import { agendarBackupDiario } from './backup.js';
+import { agendarLimpezaOrcamentos } from './orcamentos/exclusao.js';
 
 const config = lerConfig();
 const app = await criarApp(config);
@@ -12,3 +13,8 @@ if (config.pastaBackups) {
     log: { info: (m) => app.log.info(m), error: (m) => app.log.error(m) },
   });
 }
+// Orçamentos parados há 6 meses (sem pedido) saem sozinhos (Gabriel, 30/11/2026).
+agendarLimpezaOrcamentos({
+  db: app.db, meses: config.excluirOrcamentosAposMeses ?? 6,
+  log: { info: (m) => app.log.info(m), error: (m) => app.log.error(m) },
+});

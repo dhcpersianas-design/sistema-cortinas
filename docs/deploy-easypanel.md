@@ -42,6 +42,8 @@ Internet ──HTTPS──> Traefik (Easypanel) ──> serviço "sistema" (port
 | `LIMITE_LOGIN_POR_MINUTO` | não | `10` | Proteção contra tentativa de senha |
 | `BACKUP_MANTER` | não | `14` | Quantos backups diários manter |
 | `BACKUP_HORA` | não | `3` | Hora (Brasília) a partir da qual roda o backup |
+| `SENHA_EXCLUSAO_PEDIDO` | não | `1234` | Senha que o ADMIN digita para excluir orçamento que virou pedido. A padrão é fraca: troque se quiser |
+| `ORCAMENTOS_EXCLUIR_APOS_MESES` | não | `6` | Orçamento sem pedido e sem atualização há esse tempo é excluído sozinho (`0` desliga) |
 
 Já definidas na imagem: `NODE_ENV=production`, `TZ=America/Sao_Paulo`, `BACKUP_PASTA=/dados/backups`.
 

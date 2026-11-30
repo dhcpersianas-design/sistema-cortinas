@@ -208,3 +208,29 @@ Suposições (confirmar com o Gabriel):
   sem alteração marca "medidas conferidas"; com alteração gera a nova versão, e o configurador mostra o quadro
   "Medidas tiradas no local" para passar as medidas aos itens.
 - Instalações continuam sendo marcadas no pedido; a Agenda mostra as duas juntas.
+
+## Lista de orçamentos por importância e exclusão (migração 0025), 30/11/2026
+
+Pedido do Gabriel. Regra única em `motor-calculo/src/situacao.ts` (API e aparelho usam a mesma).
+- **Ordem da lista (padrão)**, uma bolinha colorida por orçamento no lugar da etiqueta de status, com legenda na tela:
+  1. Não enviado (laranja, pulsa): rascunho, inclusive nova versão ainda não enviada.
+  2. Aguardando retorno (amarelo): enviado, aguardando medição ou em negociação.
+  3. Pedido fechado (azul) + etapa tirada do pedido: em produção (conferência de medidas, sinal, compras e
+     produção), aguardando instalação (pronto em estoque ou instalação agendada) e entregue (aceite/instalação
+     realizada). A linha mostra o número do pedido e a data que vale (previsão, instalação agendada ou entrega).
+  4. Não fechou (vermelho): perdido (com motivo), vencido ou pedido cancelado. Fica **arquivado**: fora da lista
+     padrão, aparece no filtro "Arquivados".
+  Empate: o mexido por último primeiro. Sem internet, a mesma ordem com o que está no aparelho.
+- **Excluir** (sempre o projeto inteiro, todas as versões), regra conferida no servidor (`DELETE /api/orcamentos/:id`):
+  - Perdido COM motivo: quem vê o orçamento pode excluir (vendedor nos dele).
+  - Rascunho/enviado: não; primeiro marca como perdido com o motivo.
+  - Virou pedido: nunca, exceto o ADMIN com a senha de exclusão, num card suspenso. O botão nem aparece para o
+    vendedor. Senha: variável `SENHA_EXCLUSAO_PEDIDO` (padrão `1234`, definida pelo Gabriel; é fraca, só evita
+    clique errado, e pode ser trocada no Easypanel). O pedido sai junto (compras, agenda, aceite, pós-venda);
+    contas em aberto do pedido saem; o que já foi pago/recebido fica no financeiro, sem o vínculo.
+- **Exclusão automática**: projeto sem nenhuma atualização há 6 meses (`ORCAMENTOS_EXCLUIR_APOS_MESES`, 0 desliga)
+  e que nunca virou pedido é excluído pela API (2 min depois de subir e a cada 6 h). Confere de novo, travado,
+  antes de apagar: nada com pedido, versão aprovada ou aditivo sai por aqui.
+- Medições da agenda nunca são apagadas: só perdem o vínculo com o orçamento excluído.
+- Toda exclusão deixa uma linha em `orcamentos_excluidos` (código, cliente, valor, motivo, quem e quando). O
+  conteúdo completo fica nos backups diários.

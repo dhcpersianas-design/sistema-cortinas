@@ -10,8 +10,30 @@ import { buscar as buscarClientes, enviarFila as enviarClientes, type Cliente } 
 import {
   baixarPacote, contarPendentes, CONDICOES_PADRAO, enviarPendentes, gravarOrcamento, listar, type ResumoLista,
 } from '@/lib/orcamentos-offline';
+import { NOME_ETAPA, SITUACOES, type FiltroSituacao } from '@sistema/motor-calculo/navegador';
 import { EditorOrcamento } from './editor';
 import { corSemaforo, moeda, STATUS } from './formato';
+import { Bolinha, Legenda } from './situacao';
+
+const dataCurta = (v?: string | null) => {
+  if (!v) return null;
+  const [a, m, d] = v.slice(0, 10).split('-');
+  return a && m && d ? `${d}/${m}` : null;
+};
+
+/** Linha de detalhe da situação: etapa do pedido com a data que vale, ou o motivo da perda. */
+function detalheSituacao(o: ResumoLista): string | null {
+  if (o.situacao === 'PEDIDO_FECHADO') {
+    const etapa = o.etapa ? NOME_ETAPA[o.etapa] : 'Pedido fechado';
+    const data = o.etapa === 'ENTREGUE' ? dataCurta(o.instalacaoRealizada) && `em ${dataCurta(o.instalacaoRealizada)}`
+      : o.instalacaoAgendada ? `instalação ${dataCurta(o.instalacaoAgendada)}`
+        : o.previsaoEntrega ? `previsão ${dataCurta(o.previsaoEntrega)}` : null;
+    return [o.pedidoNumero, etapa, data].filter(Boolean).join(' · ');
+  }
+  if (o.situacao === 'AGUARDANDO_RETORNO' && o.status !== 'ENVIADO') return STATUS[o.status] ?? null;
+  if (o.situacao === 'NAO_FECHOU') return o.motivoPerda ? `Não fechou: ${o.motivoPerda}` : 'Não fechou';
+  return null;
+}
 
 /** Troca a tela sem ir ao servidor (funciona offline): ?o=<id> abre o configurador. */
 function irPara(id: string | null, substituir = false) {
@@ -26,12 +48,13 @@ export function Orcamentos({ admin, verCusto }: { admin: boolean; verCusto: bool
   const clienteInicial = sp.get('cliente');
 
   const [q, setQ] = useState('');
-  const [status, setStatus] = useState('');
+  const [filtro, setFiltro] = useState<FiltroSituacao>('ATIVOS');
   const [lista, setLista] = useState<ResumoLista[] | null>(null);
   const [offline, setOffline] = useState(false);
   const [pendentes, setPendentes] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
   const [avisos, setAvisos] = useState<string[]>([]);
+  const [ok, setOk] = useState<string | null>(null);
   const [versao, setVersao] = useState(0);
   const [novo, setNovo] = useState(Boolean(clienteInicial));
   // Mensagem que sobrevive à troca de versão (o configurador reabre com o novo id).
@@ -60,12 +83,12 @@ export function Orcamentos({ admin, verCusto }: { admin: boolean; verCusto: bool
     let vivo = true;
     const t = setTimeout(async () => {
       try {
-        const r = await listar(q, status);
+        const r = await listar(q, filtro);
         if (vivo) { setLista(r.orcamentos); setOffline(r.offline); setErro(null); }
       } catch (e) { if (vivo) setErro((e as Error).message); }
     }, q ? 250 : 0);
     return () => { vivo = false; clearTimeout(t); };
-  }, [q, status, versao, aberto]);
+  }, [q, filtro, versao, aberto]);
 
   async function criar(c: Cliente) {
     setErro(null);
@@ -83,7 +106,7 @@ export function Orcamentos({ admin, verCusto }: { admin: boolean; verCusto: bool
   if (aberto) {
     return (
       <EditorOrcamento key={aberto} id={aberto} admin={admin} verCusto={verCusto} recado={recado}
-        onVoltar={() => { irPara(null); setRecado(null); setVersao((v) => v + 1); }}
+        onVoltar={(msg) => { irPara(null); setRecado(null); setOk(msg ?? null); setVersao((v) => v + 1); }}
         onTrocarId={(id, msg) => { setRecado(msg ?? null); irPara(id, true); }} />
     );
   }
@@ -99,36 +122,43 @@ export function Orcamentos({ admin, verCusto }: { admin: boolean; verCusto: bool
         {pendentes > 0 && <Badge className="border-amber-500/50 text-amber-700 dark:text-amber-400">{pendentes} orçamento(s) aguardando envio</Badge>}
         {pendentes > 0 && !offline && <button type="button" className="underline" onClick={sincronizar}>Enviar agora</button>}
       </div>
-      <Mensagens erro={erro} avisos={avisos} />
+      <Mensagens erro={erro} ok={ok} avisos={avisos} />
 
       {novo && <EscolherCliente inicial={clienteInicial} onEscolher={criar} onCancelar={() => setNovo(false)} />}
 
+      <Legenda />
+
       <div className="flex flex-wrap gap-2">
         <Input className="max-w-xs" placeholder="Buscar por cliente, código ou obra" value={q} onChange={(e) => setQ(e.target.value)} />
-        <select className={`${classeSelect} max-w-52`} value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">Todos os status</option>
-          {Object.entries(STATUS).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
+        <select className={`${classeSelect} max-w-60`} value={filtro} onChange={(e) => setFiltro(e.target.value as FiltroSituacao)} aria-label="Mostrar">
+          <option value="ATIVOS">Mais importantes primeiro</option>
+          {SITUACOES.filter((s) => !s.arquivado).map((s) => <option key={s.valor} value={s.valor}>Só {s.nome.toLowerCase()}</option>)}
+          <option value="ARQUIVADOS">Arquivados (não fechou)</option>
+          <option value="TODOS">Todos, inclusive arquivados</option>
         </select>
       </div>
 
       {lista === null ? <p className="text-sm text-muted-foreground">Carregando…</p> : lista.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nenhum orçamento encontrado.</p>
+        <p className="text-sm text-muted-foreground">{filtro === 'ARQUIVADOS' ? 'Nenhum orçamento arquivado.' : 'Nenhum orçamento encontrado.'}</p>
       ) : (
         <div className="grid gap-2">
           {lista.map((o) => (
             <button key={o.id} type="button" className="text-left" onClick={() => irPara(o.id)}>
               <Card className="transition-colors hover:bg-muted">
                 <CardContent className="flex flex-wrap items-center justify-between gap-2 p-4">
-                  <div>
-                    <p className="font-medium">{o.clienteNome}{o.titulo ? ` · ${o.titulo}` : ''}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {o.codigo ?? 'Ainda sem código'}{o.versao ? ` · v${o.versao}` : ''} · {o.qtdItens} item(ns){admin && o.vendedorNome ? ` · ${o.vendedorNome}` : ''}
-                    </p>
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span className="mt-1.5"><Bolinha situacao={o.situacao} etapa={o.etapa} /></span>
+                    <div className="min-w-0">
+                      <p className="font-medium">{o.clienteNome}{o.titulo ? ` · ${o.titulo}` : ''}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {o.codigo ?? 'Ainda sem código'}{o.versao ? ` · v${o.versao}` : ''} · {o.qtdItens} item(ns){admin && o.vendedorNome ? ` · ${o.vendedorNome}` : ''}
+                      </p>
+                      {detalheSituacao(o) && <p className="text-xs text-muted-foreground">{detalheSituacao(o)}</p>}
+                    </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2 pl-6 sm:pl-0">
                     {o.pendente && <Badge className="border-amber-500/50 text-amber-700 dark:text-amber-400">No aparelho</Badge>}
                     {o.semaforo && o.semaforo !== 'PENDENTE' && <Badge className={corSemaforo(o.semaforo)}>{o.semaforo.toLowerCase()}</Badge>}
-                    <Badge>{STATUS[o.status] ?? o.status}</Badge>
                     <span className="font-semibold">{moeda(o.total)}</span>
                   </div>
                 </CardContent>
