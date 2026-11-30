@@ -1,59 +1,70 @@
 @import "tailwindcss";
 
 /*
- * Identidade visual DHC (logo: coral #EC5242 → pêssego #F2925C sobre creme #FAF8F5).
- * Dois temas: claro e escuro. O tema segue o aparelho, a não ser que o usuário escolha um
- * no menu do usuário (fica salvo no aparelho). A classe .dark no <html> é aplicada por um
+ * Identidade visual DHC (logo: coral #EC5242 → pêssego #F2915A).
+ * Dois temas (Gabriel, 30/11/2026, sem azul): claro em tons de areia (padrão) e escuro cinza quase preto.
+ * O sol/lua na barra do topo troca o tema (fica salvo no aparelho). A classe .dark no <html> é aplicada por um
  * script no <head> antes de desenhar a tela (sem piscar).
  */
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   color-scheme: light;
-  --background: #f6f7f9;
-  --foreground: #1b2230;
-  --card: #ffffff;
-  --card-foreground: #1b2230;
-  --primary: #1f2937;
-  --primary-foreground: #ffffff;
-  --muted: #f0f2f5;
-  --muted-foreground: #657085;
-  --border: #e3e6eb;
-  --input: #d3d8e0;
+  /* Claro (padrão): areia, minimalista. Nada de azul. */
+  --background: #f4efe6;
+  --foreground: #2e2924;
+  --card: #fbf8f3;
+  --card-foreground: #2e2924;
+  --primary: #3b342d;
+  --primary-foreground: #fbf8f3;
+  --muted: #ece5d9;
+  --muted-foreground: #7b7064;
+  --border: #e3d9ca;
+  --input: #d5c8b5;
   --ring: #e8735a;
   --destructive: #c8372d;
-  --accent: #edf0f4;
-  --accent-foreground: #1f2937;
+  --accent: #efe7da;
+  --accent-foreground: #3b342d;
   --marca-1: #ec5242;
-  --marca-2: #f2925c;
-  --sombra: 0 1px 2px rgb(16 24 40 / 0.04), 0 4px 14px -6px rgb(16 24 40 / 0.08);
-  --sombra-forte: 0 2px 4px rgb(16 24 40 / 0.05), 0 14px 32px -12px rgb(16 24 40 / 0.22);
+  --marca-2: #f2915a;
+  --estrela: #f2915a;
+  /* Card favorito: pêssego bem claro da logo. */
+  --favorito: #fcebdd;
+  --favorito-borda: #f2c9a8;
+  --icone-favorito: #fbdcc6;
+  --sombra: 0 1px 2px rgb(60 45 30 / 0.05), 0 4px 14px -6px rgb(60 45 30 / 0.10);
+  --sombra-forte: 0 2px 4px rgb(60 45 30 / 0.06), 0 14px 32px -12px rgb(60 45 30 / 0.24);
   /* fundo desenhado: lâminas de persiana bem claras */
-  --desenho: rgb(27 34 48 / 0.045);
-  --brilho: rgb(236 82 66 / 0.05);
+  --desenho: rgb(70 52 34 / 0.045);
+  --brilho: rgb(242 145 90 / 0.10);
   --radius: 0.75rem;
 }
 
 .dark {
   color-scheme: dark;
-  --background: #0a0f1c;
-  --foreground: #e6ebf3;
-  --card: #111827;
-  --card-foreground: #e6ebf3;
-  --primary: #e8edf5;
-  --primary-foreground: #0a0f1c;
-  --muted: #18213a;
-  --muted-foreground: #94a0b8;
-  --border: #1f2a40;
-  --input: #2b3853;
-  --ring: #f08a64;
+  /* Escuro: cinza quase preto, textos brancos, títulos no laranja da logo. Nada de azul. */
+  --background: #121212;
+  --foreground: #ffffff;
+  --card: #1c1b1a;
+  --card-foreground: #ffffff;
+  --primary: #f5f2ee;
+  --primary-foreground: #121212;
+  --muted: #242322;
+  --muted-foreground: #b4aea7;
+  --border: #2d2b29;
+  --input: #3a3735;
+  --ring: #f2915a;
   --destructive: #f87171;
-  --accent: #1a2440;
-  --accent-foreground: #e6ebf3;
-  --sombra: 0 1px 2px rgb(0 0 0 / 0.4), 0 4px 16px -6px rgb(0 0 0 / 0.5);
-  --sombra-forte: 0 2px 4px rgb(0 0 0 / 0.4), 0 16px 36px -12px rgb(0 0 0 / 0.7);
-  --desenho: rgb(148 163 184 / 0.05);
-  --brilho: rgb(56 89 160 / 0.14);
+  --accent: #262422;
+  --accent-foreground: #ffffff;
+  --estrela: #f2915a;
+  --favorito: #2a1f19;
+  --favorito-borda: #5a3424;
+  --icone-favorito: #3a2519;
+  --sombra: 0 1px 2px rgb(0 0 0 / 0.45), 0 4px 16px -6px rgb(0 0 0 / 0.55);
+  --sombra-forte: 0 2px 4px rgb(0 0 0 / 0.45), 0 16px 36px -12px rgb(0 0 0 / 0.75);
+  --desenho: rgb(255 255 255 / 0.03);
+  --brilho: rgb(236 82 66 / 0.08);
 }
 
 @theme inline {
@@ -123,6 +134,19 @@ select, input, textarea { accent-color: var(--primary); }
   color: transparent;
 }
 
+/* Card favorito (tela inicial): fundo pêssego claro / marrom quente no escuro. */
+.card-favorito { background-color: var(--favorito); border-color: var(--favorito-borda); }
+
+/* Tema escuro: títulos dos menus e das seções no degradê laranja da logo. */
+.dark .titulo-menu,
+.dark .titulo-secao {
+  background-image: linear-gradient(90deg, var(--marca-1), var(--marca-2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.dark .titulo-secao { width: fit-content; }
+
 /* Logo: versão escura só aparece no tema escuro. */
 .logo-escura { display: none; }
 .dark .logo-clara { display: none; }
@@ -131,4 +155,8 @@ select, input, textarea { accent-color: var(--primary); }
 @media (prefers-reduced-motion: no-preference) {
   .entrar { animation: entrar 0.35s ease-out both; }
   @keyframes entrar { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  /* "Organizar" da tela inicial: os menus balançam de leve, como os apps no celular. */
+  .balancar { animation: balancar 0.32s ease-in-out infinite alternate; }
+  .balancar:nth-child(2n) { animation-delay: -0.16s; }
+  @keyframes balancar { from { transform: rotate(-0.6deg); } to { transform: rotate(0.6deg); } }
 }

@@ -94,7 +94,7 @@ export function corMedicao(s: string) {
   if (s === 'CONFERIDA') return 'border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400';
   if (s === 'REALIZADA') return 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-400';
   if (s === 'CANCELADA') return 'text-muted-foreground line-through';
-  return 'border-violet-500/50 bg-violet-500/10 text-violet-700 dark:text-violet-400';
+  return 'border-rose-500/50 bg-rose-500/10 text-rose-700 dark:text-rose-400';
 }
 
 /** +5511966662222 -> (11) 96666-2222 */

@@ -7,5 +7,6 @@
  *   0.0.2  regra de altura do tecido (sobra do rolo para a barra) e versão na tela inicial
  *   0.0.3  instalação com custo 0; 2ª peça em diante pela metade da venda; instalação fora do markup
  *   0.0.4  custo de combustível por cliente (interno, só administrador)
+ *   0.0.5  combustível removido; favoritos e menus organizáveis na tela inicial; tema areia/escuro sem azul
  */
-export const VERSAO_SISTEMA = '0.0.4';
+export const VERSAO_SISTEMA = '0.0.5';

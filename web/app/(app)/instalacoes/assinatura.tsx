@@ -33,7 +33,7 @@ export function QuadroAssinatura({ onChange }: { onChange: (png: string | null) 
       ctx.lineWidth = 2.2;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#111827';
+      ctx.strokeStyle = '#1c1917';
       setVazio(true);
       aviso.current(null);
     };
@@ -56,7 +56,7 @@ export function QuadroAssinatura({ onChange }: { onChange: (png: string | null) 
     const ctx = ref.current!.getContext('2d')!;
     ctx.beginPath();
     ctx.arc(ultimo.current.x, ultimo.current.y, 1, 0, Math.PI * 2);
-    ctx.fillStyle = '#111827';
+    ctx.fillStyle = '#1c1917';
     ctx.fill();
   }
   function mover(e: React.PointerEvent<HTMLCanvasElement>) {
@@ -92,7 +92,7 @@ export function QuadroAssinatura({ onChange }: { onChange: (png: string | null) 
           onPointerDown={inicio} onPointerMove={mover} onPointerUp={fim} onPointerCancel={fim} onPointerLeave={fim}
           aria-label="Quadro de assinatura"
         />
-        {vazio && <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-gray-400">Assine aqui com o dedo</span>}
+        {vazio && <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-stone-400">Assine aqui com o dedo</span>}
       </div>
       <Button type="button" size="sm" variant="ghost" onClick={limpar}>Limpar assinatura</Button>
     </div>

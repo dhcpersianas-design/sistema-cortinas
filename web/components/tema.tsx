@@ -1,47 +1,49 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export type Tema = 'sistema' | 'claro' | 'escuro';
+export type Tema = 'claro' | 'escuro';
 
+/** Padrão: claro (areia). Escuro só quando o usuário escolhe (Gabriel, 30/11/2026). */
 function ler(): Tema {
-  try {
-    const t = localStorage.getItem('tema');
-    return t === 'claro' || t === 'escuro' ? t : 'sistema';
-  } catch {
-    return 'sistema';
-  }
+  try { return localStorage.getItem('tema') === 'escuro' ? 'escuro' : 'claro'; } catch { return 'claro'; }
 }
 
 function aplicar(t: Tema) {
-  const escuro = t === 'escuro' || (t === 'sistema' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.documentElement.classList.toggle('dark', escuro);
+  document.documentElement.classList.toggle('dark', t === 'escuro');
 }
 
-/** Tema salvo no aparelho. "Sistema" acompanha o claro/escuro do iPhone ou do computador, inclusive quando muda sozinho à noite. */
+/** Tema salvo no aparelho. */
 export function useTema() {
-  const [tema, setTema] = useState<Tema>('sistema');
-  useEffect(() => {
-    setTema(ler());
-    const mq = matchMedia('(prefers-color-scheme: dark)');
-    const mudou = () => { if (ler() === 'sistema') aplicar('sistema'); };
-    mq.addEventListener('change', mudou);
-    return () => mq.removeEventListener('change', mudou);
-  }, []);
+  const [tema, setTema] = useState<Tema>('claro');
+  useEffect(() => { setTema(ler()); }, []);
   function escolher(t: Tema) {
-    try {
-      if (t === 'sistema') localStorage.removeItem('tema');
-      else localStorage.setItem('tema', t);
-    } catch { /* aparelho sem armazenamento: vale só nesta tela */ }
+    try { localStorage.setItem('tema', t); } catch { /* aparelho sem armazenamento: vale só nesta tela */ }
     setTema(t);
     aplicar(t);
   }
   return { tema, escolher };
 }
 
+/** Sol/lua na barra do topo: um toque troca entre claro e escuro. */
+export function BotaoTema({ className }: { className?: string }) {
+  const { tema, escolher } = useTema();
+  const escuro = tema === 'escuro';
+  return (
+    <button
+      type="button"
+      onClick={() => escolher(escuro ? 'claro' : 'escuro')}
+      aria-label={escuro ? 'Mudar para o tema claro' : 'Mudar para o tema escuro'}
+      title={escuro ? 'Tema claro' : 'Tema escuro'}
+      className={cn('inline-flex size-10 items-center justify-center rounded-full transition-colors hover:bg-muted active:scale-95', className)}
+    >
+      {escuro ? <Sun className="size-5 text-[color:var(--marca-2)]" aria-hidden /> : <Moon className="size-5" aria-hidden />}
+    </button>
+  );
+}
+
 const OPCOES: { valor: Tema; rotulo: string; Icone: typeof Sun }[] = [
-  { valor: 'sistema', rotulo: 'Sistema', Icone: Monitor },
   { valor: 'claro', rotulo: 'Claro', Icone: Sun },
   { valor: 'escuro', rotulo: 'Escuro', Icone: Moon },
 ];
@@ -49,7 +51,7 @@ const OPCOES: { valor: Tema; rotulo: string; Icone: typeof Sun }[] = [
 export function SeletorTema() {
   const { tema, escolher } = useTema();
   return (
-    <div role="radiogroup" aria-label="Tema" className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+    <div role="radiogroup" aria-label="Tema" className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
       {OPCOES.map(({ valor, rotulo, Icone }) => (
         <button
           key={valor}

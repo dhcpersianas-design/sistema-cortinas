@@ -671,13 +671,13 @@ function TetoNegociacao({ teto, desatualizado }: { teto: NonNullable<Orcamento['
   const passouMinimo = Number(teto.descontoAtual) > Number(teto.senhaAcima.valor);
   const faixaAmarela = Number(teto.senhaAcima.valor) > Number(teto.maximo.valor);
   return (
-    <Card className="border-sky-500/40">
+    <Card className="border-orange-500/40">
       <CardHeader>
         <CardTitle>Negociação</CardTitle>
         <p className="text-xs text-muted-foreground">Só para você. Não aparece para o cliente (PDF, link e WhatsApp).</p>
       </CardHeader>
       <CardContent className="space-y-2 text-sm">
-        <div className="rounded-md bg-sky-500/10 px-3 py-2">
+        <div className="rounded-md bg-orange-500/10 px-3 py-2">
           <div className="text-xs text-muted-foreground">Desconto máximo nesta venda (só no PIX)</div>
           <div className="text-lg font-semibold">{moeda(teto.maximo.valor)} <span className="text-sm font-normal">({pct(teto.maximo.pct)})</span></div>
           <div className="text-xs text-muted-foreground">

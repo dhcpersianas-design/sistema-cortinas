@@ -3,8 +3,6 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { d } from '@sistema/motor-calculo';
-import { viagemDaInstalacao } from '../combustivel/servico.js';
-import { servicoMapas } from './combustivel.js';
 import { exigir } from '../auth/plugin.js';
 import { pode } from '../auth/permissoes.js';
 import { mensagemErro, textoOpcional } from '../cadastros/campos.js';
@@ -296,8 +294,6 @@ export async function rotasPedidos(app: FastifyInstance) {
     }
     try {
       const r = await registrarAceite(app.db, req.usuario!, req.params.id, corpo.data);
-      // Custo de combustível (interno, só o administrador vê): base -> fábrica -> cliente -> base.
-      if (!r.repetido) void viagemDaInstalacao(app.db, servicoMapas(app), req.params.id).catch((e) => app.log.error(e));
       return res.code(r.repetido ? 200 : 201).send(await responder(req, req.params.id, r));
     } catch (e) { return falhar(res, e); }
   });

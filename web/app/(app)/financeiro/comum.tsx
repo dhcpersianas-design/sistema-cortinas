@@ -30,7 +30,7 @@ export const ORIGEM: Record<string, string> = {
 export function situacao(l: Lancamento): { texto: string; classe: string } {
   if (l.status === 'CANCELADO') return { texto: 'Cancelado', classe: 'bg-muted text-muted-foreground' };
   if (l.status === 'LIQUIDADO') return { texto: l.tipo === 'RECEITA' ? 'Recebido' : 'Pago', classe: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' };
-  if (l.cartao) return { texto: 'A cair (cartão)', classe: 'bg-sky-500/10 text-sky-700 dark:text-sky-400' };
+  if (l.cartao) return { texto: 'A cair (cartão)', classe: 'bg-orange-500/10 text-orange-700 dark:text-orange-400' };
   if (l.vencido) return { texto: 'Vencido', classe: 'bg-destructive/10 text-destructive' };
   return { texto: 'Em aberto', classe: 'bg-amber-500/10 text-amber-700 dark:text-amber-400' };
 }
@@ -72,7 +72,7 @@ export function CamposCartao({ forma, valor, parcelas, setParcelas }: {
         </label>
       )}
       {sim && (
-        <p className="rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-1.5 text-sm sm:col-span-full">
+        <p className="rounded-md border border-orange-500/30 bg-orange-500/10 px-2 py-1.5 text-sm sm:col-span-full">
           Passe na maquininha: <strong>{moeda(sim.cobrado)}</strong>
           {sim.parcelas > 1 ? <> ({sim.parcelas}x de <strong>{moeda(sim.valorParcela)}</strong>)</> : null}
           {sim.repasse && Number(sim.cobrado) > v

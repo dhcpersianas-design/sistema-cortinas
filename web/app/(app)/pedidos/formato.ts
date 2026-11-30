@@ -16,7 +16,7 @@ export function corStatus(s: string): string {
   if (s === 'INSTALADO_CONCLUIDO') return 'border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400';
   if (s === 'CANCELADO') return 'text-muted-foreground';
   if (s === 'CONFERENCIA_MEDIDAS' || s === 'AGUARDANDO_SINAL') return 'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-400';
-  return 'border-sky-500/50 bg-sky-500/10 text-sky-700 dark:text-sky-400';
+  return 'border-orange-500/50 bg-orange-500/10 text-orange-700 dark:text-orange-400';
 }
 
 export const dataBR = (v?: string | null) => (v ? v.slice(0, 10).split('-').reverse().join('/') : '');
