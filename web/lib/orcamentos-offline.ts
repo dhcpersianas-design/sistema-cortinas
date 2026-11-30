@@ -8,8 +8,8 @@
  * - Conflito (editado em dois lugares) não sobrescreve: o servidor grava como nova versão.
  */
 import {
-  aplicarPrecosBarra, aplicarRegraInstalacao, calcularItem, d, marcarInstalacaoPeca, precificarInstalacoes, criarCatalogo, descontoValeNaForma, descricaoComercial, totalizarOrcamento,
-  type Ajuste, type RegraCartao, type Catalogo, type EntradaItem, type LinhaPrecoBarra, type Produto,
+  aplicarPrecosBarra, aplicarRegraInstalacao, calcularItem, d, marcarInstalacaoPeca, ordenarPorImportancia, passaNoFiltro, situacaoOrcamento, precificarInstalacoes, criarCatalogo, descontoValeNaForma, descricaoComercial, totalizarOrcamento,
+  type Ajuste, type RegraCartao, type Catalogo, type EntradaItem, type EtapaPedido, type FiltroSituacao, type LinhaPrecoBarra, type Produto, type Situacao,
 } from '@sistema/motor-calculo/navegador';
 import { apagar, gravar, ler, todos } from './offline-db';
 
@@ -292,15 +292,22 @@ export async function carregarRegraCartao(): Promise<RegraCartao | null> {
   }
 }
 
-export async function abrirOrcamento(id: string): Promise<{ orcamento: Orcamento; transicoes: string[]; podeAprovar?: boolean; offline: boolean } | null> {
+/** Exclusão (perdido com motivo; pedido só ADMIN com senha). Precisa de internet. */
+export type Exclusao = { pode: boolean; exigeSenha: boolean; explicacao: string | null };
+
+export async function abrirOrcamento(id: string): Promise<{ orcamento: Orcamento; transicoes: string[]; podeAprovar?: boolean; exclusao?: Exclusao; offline: boolean } | null> {
   const local = await ler<Orcamento>('orcamentos', id);
   if (local?.pendente) return { orcamento: local, transicoes: [], offline: false };
   try {
-    const r = await chamar<{ orcamento: Orcamento; transicoes: string[]; podeAprovar?: boolean }>(`/api/orcamentos/${id}`);
+    const r = await chamar<{ orcamento: Orcamento; transicoes: string[]; podeAprovar?: boolean; exclusao?: Exclusao }>(`/api/orcamentos/${id}`);
     await gravar('orcamentos', r.orcamento);
     return { ...r, offline: false };
   } catch (e) {
-    if (!semRede(e)) { if ((e as ErroApi).status === 404) return null; throw e; }
+    if (!semRede(e)) {
+      // Excluído em outro aparelho (ou pela rotina de 6 meses): tira a cópia daqui também.
+      if ((e as ErroApi).status === 404) { if (local) await apagar('orcamentos', id); return null; }
+      throw e;
+    }
     return local ? { orcamento: local, transicoes: [], offline: true } : null;
   }
 }
@@ -308,19 +315,34 @@ export async function abrirOrcamento(id: string): Promise<{ orcamento: Orcamento
 export type ResumoLista = {
   id: string; codigo: string | null; versao: number | null; status: string; titulo: string | null; clienteNome: string;
   vendedorNome?: string; total: string | null; semaforo: string | null; atualizadoEm: string | null; qtdItens: number; pendente?: boolean;
+  motivoPerda?: string | null;
+  /** Pedido do projeto (depois de aprovado) e as datas que dizem a etapa. */
+  pedidoId?: string | null; pedidoNumero?: string | null; pedidoStatus?: string | null;
+  previsaoEntrega?: string | null; instalacaoAgendada?: string | null; instalacaoRealizada?: string | null;
+  /** Bolinha da lista (Gabriel, 30/11/2026). */
+  situacao: Situacao; etapa: EtapaPedido | null; ordem: number; arquivado: boolean;
 };
 
-export async function listar(q: string, status: string): Promise<{ orcamentos: ResumoLista[]; offline: boolean }> {
+/**
+ * Lista do mais importante para o menos importante (Não enviado, Aguardando retorno, Pedido
+ * fechado; Não fechou fica arquivado). Sem internet, a mesma regra roda com o que está no aparelho.
+ */
+export async function listar(q: string, filtro: FiltroSituacao): Promise<{ orcamentos: ResumoLista[]; offline: boolean }> {
   const locais = (await todos<Orcamento>('orcamentos'));
   const resumo = (o: Orcamento): ResumoLista => ({
     id: o.id, codigo: o.codigo ?? null, versao: o.versao ?? null, status: o.status, titulo: o.titulo, clienteNome: o.clienteNome,
     total: o.totais?.total ?? null, semaforo: o.totais?.semaforo ?? null, atualizadoEm: o.atualizadoEm, qtdItens: o.itens.length, pendente: o.pendente,
+    motivoPerda: o.motivoPerda ?? null, pedidoId: o.pedidoId ?? null, pedidoNumero: o.pedidoNumero ?? null,
+    ...situacaoOrcamento({ status: o.status, pedidoId: o.pedidoId }),
   });
+  const ordenar = (l: ResumoLista[]) => ordenarPorImportancia(l.filter((o) => passaNoFiltro(o, filtro)));
   try {
-    const p = new URLSearchParams({ ...(q ? { q } : {}), ...(status ? { status } : {}) });
+    const p = new URLSearchParams({ ...(q ? { q } : {}), situacao: filtro });
     const { orcamentos } = await chamar<{ orcamentos: ResumoLista[] }>(`/api/orcamentos?${p}`);
-    const pend = locais.filter((o) => o.pendente && !orcamentos.some((x) => x.id === o.id)).map(resumo);
-    return { orcamentos: [...pend, ...orcamentos.map((o) => ({ ...o, pendente: locais.find((l) => l.id === o.id)?.pendente }))], offline: false };
+    const termo = q.toLowerCase();
+    const pend = locais.filter((o) => o.pendente && !orcamentos.some((x) => x.id === o.id)
+      && (!termo || `${o.clienteNome} ${o.codigo ?? ''} ${o.titulo ?? ''}`.toLowerCase().includes(termo))).map(resumo);
+    return { orcamentos: ordenar([...pend, ...orcamentos.map((o) => ({ ...o, pendente: locais.find((l) => l.id === o.id)?.pendente }))]), offline: false };
   } catch (e) {
     if (!semRede(e)) throw e;
     const termo = q.toLowerCase();
@@ -331,8 +353,23 @@ export async function listar(q: string, status: string): Promise<{ orcamentos: R
       const a = porGrupo.get(g);
       if (!a || (o.versao ?? 0) > (a.versao ?? 0)) porGrupo.set(g, o);
     }
-    const filtrados = [...porGrupo.values()].filter((o) => (!status || o.status === status)
-      && (!termo || `${o.clienteNome} ${o.codigo ?? ''} ${o.titulo ?? ''}`.toLowerCase().includes(termo)));
-    return { orcamentos: filtrados.map(resumo), offline: true };
+    const filtrados = [...porGrupo.values()].filter((o) => !termo || `${o.clienteNome} ${o.codigo ?? ''} ${o.titulo ?? ''}`.toLowerCase().includes(termo));
+    return { orcamentos: ordenar(filtrados.map(resumo)), offline: true };
   }
+}
+
+/** Exclui no servidor (a regra vale lá) e tira do aparelho todas as versões do projeto. */
+export async function excluirOrcamento(o: Pick<Orcamento, 'id' | 'grupoId'>, senha?: string): Promise<{ codigo: string; pedidoNumero: string | null }> {
+  let r: { codigo: string; pedidoNumero: string | null };
+  try {
+    r = await chamar(`/api/orcamentos/${o.id}`, 'DELETE', senha ? { senha } : {});
+  } catch (e) {
+    if (semRede(e)) throw new Error('Sem internet: excluir precisa de conexão.');
+    throw e;
+  }
+  const grupo = o.grupoId ?? o.id;
+  for (const l of await todos<Orcamento>('orcamentos')) {
+    if (l.id === o.id || (l.grupoId ?? l.id) === grupo) await apagar('orcamentos', l.id);
+  }
+  return r;
 }

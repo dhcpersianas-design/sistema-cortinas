@@ -69,3 +69,7 @@ export {
   type AdicionalModelo, type LimitesModelo, type TipoAdicional,
 } from './linha-persiana.js';
 export { INSTALACAO_PADRAO, aplicarRegraInstalacao, excecaoInstalacao, comExcecaoInstalacao, ehInstalacaoPeca, marcarInstalacaoPeca, precificarInstalacoes, type RegraInstalacao, type ComponenteInstalacao } from './instalacao.js';
+export {
+  SITUACOES, NOME_ETAPA, etapaPedido, situacaoOrcamento, passaNoFiltro, ordenarPorImportancia,
+  type Situacao, type EtapaPedido, type EntradaSituacao, type ResultadoSituacao, type FiltroSituacao,
+} from './situacao.js';

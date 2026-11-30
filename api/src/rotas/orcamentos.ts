@@ -15,6 +15,8 @@ import {
 } from '../orcamentos/servico.js';
 import { dinheiroBR, gerarPdf, montarProposta } from '../orcamentos/proposta.js';
 import { regraCartao, regraCartaoParcelas } from '../financeiro/servico.js';
+import { excluirOrcamento, exclusaoDoOrcamento } from '../orcamentos/exclusao.js';
+import { ordenarPorImportancia, passaNoFiltro, situacaoOrcamento, type FiltroSituacao } from '@sistema/motor-calculo';
 
 /**
  * Orçamentos (configurador por ambiente) e proposta em PDF.
@@ -27,8 +29,10 @@ const uuid = z.uuid();
 const filtros = z.object({
   q: z.string().trim().max(100).optional(),
   status: z.string().trim().max(30).optional(),
+  /** Situação da lista (bolinhas). Padrão: ATIVOS (sem os arquivados "Não fechou"). */
+  situacao: z.enum(['ATIVOS', 'ARQUIVADOS', 'TODOS', 'NAO_ENVIADO', 'AGUARDANDO_RETORNO', 'PEDIDO_FECHADO', 'NAO_FECHOU']).default('ATIVOS'),
   clienteId: z.uuid().optional(),
-  limite: z.coerce.number().int().min(1).max(200).default(50),
+  limite: z.coerce.number().int().min(1).max(500).default(200),
 });
 
 const hashToken = (t: string) => createHash('sha256').update(t).digest('hex');
@@ -52,28 +56,42 @@ export async function rotasOrcamentos(app: FastifyInstance) {
   }
 
   // ---------------------------------------------------------------- lista
+  /**
+   * Lista por importância (Gabriel, 30/11/2026): Não enviado > Aguardando retorno > Pedido fechado
+   * (em produção, aguardando instalação, entregue) > Não fechou (arquivado, fora do padrão).
+   */
   app.get('/api/orcamentos', ver, async (req, res) => {
     const f = filtros.safeParse(req.query);
     if (!f.success) return res.code(400).send({ erro: mensagemErro(f.error) });
     const u = req.usuario!;
-    const { q, status, clienteId, limite } = f.data;
+    const { q, status, situacao, clienteId, limite } = f.data;
     const like = q ? `%${q}%` : null;
-    const { rows } = await app.db.execute(sql`
+    const { rows } = await app.db.execute<{ status: string; pedidoStatus: string | null; instalacaoRealizada: string | null; atualizadoEm: string }>(sql`
       SELECT o.id, o.codigo_sequencial AS codigo, o.versao, o.status, o.titulo, o.cliente_id AS "clienteId",
              c.nome_completo AS "clienteNome", u.nome AS "vendedorNome", o.valor_total_venda AS total, o.semaforo,
              o.data_criacao AS "dataCriacao", o.atualizado_em AS "atualizadoEm", to_char(o.validade_ate, 'YYYY-MM-DD') AS "validadeAte",
+             o.enviado_em AS "enviadoEm", o.motivo_perda AS "motivoPerda",
+             p.id AS "pedidoId", p.numero_pedido AS "pedidoNumero", p.status_operacional AS "pedidoStatus",
+             to_char(p.data_previsao_entrega, 'YYYY-MM-DD') AS "previsaoEntrega",
+             p.data_instalacao_agendada AS "instalacaoAgendada", p.data_instalacao_realizada AS "instalacaoRealizada",
              (SELECT COUNT(*)::int FROM orcamento_itens_compostos i WHERE i.orcamento_id = o.id) AS "qtdItens"
         FROM orcamentos o
         JOIN clientes c ON c.id = o.cliente_id
         JOIN usuarios u ON u.id = o.vendedor_id
+        LEFT JOIN pedidos p ON p.grupo_orcamento_id = o.grupo_id
        WHERE o.loja_id = ${u.lojaId}
          AND (${pode(u, 'orcamentos.todos')}::boolean OR o.vendedor_id = ${u.id})
          AND o.versao = (SELECT MAX(versao) FROM orcamentos x WHERE x.grupo_id = o.grupo_id)
          AND (${status ?? null}::text IS NULL OR o.status::text = ${status ?? null})
          AND (${clienteId ?? null}::uuid IS NULL OR o.cliente_id = ${clienteId ?? null})
-         AND (${like}::text IS NULL OR f_busca(c.nome_completo || ' ' || o.codigo_sequencial || ' ' || COALESCE(o.titulo, '')) LIKE f_busca(${like}))
-       ORDER BY o.atualizado_em DESC LIMIT ${limite}`);
-    return { orcamentos: rows };
+         AND (${like}::text IS NULL OR f_busca(c.nome_completo || ' ' || o.codigo_sequencial || ' ' || COALESCE(o.titulo, '') || ' ' || COALESCE(p.numero_pedido, '')) LIKE f_busca(${like}))
+       ORDER BY o.atualizado_em DESC LIMIT 2000`);
+    // Filtro com status antigo (?status=) mostra tudo daquele status, inclusive arquivados.
+    const filtro: FiltroSituacao = status ? 'TODOS' : situacao;
+    const lista = rows
+      .map((r) => ({ ...r, ...situacaoOrcamento(r) }))
+      .filter((r) => passaNoFiltro(r, filtro));
+    return { orcamentos: ordenarPorImportancia(lista).slice(0, limite) };
   });
 
   /**
@@ -117,7 +135,26 @@ export async function rotasOrcamentos(app: FastifyInstance) {
     const doc = await documento(req, req.params.id);
     if (!doc) return res.code(404).send({ erro: 'Orçamento não encontrado.' });
     const transicoes = doc.versaoMaisNovaId === doc.id && !doc.aditivo ? TRANSICOES[doc.status] ?? [] : [];
-    return { orcamento: doc, transicoes, podeAprovar: transicoes.includes('PERDIDO') && doc.status !== 'RASCUNHO' && !doc.pedidoId };
+    return {
+      orcamento: doc, transicoes, podeAprovar: transicoes.includes('PERDIDO') && doc.status !== 'RASCUNHO' && !doc.pedidoId,
+      exclusao: await exclusaoDoOrcamento(app.db, req.usuario!, doc.grupoId),
+    };
+  });
+
+  /**
+   * Exclui o projeto (todas as versões). Perdido com motivo: quem vê o orçamento. Virou pedido:
+   * só o ADMIN, com a senha de exclusão (SENHA_EXCLUSAO_PEDIDO). A regra vale aqui, não só na tela.
+   */
+  app.delete<{ Params: { id: string } }>('/api/orcamentos/:id', {
+    ...ver, config: { rateLimit: { max: app.config.limiteLoginPorMinuto, timeWindow: '1 minute' } },
+  }, async (req, res) => {
+    if (!uuid.safeParse(req.params.id).success) return res.code(404).send({ erro: 'Orçamento não encontrado.' });
+    const corpo = z.object({ senha: z.string().max(200).optional() }).safeParse(req.body ?? {});
+    if (!corpo.success) return res.code(400).send({ erro: mensagemErro(corpo.error) });
+    try {
+      const r = await excluirOrcamento(app.db, req.usuario!, req.params.id, corpo.data.senha, app.config.senhaExclusaoPedido ?? '1234');
+      return { excluido: true, ...r };
+    } catch (e) { return falhar(res, e); }
   });
 
   /** Cria ou grava o orçamento inteiro (é também a sincronização do que foi feito offline). */

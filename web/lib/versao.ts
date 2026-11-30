@@ -8,5 +8,6 @@
  *   0.0.3  instalação com custo 0; 2ª peça em diante pela metade da venda; instalação fora do markup
  *   0.0.4  custo de combustível por cliente (interno, só administrador)
  *   0.0.5  combustível removido; favoritos e menus organizáveis na tela inicial; tema areia/escuro sem azul
+ *   0.0.6  orçamentos por importância com bolinhas e legenda; arquivados; exclusão (perdido, pedido com senha, 6 meses)
  */
-export const VERSAO_SISTEMA = '0.0.5';
+export const VERSAO_SISTEMA = '0.0.6';

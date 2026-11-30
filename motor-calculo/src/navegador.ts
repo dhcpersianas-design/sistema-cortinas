@@ -17,3 +17,4 @@ export * from './cadastro.js';
 export * from './disponibilidade.js';
 export * from './linha-persiana.js';
 export * from './instalacao.js';
+export * from './situacao.js';

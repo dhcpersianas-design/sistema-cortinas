@@ -9,15 +9,15 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { classeSelect, classeTextarea, Mensagens } from '@/components/cadastro/campos';
 import {
-  abrirOrcamento, calcularLocal, carregarCatalogo, carregarModelosCortina, carregarRegraCartao, chamar, ErroApi, gravarOrcamento,
-  type Item, type ModeloCortina, type Orcamento, type ProdutoCatalogo,
+  abrirOrcamento, calcularLocal, carregarCatalogo, carregarModelosCortina, carregarRegraCartao, chamar, ErroApi, excluirOrcamento, gravarOrcamento,
+  type Exclusao, type Item, type ModeloCortina, type Orcamento, type ProdutoCatalogo,
 } from '@/lib/orcamentos-offline';
 import { FormItem } from './form-item';
 import { TabelaComponentes } from './componentes';
 import { MedidasDaObra } from './medidas-obra';
 import { corSemaforo, FORMAS, metros, moeda, nomeSemaforo, pct, STATUS } from './formato';
 
-type Props = { id: string; admin: boolean; verCusto: boolean; recado?: string | null; onVoltar: () => void; onTrocarId: (id: string, mensagem?: string) => void };
+type Props = { id: string; admin: boolean; verCusto: boolean; recado?: string | null; onVoltar: (mensagem?: string) => void; onTrocarId: (id: string, mensagem?: string) => void };
 type Evento = { id: string; versao: number; acao: string; descricao: string; offline: boolean; criadoEm: string; usuario: string | null };
 type Versao = { id: string; versao: number; status: string; total: string; enviadoEm: string | null };
 
@@ -39,6 +39,8 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
   const [historico, setHistorico] = useState<{ eventos: Evento[]; versoes: Versao[] } | null>(null);
   const [motivoPerda, setMotivoPerda] = useState('');
   const [podeAprovar, setPodeAprovar] = useState(false);
+  const [exclusao, setExclusao] = useState<Exclusao | null>(null);
+  const [excluindo, setExcluindo] = useState(false);
   const [aprovacao, setAprovacao] = useState<{ medidasConferidas: boolean; formaPagamento: string; parcelas: number } | null>(null);
   const [regraCartao, setRegraCartao] = useState<RegraCartao | null>(null);
   /** Forma, parcelas e acréscimo enquanto o vendedor mexe no formulário (antes de salvar). */
@@ -51,7 +53,7 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
       if (cat) { setProdutos(cat.produtos); setCatalogo(cat.catalogo); }
       carregarModelosCortina().then(setModelos).catch(() => {});
       carregarRegraCartao().then(setRegraCartao).catch(() => {});
-      if (r) { setDoc(r.orcamento); setTransicoes(r.transicoes); setPodeAprovar(Boolean(r.podeAprovar)); }
+      if (r) { setDoc(r.orcamento); setTransicoes(r.transicoes); setPodeAprovar(Boolean(r.podeAprovar)); setExclusao(r.exclusao ?? null); }
       setHistorico(null);
     } catch (e) { setErro((e as Error).message); }
     setCarregando(false);
@@ -179,7 +181,7 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
   }
 
   if (carregando && !doc) return <p className="text-sm text-muted-foreground">Carregando…</p>;
-  if (!doc) return <div className="space-y-3"><Mensagens erro={erro ?? 'Orçamento não encontrado.'} /><Button variant="outline" onClick={onVoltar}>Voltar</Button></div>;
+  if (!doc) return <div className="space-y-3"><Mensagens erro={erro ?? 'Orçamento não encontrado.'} /><Button variant="outline" onClick={() => onVoltar()}>Voltar</Button></div>;
 
   const editavel = doc.editavel && !salvando;
   const t = doc.totais;
@@ -267,7 +269,7 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="ghost" size="sm" onClick={onVoltar}>← Orçamentos</Button>
+        <Button variant="ghost" size="sm" onClick={() => onVoltar()}>← Orçamentos</Button>
         <h1 className="text-xl font-semibold">{doc.codigo ?? 'Novo orçamento'}{doc.versao ? ` · v${doc.versao}` : ''}</h1>
         <Badge>{STATUS[doc.status] ?? doc.status}</Badge>
         {doc.pendente && <Badge className="border-amber-500/50 text-amber-700 dark:text-amber-400">Guardado no aparelho</Badge>}
@@ -538,11 +540,29 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
             <div className="flex flex-wrap items-end gap-2 border-t pt-3">
               <Input className="w-64" placeholder="Motivo da perda (ex.: preço, prazo)" value={motivoPerda} onChange={(e) => setMotivoPerda(e.target.value)} />
               <Button variant="ghost" className="text-destructive" disabled={!motivoPerda.trim()}
-                onClick={() => acao(`/api/orcamentos/${id}/status`, { status: 'PERDIDO', motivoPerda }, 'Marcado como perdido.')}>Marcar como perdido</Button>
+                onClick={() => acao(`/api/orcamentos/${id}/status`, { status: 'PERDIDO', motivoPerda }, 'Marcado como perdido (arquivado como "Não fechou").')}>Marcar como perdido</Button>
+            </div>
+          )}
+          {doc.status === 'PERDIDO' && doc.motivoPerda && (
+            <p className="border-t pt-3 text-sm text-muted-foreground">Não fechou: {doc.motivoPerda}. Fica nos arquivados da lista.</p>
+          )}
+          {exclusao?.pode && !doc.pendente && (
+            <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+              <Button variant="ghost" className="text-destructive" disabled={salvando} onClick={() => setExcluindo(true)}>Excluir orçamento</Button>
+              {exclusao.explicacao && <span className="text-xs text-muted-foreground">{exclusao.explicacao}</span>}
             </div>
           )}
         </CardContent>
       </Card>
+
+      {excluindo && exclusao && (
+        <ConfirmarExclusao codigo={doc.codigo ?? ''} pedidoNumero={doc.pedidoNumero ?? null} exigeSenha={exclusao.exigeSenha}
+          aoCancelar={() => setExcluindo(false)}
+          aoExcluir={async (senha) => {
+            const r = await excluirOrcamento(doc, senha);
+            onVoltar(`Orçamento ${r.codigo}${r.pedidoNumero ? ` e pedido ${r.pedidoNumero}` : ''} excluído.`);
+          }} />
+      )}
 
       {/* Histórico */}
       {doc.codigo && !doc.pendente && (
@@ -715,5 +735,48 @@ function TetoNegociacao({ teto, desatualizado }: { teto: NonNullable<Orcamento['
         {desatualizado && <p className="text-xs text-muted-foreground">Calculado na última sincronização: confere de novo quando a internet voltar.</p>}
       </CardContent>
     </Card>
+  );
+}
+
+/**
+ * Card suspenso da exclusão (Gabriel, 30/11/2026). Perdido com motivo: só confirma. Virou pedido:
+ * só aparece para o ADMIN e pede a senha de exclusão (o servidor confere; a senha nunca vem para a tela).
+ */
+function ConfirmarExclusao({ codigo, pedidoNumero, exigeSenha, aoCancelar, aoExcluir }: {
+  codigo: string; pedidoNumero: string | null; exigeSenha: boolean; aoCancelar: () => void; aoExcluir: (senha?: string) => Promise<void>;
+}) {
+  const [senha, setSenha] = useState('');
+  const [erro, setErro] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="excluir-titulo"
+      onKeyDown={(e) => { if (e.key === 'Escape') aoCancelar(); }}>
+      <form className="flex w-full max-w-md flex-col gap-3 rounded-lg border bg-card p-4 shadow-lg"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (ocupado || (exigeSenha && !senha)) return;
+          setOcupado(true); setErro(null);
+          try { await aoExcluir(exigeSenha ? senha : undefined); } catch (x) { setErro((x as Error).message); setOcupado(false); }
+        }}>
+        <h2 id="excluir-titulo" className="text-lg font-semibold">Excluir o orçamento {codigo}?</h2>
+        <p className="text-sm">
+          {pedidoNumero
+            ? <>Este orçamento virou o <strong>pedido {pedidoNumero}</strong>. Excluir apaga também o pedido, as compras, a agenda e o aceite. Valores já recebidos ou pagos continuam no financeiro.</>
+            : 'Todas as versões deste orçamento saem do sistema.'}
+          {' '}Não dá para desfazer.
+        </p>
+        {exigeSenha && (
+          <label className="flex flex-col gap-1.5 text-sm">
+            <span>Senha de exclusão</span>
+            <Input type="password" autoFocus value={senha} onChange={(e) => setSenha(e.target.value)} autoComplete="off" inputMode="numeric" aria-label="Senha de exclusão" />
+          </label>
+        )}
+        {erro && <p className="text-sm text-destructive">{erro}</p>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={aoCancelar}>Cancelar</Button>
+          <Button type="submit" variant="destructive" disabled={ocupado || (exigeSenha && !senha)}>{ocupado ? 'Excluindo…' : 'Excluir'}</Button>
+        </div>
+      </form>
+    </div>
   );
 }
