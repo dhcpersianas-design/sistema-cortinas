@@ -21,7 +21,7 @@ export const STATUS_ORDEM: Record<string, string> = { ABERTA: 'A enviar', ENVIAD
 const TIPO: Record<string, string> = { COMPRA: 'Compra', COSTURA: 'Costura', FABRICA: 'Fábrica' };
 const COR: Record<string, string> = {
   ABERTA: 'border-amber-500/50 text-amber-700 dark:text-amber-400',
-  ENVIADA: 'border-sky-500/50 text-sky-700 dark:text-sky-400',
+  ENVIADA: 'border-orange-500/50 text-orange-700 dark:text-orange-400',
   RECEBIDA: 'border-emerald-500/50 text-emerald-700 dark:text-emerald-400',
   CANCELADA: 'text-muted-foreground line-through',
 };

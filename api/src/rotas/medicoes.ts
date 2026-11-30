@@ -1,7 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { viagemDaMedicao } from '../combustivel/servico.js';
-import { servicoMapas } from './combustivel.js';
 import { exigir } from '../auth/plugin.js';
 import { mensagemErro, textoOpcional } from '../cadastros/campos.js';
 import { ErroPedido } from '../pedidos/servico.js';
@@ -138,8 +136,6 @@ export async function rotasMedicoes(app: FastifyInstance) {
     if (new Date(corpo.data.realizadaEm).getTime() > Date.now() + 10 * 60_000) corpo.data.realizadaEm = new Date().toISOString();
     try {
       const r = await registrarMedicao(app.db, req.usuario!, req.params.id, corpo.data);
-      // Custo de combustível (interno, só o administrador vê): a viagem nasce sozinha, sem atrasar o vendedor.
-      if (!r.repetido) void viagemDaMedicao(app.db, servicoMapas(app), req.params.id).catch((e) => app.log.error(e));
       return res.code(r.repetido ? 200 : 201).send(await responder(req, req.params.id, { repetido: r.repetido }));
     } catch (e) { return falhar(res, e); }
   });

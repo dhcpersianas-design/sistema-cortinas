@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ArrowLeft, House, LogOut } from 'lucide-react';
 import { Logo } from '@/components/logo';
-import { SeletorTema } from '@/components/tema';
+import { BotaoTema, SeletorTema } from '@/components/tema';
 import { api } from '@/lib/cliente';
 import { cn } from '@/lib/utils';
 
@@ -12,7 +12,7 @@ type Props = { nome: string; perfil: 'ADMIN' | 'VENDEDOR' };
 
 /**
  * Barra fixa no topo (Gabriel, 28/11/2026): sem menu de módulos (o acesso é pelos cards da tela inicial);
- * só Voltar, Início (sempre leva aos cards), a logo e o menu do usuário (tema e sair).
+ * só Voltar, Início (sempre leva aos cards), a logo, o sol/lua do tema e o menu do usuário (tema e sair).
  */
 export function BarraTopo({ nome, perfil }: Props) {
   const router = useRouter();
@@ -43,6 +43,7 @@ export function BarraTopo({ nome, perfil }: Props) {
         <Link href="/" aria-label="DHC Persianas e Cortinas, início" className="mx-auto flex h-9 items-center sm:h-10">
           <Logo className="h-full" />
         </Link>
+        <BotaoTema />
         <MenuUsuario nome={nome} perfil={perfil} />
       </div>
     </header>

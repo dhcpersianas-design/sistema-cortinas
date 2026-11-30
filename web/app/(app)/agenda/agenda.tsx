@@ -228,7 +228,7 @@ export function Agenda({ admin }: { admin: boolean }) {
               className="block w-full rounded-md border bg-card p-3 text-left text-sm hover:bg-muted">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{hora(e.data)}</span>
-                <Badge className={e.tipo === 'MEDICAO' ? 'border-violet-500/50 text-violet-700 dark:text-violet-400' : 'border-sky-500/50 text-sky-700 dark:text-sky-400'}>
+                <Badge className={e.tipo === 'MEDICAO' ? 'border-rose-500/50 text-rose-700 dark:text-rose-400' : 'border-orange-500/50 text-orange-700 dark:text-orange-400'}>
                   {e.tipo === 'MEDICAO' ? 'Medição' : 'Instalação'}
                 </Badge>
                 <span className="font-medium">{e.titulo}</span>

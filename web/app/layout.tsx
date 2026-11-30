@@ -23,8 +23,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f6f7f9' },
-    { media: '(prefers-color-scheme: dark)', color: '#0a0f1c' },
+    { media: '(prefers-color-scheme: light)', color: '#f4efe6' },
+    { media: '(prefers-color-scheme: dark)', color: '#121212' },
   ],
 };
 
@@ -40,8 +40,8 @@ const montserrat = localFont({
   ],
 });
 
-/** Aplica o tema antes de desenhar a tela: escolha salva no aparelho ou, se não houver, a do sistema. */
-const SCRIPT_TEMA = `(function(){try{var t=localStorage.getItem('tema');var d=t==='escuro'||(t!=='claro'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.classList.toggle('dark',d)}catch(e){}})()`;
+/** Aplica o tema antes de desenhar a tela: claro (areia) por padrão; escuro só se escolhido no sol/lua. */
+const SCRIPT_TEMA = `(function(){try{document.documentElement.classList.toggle('dark',localStorage.getItem('tema')==='escuro')}catch(e){}})()`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

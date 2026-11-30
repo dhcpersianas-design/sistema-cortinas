@@ -45,6 +45,7 @@ export const usuarios = pgTable('usuarios', {
   criadoEm: timestamp('criado_em', { withTimezone: true }).defaultNow(),
   deveTrocarSenha: boolean('deve_trocar_senha').notNull().default(false),
   ultimoLoginEm: timestamp('ultimo_login_em', { withTimezone: true }),
+  preferenciasMenu: jsonb('preferencias_menu'),
 });
 
 export const sessoes = pgTable('sessoes', {

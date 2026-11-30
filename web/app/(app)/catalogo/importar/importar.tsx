@@ -23,7 +23,7 @@ type Importacao = {
 
 const ROTULO: Record<Acao, { texto: string; classe: string }> = {
   CRIAR: { texto: 'novo', classe: 'border-primary/40 bg-primary/10 text-primary' },
-  ATUALIZAR: { texto: 'atualiza', classe: 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300' },
+  ATUALIZAR: { texto: 'atualiza', classe: 'border-orange-500/40 bg-orange-500/10 text-orange-700 dark:text-orange-300' },
   SEM_MUDANCA: { texto: 'sem mudança', classe: 'text-muted-foreground' },
   IGNORADA: { texto: 'ignorada', classe: 'text-muted-foreground' },
   ERRO: { texto: 'erro', classe: 'border-destructive/40 bg-destructive/10 text-destructive' },

@@ -14,7 +14,7 @@ const COR_STATUS: Record<string, string> = {
   EM_FALTA_SEM_PREVISAO: 'border-amber-500/60 text-amber-600 dark:text-amber-400',
   EM_FALTA_COM_PREVISAO: 'border-amber-500/60 text-amber-600 dark:text-amber-400',
   FORA_DE_LINHA: 'border-red-500/60 text-red-600 dark:text-red-400',
-  SOB_CONSULTA: 'border-sky-500/60 text-sky-600 dark:text-sky-400',
+  SOB_CONSULTA: 'border-orange-500/60 text-orange-600 dark:text-orange-400',
 };
 
 export type ProdutoLista = {

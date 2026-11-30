@@ -42,22 +42,6 @@ Internet ──HTTPS──> Traefik (Easypanel) ──> serviço "sistema" (port
 | `LIMITE_LOGIN_POR_MINUTO` | não | `10` | Proteção contra tentativa de senha |
 | `BACKUP_MANTER` | não | `14` | Quantos backups diários manter |
 | `BACKUP_HORA` | não | `3` | Hora (Brasília) a partir da qual roda o backup |
-| `GOOGLE_MAPS_API_KEY` | não | chave do Google Cloud (Routes API) | km automático no custo de combustível; sem ela o km é digitado |
-
-### Chave do Google Maps (custo de combustível)
-
-Opcional. Sem a chave, as viagens nascem sozinhas mas o km de cada trecho é digitado uma vez
-(fica guardado para as próximas). Com a chave, o km sai sozinho.
-
-1. Entre em https://console.cloud.google.com com a conta Google da loja e crie um projeto (ex.: "Sistema DHC").
-2. Menu ☰ > **Faturamento**: ligue uma conta de faturamento (o Google pede cartão; o uso da loja fica
-   dentro da cota gratuita mensal da Routes API, e cada par de endereços é consultado uma vez só).
-3. Menu ☰ > **APIs e serviços > Biblioteca**: procure **Routes API** e clique em **Ativar**.
-4. **APIs e serviços > Credenciais > Criar credenciais > Chave de API**. Copie a chave.
-5. Clique na chave criada > **Restrições de API** > marque só **Routes API** > Salvar.
-6. Easypanel > serviço "sistema" > **Environment**: adicione `GOOGLE_MAPS_API_KEY=<a chave>` e clique em **Implantar**.
-
-Não cole a chave em conversa, e-mail ou WhatsApp: ela fica só no Easypanel.
 
 Já definidas na imagem: `NODE_ENV=production`, `TZ=America/Sao_Paulo`, `BACKUP_PASTA=/dados/backups`.
 
