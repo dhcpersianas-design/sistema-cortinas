@@ -7,10 +7,11 @@ import { classeSelect } from '@/components/cadastro/campos';
 import { SeletorProduto, type OpcaoMenu } from '@/components/seletor-produto';
 import { opcaoProduto, sufixoStatus } from '@/lib/opcao-produto';
 import {
-  BARRAS_CORTINA, BARRA_PADRAO, MODELOS_ACIONAMENTO, acionamentosDoModelo, adicionaisCompativeis, bandosDoModelo, calcularItem, regrasDoModelo, rotuloBando,
+  ALTURAS_COMANDO, BARRAS_CORTINA, BARRA_PADRAO, CORES_COMPONENTES, MODELOS_ACIONAMENTO, ROTULO_REGRA_EXTRA, acionamentosDoModelo, adicionaisCompativeis, bandosDoModelo, calcularItem, entradaDoModeloPersiana, regrasDoModelo, rotuloBando,
   temBando, temGuiaLateral, textoAdicional, textoDisponibilidade, type Catalogo, type EntradaItem,
 } from '@sistema/motor-calculo/navegador';
-import { modeloParaItem, type Item, type ModeloCortina, type ProdutoCatalogo } from '@/lib/orcamentos-offline';
+import { modeloParaItem, type ExtraPersiana, type Item, type ModeloCortina, type ModeloPersiana, type ProdutoCatalogo } from '@/lib/orcamentos-offline';
+import { coresDoProdutoTela } from '@/lib/cores-tela';
 
 /**
  * Cadastro de um vão (item) do orçamento: cortina, persiana ou só serviço (sem produto).
@@ -40,6 +41,8 @@ type Props = {
   catalogo?: Catalogo | null;
   /** Modelos prontos de cortina (Gabriel, 28/11/2026). */
   modelos?: ModeloCortina[];
+  /** Modelos prontos de persiana (Gabriel, 01/12/2026). */
+  modelosPersiana?: ModeloPersiana[];
   ambientes: string[];
   inicial?: Item;
   ambienteSugerido?: string;
@@ -49,9 +52,18 @@ type Props = {
   onCancelar: () => void;
 };
 
-export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial, ambienteSugerido, temControleNoOrcamento, onSalvar, onCancelar }: Props) {
+/** Último tipo incluído (cortina/persiana/serviço): o próximo item já abre nele (menos cliques). */
+const CHAVE_ULTIMO_TIPO = 'orcamento.ultimoTipo';
+function ultimoTipo(): 'CORTINA' | 'PERSIANA' | 'SERVICO' {
+  try {
+    const t = localStorage.getItem(CHAVE_ULTIMO_TIPO);
+    return t === 'PERSIANA' || t === 'SERVICO' ? t : 'CORTINA';
+  } catch { return 'CORTINA'; }
+}
+
+export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [], ambientes, inicial, ambienteSugerido, temControleNoOrcamento, onSalvar, onCancelar }: Props) {
   const e = (inicial?.entrada ?? {}) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-  const [tipo, setTipo] = useState<'CORTINA' | 'PERSIANA' | 'SERVICO'>(inicial?.tipo ?? 'CORTINA');
+  const [tipo, setTipo] = useState<'CORTINA' | 'PERSIANA' | 'SERVICO'>(() => inicial?.tipo ?? ultimoTipo());
   // Cortina motorizada = trilho motorizado Slim (sistema completo) no lugar do trilho comum.
   const [cortinaMotor, setCortinaMotor] = useState<boolean>(Boolean(e.trilhoMotorizado));
   const [servicos, setServicos] = useState<{ sku: string; quantidade: string; valor?: string }[]>(() =>
@@ -61,7 +73,7 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
   const [confeccao, setConfeccao] = useState<string>(e.confeccao ?? 'WAVE');
   // Modelo pronto: tecidos, trilho, acessórios e mão de obra vêm do modelo. Item antigo de um modelo
   // que já foi excluído continua com a cópia guardada nele.
-  const [modeloId, setModeloId] = useState<string>(e.modelo?.id ?? (e.modelo ? 'COPIA' : ''));
+  const [modeloId, setModeloId] = useState<string>(inicial?.tipo !== 'CORTINA' ? '' : e.modelo?.id ?? (e.modelo ? 'COPIA' : ''));
   const modeloAtual: ModeloCortina | undefined = useMemo(() => {
     if (!modeloId) return undefined;
     const m = modelos.find((x) => x.id === modeloId);
@@ -77,6 +89,25 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
   // Modelo motorizado (Gabriel, 01/12/2026): o trilho do modelo é um trilho motorizado; a cortina já entra motorizada.
   const modeloMotorizado = Boolean(modeloAtual && produtos.find((p) => p.sku === modeloAtual.trilhoSku)?.metadata?.trilho_motorizado === true);
   useEffect(() => { if (modeloMotorizado) setCortinaMotor(true); }, [modeloMotorizado, modeloId]);
+  // Modelo pronto de PERSIANA (Gabriel, 01/12/2026): escolhe o modelo, digita largura e altura, escolhe a cor e pronto.
+  // Item antigo de um modelo já excluído continua com o que foi gravado nele.
+  const [modeloPerId, setModeloPerId] = useState<string>(inicial?.tipo === 'PERSIANA' && e.modelo ? (e.modelo.id ?? 'COPIA') : '');
+  const modeloPer = useMemo(() => modelosPersiana.find((m) => m.id === modeloPerId), [modeloPerId, modelosPersiana]);
+  /** Valores iniciais dos campos da persiana: os do modelo recém-escolhido, ou os gravados no item. */
+  const ep: Record<string, any> = useMemo(() => { // eslint-disable-line @typescript-eslint/no-explicit-any
+    if (modeloPer && e.modelo?.id !== modeloPer.id) {
+      return { ...entradaDoModeloPersiana(modeloPer, { largura: '', altura: '' }), medida: { tipo: modeloPer.modoMedida === 'PRODUCAO' ? 'PRODUCAO' : 'VAO_BRUTO', modo: modeloPer.modoMedida }, deModelo: true };
+    }
+    return inicial?.tipo === 'PERSIANA' ? e : {};
+  }, [modeloPer]); // eslint-disable-line react-hooks/exhaustive-deps
+  const extrasModelo: ExtraPersiana[] = modeloPer ? modeloPer.extras : (inicial?.tipo === 'PERSIANA' && Array.isArray(e.extras) ? e.extras : []);
+  const [numPecas, setNumPecas] = useState<number>(inicial?.tipo === 'PERSIANA' ? Number(e.numPecas ?? 1) || 1 : 1);
+  function escolherModeloPersiana(id: string) {
+    setModeloPerId(id);
+    const m = modelosPersiana.find((x) => x.id === id);
+    if (m) setEscolha((x) => ({ ...x, persiana: m.sku, acionamento: m.acionamento, modeloAcionamento: m.modeloAcionamento ?? '' }));
+    setMudancas((n) => n + 1);
+  }
   const [unidade, setUnidade] = useState<Unidade>('m');
   const [erro, setErro] = useState<string | null>(null);
   const [confirmar, setConfirmar] = useState<string | null>(null);
@@ -153,6 +184,9 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
   const persianaMotorizada = escolha.acionamento === 'MOTORIZADO';
   const opcoesBando = bandosDoModelo(persianaAtual, { motorizado: persianaMotorizada, obter: obterProduto });
   const opcionais = adicionaisCompativeis(persianaAtual, { motorizado: persianaMotorizada, modelo: escolha.modeloAcionamento || undefined });
+  /** Cores do tecido cadastradas na persiana escolhida (com lista, a cor é obrigatória). */
+  const coresPersiana = coresDoProdutoTela(persianaAtual);
+  const mesmaPersiana = ep.sku === persianaAtual?.sku;
 
   /** Monta a entrada do item a partir do formulário. `medida` devolve null quando a medida ainda não foi digitada. */
   function lerEntrada(f: FormData, medida: (k: string, rotulo: string, lim: number) => string | null): Record<string, unknown> | null {
@@ -206,8 +240,18 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
     if (!larg || !alt) return null;
     const motor = s('acionamento') === 'MOTORIZADO';
     const bando = f.get('possuiBando') === 'on';
+    const recomendados = new Set(f.getAll('extraRecomendado').map(String));
+    const extras = extrasModelo.filter((x) => !x.recomendado || recomendados.has(x.sku));
+    const cor = s('corTecido');
+    const modeloItem = modeloPer ? { id: modeloPer.id, nome: modeloPer.nome } : modeloPerId === 'COPIA' && e.modelo ? e.modelo : null;
     return {
       sku: s('persiana'),
+      ...(numPecas > 1 ? { numPecas } : {}),
+      ...(cor ? { cores: { [s('persiana')]: cor } } : {}),
+      ...(s('alturaComandoM') && !motor ? { alturaComandoM: s('alturaComandoM') } : {}),
+      ...(s('corComponentes') ? { corComponentes: s('corComponentes') } : {}),
+      ...(extras.length ? { extras } : {}),
+      ...(modeloItem ? { modelo: modeloItem } : {}),
       medida: modo === 'PRODUCAO' ? { tipo: 'PRODUCAO', largura: larg, altura: alt } : { tipo: 'VAO_BRUTO', modo, largura: larg, altura: alt },
       acionamento: s('acionamento'), ladoComando: s('ladoComando'), sentidoEnrolamento: s('sentidoEnrolamento'),
       possuiBando: bando, ...(bando && s('skuBando') ? { skuBando: s('skuBando') } : {}),
@@ -222,7 +266,7 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
   }
 
   // Conferência ao vivo: calcula o item com o que está digitado e mostra só o que foge do padrão do fabricante.
-  const [previa, setPrevia] = useState<{ avisos: { critico: boolean; texto: string }[]; conclusao?: string[] } | null>(null);
+  const [previa, setPrevia] = useState<{ avisos: { critico: boolean; texto: string; pecas?: number }[]; conclusao?: string[] } | null>(null);
   useEffect(() => {
     const form = formRef.current;
     if (!form || !catalogo || tipo === 'SERVICO') { setPrevia(null); return; }
@@ -233,11 +277,11 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
     try {
       const r = calcularItem({ tipo, entrada } as unknown as EntradaItem, [], catalogo);
       const conclusao = (r.especificacaoTecnica as { conclusaoCorte?: string[] }).conclusaoCorte;
-      setPrevia({ avisos: r.alertas.filter((a) => a.codigo !== 'BANDO_INCLUSO').map((a) => ({ critico: a.severidade === 'CRITICO', texto: a.mensagem })), conclusao });
+      setPrevia({ avisos: r.alertas.filter((a) => a.codigo !== 'BANDO_INCLUSO').map((a) => ({ critico: a.severidade === 'CRITICO', texto: a.mensagem, pecas: a.pecasSugeridas })), conclusao });
     } catch (err) {
       setPrevia({ avisos: [{ critico: true, texto: (err as Error).message }] });
     }
-  }, [mudancas, tipo, cortinaMotor, confeccao, unidade, escolha, catalogo, modeloAtual]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mudancas, tipo, cortinaMotor, confeccao, unidade, escolha, catalogo, modeloAtual, modeloPerId, numPecas]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function salvar(ev: React.FormEvent<HTMLFormElement>) {
     ev.preventDefault();
@@ -276,10 +320,12 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
         };
       } else {
         entrada = lerEntrada(f, medida)!;
+        if (tipo === 'PERSIANA' && coresPersiana.length > 0 && !s('corTecido')) throw new Error('Escolha a cor do tecido.');
         if (tipo === 'CORTINA' && cortinaMotor && !s('trilhoMotorizado')) throw new Error('Cadastre ou escolha o trilho motorizado.');
         if (tipo === 'CORTINA' && cortinaMotor && (modeloAtual ? modeloAtual.secundarioSku : s('forro')) && !s('trilhoMotorizadoForro') && !modeloAtual?.trilhoSecundarioSku) throw new Error('Com forro a cortina motorizada usa 2 trilhos: escolha também o trilho motorizado Stander do forro.');
       }
       const mudouEntrada = JSON.stringify(entrada) !== JSON.stringify(inicial?.entrada);
+      try { localStorage.setItem(CHAVE_ULTIMO_TIPO, tipo); } catch { /* sem armazenamento: só não lembra */ }
       onSalvar({
         id: inicial?.id ?? crypto.randomUUID(),
         ambiente, tipo, entrada,
@@ -295,12 +341,12 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
   // Cada canal aciona 1 peça. Padrão: o menor controle, só na primeira persiana motorizada do ambiente;
   // com várias, o configurador sugere um controle com canais para todas (botão no ambiente).
   const jaMotorizado = (inicial?.tipo === 'PERSIANA' && e.acionamento === 'MOTORIZADO') || (inicial?.tipo === 'CORTINA' && e.trilhoMotorizado);
-  const controlePadrao = jaMotorizado
+  const controlePadrao = jaMotorizado && !ep.deModelo
     ? ((e.qtdControles ?? 1) > 0 ? (e.skus?.controle ?? 'MOT-002') : '')
-    : (temControleNoOrcamento(inicial?.id) ? '' : (porCategoria.controles[0]?.sku ?? ''));
+    : (temControleNoOrcamento(inicial?.id) ? '' : (ep.deModelo && modeloPer?.controleSku ? modeloPer.controleSku : (porCategoria.controles[0]?.sku ?? '')));
 
   return (
-    <form ref={formRef} onSubmit={salvar} onChange={aoMudar} className="grid gap-4 rounded-lg border bg-muted/30 p-4 sm:grid-cols-2">
+    <form ref={formRef} onSubmit={salvar} onChange={aoMudar} className="grid grid-cols-[minmax(0,1fr)] gap-4 rounded-lg border bg-muted/30 p-4 sm:grid-cols-2">
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="ambiente">Ambiente</Label>
         <Input id="ambiente" name="ambiente" list="lista-ambientes" defaultValue={ambienteInicial} placeholder="Sala, Quarto casal…" required />
@@ -455,25 +501,70 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
         </>
       ) : (
         <>
-          <SeletorProduto nome="persiana" rotulo="Persiana" valorInicial={e.sku} onEscolher={aoEscolher('persiana')} opcoes={porCategoria.persianas.map((p) => opcaoProduto(p))} largo />
-          <Selecao nome="modoMedida" rotulo="A medida é" valor={e.medida?.tipo === 'VAO_BRUTO' ? e.medida.modo : 'PRODUCAO'} largo
+          {(modelosPersiana.length > 0 || modeloPerId) && (
+            <div className="flex flex-col gap-1.5 sm:col-span-2">
+              <SeletorProduto id="modeloPersiana" rotulo="Modelo pronto" titulo="Modelos de persiana" valor={modeloPerId} onEscolher={escolherModeloPersiana}
+                vazio="Montar à mão (escolher persiana e opções)"
+                opcoes={[
+                  ...(modeloPerId === 'COPIA' || (modeloPerId && !modeloPer) ? [{ valor: modeloPerId, rotulo: String(e.modelo?.nome ?? 'Modelo'), detalhe: 'Modelo excluído; mantido neste item', caminho: [] }] : []),
+                  ...modelosPersiana.map((m): OpcaoMenu => ({ valor: m.id, rotulo: m.nome, destaque: m.titulo, detalhe: m.acionamento === 'MOTORIZADO' ? 'Motorizada' : 'Manual', caminho: [] })),
+                ]} />
+              <span className="text-xs text-muted-foreground">Puxa a persiana, o comando, as cores, o bandô e os itens do modelo. Depois é só digitar a medida e escolher a cor.</span>
+            </div>
+          )}
+          {/* key pelo modelo: escolher outro modelo recarrega os campos com os valores dele. */}
+          <Fragment key={`mp-${modeloPerId}`}>
+          <Selecao nome="modoMedida" rotulo="A medida é" valor={ep.medida?.tipo === 'VAO_BRUTO' ? ep.medida.modo : 'PRODUCAO'} largo
             opcoes={[['PRODUCAO', 'Medida final da persiana'], ['DENTRO_VAO', 'Vão bruto, instalação dentro do vão'], ['FORA_VAO', 'Vão bruto, instalação fora do vão'], ['TETO', 'Vão bruto, instalação no teto']]} />
-          <CampoMedida nome="largura" rotulo={`Largura (${medidaRotulo})`} valor={deMetros(Array.isArray(e.medida?.largura) ? e.medida.largura[0] : e.medida?.largura, unidade)} key={`pl${unidade}`} />
-          <CampoMedida nome="altura" rotulo={`Altura (${medidaRotulo})`} valor={deMetros(Array.isArray(e.medida?.altura) ? e.medida.altura[0] : e.medida?.altura, unidade)} key={`pa${unidade}`} />
-          <Selecao nome="acionamento" rotulo="Acionamento" valor={e.acionamento ?? 'MANUAL'} opcoes={[['MANUAL', 'Manual'], ['MOTORIZADO', 'Motorizado']]} />
+          <CampoMedida nome="largura" rotulo={`Largura (${medidaRotulo})`} valor={deMetros(Array.isArray(ep.medida?.largura) ? ep.medida.largura[0] : ep.medida?.largura, unidade)} key={`pl${unidade}`} />
+          <CampoMedida nome="altura" rotulo={`Altura (${medidaRotulo})`} valor={deMetros(Array.isArray(ep.medida?.altura) ? ep.medida.altura[0] : ep.medida?.altura, unidade)} key={`pa${unidade}`} />
+          <CampoCor key={`cor-${persianaAtual?.sku}`} cores={coresPersiana} valor={String((ep.cores as Record<string, string> | undefined)?.[persianaAtual?.sku ?? ''] ?? '')} />
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="numPecas">Peças (módulos)</Label>
+            <select id="numPecas" value={numPecas} onChange={(ev) => setNumPecas(Number(ev.target.value))} className={classeSelect}>
+              {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n === 1 ? '1 peça' : `${n} peças iguais`}</option>)}
+            </select>
+            <span className="text-xs text-muted-foreground">Divide a largura em peças iguais (vão maior que o tecido).</span>
+          </div>
+          {extrasModelo.some((x) => x.recomendado) && (
+            <fieldset className="flex flex-col gap-1.5 sm:col-span-2">
+              <legend className="mb-1 text-sm font-medium">Recomendados do modelo</legend>
+              {extrasModelo.filter((x) => x.recomendado).map((x) => (
+                <label key={x.sku} className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" name="extraRecomendado" value={x.sku}
+                    defaultChecked={ep.deModelo || !Array.isArray(ep.extras) || (ep.extras as ExtraPersiana[]).some((y) => y.sku === x.sku)} />
+                  {obterProduto(x.sku)?.nome ?? x.sku} ({ROTULO_REGRA_EXTRA[x.regra].toLowerCase()}{x.quantidade && Number(x.quantidade) !== 1 ? ` x ${String(x.quantidade).replace('.', ',')}` : ''})
+                </label>
+              ))}
+            </fieldset>
+          )}
+          {extrasModelo.some((x) => !x.recomendado) && (
+            <p className="text-xs text-muted-foreground sm:col-span-2">
+              Sempre incluído pelo modelo: {extrasModelo.filter((x) => !x.recomendado).map((x) => obterProduto(x.sku)?.nome ?? x.sku).join(', ')}.
+            </p>
+          )}
+          <DetalhesPersiana resumo={modeloPer || modeloPerId ? resumoPersiana(ep, persianaAtual?.nome) : null}>
+          <SeletorProduto nome="persiana" rotulo="Persiana" valorInicial={ep.sku} onEscolher={aoEscolher('persiana')} opcoes={porCategoria.persianas.map((p) => opcaoProduto(p))} largo />
+          <Selecao nome="acionamento" rotulo="Acionamento" valor={ep.acionamento ?? 'MANUAL'} opcoes={[['MANUAL', 'Manual'], ['MOTORIZADO', 'Motorizado']]} />
           {acionamentosDoModelo(persianaAtual).length > 0 && (
             <Selecao key={`ac-${persianaAtual?.sku}`} nome="modeloAcionamento" rotulo="Modelo de acionamento" largo
-              valor={e.sku === persianaAtual?.sku ? e.modeloAcionamento ?? '' : ''}
+              valor={mesmaPersiana ? ep.modeloAcionamento ?? '' : ''}
               opcoes={[['', 'Não informar'], ...acionamentosDoModelo(persianaAtual).map((a) => [a, MODELOS_ACIONAMENTO[a] ?? `Modelo ${a}`] as [string, string])]} />
           )}
-          <Selecao nome="ladoComando" rotulo="Lado do comando" valor={e.ladoComando ?? 'DIREITO'} opcoes={[['DIREITO', 'Direito'], ['ESQUERDO', 'Esquerdo']]} />
-          <Selecao nome="sentidoEnrolamento" rotulo="Enrolamento" valor={e.sentidoEnrolamento ?? 'NORMAL'} opcoes={[['NORMAL', 'Normal'], ['REVERSO', 'Reverso']]} />
+          <Selecao nome="ladoComando" rotulo="Lado do comando" valor={ep.ladoComando ?? 'DIREITO'} opcoes={[['DIREITO', 'Direito'], ['ESQUERDO', 'Esquerdo']]} />
+          {!persianaMotorizada && (
+            <Selecao nome="alturaComandoM" rotulo="Altura do comando" valor={ep.alturaComandoM ? Number(ep.alturaComandoM).toFixed(2) : ''}
+              opcoes={[['', 'Padrão da fábrica'], ...[...new Set([...ALTURAS_COMANDO, ...(ep.alturaComandoM ? [Number(ep.alturaComandoM).toFixed(2)] : [])])].map((a) => [a, `${a.replace('.', ',')} m`] as [string, string])]} />
+          )}
+          <Selecao nome="corComponentes" rotulo="Cor dos componentes" valor={ep.corComponentes ?? ''}
+            opcoes={[['', 'Não informar'], ...[...new Set([...CORES_COMPONENTES, ...(ep.corComponentes ? [String(ep.corComponentes)] : [])])].map((c) => [c, c] as [string, string])]} />
+          <Selecao nome="sentidoEnrolamento" rotulo="Enrolamento" valor={ep.sentidoEnrolamento ?? 'NORMAL'} opcoes={[['NORMAL', 'Normal'], ['REVERSO', 'Reverso']]} />
           {/* Manual é só manual: controle e hub só aparecem na motorizada. */}
           {persianaMotorizada && (
             <>
               <Selecao nome="controle" rotulo="Controle remoto" valor={controlePadrao}
                 opcoes={[['', 'Sem controle neste item (usa o de outra persiana)'], ...porCategoria.controles.map((p) => [p.sku, `${p.nome} (${p.metadata.canais} canal/is)`] as [string, string])]} />
-              <CampoTexto nome="qtdHubs" rotulo="Hub Wi-Fi" valor={String(e.qtdHubs ?? 0)} />
+              <CampoTexto nome="qtdHubs" rotulo="Hub Wi-Fi" valor={String(ep.qtdHubs ?? 0)} />
             </>
           )}
           {/* Bandô/sanefa e guia lateral só quando a linha tem a peça certa para ela. */}
@@ -481,18 +572,18 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
             <div key={`ac-${persianaAtual?.sku}-${escolha.acionamento}`} className="flex flex-wrap gap-4 sm:col-span-2">
               {temBando(persianaAtual) && (opcoesBando.length > 0 || bandosDoModelo(persianaAtual).length === 0) && (
                 <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" name="possuiBando" defaultChecked={e.sku === persianaAtual?.sku && Boolean(e.possuiBando)} />
+                  <input type="checkbox" name="possuiBando" defaultChecked={mesmaPersiana && Boolean(ep.possuiBando)} />
                   {opcoesBando.length === 1 ? `${obterProduto(opcoesBando[0]!)?.nome ?? rotuloBando(persianaAtual)} (opcional, à parte)` : `${rotuloBando(persianaAtual)} (opcional, à parte)`}
                 </label>
               )}
               {temGuiaLateral(persianaAtual) && (
-                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="possuiGuiaLateral" defaultChecked={e.sku === persianaAtual?.sku && Boolean(e.possuiGuiaLateral)} /> Guia lateral</label>
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="possuiGuiaLateral" defaultChecked={mesmaPersiana && Boolean(ep.possuiGuiaLateral)} /> Guia lateral</label>
               )}
             </div>
           )}
           {opcoesBando.length > 1 && (
             <Selecao key={`bd-${persianaAtual?.sku}-${escolha.acionamento}`} nome="skuBando" rotulo={`Modelo do ${rotuloBando(persianaAtual).toLowerCase()} (se marcado)`} largo
-              valor={e.sku === persianaAtual?.sku && e.skuBando && opcoesBando.includes(e.skuBando) ? e.skuBando : opcoesBando[0]}
+              valor={mesmaPersiana && ep.skuBando && opcoesBando.includes(ep.skuBando) ? ep.skuBando : opcoesBando[0]}
               opcoes={opcoesBando.map((sku) => [sku, `${obterProduto(sku)?.nome ?? sku} (${sku})`] as [string, string])} />
           )}
           {opcionais.length > 0 && (
@@ -501,18 +592,21 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
               {opcionais.map((a) => (
                 <label key={a.codigo} className="flex items-center gap-2 text-sm">
                   <input type="checkbox" name="adicional" value={a.codigo}
-                    defaultChecked={e.sku === persianaAtual?.sku && Array.isArray(e.adicionais) && e.adicionais.includes(a.codigo)} />
+                    defaultChecked={mesmaPersiana && Array.isArray(ep.adicionais) && ep.adicionais.includes(a.codigo)} />
                   {textoAdicional(a)}
                 </label>
               ))}
             </fieldset>
           )}
+          </DetalhesPersiana>
+          </Fragment>
         </>
       )}
       </Fragment>
 
       {tipo !== 'SERVICO' && (
-        <QuadroRegras previa={previa} disponibilidade={regrasFixas.disponibilidade} tecido={regrasFixas.tecido} conferindo={Boolean(catalogo)} />
+        <QuadroRegras previa={previa} disponibilidade={regrasFixas.disponibilidade} tecido={regrasFixas.tecido} conferindo={Boolean(catalogo)}
+          onDividir={tipo === 'PERSIANA' ? setNumPecas : undefined} />
       )}
 
       {inicial && (
@@ -631,13 +725,16 @@ function CaixaMesmaBarra({ marcado }: { marcado: boolean }) {
  * Mostra SÓ o que foge do padrão com a medida digitada; se nada foge, um check verde.
  * Exceção: a regra do tecido da cortina (largura do rolo / corte em tiras) aparece sempre.
  */
-export function QuadroRegras({ previa, disponibilidade, tecido, conferindo }: {
-  previa: { avisos: { critico: boolean; texto: string }[]; conclusao?: string[] } | null;
+export function QuadroRegras({ previa, disponibilidade, tecido, conferindo, onDividir }: {
+  previa: { avisos: { critico: boolean; texto: string; pecas?: number }[]; conclusao?: string[] } | null;
   disponibilidade: { titulo: string; texto: string }[];
   tecido: { titulo: string; texto: string }[];
   conferindo: boolean;
+  /** Persiana: botão "Dividir em N peças" quando a largura passa do máximo do tecido. */
+  onDividir?: (pecas: number) => void;
 }) {
-  const avisos = [...disponibilidade.map((r) => ({ critico: false, texto: `${r.titulo}: ${r.texto}` })), ...(previa?.avisos ?? [])];
+  const avisos: { critico: boolean; texto: string; pecas?: number }[] = [...disponibilidade.map((r) => ({ critico: false, texto: `${r.titulo}: ${r.texto}` })), ...(previa?.avisos ?? [])];
+  const dividir = onDividir ? Math.max(0, ...avisos.map((a) => a.pecas ?? 0)) : 0;
   return (
     <div className="flex flex-col gap-2 sm:col-span-2">
       {avisos.length > 0 ? (
@@ -646,6 +743,9 @@ export function QuadroRegras({ previa, disponibilidade, tecido, conferindo }: {
           <ul className="mt-1 list-disc space-y-0.5 pl-5">
             {avisos.map((a, n) => <li key={n} className={a.critico ? 'font-medium text-red-700 dark:text-red-300' : ''}>{a.critico ? 'Crítico: ' : ''}{a.texto.replace(/(\d)\.(\d{2})(?=\s?m)/g, '$1,$2')}</li>)}
           </ul>
+          {dividir > 1 && (
+            <Button type="button" size="sm" className="mt-2" onClick={() => onDividir!(Math.min(6, dividir))}>Dividir em {Math.min(6, dividir)} peças</Button>
+          )}
           <p className="mt-1 text-xs opacity-80">Só para você. O cliente não vê isto na proposta.</p>
         </div>
       ) : previa ? (
@@ -667,5 +767,62 @@ export function QuadroRegras({ previa, disponibilidade, tecido, conferindo }: {
         </div>
       )}
     </div>
+  );
+}
+
+/** Cor do tecido: com lista no cadastro do produto, escolha obrigatória; sem lista, o vendedor digita. */
+function CampoCor({ cores, valor }: { cores: { nome: string; alerta: string }[]; valor: string }) {
+  const [cor, setCor] = useState(valor);
+  const atual = cores.find((c) => c.nome === cor);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor="corTecido">Cor do tecido{cores.length ? ' *' : ''}</Label>
+      {cores.length > 0 ? (
+        <select id="corTecido" name="corTecido" value={cor} onChange={(ev) => setCor(ev.target.value)} className={classeSelect}>
+          <option value="">Escolha a cor…</option>
+          {cores.filter((c) => c.alerta !== 'FORA_DE_LINHA' || c.nome === valor).map((c) => (
+            <option key={c.nome} value={c.nome}>{c.nome}{c.alerta === 'EM_FALTA' ? ' (em falta)' : c.alerta === 'FORA_DE_LINHA' ? ' (fora de linha)' : ''}</option>
+          ))}
+        </select>
+      ) : (
+        <Input id="corTecido" name="corTecido" value={cor} onChange={(ev) => setCor(ev.target.value)} maxLength={60} autoComplete="off" placeholder="Ex.: Branco" />
+      )}
+      {atual && atual.alerta !== 'DISPONIVEL' && (
+        <span role="alert" className="text-xs font-medium text-red-700 dark:text-red-300">
+          {atual.alerta === 'EM_FALTA' ? 'Cor em falta na fábrica: confirme o prazo antes de vender.' : 'Cor fora de linha: escolha outra.'}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Texto curto do que o modelo já define (aparece fechado; "Mudar" abre os campos). */
+function resumoPersiana(ep: Record<string, any>, nome?: string): string { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const partes = [
+    nome,
+    ep.acionamento === 'MOTORIZADO' ? 'motorizada' : 'manual',
+    `comando ${ep.ladoComando === 'ESQUERDO' ? 'esquerdo' : 'direito'}${ep.acionamento !== 'MOTORIZADO' ? (ep.alturaComandoM ? ` ${Number(ep.alturaComandoM).toFixed(2).replace('.', ',')} m` : ' altura padrão') : ''}`,
+    ep.corComponentes ? `componentes: ${String(ep.corComponentes)}` : null,
+    ep.possuiBando ? 'com bandô' : null,
+    ep.possuiGuiaLateral ? 'guia lateral' : null,
+  ];
+  return partes.filter(Boolean).join(' · ');
+}
+
+/**
+ * Com modelo: os detalhes ficam guardados num bloco fechado (o vendedor só abre para mudar algo).
+ * Os campos continuam no formulário mesmo fechado. Sem modelo: tudo aberto, como sempre.
+ */
+function DetalhesPersiana({ resumo, children }: { resumo: string | null; children: React.ReactNode }) {
+  if (resumo === null) return <>{children}</>;
+  return (
+    <details className="group rounded-md border bg-card sm:col-span-2">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2 text-sm">
+        <span><span className="font-medium">Do modelo:</span> {resumo}</span>
+        <span className="shrink-0 text-xs font-medium underline group-open:hidden">Mudar</span>
+        <span className="hidden shrink-0 text-xs font-medium underline group-open:inline">Fechar</span>
+      </summary>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 border-t p-3 sm:grid-cols-2">{children}</div>
+    </details>
   );
 }

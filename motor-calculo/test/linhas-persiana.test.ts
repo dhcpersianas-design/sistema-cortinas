@@ -65,13 +65,19 @@ describe('linhas de persiana das tabelas de fornecedor', () => {
       .toBe('Romana Almansa Translúcido, cascata (1,00 m x 2,00 m)');
   });
 
-  it('acima do recomendado vira sob consulta; acima do sob consulta é crítico; cascata baixa a altura máxima', () => {
+  it('acima do recomendado é PERDA DE GARANTIA (crítico); acima do sob consulta é crítico; cascata baixa a altura máxima', () => {
     const alertas = (l: string, h: string, ad: string[] = []) => calcularPersiana({ ...base, sku: 'TST-ROM', medida: { tipo: 'PRODUCAO', largura: l, altura: h }, acionamento: 'MANUAL', adicionais: ad }, cat).alertas;
     expect(alertas('0.80', '3.50').map((a) => a.codigo)).toEqual([]);
-    expect(alertas('0.80', '3.50', ['CASCATA']).map((a) => a.codigo)).toContain('SOB_CONSULTA');
-    const consulta = alertas('3.50', '1.00');
-    expect(consulta.find((a) => a.codigo === 'SOB_CONSULTA')!.severidade).toBe('ATENCAO');
-    expect(alertas('6.50', '1.00').find((a) => a.codigo === 'LARGURA_EXCEDE_ROLO')!.severidade).toBe('CRITICO');
+    expect(alertas('0.80', '3.50', ['CASCATA']).map((a) => a.codigo)).toContain('PERDA_GARANTIA');
+    const consulta = alertas('3.50', '1.00').find((a) => a.codigo === 'PERDA_GARANTIA')!;
+    expect(consulta.severidade).toBe('CRITICO');
+    expect(consulta.mensagem).toMatch(/^PERDA DE GARANTIA/);
+    // 3,50 m num tecido de até 3,00 m: sugere 2 módulos de 1,75 m.
+    expect(consulta.pecasSugeridas).toBe(2);
+    expect(consulta.mensagem).toContain('dividir em 2 módulos de 1.75m');
+    const excede = alertas('6.50', '1.00').find((a) => a.codigo === 'LARGURA_EXCEDE_ROLO')!;
+    expect(excede.severidade).toBe('CRITICO');
+    expect(excede.pecasSugeridas).toBe(3);
     expect(alertas('2.00', '2.00').map((a) => a.codigo)).toContain('ADICIONAL_AUTOMATICO');
     expect(() => alertas('1.00', '1.00', ['NAO_EXISTE'])).toThrow(/não existe/);
   });

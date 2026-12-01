@@ -29,6 +29,8 @@ export interface Alerta {
   mensagem: string;
   /** SKU sugerido para resolver o alerta (ex.: ACP-003). */
   skuSugerido?: string;
+  /** Largura acima do máximo do tecido: em quantas peças (módulos) dividir o vão para caber. */
+  pecasSugeridas?: number;
 }
 
 export interface ComponenteCalculado {
