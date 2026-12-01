@@ -6,6 +6,7 @@ import {
   categoriasProduto, fornecedores, historicoPrecosProduto, precosBarraTrilho, produtos, usuarios,
 } from '../db/schema.js';
 import { exigir } from '../auth/plugin.js';
+import { hojeLoja } from '../pedidos/dias-uteis.js';
 import { pode } from '../auth/permissoes.js';
 import { parametro } from '../catalogo/parametros.js';
 import { mensagemErro, termoLike, textoOpcional } from '../cadastros/campos.js';
@@ -575,7 +576,7 @@ export async function rotasCatalogo(app: FastifyInstance) {
 
   /** Planilha com o catálogo atual + códigos fixos que faltam, para preencher e importar. */
   app.get('/api/catalogo/importacao/planilha', { preHandler: exigir('catalogo.editar') }, async (req, res) => {
-    const hoje = new Date().toISOString().slice(0, 10);
+    const hoje = hojeLoja();
     return res.header('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
       .header('content-disposition', `attachment; filename="tabela-precos-${hoje}.xlsx"`)
       .send(await planilhaPrecos(app.db, req.usuario!.lojaId));

@@ -408,6 +408,20 @@ describe('proposta em PDF', () => {
     expect(bruto).not.toMatch(/Helvetica/);
   });
 
+  it('data da proposta no fuso de Curitiba: feita às 21h30 de 30/11 sai 30/11, não 01/12', async () => {
+    const { rows: [o] } = await pool.query('SELECT enviado_em, atualizado_em FROM orcamentos WHERE id = $1', [id]);
+    try {
+      // Enviada às 21h30 de Curitiba (00h30 UTC do dia seguinte).
+      await pool.query("UPDATE orcamentos SET enviado_em = '2026-12-01T00:30:00Z' WHERE id = $1", [id]);
+      expect((await montarProposta(app.db, id, false))!.data).toBe('30/11/2026');
+      // Ainda não enviada: usa a última alteração, também às 21h30 de Curitiba.
+      await pool.query("UPDATE orcamentos SET enviado_em = NULL, atualizado_em = '2026-12-01T00:30:00Z' WHERE id = $1", [id]);
+      expect((await montarProposta(app.db, id, false))!.data).toBe('30/11/2026');
+    } finally {
+      await pool.query('UPDATE orcamentos SET enviado_em = $2, atualizado_em = $3 WHERE id = $1', [id, o.enviado_em, o.atualizado_em]);
+    }
+  });
+
   it('PDF pela API e link público para o WhatsApp só depois de enviar', async () => {
     const r = await req(ana, 'GET', `/api/orcamentos/${id}/proposta.pdf`);
     expect(r.statusCode).toBe(200);

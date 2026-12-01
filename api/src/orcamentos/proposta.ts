@@ -22,11 +22,17 @@ export const dinheiroBR = (v: string) => {
   return `R$ ${int!.replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${dec}`;
 };
 const num2 = (v: string) => d(v).toFixed(2).replace('.', ',');
+/** Dia no fuso da loja (Curitiba = America/Sao_Paulo). Sem isso, às 21h a proposta saía com o dia seguinte (UTC). */
+const diaLoja = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' });
 const dataBR = (v: string | Date | null) => {
   if (!v) return '';
-  const s = typeof v === 'string' ? v : v.toISOString();
-  const [a, m, dd] = s.slice(0, 10).split('-');
-  return `${dd}/${m}/${a}`;
+  // Data pura (AAAA-MM-DD, ex.: validade): é dia do calendário, não tem fuso.
+  if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
+    const [a, m, dd] = v.split('-');
+    return `${dd}/${m}/${a}`;
+  }
+  // Data e hora (enviado/atualizado em): converte para o horário de Brasília antes de pegar o dia.
+  return diaLoja.format(typeof v === 'string' ? new Date(v) : v);
 };
 const qtd = (v: string, un: string) => (un === 'UN' || un === 'PC' ? d(v).toFixed(0) : d(v).toFixed(2).replace('.', ','));
 
