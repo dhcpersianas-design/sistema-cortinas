@@ -65,7 +65,7 @@ export { carregarCatalogo, CAMINHO_PRECOS_BARRA } from './carregar.js';
 export { precoVendaSugerido, semaforoMargem, MARKUP_PADRAO_PCT, LIMITES_SEMAFORO_PADRAO, type CorSemaforo, type LimitesSemaforo } from './precificacao.js';
 export {
   calcularItem, calcularServico, type EntradaServico, aplicarAjustes, descricaoComercial, garantiaMesesProduto, garantiaDoItem, textoGarantia, sugerirControles,
-  type GarantiaItem, type OpcaoControle, ratear, ratearDesconto, totalizarOrcamento, checarLiberacao, tetoDesconto, descontoValeNaForma, type TetoDesconto, opcoesParcelas, type RegraCartao, type OpcaoParcela,
+  type GarantiaItem, type OpcaoControle, ratear, ratearDesconto, totalizarOrcamento, checarLiberacao, tetoDesconto, descontoValeNaForma, type TetoDesconto, opcoesParcelas, valorComRepasse, descontoPixAutomatico, descontoPixEfetivo, type RegraCartao, type OpcaoParcela,
   type EntradaItem, type Ajuste, type ComponenteItem, type ResultadoItem, type LinhaParaRateio,
   type CondicoesOrcamento, type ParametrosMargem, type TotaisOrcamento, type ChecagemLiberacao,
 } from './configurador.js';

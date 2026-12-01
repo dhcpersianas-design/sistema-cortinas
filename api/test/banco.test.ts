@@ -20,15 +20,17 @@ describe('migrações e seed da especificação', () => {
     expect(await contar('SELECT COUNT(*) n FROM categorias_produto')).toBe(25); // 4 principais + Serviços + subcategorias (0011) + Persidress e Trilhos Motorizados (0014)
     expect(await contar('SELECT COUNT(*) n FROM plano_contas')).toBe(20); // 16 da especificação + 4 do financeiro
     expect(await contar('SELECT COUNT(*) n FROM lojas')).toBe(1);
-    const { rows } = await pool.query('SELECT chave, valor FROM parametros_sistema ORDER BY chave');
+    // Ordem pela vigência: fica o valor mais novo de cada chave (o que o sistema usa).
+    const { rows } = await pool.query('SELECT chave, valor FROM parametros_sistema ORDER BY chave, vigente_desde');
     expect(Object.fromEntries(rows.map((r) => [r.chave, r.valor]))).toEqual({
       ALERTA_LIMITE_MEI_PCT: '80.0000',
       ALIQUOTA_IMPOSTO_VENDA_PCT: '0.0000',
+      DESCONTO_PIX_AUTOMATICO: '0.0000', // 1 na migração 0034; os testes desligam (ajuda.ts)
       GARANTIA_MESES: '12.0000',
       LIMITE_FATURAMENTO_ANUAL_MEI: '110000.0000',
       MARKUP_PADRAO_PCT: '100.0000',
       POS_VENDA_DIAS: '7.0000',
-      PRAZO_ENTREGA_DIAS_UTEIS: '14.0000',
+      PRAZO_ENTREGA_DIAS_UTEIS: '12.0000', // 14 na 0004; 12 desde a 0014
       SEMAFORO_AMARELO_MIN_PCT: '35.0000',
       SEMAFORO_VERDE_MIN_PCT: '45.0000',
       REPASSAR_TAXA_CARTAO: '1.0000',

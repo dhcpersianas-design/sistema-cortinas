@@ -429,10 +429,18 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
       <Card>
         <CardHeader><CardTitle>Total</CardTitle></CardHeader>
         <CardContent className="space-y-1 text-sm">
+          {/* Gabriel, 01/12/2026: o total em destaque é sempre o à vista no PIX, com o desconto automático
+              (o máximo com margem saudável). Débito e crédito até 3x: valor cheio. */}
           <Linha rotulo="Subtotal" valor={moeda(t?.subtotal)} />
-          {t && Number(t.descontoValor) > 0 && <Linha rotulo={`Desconto (${pct(t.descontoPct)})`} valor={`- ${moeda(t.descontoValor)}`} />}
+          {t && Number(t.descontoPix ?? t.descontoValor) > 0 && (
+            <Linha rotulo={`Desconto à vista no PIX (${pct(Number(t.subtotal) > 0 ? (Number(t.descontoPix ?? t.descontoValor) / Number(t.subtotal) * 100).toFixed(2) : '0')})`}
+              valor={`- ${moeda(t.descontoPix ?? t.descontoValor)}`} />
+          )}
           {t && Number(t.acrescimo) > 0 && <Linha rotulo="Acréscimo" valor={moeda(t.acrescimo)} />}
-          <Linha rotulo="Total" valor={moeda(t?.total)} forte />
+          <Linha rotulo="Total à vista no PIX" valor={moeda(t?.totalPix ?? t?.total)} forte destaque />
+          {t?.valorCheio && Number(t.descontoPix ?? 0) > 0 && (
+            <Linha rotulo={`Débito e crédito até ${regraCartao?.semJuros ?? 3}x`} valor={moeda(t.valorCheio)} />
+          )}
           {verCustoDoc && t?.custoTotal && (
             <div className="mt-2 space-y-1 border-t pt-2 text-muted-foreground">
               <Linha rotulo="Custo previsto" valor={moeda(t.custoTotal)} />
@@ -465,13 +473,14 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
             <fieldset disabled={!editavel} className="contents">
               <Campo nome="titulo" rotulo="Projeto / obra" valor={doc.titulo} largo />
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="descontoTipo">Desconto</Label>
+                <Label htmlFor="descontoTipo">Desconto extra no PIX</Label>
                 <div className="flex gap-2">
                   <select id="descontoTipo" name="descontoTipo" defaultValue={doc.condicoes.descontoTipo} className={`${classeSelect} w-24`}>
                     <option value="PERCENTUAL">%</option><option value="VALOR">R$</option>
                   </select>
                   <Input name="descontoValor" inputMode="decimal" defaultValue={doc.condicoes.descontoValor.replace('.', ',')} />
                 </div>
+                <span className="text-xs text-muted-foreground">O desconto do PIX já entra sozinho (o máximo com margem saudável). Só digite se quiser dar mais.</span>
               </div>
               <Campo nome="acrescimo" rotulo="Acréscimo (R$)" valor={doc.condicoes.acrescimo.replace('.', ',')} />
               <div className="flex flex-col gap-1.5">
@@ -623,8 +632,12 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
   );
 }
 
-function Linha({ rotulo, valor, forte }: { rotulo: string; valor: string; forte?: boolean }) {
-  return <div className={`flex justify-between ${forte ? 'text-base font-semibold' : ''}`}><span>{rotulo}</span><span>{valor}</span></div>;
+function Linha({ rotulo, valor, forte, destaque }: { rotulo: string; valor: string; forte?: boolean; destaque?: boolean }) {
+  return (
+    <div className={`flex justify-between ${forte ? 'text-base font-semibold' : ''}`}>
+      <span>{rotulo}</span><span className={destaque ? 'text-orange-600 dark:text-orange-400' : ''}>{valor}</span>
+    </div>
+  );
 }
 
 /** Valor cheio (sem o desconto do PIX): subtotal + acréscimo. É a base das parcelas no cartão. */
@@ -734,7 +747,10 @@ function TetoNegociacao({ teto, desatualizado }: { teto: NonNullable<Orcamento['
               : `Mantém a margem saudável (${teto.saudavel.margemPct}% ou mais).`}
           </div>
         </div>
-        {Number(teto.descontoAtual) > 0 && (
+        {teto.descontoAutomatico != null && !teto.descontoManual && (
+          <p>Desconto aplicado sozinho no PIX: <strong>{moeda(teto.descontoAutomatico)}</strong>. O cliente vê o desconto e o valor final, não a margem.</p>
+        )}
+        {Number(teto.descontoAtual) > 0 && (teto.descontoAutomatico == null || teto.descontoManual) && (
           teto.passou
             ? <p className={passouMinimo ? 'text-destructive' : 'text-amber-700 dark:text-amber-400'}>
                 O desconto dado ({moeda(teto.descontoAtual)}) passou do máximo.{passouMinimo ? ' Precisa da senha do administrador.' : ' A margem saiu da faixa saudável.'}

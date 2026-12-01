@@ -8,7 +8,7 @@
  * - Conflito (editado em dois lugares) não sobrescreve: o servidor grava como nova versão.
  */
 import {
-  aplicarPrecosBarra, aplicarRegraInstalacao, calcularItem, d, marcarInstalacaoPeca, ordenarPorImportancia, passaNoFiltro, situacaoOrcamento, precificarInstalacoes, criarCatalogo, descontoValeNaForma, descricaoComercial, totalizarOrcamento,
+  aplicarPrecosBarra, aplicarRegraInstalacao, calcularItem, d, marcarInstalacaoPeca, ordenarPorImportancia, passaNoFiltro, situacaoOrcamento, precificarInstalacoes, criarCatalogo, descontoValeNaForma, descontoPixEfetivo, descricaoComercial, totalizarOrcamento,
   type Ajuste, type RegraCartao, type Catalogo, type EntradaItem, type EtapaPedido, type FiltroSituacao, type LinhaPrecoBarra, type ModeloPersiana, type Produto, type Situacao,
 } from '@sistema/motor-calculo/navegador';
 import { apagar, gravar, ler, todos } from './offline-db';
@@ -39,12 +39,16 @@ export type Totais = {
   subtotal: string; descontoValor: string; descontoPct: string; acrescimo: string; total: string; semaforo: string;
   custoTotal?: string; lucroBruto?: string; margemBrutaPct?: string; taxaPagamentoPct?: string; taxaPagamento?: string;
   imposto?: string; comissaoPct?: string; comissao?: string; lucroLiquido?: string; margemLiquidaPct?: string;
+  /** Valor cheio (débito e crédito até 3x), desconto do PIX e valor à vista no PIX (Gabriel, 01/12/2026). */
+  valorCheio?: string; descontoPix?: string; totalPix?: string;
 };
 export type TetoDesconto = {
   maximo: { valor: string; pct: string; pelo: 'VENDEDOR' | 'MARGEM' };
   saudavel: { valor: string; pct: string; margemPct: string };
   minimo: { valor: string; pct: string; margemPct: string };
   vendedorPct: string | null; senhaAcima: { valor: string; pct: string }; descontoAtual: string; aindaCabe: string; passou: boolean;
+  /** Desconto automático do PIX (o máximo saudável) e se o vendedor digitou mais que ele. */
+  descontoAutomatico?: string; descontoManual?: boolean; totalPix?: string;
   /** Forma escolhida não é PIX: o desconto digitado não entra no valor. */
   descontoIgnorado?: boolean;
   /** Cartão/débito sem juros: valor cheio, a loja paga a taxa (margem só com ver custos). */
@@ -206,16 +210,26 @@ export function calcularLocal(o: Orcamento, catalogo: Catalogo, verCusto: boolea
   const itens = precificarInstalacoes(calculados, catalogo).map((i) => ({
     ...i, vendaTotal: i.componentes.reduce((s, c) => s.plus(d(c.precoTotal)), d(0)).toFixed(2),
   }));
+  // Desconto do PIX (Gabriel, 01/12/2026): o servidor aplica sozinho o máximo com margem saudável. Sem
+  // internet, usa o % do último cálculo do servidor (ou o digitado, se for maior); confere ao sincronizar.
+  const subtotal = itens.reduce((s, i) => s.plus(d(i.vendaTotal!)), d(0));
+  const dig = d(o.condicoes.descontoValor || '0');
+  const digitado = o.condicoes.descontoTipo === 'PERCENTUAL' ? subtotal.mul(dig).div(100).toDecimalPlaces(2) : dig;
+  const automatico = o.teto ? subtotal.mul(d(o.teto.maximo.pct)).div(100).toDecimalPlaces(2, 1) : d(0);
+  const descontoPix = descontoPixEfetivo(automatico, digitado.gt(subtotal) ? subtotal : digitado);
+  const pixFinal = descontoPix.gt(subtotal) ? subtotal : descontoPix;
   const t = totalizarOrcamento(itens.map((i) => ({ vendaTotal: i.vendaTotal!, custoTotal: i.custoTotal ?? '0' })), {
-    descontoTipo: o.condicoes.descontoTipo, acrescimo: o.condicoes.acrescimo || '0',
+    descontoTipo: 'VALOR', acrescimo: o.condicoes.acrescimo || '0',
     // Desconto só vale no PIX (mesma regra do servidor).
-    descontoValor: descontoValeNaForma(o.condicoes.formaPagamento) ? o.condicoes.descontoValor || '0' : '0',
+    descontoValor: descontoValeNaForma(o.condicoes.formaPagamento) ? pixFinal.toFixed(2) : '0',
   });
+  const cheio = t.subtotal.plus(t.acrescimo);
   return {
     ...o, itens, provisorio: true,
     totais: {
       subtotal: t.subtotal.toFixed(2), descontoValor: t.descontoValor.toFixed(2), descontoPct: t.descontoPct.toFixed(2),
       acrescimo: t.acrescimo.toFixed(2), total: t.total.toFixed(2), semaforo: verCusto ? t.semaforo : 'PENDENTE',
+      valorCheio: cheio.toFixed(2), descontoPix: pixFinal.toFixed(2), totalPix: cheio.minus(pixFinal).toFixed(2),
       ...(verCusto ? { custoTotal: t.custoTotal.toFixed(2), margemLiquidaPct: t.margemLiquidaPct.toFixed(2) } : {}),
     },
   };

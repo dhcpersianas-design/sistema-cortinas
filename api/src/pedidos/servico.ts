@@ -5,7 +5,7 @@ import type { UsuarioSessao } from '../auth/sessao.js';
 import { pode } from '../auth/permissoes.js';
 import { parametro } from '../catalogo/parametros.js';
 import {
-  auditar, criarVersao, lerCabecalho, lerDocumento, noEscopo, recalcularTotais, situacaoLiberacao,
+  auditar, criarVersao, lerCabecalho, lerDocumento, noEscopo, recalcularTotais, situacaoLiberacao, valoresPix,
 } from '../orcamentos/servico.js';
 import { hojeLoja, somarDiasUteis } from './dias-uteis.js';
 import {
@@ -193,7 +193,9 @@ export async function aprovarOrcamento(db: Banco, u: UsuarioSessao, orcamentoId:
     const status = conferidas ? 'AGUARDANDO_SINAL' : 'CONFERENCIA_MEDIDAS';
     const forma = e.formaPagamento === undefined ? c.formaPagamento : e.formaPagamento;
     // O desconto do orçamento só vale no PIX: aprovado em cartão/débito/dinheiro, o pedido fica pelo valor cheio.
-    const valor = descontoValeNaForma(forma) ? c.total : d(c.subtotal).plus(c.acrescimo).toFixed(2);
+    // PIX (ou a combinar) leva o desconto do PIX gravado no orçamento, mesmo que a forma prevista fosse outra.
+    const vp = valoresPix(c);
+    const valor = (descontoValeNaForma(forma) ? vp.totalPix : vp.cheio).toFixed(2);
     const [n] = await linhas<{ n: string }>(tx, sql`SELECT nextval('pedido_numero_seq')::text AS n`);
     const numero = `PED-${hojeLoja().slice(0, 4)}-${n!.n.padStart(4, '0')}`;
     const previsao = conferidas ? await previsaoEntrega(tx, { lojaId: c.lojaId, prazoEntregaDias: c.prazoEntregaDias }) : null;

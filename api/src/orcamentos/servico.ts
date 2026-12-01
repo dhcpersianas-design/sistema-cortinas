@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
 import {
-  ALERTAS_COR_BLOQUEIAM, alertasCores, calcularItem, checarLiberacao, d, descontoValeNaForma, precificarInstalacoes, descricaoComercial, garantiaDoItem, ErroEntrada, LIMITES_SEMAFORO_PADRAO, ratearDesconto, tetoDesconto, totalizarOrcamento,
+  ALERTAS_COR_BLOQUEIAM, alertasCores, calcularItem, checarLiberacao, d, descontoPixAutomatico, descontoPixEfetivo, descontoValeNaForma, precificarInstalacoes, descricaoComercial, garantiaDoItem, ErroEntrada, LIMITES_SEMAFORO_PADRAO, ratearDesconto, tetoDesconto, totalizarOrcamento,
   type Ajuste, type Catalogo, type Decimal, type EntradaItem,
 } from '@sistema/motor-calculo';
 import type { Banco } from '../db/conexao.js';
@@ -77,6 +77,8 @@ type Cabecalho = {
   dataCriacao: string; atualizadoEm: string; validadeAte: string | null; enviadoEm: string | null; congeladoEm: string | null;
   motivoPerda: string | null;
   descontoTipo: 'PERCENTUAL' | 'VALOR'; descontoInformado: string; descontoValor: string; descontoPct: string; acrescimo: string;
+  /** Desconto do PIX gravado (automático ou o digitado, o maior). NULL = gravado antes de 01/12/2026. */
+  descontoPix: string | null;
   subtotal: string; total: string; custoTotal: string; lucroBruto: string; margemBrutaPct: string; margemLiquidaPct: string;
   taxaPct: string; taxaValor: string; impostoValor: string; comissaoPct: string; comissaoValor: string; lucroLiquido: string;
   semaforo: string | null; formaPagamento: string | null; parcelas: number | null;
@@ -101,6 +103,7 @@ const SELECT_CABECALHO = sql`
          o.motivo_perda AS "motivoPerda",
          o.desconto_tipo AS "descontoTipo", o.desconto_informado AS "descontoInformado",
          o.desconto_valor AS "descontoValor", o.desconto_percentual AS "descontoPct", o.acrescimo_outros AS acrescimo,
+         o.desconto_pix_valor AS "descontoPix",
          o.subtotal_venda AS subtotal, o.valor_total_venda AS total, o.custo_total_previsto AS "custoTotal",
          o.lucro_bruto_previsto AS "lucroBruto", o.margem_bruta_pct AS "margemBrutaPct", o.margem_prevista_pct AS "margemLiquidaPct",
          o.taxa_financeira_pct AS "taxaPct", o.taxa_pagamento_valor AS "taxaValor", o.imposto_valor AS "impostoValor",
@@ -222,6 +225,8 @@ export function documentoPublico(u: UsuarioSessao, doc: NonNullable<Awaited<Retu
       taxaPagamentoPct: c.taxaPct, taxaPagamento: c.taxaValor, imposto: c.impostoValor,
       comissaoPct: c.comissaoPct, comissao: c.comissaoValor, lucroLiquido: c.lucroLiquido, margemLiquidaPct: c.margemLiquidaPct,
       semaforo: c.semaforo ?? 'VERDE',
+      // Valor à vista no PIX (com o desconto) e valor cheio (débito e crédito até 3x), qualquer que seja a forma.
+      ...(() => { const v = valoresPix(c); return { valorCheio: v.cheio.toFixed(2), descontoPix: v.desconto.toFixed(2), totalPix: v.totalPix.toFixed(2) }; })(),
     }, ['custoTotal', 'lucroBruto', 'margemBrutaPct', 'taxaPagamentoPct', 'taxaPagamento', 'imposto', 'comissaoPct', 'comissao', 'lucroLiquido', 'margemLiquidaPct']),
     liberacao: {
       ...lib,
@@ -259,8 +264,9 @@ export async function tetoDoOrcamento(db: Exec, doc: NonNullable<Awaited<ReturnT
   const vendedorValor = vendedorPct ? subtotal.mul(vendedorPct).div(100).toDecimalPlaces(2, 1) : null;
   const maximo = vendedorValor && vendedorValor.lt(saudavel.valor) ? vendedorValor : saudavel.valor;
   const soPix = descontoValeNaForma(c.formaPagamento);
-  // Desconto que o vendedor informou (vale no PIX, mesmo que a forma escolhida agora seja outra).
-  const atual = c.descontoTipo === 'PERCENTUAL' ? subtotal.mul(d(c.descontoInformado)).div(100).toDecimalPlaces(2) : d(c.descontoInformado);
+  // Desconto do PIX (automático ou o digitado, o maior): vale no PIX, mesmo que a forma escolhida agora seja outra.
+  const pix = await descontoPixDe(db, c, itens);
+  const atual = pix.efetivo;
   const pctDe = (v: Decimal) => (subtotal.gt(0) ? v.div(subtotal).mul(100).toDecimalPlaces(2, 1).toFixed(2) : '0.00');
   return {
     maximo: { valor: maximo.toFixed(2), pct: pctDe(maximo), pelo: vendedorValor && vendedorValor.lt(saudavel.valor) ? 'VENDEDOR' : 'MARGEM' },
@@ -270,10 +276,16 @@ export async function tetoDoOrcamento(db: Exec, doc: NonNullable<Awaited<ReturnT
     // Acima deste desconto precisa da senha do administrador (margem vermelha ou limite do vendedor).
     senhaAcima: (() => { const v = vendedorValor && vendedorValor.lt(minimo.valor) ? vendedorValor : minimo.valor; return { valor: v.toFixed(2), pct: pctDe(v) }; })(),
     descontoAtual: atual.toFixed(2),
+    /** Desconto automático do PIX (o máximo saudável, já aplicado sem o vendedor digitar). */
+    descontoAutomatico: pix.automatico.toFixed(2),
+    /** O vendedor digitou um desconto maior que o automático. */
+    descontoManual: pix.digitado.gt(pix.automatico),
     aindaCabe: (maximo.gt(atual) ? maximo.minus(atual) : d(0)).toFixed(2),
     passou: atual.gt(maximo),
     /** A forma escolhida não é PIX: o desconto informado não vale (cliente paga o valor cheio). */
     descontoIgnorado: !soPix && atual.gt(0),
+    /** Valor à vista no PIX (com o desconto) e valor cheio (débito e crédito até 3x). */
+    totalPix: subtotal.plus(d(c.acrescimo)).minus(atual).toFixed(2),
     cartaoSemJuros: {
       parcelas: regra.semJuros, valor: tCartao.total.toFixed(2),
       margemPct: tCartao.margemLiquidaPct.toFixed(2), semaforo: tCartao.semaforo,
@@ -434,13 +446,47 @@ async function inserirItem(
 }
 
 /** Recalcula totais, rateio e semáforo a partir do snapshot gravado. */
+/**
+ * Valores para o cliente (Gabriel, 01/12/2026): cheio = subtotal + acréscimo (débito e crédito até 3x);
+ * PIX = cheio - desconto do PIX. Orçamento gravado antes da regra (sem desconto_pix_valor) usa o digitado.
+ */
+export function valoresPix(c: Pick<Cabecalho, 'descontoTipo' | 'descontoInformado' | 'descontoPix' | 'subtotal' | 'acrescimo'>) {
+  const cheio = d(c.subtotal).plus(d(c.acrescimo));
+  const desconto = c.descontoPix != null ? d(c.descontoPix) : descontoDigitado(c);
+  return { cheio, desconto, totalPix: cheio.minus(desconto) };
+}
+
+/** Desconto digitado pelo vendedor, em R$ sobre o subtotal. */
+function descontoDigitado(c: Pick<Cabecalho, 'descontoTipo' | 'descontoInformado' | 'subtotal'>, subtotal: Decimal = d(c.subtotal)): Decimal {
+  return c.descontoTipo === 'PERCENTUAL' ? subtotal.mul(d(c.descontoInformado)).div(100).toDecimalPlaces(2) : d(c.descontoInformado);
+}
+
+/**
+ * Desconto do PIX (Gabriel, 01/12/2026): o automático é o máximo que mantém a margem saudável (verde),
+ * limitado ao desconto máximo do vendedor; se o vendedor digitou mais (com a senha quando precisa),
+ * vale o digitado. Calculado com os parâmetros do PIX (sem taxa de cartão).
+ */
+export async function descontoPixDe(db: Exec, c: Cabecalho, itens: { vendaTotal: string; custoTotal: string }[]) {
+  const p = await parametrosMargem(db, c.lojaId, c.vendedorId, 'PIX', 1);
+  const base = itens.map((i) => ({ vendaTotal: i.vendaTotal, custoTotal: i.custoTotal }));
+  const subtotal = base.reduce((s, i) => s.plus(d(i.vendaTotal)), d(0));
+  const ligado = d((await parametro(db as Banco, c.lojaId, 'DESCONTO_PIX_AUTOMATICO')) ?? '1').gt(0);
+  const automatico = ligado ? descontoPixAutomatico(base, c.acrescimo, p, p.limites.verdeMinPct, p.descontoMaxPct) : d(0);
+  const digitado = descontoDigitado(c, subtotal);
+  const efetivo0 = descontoPixEfetivo(automatico, digitado);
+  const efetivo = efetivo0.gt(subtotal) ? subtotal : efetivo0;
+  return { automatico, digitado, efetivo };
+}
+
 export async function recalcularTotais(tx: Exec, orcamentoId: string) {
   const c = (await lerCabecalho(tx, orcamentoId))!;
   const itens = await lerItens(tx, orcamentoId);
   const p = await parametrosMargem(tx, c.lojaId, c.vendedorId, c.formaPagamento, c.parcelas ?? 1);
   // Desconto só no PIX (Gabriel, 27/11/2026): nas outras formas o total é o valor cheio.
-  const desconto = descontoValeNaForma(c.formaPagamento) ? c.descontoInformado : '0';
-  const t = totalizarOrcamento(itens, { descontoTipo: c.descontoTipo, descontoValor: desconto, acrescimo: c.acrescimo }, p);
+  // Desde 01/12/2026 o desconto do PIX é automático: o máximo que mantém a margem saudável.
+  const pix = await descontoPixDe(tx, c, itens);
+  const desconto = descontoValeNaForma(c.formaPagamento) ? pix.efetivo.toFixed(2) : '0';
+  const t = totalizarOrcamento(itens, { descontoTipo: 'VALOR', descontoValor: desconto, acrescimo: c.acrescimo }, p);
   const rateio = ratearDesconto(itens.map((i) => ({ id: i.id, vendaTotal: i.vendaTotal, componentes: i.componentes })), t.descontoValor);
   for (const r of rateio) {
     await tx.execute(sql`UPDATE orcamento_itens_compostos SET desconto_rateado = ${r.descontoRateado.toFixed(2)},
@@ -452,7 +498,7 @@ export async function recalcularTotais(tx: Exec, orcamentoId: string) {
     }
   }
   await tx.execute(sql`UPDATE orcamentos SET
-      subtotal_venda = ${t.subtotal.toFixed(2)}, desconto_valor = ${t.descontoValor.toFixed(2)}, desconto_percentual = ${t.descontoPct.toFixed(2)},
+      subtotal_venda = ${t.subtotal.toFixed(2)}, desconto_valor = ${t.descontoValor.toFixed(2)}, desconto_pix_valor = ${pix.efetivo.toFixed(2)}, desconto_percentual = ${t.descontoPct.toFixed(2)},
       valor_total_venda = ${t.total.toFixed(2)}, custo_total_previsto = ${t.custoTotal.toFixed(2)},
       lucro_bruto_previsto = ${t.lucroBruto.toFixed(2)}, margem_bruta_pct = ${t.margemBrutaPct.toFixed(2)},
       taxa_financeira_pct = ${d(p.taxaPagamentoPct).toFixed(2)}, taxa_pagamento_valor = ${t.taxaPagamento.toFixed(2)},

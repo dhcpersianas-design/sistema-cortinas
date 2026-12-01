@@ -22,5 +22,7 @@
  *          Junção (cortina acima de 6 m), WhatsApp só com o PDF, PDF sem "rascunho", orçamento vazio não é gravado
  *   0.0.17 Incluir Item em passo a passo (uma tela por passo, numerado), ambiente por toque, salvar montagem como
  *          modelo pronto; "Ver tudo numa tela" volta à tela anterior.
+ *   0.0.18 Condição de pagamento: desconto do PIX automático (o máximo com margem saudável), TOTAL da proposta
+ *          sempre à vista no PIX, débito e crédito até 3x pelo valor cheio, 4x a 12x com a taxa repassada.
  */
-export const VERSAO_SISTEMA = '0.0.17';
+export const VERSAO_SISTEMA = '0.0.18';
