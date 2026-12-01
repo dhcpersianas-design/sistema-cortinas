@@ -11,5 +11,6 @@
  *   0.0.6  orçamentos por importância com bolinhas e legenda; arquivados; exclusão (perdido, pedido com senha, 6 meses)
  *   0.0.7  datas no fuso de Curitiba (proposta, validade e "hoje" do banco não viram o dia seguinte depois das 21h)
  *   0.0.8  título de identificação nos modelos de cortina (só interno, entre [ ] em destaque)
+ *   0.0.9  modelo de cortina motorizada (trilho motorizado no modelo, faixa de 0,50 m) e [EXEMPLO MOTORIZADO]
  */
-export const VERSAO_SISTEMA = '0.0.8';
+export const VERSAO_SISTEMA = '0.0.9';

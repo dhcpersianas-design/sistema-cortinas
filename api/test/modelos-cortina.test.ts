@@ -122,3 +122,19 @@ describe('modelos prontos de cortina', () => {
     expect((await req(ana, 'GET', '/api/catalogo/modelos-cortina')).json().modelos).toHaveLength(0);
   });
 });
+
+describe('modelo com trilho motorizado', () => {
+  it('aceita o trilho motorizado certo e recusa Wave com trilho Stander', async () => {
+    const meta = (modelo: string) => JSON.stringify({ trilho_motorizado: true, modelo, cor: 'BRANCO', vias: 1, faixa_ate: 1 });
+    for (const [sku, m] of [['TMW-001', 'WAVE'], ['TMS-001', 'FRANZIDA']] as const) {
+      await pool.query(`INSERT INTO produtos (sku, categoria_id, nome, unidade_medida, custo_unitario, preco_venda_unitario, metadata_tecnica)
+        VALUES ($1, 33, $2, 'PC', 700, 1400, $3::jsonb) ON CONFLICT (sku) DO NOTHING`, [sku, `TRILHO MOTORIZADO - ${m} - ATÉ 1,00 MT - BRANCO`, meta(m)]);
+    }
+    const base = { ...modelo, nome: 'Motorizada teste', acessorios: [], maoObraSku: null };
+    expect((await req(admin, 'POST', '/api/catalogo/modelos-cortina', { ...base, trilhoSku: 'TMS-001' })).statusCode).toBe(400);
+    const ok = await req(admin, 'POST', '/api/catalogo/modelos-cortina', { ...base, trilhoSku: 'TMW-001' });
+    expect(ok.statusCode, ok.body).toBe(201);
+    expect((await req(admin, 'POST', '/api/catalogo/modelos-cortina', { ...base, nome: 'Prega motorizada', confeccao: 'PREGA', trilhoSku: 'TMS-001' })).statusCode).toBe(201);
+    await req(admin, 'DELETE', `/api/catalogo/modelos-cortina/${ok.json().id}`);
+  });
+});

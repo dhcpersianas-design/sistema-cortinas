@@ -172,6 +172,26 @@ describe('trilho motorizado: um produto por faixa (ATÉ x MT)', () => {
   it('acima de 12 m não fabrica', () => {
     expect(() => trilho('12.01')).toThrow(/não produz/);
   });
+
+  it('modelo pronto com trilho motorizado: faixa pela largura, sem deslizante/garra/terminal, com entretela e controle', () => {
+    const modelo = { nome: 'Exemplo', acessorios: [
+      { sku: 'DES-002', aplica: 'PRIMARIO' as const, regra: 'DESLIZANTE' as const },
+      { sku: 'DES-003', aplica: 'PRIMARIO' as const, regra: 'ENTRETELA' as const },
+      { sku: 'FIX-001', aplica: 'CORTINA' as const, regra: 'TERMINAL' as const },
+      { sku: 'FIX-002', aplica: 'CORTINA' as const, regra: 'GARRA' as const },
+    ] };
+    const r = calcularItem({ tipo: 'CORTINA', entrada: {
+      larguraTrilho: '2.30', alturaPronta: '2.60', numFolhas: 2, confeccao: 'WAVE', tecido: { sku: 'TEC-001' }, forro: { sku: 'TEC-002' },
+      trilhoMotorizado: 'TST-W-0', qtdControles: 1, skus: { controle: 'MOT-002' }, modelo,
+    } }, [], c4);
+    const skus = r.componentes.map((c) => c.sku);
+    expect(skus).toContain('TST-W-3'); // 2,30 m -> faixa ATÉ 2,50 m
+    expect(skus).toContain('DES-003');
+    expect(skus).not.toContain('DES-002');
+    expect(skus).not.toContain('FIX-001');
+    expect(skus).not.toContain('FIX-002');
+    expect(skus).toContain('MOT-002');
+  });
 });
 
 describe('bandô e sanefa vendidos à parte', () => {
