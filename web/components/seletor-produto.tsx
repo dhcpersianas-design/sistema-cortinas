@@ -64,6 +64,7 @@ export function SeletorProduto({ nome, id, rotulo, opcoes, valorInicial, valor, 
         <span className="min-w-0 flex-1">
           {escolhida ? (
             <>
+              {escolhida.destaque && <TituloIdentificacao texto={escolhida.destaque} className="block truncate" />}
               <span className="block truncate">{escolhida.rotulo}</span>
               {escolhida.detalhe && <span className="block truncate text-xs text-muted-foreground">{escolhida.detalhe}</span>}
             </>
@@ -114,6 +115,7 @@ function MenuProduto({ titulo, opcoes, atual, vazio, abrirEm, onEscolher, onFech
     <li key={o.valor}>
       <button type="button" onClick={() => onEscolher(o.valor)} className={`${linha} ${o.valor === atual ? 'bg-muted font-medium' : ''}`}>
         <span className="min-w-0 flex-1">
+          {o.destaque && <TituloIdentificacao texto={o.destaque} className="block" />}
           <span className="block">{o.rotulo}</span>
           {(o.detalhe || comCaminho) && (
             <span className="block text-xs text-muted-foreground">{[comCaminho ? o.caminho.join(' › ') : '', o.detalhe].filter(Boolean).join(' · ')}</span>
@@ -182,4 +184,12 @@ function MenuProduto({ titulo, opcoes, atual, vazio, abrirEm, onEscolher, onFech
     </div>,
     document.body,
   );
+}
+
+/**
+ * Título de identificação do modelo (Gabriel, 01/12/2026): entre [ ], em negrito, no laranja da
+ * logo e no mesmo tamanho do título da página ("Modelos de cortina"). Só interno, nunca no PDF.
+ */
+export function TituloIdentificacao({ texto, className }: { texto: string; className?: string }) {
+  return <span className={`texto-marca text-xl font-bold leading-snug ${className ?? ''}`}>[{texto}]</span>;
 }

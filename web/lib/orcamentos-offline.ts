@@ -131,7 +131,10 @@ export async function carregarCatalogo(): Promise<{ produtos: ProdutoCatalogo[];
 
 export type AcessorioModeloCortina = { sku: string; aplica: 'PRIMARIO' | 'SECUNDARIO' | 'CORTINA'; regra: string; quantidade?: string };
 export type ModeloCortina = {
-  id: string; nome: string; confeccao: 'WAVE' | 'PREGA' | 'FRANZIDO';
+  id: string; nome: string;
+  /** Título de identificação (só interno: nunca vai para o item, a proposta ou o cliente). */
+  titulo?: string | null;
+  confeccao: 'WAVE' | 'PREGA' | 'FRANZIDO';
   tecidoSku: string; tecidoFator: string | null; secundarioSku: string | null; secundarioFator: string | null;
   trilhoSku: string; acessorios: AcessorioModeloCortina[];
   maoObraSku: string | null; instalacaoSku: string | null; ativo: boolean;
@@ -149,7 +152,10 @@ export async function carregarModelosCortina(): Promise<ModeloCortina[]> {
   }
 }
 
-/** Cópia do modelo que vai dentro do item (o cálculo usa ela, mesmo se o modelo mudar depois). */
+/**
+ * Cópia do modelo que vai dentro do item (o cálculo usa ela, mesmo se o modelo mudar depois).
+ * O título de identificação fica de fora de propósito: é só interno e não pode chegar à proposta.
+ */
 export function modeloParaItem(m: ModeloCortina) {
   return {
     id: m.id, nome: m.nome,

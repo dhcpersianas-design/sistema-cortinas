@@ -370,7 +370,7 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
                 vazio="Montar à mão (escolher tecido, forro e trilho)"
                 opcoes={[
                   ...(modeloId === 'COPIA' && modeloAtual ? [{ valor: 'COPIA', rotulo: modeloAtual.nome, detalhe: 'Modelo excluído; mantido neste item', caminho: [] }] : []),
-                  ...modelos.map((m): OpcaoMenu => ({ valor: m.id, rotulo: m.nome, detalhe: CONFECCAO_MODELO[m.confeccao], caminho: [] })),
+                  ...modelos.map((m): OpcaoMenu => ({ valor: m.id, rotulo: m.nome, destaque: m.titulo, detalhe: CONFECCAO_MODELO[m.confeccao], caminho: [] })),
                 ]} />
               <span className="text-xs text-muted-foreground">Puxa tecidos, trilho, acessórios e mão de obra cadastrados no modelo.</span>
             </div>

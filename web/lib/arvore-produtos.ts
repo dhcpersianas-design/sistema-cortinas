@@ -20,6 +20,8 @@ export type OpcaoMenu = {
   rotulo: string;
   /** Texto pequeno embaixo (código, aviso de disponibilidade). */
   detalhe?: string;
+  /** Título de identificação em destaque acima do rótulo, entre [ ] (modelos de cortina; só interno). */
+  destaque?: string | null;
   /** Caminho da categoria, do topo para baixo. Vazio = fica na raiz. */
   caminho: string[];
 };
@@ -125,7 +127,7 @@ export function buscarOpcoes(opcoes: OpcaoMenu[], termo: string): OpcaoMenu[] {
   if (!partes.length) return [];
   return opcoes
     .filter((o) => {
-      const alvo = normalizar(`${o.rotulo} ${o.detalhe ?? ''} ${o.valor} ${o.caminho.join(' ')}`);
+      const alvo = normalizar(`${o.destaque ?? ''} ${o.rotulo} ${o.detalhe ?? ''} ${o.valor} ${o.caminho.join(' ')}`);
       return partes.every((p) => alvo.includes(p));
     })
     .sort((a, b) => comparar(a.rotulo, b.rotulo));

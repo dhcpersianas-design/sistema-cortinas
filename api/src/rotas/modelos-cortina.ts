@@ -24,6 +24,8 @@ const fator = z.union([z.string(), z.number()]).nullish().transform((v, ctx) => 
 
 const corpoModelo = z.object({
   nome: z.string().trim().min(3, 'Dê um nome ao modelo (ex.: Cortina Wave Linho + Forro).').max(160),
+  /** Título de identificação (Gabriel, 01/12/2026): só interno, nunca vai para a proposta. */
+  titulo: z.string().trim().max(60, 'O título de identificação tem no máximo 60 letras.').nullish().transform((v) => v || null),
   confeccao: z.enum(['WAVE', 'PREGA', 'FRANZIDO']),
   tecidoSku: sku,
   tecidoFator: fator,
@@ -37,12 +39,12 @@ const corpoModelo = z.object({
 });
 
 type Linha = {
-  id: string; nome: string; confeccao: string; tecidoSku: string; tecidoFator: string | null;
+  id: string; nome: string; titulo: string | null; confeccao: string; tecidoSku: string; tecidoFator: string | null;
   secundarioSku: string | null; secundarioFator: string | null; trilhoSku: string; acessorios: unknown[];
   maoObraSku: string | null; instalacaoSku: string | null; ativo: boolean; atualizadoEm: string;
 };
 
-const SELECT = sql`SELECT id, nome, confeccao, tecido_sku AS "tecidoSku", tecido_fator AS "tecidoFator",
+const SELECT = sql`SELECT id, nome, titulo, confeccao, tecido_sku AS "tecidoSku", tecido_fator AS "tecidoFator",
   secundario_sku AS "secundarioSku", secundario_fator AS "secundarioFator", trilho_sku AS "trilhoSku", acessorios,
   mao_obra_sku AS "maoObraSku", instalacao_sku AS "instalacaoSku",
   ativo, atualizado_em AS "atualizadoEm" FROM modelos_cortina`;
@@ -87,9 +89,9 @@ export async function rotasModelosCortina(app: FastifyInstance) {
     const faltam = await skusFaltando(m);
     if (faltam.length) return res.code(400).send({ erro: `Não achei no Catálogo: ${faltam.join(', ')}.` });
     try {
-      const { rows } = await app.db.execute(sql`INSERT INTO modelos_cortina (nome, confeccao, tecido_sku, tecido_fator, secundario_sku, secundario_fator,
+      const { rows } = await app.db.execute(sql`INSERT INTO modelos_cortina (nome, titulo, confeccao, tecido_sku, tecido_fator, secundario_sku, secundario_fator,
           trilho_sku, acessorios, mao_obra_sku, instalacao_sku, ativo)
-        VALUES (${m.nome}, ${m.confeccao}, ${m.tecidoSku}, ${m.tecidoFator}, ${m.secundarioSku}, ${m.secundarioFator},
+        VALUES (${m.nome}, ${m.titulo}, ${m.confeccao}, ${m.tecidoSku}, ${m.tecidoFator}, ${m.secundarioSku}, ${m.secundarioFator},
           ${m.trilhoSku}, ${JSON.stringify(m.acessorios)}::jsonb, ${m.maoObraSku}, ${m.instalacaoSku}, ${m.ativo})
         RETURNING id`);
       return res.code(201).send({ id: (rows[0] as { id: string }).id });
@@ -109,7 +111,7 @@ export async function rotasModelosCortina(app: FastifyInstance) {
     const faltam = await skusFaltando(m);
     if (faltam.length) return res.code(400).send({ erro: `Não achei no Catálogo: ${faltam.join(', ')}.` });
     try {
-      const { rows } = await app.db.execute(sql`UPDATE modelos_cortina SET nome = ${m.nome}, confeccao = ${m.confeccao},
+      const { rows } = await app.db.execute(sql`UPDATE modelos_cortina SET nome = ${m.nome}, titulo = ${m.titulo}, confeccao = ${m.confeccao},
           tecido_sku = ${m.tecidoSku}, tecido_fator = ${m.tecidoFator}, secundario_sku = ${m.secundarioSku}, secundario_fator = ${m.secundarioFator},
           trilho_sku = ${m.trilhoSku}, acessorios = ${JSON.stringify(m.acessorios)}::jsonb, mao_obra_sku = ${m.maoObraSku},
           instalacao_sku = ${m.instalacaoSku}, ativo = ${m.ativo}, atualizado_em = NOW()
