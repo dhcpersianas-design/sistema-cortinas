@@ -282,7 +282,7 @@ export async function rotasOrcamentos(app: FastifyInstance) {
     const caminho = `/api/propostas/${token}`;
     const url = corpo.data.origem ? new URL(caminho, corpo.data.origem).toString() : caminho;
     const msg = `Olá, ${doc.clienteNome.split(' ')[0]}! Segue a proposta ${doc.codigo}${doc.versao > 1 ? ` (versão ${doc.versao})` : ''} `
-      + `no valor de ${dinheiroBR(doc.totais.total)}: ${url}`;
+      + `no valor de ${dinheiroBR(doc.totais.totalPix)} à vista no PIX: ${url}`;
     return res.code(201).send({ caminho, url, whatsapp: linkWhatsapp(doc.clienteTelefone, msg), mensagem: msg });
   });
 

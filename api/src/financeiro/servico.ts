@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
-import { d, dinheiro, type Decimal } from '@sistema/motor-calculo';
+import { d, dinheiro, valorComRepasse as valorComRepasseMotor, type Decimal } from '@sistema/motor-calculo';
 import type { Banco } from '../db/conexao.js';
 import { parametro } from '../catalogo/parametros.js';
 import { hojeLoja, somarDiasUteis } from '../pedidos/dias-uteis.js';
@@ -124,9 +124,9 @@ export async function repasseLigado(db: Exec, lojaId: string): Promise<boolean> 
   return d((await parametro(db as Banco, lojaId, 'REPASSAR_TAXA_CARTAO')) ?? 0).gt(0);
 }
 /** Valor a passar na maquininha para sobrar `liquido` depois da taxa (arredonda o centavo para cima). */
+/** Mesma conta do motor (valor / (1 - taxa), centavo mais próximo, igual ao simulador da InfinitePay). */
 export function valorComRepasse(liquido: Decimal, taxaPct: Decimal): Decimal {
-  if (taxaPct.lte(0)) return dinheiro(liquido);
-  return liquido.div(d(1).minus(taxaPct.div(100))).toDecimalPlaces(2, 0); // para cima
+  return valorComRepasseMotor(liquido, taxaPct);
 }
 /** Simulação para a tela: quanto passar na maquininha e o valor de cada parcela. */
 export async function simularCartao(db: Exec, lojaId: string, valor: Decimal, forma: string, parcelas: number, bandeira: string | null) {

@@ -6,7 +6,7 @@ import { d, garantiaDoItem, nomeBaseTecido, textoGarantia, SKUS_CORTINA_PADRAO, 
 import { carregarCatalogoDoBanco } from '../catalogo/catalogo-banco.js';
 import type { Banco } from '../db/conexao.js';
 import { formatarTelefone } from '../cadastros/validacao.js';
-import { lerDocumento, type ItemCompleto } from './servico.js';
+import { lerDocumento, valoresPix, type ItemCompleto } from './servico.js';
 import { regraCartao, simularCartao } from '../financeiro/servico.js';
 
 /**
@@ -170,9 +170,9 @@ export async function montarProposta(db: Banco, id: string, detalhar: boolean): 
   // juros pelo valor cheio; de 4x a 12x a taxa (tabela Visa/Mastercard) vai embutida no valor cheio.
   // A proposta mostra só o valor final das parcelas, sem falar em taxa.
   const regra = await regraCartao(db, c.lojaId);
-  const cheio = d(c.subtotal).plus(d(c.acrescimo));
-  const descontoPix = c.descontoTipo === 'PERCENTUAL' ? d(c.subtotal).mul(d(c.descontoInformado)).div(100).toDecimalPlaces(2) : d(c.descontoInformado);
-  const pix = cheio.minus(descontoPix);
+  // Desde 01/12/2026: o desconto do PIX é automático (o máximo com margem saudável) e o TOTAL em
+  // destaque é sempre o valor à vista no PIX, com o desconto. Débito e crédito até 3x: valor cheio.
+  const { cheio, desconto: descontoPix, totalPix: pix } = valoresPix(c);
   const parcelaTxt = async (n: number) => {
     const sim = await simularCartao(db, c.lojaId, cheio, n > 1 ? 'CREDITO_PARCELADO' : 'CREDITO_AVISTA', n, 'VISA_MASTER');
     return `${n}x de ${dinheiroBR(sim.valorParcela)}`;
@@ -180,19 +180,20 @@ export async function montarProposta(db: Banco, id: string, detalhar: boolean): 
   const linhasPg: string[] = [];
   if (cheio.gt(0)) {
     const fp = c.formaPagamento;
+    const sj = regra.semJuros;
     if (fp && fp !== 'PIX') {
+      // Forma já combinada com o cliente: ela primeiro, e o PIX como alternativa.
       if (fp === 'CREDITO_PARCELADO' && (c.parcelas ?? 1) > 1) {
         const n = c.parcelas!;
-        linhasPg.push(`${forma} em ${await parcelaTxt(n)}${n <= regra.semJuros ? ' sem juros' : ''}`);
+        linhasPg.push(`${forma} em ${await parcelaTxt(n)}${n <= sj ? ' sem juros' : ''}`);
       } else if (fp === 'CREDITO_AVISTA') {
         linhasPg.push(`${forma}: 1x de ${dinheiroBR(cheio.toFixed(2))}`);
       } else {
         linhasPg.push(`${forma}: ${dinheiroBR(cheio.toFixed(2))}`);
       }
-      if (pix.lt(cheio)) linhasPg.push(`Ou à vista no PIX: ${dinheiroBR(pix.toFixed(2))}`);
+      linhasPg.push(`Ou à vista no PIX: ${dinheiroBR(pix.toFixed(2))}${descontoPix.gt(0) ? ` (desconto de ${dinheiroBR(descontoPix.toFixed(2))})` : ''}`);
     } else {
-      linhasPg.push(`À vista no PIX: ${dinheiroBR(pix.toFixed(2))}`);
-      const sj = regra.semJuros;
+      linhasPg.push(`À vista no PIX: ${dinheiroBR(pix.toFixed(2))}${descontoPix.gt(0) ? ` (desconto de ${dinheiroBR(descontoPix.toFixed(2))})` : ''}`);
       // Débito não parcela: linha própria, à vista. As parcelas valem só para o crédito.
       linhasPg.push(`Cartão de débito à vista: ${dinheiroBR(cheio.toFixed(2))}`);
       linhasPg.push(sj >= 2
@@ -213,9 +214,10 @@ export async function montarProposta(db: Banco, id: string, detalhar: boolean): 
     vendedor: c.vendedorNome,
     ambientes: [...grupos.values()].map((g) => ({ ...g, subtotal: dinheiroBR(g.subtotal) })),
     subtotal: dinheiroBR(c.subtotal),
-    desconto: d(c.descontoValor).gt(0) ? `- ${dinheiroBR(c.descontoValor)}` : null,
+    // Quadro do total: subtotal, desconto à vista no PIX e o TOTAL (laranja) = valor à vista no PIX.
+    desconto: descontoPix.gt(0) ? `- ${dinheiroBR(descontoPix.toFixed(2))}` : null,
     acrescimo: d(c.acrescimo).gt(0) ? dinheiroBR(c.acrescimo) : null,
-    total: dinheiroBR(c.total),
+    total: dinheiroBR(pix.toFixed(2)),
     condicoesPagamento: condicoes,
     prazoEntrega: c.prazoEntregaDias != null
       ? `${c.prazoEntregaDias} dias úteis (sem contar sábado e domingo) após a confirmação do pedido e da medição.` : null,
@@ -458,10 +460,10 @@ export function gerarPdf(p: DadosProposta, opcoes: { comprimir?: boolean } = {})
     // ---------------- totais
     const linhasTot: [string, string][] = [];
     if (p.desconto || p.acrescimo) linhasTot.push(['Subtotal', p.subtotal]);
-    if (p.desconto) linhasTot.push(['Desconto', p.desconto]);
+    if (p.desconto) linhasTot.push(['Desconto à vista no PIX', p.desconto]);
     if (p.acrescimo) linhasTot.push(['Acréscimo', p.acrescimo]);
-    const lTot = 250;
-    const hTot = 20 + linhasTot.length * 16 + 26;
+    const lTot = 260;
+    const hTot = 20 + linhasTot.length * 16 + 36;
     quebra(hTot + 10);
     const yTot = doc.y;
     const xTot = x0 + largura - lTot;
@@ -469,12 +471,14 @@ export function gerarPdf(p: DadosProposta, opcoes: { comprimir?: boolean } = {})
     doc.y = yTot + 12;
     for (const [r, v] of linhasTot) {
       const yl = doc.y;
-      fonte('N', 10, CORES.secundario).text(r, xTot + 14, yl, { width: 110 });
-      fonte('M', 10).text(v, xTot + lTot - 14 - 120, yl, { width: 120, align: 'right' });
+      fonte('N', 10, CORES.secundario).text(r, xTot + 14, yl, { width: 140 });
+      fonte('M', 10).text(v, xTot + lTot - 14 - 100, yl, { width: 100, align: 'right' });
       doc.y = yl + 16;
     }
     const yT = doc.y + (linhasTot.length ? 2 : 0);
+    // O valor em laranja é sempre o à vista no PIX (Gabriel, 01/12/2026).
     fonte('B', 11, CORES.texto).text('TOTAL', xTot + 14, yT + 3, { width: 100, characterSpacing: 0.8 });
+    fonte('N', 8.5, CORES.secundario).text('à vista no PIX', xTot + 14, yT + 17, { width: 100 });
     fonte('B', 16, CORES.destaque).text(p.total, xTot + lTot - 14 - 150, yT, { width: 150, align: 'right' });
     doc.y = yTot + hTot + 22;
 

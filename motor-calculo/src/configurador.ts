@@ -376,10 +376,47 @@ export function opcoesParcelas(valorCheio: Numerico, regra: RegraCartao, de = 2,
   for (let n = de; n <= ate; n++) {
     const embute = regra.repassa && n > regra.semJuros;
     const pct = d(regra.taxas[String(n)] ?? '0');
-    const total = embute && pct.gt(0) ? v.div(d(1).minus(pct.div(100))).toDecimalPlaces(2, Decimal.ROUND_UP) : dinheiro(v);
+    const total = embute ? valorComRepasse(v, pct) : dinheiro(v);
     r.push({ parcelas: n, semJuros: !embute, total: total.toFixed(2), valorParcela: total.div(n).toDecimalPlaces(2, Decimal.ROUND_UP).toFixed(2) });
   }
   return r;
+}
+
+/**
+ * Taxa da financeira repassada ao cliente (Gabriel, 01/12/2026): o cliente paga valor / (1 - taxa), para
+ * a loja receber o valor cheio. Arredonda ao centavo mais próximo, igual ao simulador da InfinitePay
+ * (R$ 1.000,00 em 12x com 12,40% = R$ 1.141,55).
+ */
+export function valorComRepasse(valor: Numerico, taxaPct: Numerico): Decimal {
+  const t = d(taxaPct);
+  if (t.lte(0)) return dinheiro(d(valor));
+  if (t.gte(100)) throw new ErroEntrada('Taxa do cartão precisa ser menor que 100%.');
+  return d(valor).div(d(1).minus(t.div(100))).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+}
+
+/**
+ * Desconto do PIX (Gabriel, 01/12/2026): sempre o máximo que mantém a margem saudável (`alvoPct`, a
+ * margem verde), limitado ao desconto máximo do vendedor quando houver. `pPix` são os parâmetros do
+ * PIX (sem taxa de cartão). Se o vendedor digitou um desconto maior (com a senha do administrador
+ * quando precisa), vale o maior dos dois.
+ */
+export function descontoPixAutomatico(
+  itens: { vendaTotal: Numerico; custoTotal: Numerico }[],
+  acrescimo: Numerico,
+  pPix: ParametrosMargem,
+  alvoPct: Numerico,
+  vendedorMaxPct?: Numerico | null,
+): Decimal {
+  const teto = tetoDesconto(itens, acrescimo, pPix, alvoPct).valor;
+  if (vendedorMaxPct == null) return teto;
+  const subtotal = itens.reduce((s, i) => s.plus(d(i.vendaTotal)), ZERO);
+  const limite = subtotal.mul(d(vendedorMaxPct)).div(100).toDecimalPlaces(2, Decimal.ROUND_DOWN);
+  return Decimal.min(teto, limite);
+}
+
+/** Desconto que vale no PIX: o automático ou o digitado pelo vendedor, o que for maior. */
+export function descontoPixEfetivo(automatico: Numerico, informado: Numerico): Decimal {
+  return dinheiro(Decimal.max(d(automatico), d(informado || 0)));
 }
 
 export interface TetoDesconto {

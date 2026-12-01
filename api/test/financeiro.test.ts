@@ -188,9 +188,9 @@ describe('contas a receber e a pagar do pedido', () => {
   it('simulação do cartão: crédito de 4x a 12x embute a taxa (tabela Visa/Master); até 3x e débito não; vendedor não vê a taxa', async () => {
     const q = 'valor=1000&forma=CREDITO_PARCELADO&parcelas=12';
     const a = (await req(admin, 'GET', `/api/financeiro/simular-cartao?${q}`)).json();
-    expect(a).toMatchObject({ repasse: true, taxaPct: '12.40', cobrado: '1141.56', parcelas: 12, valorParcela: '95.13' });
+    expect(a).toMatchObject({ repasse: true, taxaPct: '12.40', cobrado: '1141.55', parcelas: 12, valorParcela: '95.13' });
     const v = (await req(ana, 'GET', `/api/financeiro/simular-cartao?${q}`)).json();
-    expect(v).toEqual({ repasse: true, cobrado: '1141.56', parcelas: 12, valorParcela: '95.13' });
+    expect(v).toEqual({ repasse: true, cobrado: '1141.55', parcelas: 12, valorParcela: '95.13' });
     // Débito: preço cheio, sem taxa embutida (a loja paga 1,37%)
     const deb = (await req(admin, 'GET', '/api/financeiro/simular-cartao?valor=1000&forma=DEBITO')).json();
     expect(deb).toMatchObject({ repasse: false, taxaPct: '1.37', cobrado: '1000.00', liquido: '986.30' });

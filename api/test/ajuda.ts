@@ -19,6 +19,9 @@ export async function bancoLimpo(): Promise<pg.Pool> {
   await tirarTabelasFornecedores(pool);
   await pool.query('DELETE FROM modelos_cortina'); // exemplos das migrações 0027 e 0028 só vale em produção
   await pool.query('DELETE FROM modelos_persiana'); // exemplos da migração 0032 idem
+  // Os testes antigos contam o orçamento sem o desconto automático do PIX (migração 0034); o teste
+  // desconto-pix.test.ts liga a chave.
+  await pool.query("UPDATE parametros_sistema SET valor = 0 WHERE chave = 'DESCONTO_PIX_AUTOMATICO'");
   await pool.query(readFileSync(ARQUIVO_EXEMPLO, 'utf-8'));
   return pool;
 }
