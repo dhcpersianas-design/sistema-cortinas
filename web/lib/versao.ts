@@ -12,5 +12,6 @@
  *   0.0.7  datas no fuso de Curitiba (proposta, validade e "hoje" do banco não viram o dia seguinte depois das 21h)
  *   0.0.8  título de identificação nos modelos de cortina (só interno, entre [ ] em destaque)
  *   0.0.9  modelo de cortina motorizada (trilho motorizado no modelo, faixa de 0,50 m) e [EXEMPLO MOTORIZADO]
+ *   0.0.10 modelo de exemplo [EXEMPLO PÉ DIREITO ALTO] (3,50 x 6,20) e testes do corte por altura
  */
-export const VERSAO_SISTEMA = '0.0.9';
+export const VERSAO_SISTEMA = '0.0.10';
