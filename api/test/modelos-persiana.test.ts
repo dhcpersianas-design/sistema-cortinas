@@ -44,13 +44,20 @@ describe('modelos prontos de persiana', () => {
     expect(lista[0].extras).toHaveLength(2);
   });
 
-  it('recusa produto que não é persiana, SKU inexistente, nome repetido e controle em persiana manual', async () => {
+  it('aceita dois modelos com o mesmo nome (cada um com seu id)', async () => {
+    const a = await req(admin, 'POST', '/api/catalogo/modelos-persiana', modelo);
+    const b = await req(admin, 'POST', '/api/catalogo/modelos-persiana', { ...modelo, titulo: 'Segundo' });
+    expect([a.statusCode, b.statusCode]).toEqual([201, 201]);
+    expect(a.json().id).not.toBe(b.json().id);
+    for (const x of [a, b]) expect((await req(admin, 'DELETE', `/api/catalogo/modelos-persiana/${x.json().id}`)).statusCode).toBe(200);
+  });
+
+  it('recusa produto que não é persiana, SKU inexistente e controle em persiana manual', async () => {
     const r1 = await req(admin, 'POST', '/api/catalogo/modelos-persiana', { ...modelo, nome: 'Outro', sku: 'TEC-001' });
     expect(r1.statusCode).toBe(400);
     expect(r1.json().erro).toMatch(/não é uma persiana/);
     const r2 = await req(admin, 'POST', '/api/catalogo/modelos-persiana', { ...modelo, nome: 'Outro', extras: [{ sku: 'XYZ-999', regra: 'PECA' }] });
     expect(r2.json().erro).toContain('XYZ-999');
-    expect((await req(admin, 'POST', '/api/catalogo/modelos-persiana', modelo)).statusCode).toBe(409);
     const r3 = await req(admin, 'POST', '/api/catalogo/modelos-persiana', { ...modelo, nome: 'Manual com controle', controleSku: 'MOT-004' });
     expect(r3.statusCode).toBe(400);
     const r4 = await req(admin, 'POST', '/api/catalogo/modelos-persiana', { ...modelo, nome: 'Altura errada', alturaComandoM: '150' });

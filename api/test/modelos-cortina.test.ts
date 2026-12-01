@@ -49,12 +49,21 @@ describe('modelos prontos de cortina', () => {
     expect(lista[0].acessorios).toHaveLength(5);
   });
 
-  it('recusa SKU que não existe, nome repetido e entretela fora do wave', async () => {
+  it('recusa SKU que não existe, e entretela fora do wave', async () => {
     const r1 = await req(admin, 'POST', '/api/catalogo/modelos-cortina', { ...modelo, nome: 'Outro', trilhoSku: 'XYZ-999' });
     expect(r1.statusCode).toBe(400);
     expect(r1.json().erro).toContain('XYZ-999');
-    expect((await req(admin, 'POST', '/api/catalogo/modelos-cortina', modelo)).statusCode).toBe(409);
     expect((await req(admin, 'POST', '/api/catalogo/modelos-cortina', { ...modelo, nome: 'Prega', confeccao: 'PREGA' })).statusCode).toBe(400);
+  });
+
+  it('aceita dois modelos com o mesmo nome (cada um com seu id)', async () => {
+    const a = await req(admin, 'POST', '/api/catalogo/modelos-cortina', modelo);
+    const b = await req(admin, 'POST', '/api/catalogo/modelos-cortina', { ...modelo, titulo: 'Segundo' });
+    expect([a.statusCode, b.statusCode]).toEqual([201, 201]);
+    expect(a.json().id).not.toBe(b.json().id);
+    const ids = (await req(admin, 'GET', '/api/catalogo/modelos-cortina')).json().modelos.filter((m: { nome: string }) => m.nome === modelo.nome);
+    expect(ids.length).toBeGreaterThanOrEqual(3);
+    for (const x of [a, b]) expect((await req(admin, 'DELETE', `/api/catalogo/modelos-cortina/${x.json().id}`)).statusCode).toBe(200);
   });
 
   it('orçamento com o modelo: usa os acessórios do modelo nas quantidades do Gabriel', async () => {

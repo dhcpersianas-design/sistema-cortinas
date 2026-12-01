@@ -50,7 +50,6 @@ const SELECT = sql`SELECT id, nome, titulo, sku, acionamento, modelo_acionamento
   modo_medida AS "modoMedida", possui_bando AS "possuiBando", sku_bando AS "skuBando", possui_guia_lateral AS "possuiGuiaLateral",
   adicionais, extras, controle_sku AS "controleSku", ativo, atualizado_em AS "atualizadoEm" FROM modelos_persiana`;
 
-const duplicado = (e: unknown) => [e, (e as { cause?: unknown })?.cause].some((x) => (x as { code?: string } | undefined)?.code === '23505');
 
 export async function rotasModelosPersiana(app: FastifyInstance) {
   const editar = { preHandler: exigir('catalogo.editar') };
@@ -113,18 +112,13 @@ export async function rotasModelosPersiana(app: FastifyInstance) {
     const erro = await erroDoModelo(c.data);
     if (erro) return res.code(400).send({ erro });
     const v = valores(c.data);
-    try {
-      const { rows } = await app.db.execute(sql`INSERT INTO modelos_persiana (nome, titulo, sku, acionamento, modelo_acionamento, lado_comando, sentido_enrolamento,
-          altura_comando_m, cor_componentes, cor, modo_medida, possui_bando, sku_bando, possui_guia_lateral, adicionais, extras, controle_sku, ativo)
-        VALUES (${v.nome}, ${v.titulo}, ${v.sku}, ${v.acionamento}, ${v.modeloAcionamento}, ${v.ladoComando}, ${v.sentidoEnrolamento},
-          ${v.alturaComandoM}, ${v.corComponentes}, ${v.cor}, ${v.modoMedida}, ${v.possuiBando}, ${v.skuBando}, ${v.possuiGuiaLateral},
-          ${v.adicionais}::jsonb, ${v.extras}::jsonb, ${v.controleSku}, ${v.ativo})
-        RETURNING id`);
-      return res.code(201).send({ id: (rows[0] as { id: string }).id });
-    } catch (e) {
-      if (duplicado(e)) return res.code(409).send({ erro: `Já existe um modelo chamado "${v.nome}".` });
-      throw e;
-    }
+    const { rows } = await app.db.execute(sql`INSERT INTO modelos_persiana (nome, titulo, sku, acionamento, modelo_acionamento, lado_comando, sentido_enrolamento,
+        altura_comando_m, cor_componentes, cor, modo_medida, possui_bando, sku_bando, possui_guia_lateral, adicionais, extras, controle_sku, ativo)
+      VALUES (${v.nome}, ${v.titulo}, ${v.sku}, ${v.acionamento}, ${v.modeloAcionamento}, ${v.ladoComando}, ${v.sentidoEnrolamento},
+        ${v.alturaComandoM}, ${v.corComponentes}, ${v.cor}, ${v.modoMedida}, ${v.possuiBando}, ${v.skuBando}, ${v.possuiGuiaLateral},
+        ${v.adicionais}::jsonb, ${v.extras}::jsonb, ${v.controleSku}, ${v.ativo})
+      RETURNING id`);
+    return res.code(201).send({ id: (rows[0] as { id: string }).id });
   });
 
   app.put<{ Params: { id: string } }>('/api/catalogo/modelos-persiana/:id', editar, async (req, res) => {
@@ -134,19 +128,14 @@ export async function rotasModelosPersiana(app: FastifyInstance) {
     const erro = await erroDoModelo(c.data);
     if (erro) return res.code(400).send({ erro });
     const v = valores(c.data);
-    try {
-      const { rows } = await app.db.execute(sql`UPDATE modelos_persiana SET nome = ${v.nome}, titulo = ${v.titulo}, sku = ${v.sku}, acionamento = ${v.acionamento},
-          modelo_acionamento = ${v.modeloAcionamento}, lado_comando = ${v.ladoComando}, sentido_enrolamento = ${v.sentidoEnrolamento},
-          altura_comando_m = ${v.alturaComandoM}, cor_componentes = ${v.corComponentes}, cor = ${v.cor}, modo_medida = ${v.modoMedida},
-          possui_bando = ${v.possuiBando}, sku_bando = ${v.skuBando}, possui_guia_lateral = ${v.possuiGuiaLateral},
-          adicionais = ${v.adicionais}::jsonb, extras = ${v.extras}::jsonb, controle_sku = ${v.controleSku}, ativo = ${v.ativo}, atualizado_em = NOW()
-        WHERE id = ${req.params.id} RETURNING id`);
-      if (rows.length === 0) return res.code(404).send({ erro: 'Modelo não encontrado.' });
-      return { id: req.params.id };
-    } catch (e) {
-      if (duplicado(e)) return res.code(409).send({ erro: `Já existe um modelo chamado "${v.nome}".` });
-      throw e;
-    }
+    const { rows } = await app.db.execute(sql`UPDATE modelos_persiana SET nome = ${v.nome}, titulo = ${v.titulo}, sku = ${v.sku}, acionamento = ${v.acionamento},
+        modelo_acionamento = ${v.modeloAcionamento}, lado_comando = ${v.ladoComando}, sentido_enrolamento = ${v.sentidoEnrolamento},
+        altura_comando_m = ${v.alturaComandoM}, cor_componentes = ${v.corComponentes}, cor = ${v.cor}, modo_medida = ${v.modoMedida},
+        possui_bando = ${v.possuiBando}, sku_bando = ${v.skuBando}, possui_guia_lateral = ${v.possuiGuiaLateral},
+        adicionais = ${v.adicionais}::jsonb, extras = ${v.extras}::jsonb, controle_sku = ${v.controleSku}, ativo = ${v.ativo}, atualizado_em = NOW()
+      WHERE id = ${req.params.id} RETURNING id`);
+    if (rows.length === 0) return res.code(404).send({ erro: 'Modelo não encontrado.' });
+    return { id: req.params.id };
   });
 
   app.delete<{ Params: { id: string } }>('/api/catalogo/modelos-persiana/:id', editar, async (req, res) => {
