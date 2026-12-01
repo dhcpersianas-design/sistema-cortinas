@@ -11,7 +11,7 @@
     "admin:criar": "npm run admin:criar -w api",
     "precos-barra:importar": "npm run precos-barra:importar -w api",
     "typecheck": "npm run typecheck --workspaces",
-    "test": "npm test -w motor-calculo && npm test -w api",
+    "test": "npm test -w motor-calculo && npm test -w api && npm test -w web",
     "build": "npm run build --workspaces"
   },
   "engines": { "node": ">=22" }
