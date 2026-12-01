@@ -10,5 +10,6 @@
  *   0.0.5  combustível removido; favoritos e menus organizáveis na tela inicial; tema areia/escuro sem azul
  *   0.0.6  orçamentos por importância com bolinhas e legenda; arquivados; exclusão (perdido, pedido com senha, 6 meses)
  *   0.0.7  datas no fuso de Curitiba (proposta, validade e "hoje" do banco não viram o dia seguinte depois das 21h)
+ *   0.0.8  título de identificação nos modelos de cortina (só interno, entre [ ] em destaque)
  */
-export const VERSAO_SISTEMA = '0.0.7';
+export const VERSAO_SISTEMA = '0.0.8';

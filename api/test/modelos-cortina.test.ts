@@ -105,6 +105,17 @@ describe('modelos prontos de cortina', () => {
     expect((await n()).nome).toBe('Linho Teste Médio - 2,80 MT');
   });
 
+  it('título de identificação: opcional, salva, edita e some ao apagar', async () => {
+    const atual = (await req(admin, 'GET', '/api/catalogo/modelos-cortina')).json().modelos[0];
+    expect(atual.titulo).toBeNull(); // modelo antigo, sem título, continua valendo
+    const corpo = { ...modelo, titulo: '  Wave Linho + Forro  ' };
+    expect((await req(admin, 'PUT', `/api/catalogo/modelos-cortina/${atual.id}`, corpo)).statusCode).toBe(200);
+    expect((await req(ana, 'GET', '/api/catalogo/modelos-cortina')).json().modelos[0].titulo).toBe('Wave Linho + Forro');
+    expect((await req(admin, 'PUT', `/api/catalogo/modelos-cortina/${atual.id}`, { ...modelo, titulo: 'x'.repeat(61) })).statusCode).toBe(400);
+    expect((await req(admin, 'PUT', `/api/catalogo/modelos-cortina/${atual.id}`, { ...modelo, titulo: '' })).statusCode).toBe(200);
+    expect((await req(ana, 'GET', '/api/catalogo/modelos-cortina')).json().modelos[0].titulo).toBeNull();
+  });
+
   it('exclui o modelo', async () => {
     const id = (await req(ana, 'GET', '/api/catalogo/modelos-cortina')).json().modelos[0].id;
     expect((await req(admin, 'DELETE', `/api/catalogo/modelos-cortina/${id}`)).statusCode).toBe(200);

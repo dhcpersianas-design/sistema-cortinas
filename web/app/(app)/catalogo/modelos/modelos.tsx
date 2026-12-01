@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { classeSelect, Mensagens } from '@/components/cadastro/campos';
 import { avisar } from '@/components/aviso-flutuante';
-import { SeletorProduto } from '@/components/seletor-produto';
+import { SeletorProduto, TituloIdentificacao } from '@/components/seletor-produto';
 import { opcaoProduto } from '@/lib/opcao-produto';
 import { api } from '@/lib/cliente';
 import { dinheiro } from '@/lib/utils';
@@ -24,13 +24,13 @@ import { calcularItem, REGRAS_ACESSORIO, type Catalogo, type EntradaItem } from 
 type Aplica = 'PRIMARIO' | 'SECUNDARIO' | 'CORTINA';
 type Acessorio = { sku: string; aplica: Aplica; regra: string; quantidade?: string };
 type Rascunho = {
-  id?: string; nome: string; confeccao: 'WAVE' | 'PREGA' | 'FRANZIDO';
+  id?: string; nome: string; titulo: string; confeccao: 'WAVE' | 'PREGA' | 'FRANZIDO';
   tecidoSku: string; tecidoFator: string; secundarioSku: string; secundarioFator: string; trilhoSku: string;
   acessorios: Acessorio[]; maoObraSku: string; instalacaoSku: string; ativo: boolean;
 };
 
 const VAZIO: Rascunho = {
-  nome: '', confeccao: 'WAVE', tecidoSku: '', tecidoFator: '', secundarioSku: '', secundarioFator: '', trilhoSku: '',
+  nome: '', titulo: '', confeccao: 'WAVE', tecidoSku: '', tecidoFator: '', secundarioSku: '', secundarioFator: '', trilhoSku: '',
   acessorios: [], maoObraSku: '', instalacaoSku: '', ativo: true,
 };
 const CONFECCAO = { WAVE: 'Wave', PREGA: 'Prega macho', FRANZIDO: 'Franzido' } as const;
@@ -80,7 +80,7 @@ export function ModelosCortina() {
       .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true, sensitivity: 'base' }))
       .filter((m) => {
         if (!partes.length) return true;
-        const alvo = semAcento([m.nome, CONFECCAO[m.confeccao], m.tecidoSku, m.secundarioSku, m.trilhoSku, m.maoObraSku, ...m.acessorios.map((a) => a.sku)]
+        const alvo = semAcento([m.titulo, m.nome, CONFECCAO[m.confeccao], m.tecidoSku, m.secundarioSku, m.trilhoSku, m.maoObraSku, ...m.acessorios.map((a) => a.sku)]
           .flatMap((x) => (x ? [x, nomeDe(x)] : [])).join(' '));
         return partes.every((t) => alvo.includes(t));
       });
@@ -89,7 +89,7 @@ export function ModelosCortina() {
   function abrir(m?: ModeloCortina) {
     setErro(null);
     setEditando(m ? {
-      id: m.id, nome: m.nome, confeccao: m.confeccao, tecidoSku: m.tecidoSku, tecidoFator: campo(m.tecidoFator),
+      id: m.id, nome: m.nome, titulo: m.titulo ?? '', confeccao: m.confeccao, tecidoSku: m.tecidoSku, tecidoFator: campo(m.tecidoFator),
       secundarioSku: m.secundarioSku ?? '', secundarioFator: campo(m.secundarioFator), trilhoSku: m.trilhoSku,
       acessorios: m.acessorios.map((a) => ({ ...a, quantidade: a.quantidade ? campo(a.quantidade) : undefined })),
       maoObraSku: m.maoObraSku ?? '', instalacaoSku: m.instalacaoSku ?? '', ativo: m.ativo,
@@ -102,7 +102,7 @@ export function ModelosCortina() {
     setErro(null);
     const r = editando;
     const corpo = {
-      nome: r.nome, confeccao: r.confeccao, tecidoSku: r.tecidoSku, tecidoFator: r.tecidoFator || null,
+      nome: r.nome, titulo: r.titulo.trim() || null, confeccao: r.confeccao, tecidoSku: r.tecidoSku, tecidoFator: r.tecidoFator || null,
       secundarioSku: r.secundarioSku || null, secundarioFator: r.secundarioSku ? r.secundarioFator || null : null,
       trilhoSku: r.trilhoSku,
       acessorios: r.acessorios.filter((a) => a.sku && (a.aplica !== 'SECUNDARIO' || r.secundarioSku))
@@ -152,13 +152,14 @@ export function ModelosCortina() {
       ) : (
         <>
         {modelos.length > 0 && (
-          <Input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar modelo pelo nome, tecido ou trilho" aria-label="Buscar modelo" />
+          <Input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar modelo pelo título, nome, tecido ou trilho" aria-label="Buscar modelo" />
         )}
         {busca.trim() && visiveis.length === 0 && <p className="text-sm text-muted-foreground">Nenhum modelo encontrado com “{busca.trim()}”.</p>}
         <div className="grid gap-3 md:grid-cols-2">
           {visiveis.map((m) => (
             <Card key={m.id} className={m.ativo ? '' : 'opacity-60'}>
               <CardHeader className="pb-2">
+                {m.titulo && <TituloIdentificacao texto={m.titulo} className="block" />}
                 <CardTitle className="flex flex-wrap items-center gap-2 text-base">
                   {m.nome}
                   <Badge>{CONFECCAO[m.confeccao]}</Badge>
@@ -248,6 +249,13 @@ function EditorModelo({ r, mudar, produtos, catalogo, onSalvar, onCancelar }: {
     <Card>
       <CardHeader><CardTitle>{r.id ? 'Editar modelo' : 'Novo modelo'}</CardTitle></CardHeader>
       <CardContent className="grid gap-4 sm:grid-cols-2">
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <Label htmlFor="m-titulo">Título de identificação (opcional)</Label>
+          <Input id="m-titulo" value={r.titulo} maxLength={60} onChange={(e) => set({ titulo: e.target.value })} placeholder="Ex.: Wave Linho + Forro" />
+          <span className="text-xs text-muted-foreground">
+            Só para quem monta o orçamento achar o modelo rápido. Aparece entre [ ] em destaque; o cliente nunca vê (não vai para a proposta).
+          </span>
+        </div>
         <div className="flex flex-col gap-1.5 sm:col-span-2">
           <Label htmlFor="m-nome">Nome do modelo</Label>
           <Input id="m-nome" value={r.nome} onChange={(e) => set({ nome: e.target.value })} placeholder="Cortina Wave Linho Voil + Corta Luz 70%" />
