@@ -63,6 +63,11 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
     setCarregando(false);
   }, [id]);
   useEffect(() => { carregar(); }, [carregar]);
+  /** Modelo pronto salvo pelo passo a passo: a lista do próximo item já mostra o modelo novo. */
+  function recarregarModelos() {
+    carregarModelosCortina().then(setModelos).catch(() => {});
+    carregarModelosPersiana().then(setModelosPersiana).catch(() => {});
+  }
   useEffect(() => {
     if (doc) setPg({ forma: doc.condicoes.formaPagamento ?? '', parcelas: doc.condicoes.parcelas || 1, acrescimo: doc.condicoes.acrescimo });
   }, [doc]);
@@ -362,7 +367,8 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
                 <div key={i.id} className="rounded-md border p-3">
                   {form === i.id ? (
                     <FormItem produtos={produtos} catalogo={catalogo} modelos={modelos} modelosPersiana={modelosPersiana} ambientes={ambientes} inicial={i} temControleNoOrcamento={temControleNoOrcamento}
-                      onSalvar={salvarItem} onCancelar={() => setForm(null)} />
+                      onSalvar={salvarItem} onCancelar={() => setForm(null)}
+              podeSalvarModelo={admin} onModeloSalvo={recarregarModelos} />
                   ) : (
                     <>
                       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -410,7 +416,8 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
           ))}
           {form === 'novo' ? (
             <FormItem produtos={produtos} catalogo={catalogo} modelos={modelos} modelosPersiana={modelosPersiana} ambientes={ambientes} ambienteSugerido={ambienteNovo} temControleNoOrcamento={temControleNoOrcamento}
-              onSalvar={salvarItem} onCancelar={() => setForm(null)} />
+              onSalvar={salvarItem} onCancelar={() => setForm(null)}
+              podeSalvarModelo={admin} onModeloSalvo={recarregarModelos} />
           ) : editavel && (
             <Button onClick={() => { setAmbienteNovo(undefined); setForm('novo'); }}>Incluir item (novo ambiente ou vão)</Button>
           )}
