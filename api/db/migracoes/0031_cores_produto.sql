@@ -1,4 +1,4 @@
--- 0030 - Cores do produto (Gabriel, 01/12/2026).
+-- 0031 - Cores do produto (Gabriel, 01/12/2026).
 -- O campo "Coleção / cor" passa a aceitar a lista de cores da coleção separada por vírgula ou
 -- ponto e vírgula (BRANCO;BEGE;PALHA...). Cada cor é uma opção do MESMO produto/SKU, com alerta
 -- próprio (em falta / fora de linha) guardado em metadata_tecnica.cores. Ver motor-calculo/src/cores.ts.

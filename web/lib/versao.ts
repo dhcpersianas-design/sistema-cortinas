@@ -14,6 +14,7 @@
  *   0.0.9  modelo de cortina motorizada (trilho motorizado no modelo, faixa de 0,50 m) e [EXEMPLO MOTORIZADO]
  *   0.0.10 modelo de exemplo [EXEMPLO PÉ DIREITO ALTO] (3,50 x 6,20) e testes do corte por altura
  *   0.0.11 cortina motorizada: 1 trilho motorizado por tecido (Wave no principal + Stander no forro)
- *   0.0.12 cores por produto (lista em Coleção / cor, alerta por cor) e cor obrigatória no orçamento
+ *   0.0.12 menu Mensagens rápidas: mensagens numeradas para o cliente do WhatsApp (copiar ou enviar, funciona offline)
+ *   0.0.13 cores por produto (lista em Coleção / cor, alerta por cor) e cor obrigatória no orçamento
  */
-export const VERSAO_SISTEMA = '0.0.12';
+export const VERSAO_SISTEMA = '0.0.13';
