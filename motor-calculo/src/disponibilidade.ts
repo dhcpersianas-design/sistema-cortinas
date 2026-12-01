@@ -33,7 +33,10 @@ export function textoDisponibilidade(status: string | null | undefined, previsao
 }
 
 /** Alertas de disponibilidade dos produtos usados no item (um por produto). `hoje` = "AAAA-MM-DD". */
-export function alertasDisponibilidade(skus: string[], catalogo: Catalogo, hoje: string = new Date().toISOString().slice(0, 10)): Alerta[] {
+/** Hoje no fuso da loja (America/Sao_Paulo), AAAA-MM-DD. */
+const hojeLoja = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+
+export function alertasDisponibilidade(skus: string[], catalogo: Catalogo, hoje: string = hojeLoja()): Alerta[] {
   const r: Alerta[] = [];
   for (const sku of [...new Set(skus)]) {
     let p: Produto;

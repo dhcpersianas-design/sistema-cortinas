@@ -3,6 +3,7 @@ import pg from 'pg';
 import type { FastifyInstance } from 'fastify';
 import { criarApp } from '../src/app.js';
 import { migrar } from '../src/db/migrar.js';
+import { OPCOES_FUSO } from '../src/db/conexao.js';
 import { ARQUIVO_EXEMPLO } from '../src/scripts/carregar-exemplo.js';
 import { gerarHashSenha } from '../src/auth/senha.js';
 
@@ -12,7 +13,7 @@ export const SENHA = 'Senha123';
 
 /** Zera o banco de teste, aplica as migrações e o catálogo de exemplo. */
 export async function bancoLimpo(): Promise<pg.Pool> {
-  const pool = new pg.Pool({ connectionString: URL_TESTE });
+  const pool = new pg.Pool({ connectionString: URL_TESTE, options: OPCOES_FUSO });
   await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await migrar(pool);
   await tirarTabelasFornecedores(pool);

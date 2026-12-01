@@ -7,6 +7,7 @@ import type { FastifyInstance } from 'fastify';
 import { metadataDosCampos } from '@sistema/motor-calculo';
 import { appTeste, bancoLimpo, criarUsuario, entrar, URL_TESTE } from './ajuda.js';
 import { migrar, PASTA_MIGRACOES } from '../src/db/migrar.js';
+import { OPCOES_FUSO } from '../src/db/conexao.js';
 
 /** Categorias em árvore e markup por categoria (Gabriel, 27/11/2026). */
 
@@ -21,7 +22,7 @@ const csv = (texto: string) => ({ arquivo: 'p.csv', conteudo: Buffer.from(texto,
 
 describe('migração 0011: produtos atuais vão para as novas categorias sem perder dados', () => {
   it('SVK-002 (Horizontal), TEC10 (Vertical), sem tipo fica em Persianas, acabamentos em Peças e Acabamentos', async () => {
-    const p = new pg.Pool({ connectionString: URL_TESTE });
+    const p = new pg.Pool({ connectionString: URL_TESTE, options: OPCOES_FUSO });
     await p.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
     const pasta = mkdtempSync(join(tmpdir(), 'mig-'));
     try {
