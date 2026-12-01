@@ -11,6 +11,7 @@ type Modulo = ModuloMenu & { permissao: string };
 // O id não muda nunca: é ele que fica salvo nos favoritos de cada usuário.
 const MODULOS: Modulo[] = [
   { id: 'orcamentos', titulo: 'Orçamentos', descricao: 'Configurador por ambiente, proposta em PDF e WhatsApp (funciona offline)', permissao: 'orcamentos.proprios', href: '/orcamentos', icone: 'orcamentos' },
+  { id: 'mensagens-rapidas', titulo: 'Mensagens rápidas', descricao: 'Mensagens prontas e numeradas para o cliente do WhatsApp: copiar ou enviar com 1 toque (funciona offline)', permissao: 'orcamentos.proprios', href: '/mensagens-rapidas', icone: 'mensagens-rapidas' },
   { id: 'agenda', titulo: 'Agenda e medição', descricao: 'Visitas de medição e instalações da semana; medir na obra com fotos do vão (funciona offline)', permissao: 'medicoes.proprias', href: '/agenda', icone: 'agenda' },
   { id: 'clientes', titulo: 'Clientes', descricao: 'Cadastro, histórico e pesquisa por nome, telefone ou produto (funciona offline)', permissao: 'clientes.ver', href: '/clientes', icone: 'clientes' },
   { id: 'pedidos', titulo: 'Pedidos', descricao: 'Orçamento aprovado vira pedido: medição, aditivo, sinal e andamento', permissao: 'pedidos.proprios', href: '/pedidos', icone: 'pedidos' },

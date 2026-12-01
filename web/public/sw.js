@@ -2,17 +2,18 @@
 // - Arquivos estáticos do Next (_next/static): cache primeiro (têm hash no nome).
 // - Páginas: rede primeiro; sem rede, a última versão guardada; senão /offline.
 // - GET /api/catalogo/*: rede primeiro com cópia em cache, para calcular na obra.
+// - GET /api/mensagens-rapidas: rede primeiro com cópia em cache, para responder o cliente sem internet.
 // - Clientes, orçamentos, instalações (aceite na obra) e medições (vãos e fotos): o app guarda no IndexedDB (lib/clientes-offline.ts e
 //   lib/orcamentos-offline.ts), não aqui.
 // - Demais chamadas à API (login, gravações) nunca são cacheadas; gravações
 //   offline vão para a fila local (IndexedDB) do app, não para o SW.
-const VERSAO = 'v6';
+const VERSAO = 'v7';
 const ESTATICO = `estatico-${VERSAO}`;
 const PAGINAS = `paginas-${VERSAO}`;
 const DADOS = `dados-${VERSAO}`;
 
 self.addEventListener('install', (e) => {
-  // /clientes, /catalogo, /orcamentos, /instalacoes e /agenda já ficam guardados na instalação, para abrir na obra sem ter visitado antes.
+  // /clientes, /catalogo, /orcamentos, /instalacoes, /agenda e /mensagens-rapidas já ficam guardados na instalação, para abrir na obra sem ter visitado antes.
   e.waitUntil(caches.open(PAGINAS).then((c) => c.addAll(['/offline']).then(() => Promise.all(TELAS_OFFLINE.map((t) => c.add(t).catch(() => {}))))).then(() => self.skipWaiting()));
 });
 
@@ -27,7 +28,7 @@ self.addEventListener('activate', (e) => {
 
 // Telas que leem os dados no próprio aparelho (IndexedDB): qualquer ?c=... abre
 // com a mesma página guardada, mesmo que aquele endereço nunca tenha sido aberto.
-const TELAS_OFFLINE = ['/clientes', '/catalogo', '/orcamentos', '/instalacoes', '/agenda'];
+const TELAS_OFFLINE = ['/clientes', '/catalogo', '/orcamentos', '/instalacoes', '/agenda', '/mensagens-rapidas'];
 
 async function redePrimeiro(req, nomeCache, reserva) {
   const cache = await caches.open(nomeCache);
@@ -53,7 +54,7 @@ self.addEventListener('fetch', (e) => {
   }
   // Importação de preços (só ADMIN, com custos): nunca guardar em cache.
   if (url.pathname.startsWith('/api/catalogo/importac')) return;
-  if (url.pathname.startsWith('/api/catalogo/')) {
+  if (url.pathname.startsWith('/api/catalogo/') || url.pathname === '/api/mensagens-rapidas') {
     e.respondWith(redePrimeiro(req, DADOS));
     return;
   }
