@@ -136,7 +136,7 @@ export type ModeloCortina = {
   titulo?: string | null;
   confeccao: 'WAVE' | 'PREGA' | 'FRANZIDO';
   tecidoSku: string; tecidoFator: string | null; secundarioSku: string | null; secundarioFator: string | null;
-  trilhoSku: string; acessorios: AcessorioModeloCortina[];
+  trilhoSku: string; trilhoSecundarioSku?: string | null; acessorios: AcessorioModeloCortina[];
   maoObraSku: string | null; instalacaoSku: string | null; ativo: boolean;
 };
 

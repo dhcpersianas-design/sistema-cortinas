@@ -24,6 +24,7 @@ export interface ModeloEscolhido {
   forro?: string;
   trilho?: string;
   trilhoMotorizado?: string;
+  trilhoMotorizadoForro?: string;
   confeccao?: string;
   acionamento?: string;
 }
@@ -98,6 +99,7 @@ export function regrasDoModelo(e: ModeloEscolhido, obter: Obter): RegraModelo[] 
     add('Controle remoto', 'Não vem com o trilho: confira o controle sugerido no orçamento (1 canal aciona 1 peça).');
     const modelo = String(motor.metadata?.['modelo'] ?? '');
     if (modelo) add('Modelo do trilho', modelo === 'WAVE' ? 'Wave (botão): só para cortina Wave.' : 'Standard (franzida): para cortina franzida ou prega.');
+    if (forro) add('Trilho do forro', '1 trilho motorizado para cada tecido: o forro leva um trilho Stander (franzida) além do Wave do tecido principal. O sistema cobra a faixa de largura de cada trilho.');
   }
   const trilho = motor ? undefined : obter(e.trilho || SKUS_CORTINA_PADRAO.trilho);
   if (trilho) {

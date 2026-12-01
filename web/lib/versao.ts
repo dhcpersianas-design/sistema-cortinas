@@ -13,5 +13,6 @@
  *   0.0.8  título de identificação nos modelos de cortina (só interno, entre [ ] em destaque)
  *   0.0.9  modelo de cortina motorizada (trilho motorizado no modelo, faixa de 0,50 m) e [EXEMPLO MOTORIZADO]
  *   0.0.10 modelo de exemplo [EXEMPLO PÉ DIREITO ALTO] (3,50 x 6,20) e testes do corte por altura
+ *   0.0.11 cortina motorizada: 1 trilho motorizado por tecido (Wave no principal + Stander no forro)
  */
-export const VERSAO_SISTEMA = '0.0.10';
+export const VERSAO_SISTEMA = '0.0.11';

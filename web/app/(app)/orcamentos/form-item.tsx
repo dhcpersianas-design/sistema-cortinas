@@ -89,7 +89,7 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
   const [mudancas, setMudancas] = useState(0);
   function aoMudar(ev: React.FormEvent<HTMLFormElement>) {
     const t = ev.target as HTMLSelectElement;
-    if (['persiana', 'tecido', 'forro', 'trilho', 'acionamento', 'trilhoMotorizado', 'modeloAcionamento'].includes(t.name)) setEscolha((x) => ({ ...x, [t.name]: t.value }));
+    if (['persiana', 'tecido', 'forro', 'trilho', 'acionamento', 'trilhoMotorizado', 'trilhoMotorizadoForro', 'modeloAcionamento'].includes(t.name)) setEscolha((x) => ({ ...x, [t.name]: t.value }));
     setMudancas((n) => n + 1);
   }
   /** Escolha feita no menu de produtos (não dispara o onChange do form): mesmo efeito do select. */
@@ -122,6 +122,11 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
   }, [produtos]);
 
   const obterProduto = (sku: string) => produtos.find((p) => p.sku === sku);
+  /** Trilhos motorizados de um modelo (WAVE = botão, FRANZIDA = Stander), uma opção por modelo e cor. */
+  const opcoesMotor = (modelo: 'WAVE' | 'FRANZIDA') => porCategoria.trilhosMotorizados.filter((p) => !p.metadata?.modelo || p.metadata.modelo === modelo)
+    .map((p) => Array.isArray(p.metadata?.faixas_skus)
+      ? { ...opcaoProduto(p, String(p.nome).replace(/ - ATÉ [\d,.]+ ?MT?/i, '')), detalhe: `Faixa escolhida pela largura${sufixoStatus(p)}` }
+      : opcaoProduto(p));
   // Regras fixas que sempre aparecem: só a do tecido da cortina (largura do rolo e corte em tiras)
   // e produto escolhido que não está disponível. O resto só aparece quando a medida foge do padrão.
   const regrasFixas = useMemo(() => {
@@ -173,7 +178,7 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
             ...(cortinaMotor ? {} : { trilho: m.trilhoSku }),
             ...(cortinaMotor && s('controle') ? { controle: s('controle') } : {}),
           },
-          ...(cortinaMotor ? { trilhoMotorizado: s('trilhoMotorizado'), qtdControles: s('controle') ? 1 : 0 } : {}),
+          ...(cortinaMotor ? { trilhoMotorizado: s('trilhoMotorizado'), ...(m.secundarioSku && (m.trilhoSecundarioSku || s('trilhoMotorizadoForro')) ? { trilhoMotorizadoForro: s('trilhoMotorizadoForro') || m.trilhoSecundarioSku } : {}), qtdControles: s('controle') ? 1 : 0 } : {}),
           modelo: modeloId === 'COPIA' && e.modelo ? e.modelo : modeloParaItem(m),
         };
       }
@@ -192,7 +197,7 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
           ...(s('maoObra') ? { maoObraTecido: s('maoObra') } : {}),
           ...(cortinaMotor && s('controle') ? { controle: s('controle') } : {}),
         },
-        ...(cortinaMotor ? { trilhoMotorizado: s('trilhoMotorizado'), qtdControles: s('controle') ? 1 : 0 } : {}),
+        ...(cortinaMotor ? { trilhoMotorizado: s('trilhoMotorizado'), ...(forro ? { trilhoMotorizadoForro: s('trilhoMotorizadoForro') } : {}), qtdControles: s('controle') ? 1 : 0 } : {}),
       };
     }
     const modo = s('modoMedida');
@@ -272,6 +277,7 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
       } else {
         entrada = lerEntrada(f, medida)!;
         if (tipo === 'CORTINA' && cortinaMotor && !s('trilhoMotorizado')) throw new Error('Cadastre ou escolha o trilho motorizado.');
+        if (tipo === 'CORTINA' && cortinaMotor && (modeloAtual ? modeloAtual.secundarioSku : s('forro')) && !s('trilhoMotorizadoForro') && !modeloAtual?.trilhoSecundarioSku) throw new Error('Com forro a cortina motorizada usa 2 trilhos: escolha também o trilho motorizado Stander do forro.');
       }
       const mudouEntrada = JSON.stringify(entrada) !== JSON.stringify(inicial?.entrada);
       onSalvar({
@@ -432,9 +438,13 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
             <>
               <SeletorProduto key={`tm-${modeloMotorizado ? modeloId : ''}`} nome="trilhoMotorizado" rotulo="Trilho motorizado" largo onEscolher={aoEscolher('trilhoMotorizado')}
                 valorInicial={(modeloMotorizado && (!e.trilhoMotorizado || e.modelo?.id !== modeloId) ? modeloAtual?.trilhoSku : undefined) ?? e.trilhoMotorizado ?? porCategoria.trilhosMotorizados.find((p) => p.metadata?.modelo === (confeccaoAtual === 'WAVE' ? 'WAVE' : 'FRANZIDA'))?.sku}
-                opcoes={porCategoria.trilhosMotorizados.map((p) => Array.isArray(p.metadata?.faixas_skus)
-                  ? { ...opcaoProduto(p, String(p.nome).replace(/ - ATÉ [\d,.]+ ?MT?/i, '')), detalhe: `Faixa escolhida pela largura${sufixoStatus(p)}` }
-                  : opcaoProduto(p))} />
+                opcoes={opcoesMotor(confeccaoAtual === 'WAVE' ? 'WAVE' : 'FRANZIDA')} />
+              {/* 1 trilho motorizado por TECIDO: com forro entra um 2º trilho Stander (o forro é sempre franzido). */}
+              {(modeloAtual ? modeloAtual.secundarioSku : escolha.forro) && (
+                <SeletorProduto key={`tmf-${modeloId}`} nome="trilhoMotorizadoForro" rotulo="Trilho motorizado do forro (Stander)" largo onEscolher={aoEscolher('trilhoMotorizadoForro')}
+                  valorInicial={(e.trilhoMotorizadoForro as string | undefined) ?? modeloAtual?.trilhoSecundarioSku ?? porCategoria.trilhosMotorizados.find((p) => p.metadata?.modelo === 'FRANZIDA')?.sku}
+                  opcoes={opcoesMotor('FRANZIDA')} />
+              )}
               <Selecao nome="controle" rotulo="Controle remoto (não vem com o trilho)" valor={controlePadrao} largo
                 opcoes={[['', 'Sem controle neste item (usa o de outra peça)'], ...porCategoria.controles.map((p) => [p.sku, `${p.nome} (${p.metadata.canais} canal/is)`] as [string, string])]} />
             </>

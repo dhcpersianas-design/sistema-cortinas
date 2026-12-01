@@ -74,7 +74,7 @@ const MEDIDAS_NO_FIM = /\s*\(\s*[\d.,]+\s*m\s*x\s*[\d.,]+\s*m\s*\)\s*$/i;
 type EntradaSalva = Record<string, unknown> & {
   sku?: string; acionamento?: string; ladoComando?: string; fixacao?: string; numPecas?: number;
   possuiBando?: boolean; possuiGuiaLateral?: boolean; possuiCalhaInferior?: boolean;
-  confeccao?: string; numFolhas?: number; trilhoMotorizado?: string; tecido?: { sku?: string }; forro?: { sku?: string } | null; skus?: { trilho?: string };
+  confeccao?: string; numFolhas?: number; trilhoMotorizado?: string; trilhoMotorizadoForro?: string; tecido?: { sku?: string }; forro?: { sku?: string } | null; skus?: { trilho?: string };
   servicos?: { sku: string; quantidade: string | number }[];
 };
 
@@ -110,6 +110,7 @@ export function descreverItem(i: Pick<ItemCompleto, 'tipo' | 'descricaoComercial
     add('Barra', `${Math.round(Number(e.barra ?? BARRA_PADRAO) * 100)} cm`);
     if (e.trilhoMotorizado) {
       add('Trilho', nomeSku(e.trilhoMotorizado));
+      if (e.trilhoMotorizadoForro) add('Trilho do forro', nomeSku(e.trilhoMotorizadoForro));
       add('Acionamento', 'Motorizado');
     } else add('Trilho / varão', nomeSku(e.skus?.trilho ?? SKUS_CORTINA_PADRAO.trilho));
   } else {
