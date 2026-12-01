@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { useBuscaComLista } from '@/lib/teclado';
 import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,6 +25,7 @@ export function Clientes({ admin }: { admin: boolean }) {
   const editando = sp.get('editar') === '1';
 
   const [q, setQ] = useState('');
+  const { listaRef, propsBusca } = useBuscaComLista(q);
   const [lista, setLista] = useState<Cliente[] | null>(null);
   const [offline, setOffline] = useState(false);
   const [pendentes, setPendentes] = useState(0);
@@ -106,7 +108,7 @@ export function Clientes({ admin }: { admin: boolean }) {
           <Button variant="outline" size="sm" className="self-start" onClick={async () => { await limparRecusados(); setRecusados([]); }}>Entendi</Button>
         </div>
       )}
-      <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} autoFocus
+      <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} {...propsBusca}
         placeholder="Buscar por nome, telefone, CPF, cidade ou produto (ex.: linho, wave)" aria-label="Buscar clientes" />
       <Mensagens erro={erro} />
       {lista === null ? (
@@ -114,9 +116,9 @@ export function Clientes({ admin }: { admin: boolean }) {
       ) : lista.length === 0 ? (
         <p className="text-sm text-muted-foreground">{q ? 'Nenhum cliente encontrado.' : 'Nenhum cliente cadastrado ainda.'}</p>
       ) : (
-        <div className="flex flex-col gap-2">
+        <div ref={listaRef} className="flex flex-col gap-2">
           {lista.map((c) => (
-            <Card key={c.id} className="cursor-pointer transition-colors hover:bg-muted" onClick={() => irPara({ c: c.id })}>
+            <Card key={c.id} data-teclado-item className="cursor-pointer transition-colors hover:bg-muted" onClick={() => irPara({ c: c.id })}>
               <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 pt-3">
                 <div className="min-w-0 flex-1">
                   <div className="font-medium">

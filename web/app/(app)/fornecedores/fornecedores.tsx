@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useBuscaComLista } from '@/lib/teclado';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -26,6 +27,7 @@ const CAMPOS = ['nomeFantasia', 'razaoSocial', 'documento', 'categoria', 'telefo
 
 export function Fornecedores() {
   const [q, setQ] = useState('');
+  const { listaRef, propsBusca } = useBuscaComLista(q);
   const [categoria, setCategoria] = useState('');
   const [inativos, setInativos] = useState(false);
   const [lista, setLista] = useState<Fornecedor[] | null>(null);
@@ -108,7 +110,7 @@ export function Fornecedores() {
       </div>
       <p className="text-sm text-muted-foreground">Instaladores e costureiras terceirizados entram aqui. Eles não acessam o sistema: recebem a OS e a ficha de corte em PDF.</p>
       <div className="grid gap-2 sm:grid-cols-[1fr_14rem_auto]">
-        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome, CNPJ, telefone ou cidade" aria-label="Buscar fornecedores" />
+        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome, CNPJ, telefone ou cidade" aria-label="Buscar fornecedores" {...propsBusca} />
         <select value={categoria} onChange={(e) => setCategoria(e.target.value)} className={classeSelect} aria-label="Categoria">
           <option value="">Todas as categorias</option>
           {Object.entries(CATEGORIAS).map(([k, r]) => <option key={k} value={k}>{r}</option>)}
@@ -119,9 +121,9 @@ export function Fornecedores() {
       {lista === null ? <p className="text-sm text-muted-foreground">Carregando…</p> : lista.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nenhum fornecedor encontrado.</p>
       ) : (
-        <div className="flex flex-col gap-2">
+        <div ref={listaRef} className="flex flex-col gap-2">
           {lista.map((f) => (
-            <Card key={f.id} className={f.ativo ? '' : 'opacity-60'}>
+            <Card key={f.id} data-teclado-item className={f.ativo ? '' : 'opacity-60'}>
               <CardContent className="flex flex-wrap items-center gap-3 py-3 pt-3">
                 <div className="min-w-0 flex-1">
                   <div className="font-medium">{f.nomeFantasia} {!f.ativo && <span className="text-sm text-muted-foreground">(inativo)</span>}</div>
@@ -131,7 +133,7 @@ export function Fornecedores() {
                 </div>
                 <Badge>{CATEGORIAS[f.categoria] ?? f.categoria}</Badge>
                 {f.whatsappLink && <Button asChild variant="outline" size="sm"><a href={f.whatsappLink} target="_blank" rel="noopener noreferrer">WhatsApp</a></Button>}
-                <Button variant="outline" size="sm" onClick={() => { setEditando(f); setOk(null); }}>Editar</Button>
+                <Button variant="outline" size="sm" data-teclado-abrir onClick={() => { setEditando(f); setOk(null); }}>Editar</Button>
                 <Button variant="ghost" size="sm" onClick={() => alternarAtivo(f)}>{f.ativo ? 'Inativar' : 'Reativar'}</Button>
               </CardContent>
             </Card>

@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { useListaTeclado } from '@/lib/teclado';
 import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -261,6 +262,7 @@ function FormAgendar({ admin, vendedores, prefill, onFechar, onFeito }: {
   const [cliente, setCliente] = useState<{ id: string; nome: string } | null>(prefill.clienteId ? { id: prefill.clienteId, nome: prefill.clienteNome } : null);
   const [busca, setBusca] = useState('');
   const [achados, setAchados] = useState<Cliente[]>([]);
+  const { listaRef, onKeyDown } = useListaTeclado({ chave: busca, destacarPrimeiro: busca.trim() !== '' });
   const [projetos, setProjetos] = useState<Projeto[]>([]);
   const [orcamentoId, setOrcamentoId] = useState(prefill.orcamentoId ?? '');
   const [quando, setQuando] = useState(proximaHoraCheia());
@@ -314,14 +316,16 @@ function FormAgendar({ admin, vendedores, prefill, onFechar, onFeito }: {
             <span className="flex items-center gap-2"><strong>{cliente.nome || 'Cliente escolhido'}</strong>
               <Button size="sm" variant="ghost" onClick={() => { setCliente(null); setOrcamentoId(''); }}>trocar</Button></span>
           ) : (
-            <Input placeholder="Nome, telefone ou CPF" value={busca} onChange={(e) => setBusca(e.target.value)} autoFocus />
+            <Input placeholder="Nome, telefone ou CPF" value={busca} onChange={(e) => setBusca(e.target.value)} autoFocus autoComplete="off" onKeyDown={onKeyDown} />
           )}
         </label>
-        {!cliente && achados.map((c) => (
-          <button key={c.id} type="button" className="block w-full border-t py-1 text-left hover:underline" onClick={() => setCliente({ id: c.id, nome: c.nomeCompleto })}>
-            {c.nomeCompleto} <span className="text-muted-foreground">{[c.bairro, c.cidade].filter(Boolean).join(', ')}</span>
-          </button>
-        ))}
+        <div ref={listaRef}>
+          {!cliente && achados.map((c) => (
+            <button key={c.id} type="button" data-teclado-item className="block w-full border-t px-1 py-1 text-left hover:underline" onClick={() => setCliente({ id: c.id, nome: c.nomeCompleto })}>
+              {c.nomeCompleto} <span className="text-muted-foreground">{[c.bairro, c.cidade].filter(Boolean).join(', ')}</span>
+            </button>
+          ))}
+        </div>
         {cliente && (
           <label className="flex flex-col gap-1">Orçamento / pedido
             <select className={classeSelect} value={orcamentoId} onChange={(e) => setOrcamentoId(e.target.value)}>

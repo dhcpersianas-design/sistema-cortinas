@@ -160,3 +160,9 @@ select, input, textarea { accent-color: var(--primary); }
   .balancar:nth-child(2n) { animation-delay: -0.16s; }
   @keyframes balancar { from { transform: rotate(-0.6deg); } to { transform: rotate(0.6deg); } }
 }
+
+/* Linha escolhida pelas setas do teclado (busca de produto, clientes etc.). */
+[data-teclado-ativo] {
+  background-color: var(--muted);
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
