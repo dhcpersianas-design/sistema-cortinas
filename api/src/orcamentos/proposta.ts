@@ -107,7 +107,9 @@ export function descreverItem(i: Pick<ItemCompleto, 'tipo' | 'descricaoComercial
     add('Tecido', semLargura(nomeSku(e.tecido?.sku)));
     add('Forro', semLargura(nomeSku(e.forro?.sku ?? undefined)));
     add('Abertura', e.numFolhas === 2 ? 'Central (2 folhas)' : e.numFolhas === 1 ? 'Lateral (1 folha)' : null);
-    add('Barra', `${Math.round(Number(e.barra ?? BARRA_PADRAO) * 100)} cm`);
+    // Tipo de barra (Gabriel, 01/12/2026): "20 cm · Ponta Palito"; Padrão não aparece.
+    const tipoBarra = typeof e.tipoBarra === 'string' && e.tipoBarra ? (nomeSku(e.tipoBarra) ?? '').replace(/^tipo de barra\s*/i, '') : '';
+    add('Barra', `${Math.round(Number(e.barra ?? BARRA_PADRAO) * 100)} cm${tipoBarra ? ` · ${tipoBarra}` : ''}`);
     if (e.trilhoMotorizado) {
       add('Trilho', nomeSku(e.trilhoMotorizado));
       if (e.trilhoMotorizadoForro) add('Trilho do forro', nomeSku(e.trilhoMotorizadoForro));
@@ -376,10 +378,8 @@ export function gerarPdf(p: DadosProposta, opcoes: { comprimir?: boolean } = {})
     linhaDir('Data:', p.data);
     linhaDir('Válida até:', p.validadeAte);
     linhaDir('Vendedor:', p.vendedor);
-    if (p.rascunho) {
-      doc.y += 4;
-      fonte('B', 8.5, CORES.destaque).text('RASCUNHO · AINDA NÃO ENVIADA', xDir, doc.y, { width: larguraDir, align: 'right' });
-    }
+    // Item 03 (Gabriel, 01/12/2026): o PDF não mostra mais "RASCUNHO · AINDA NÃO ENVIADA". O status
+    // continua no sistema (p.rascunho); só não aparece para o cliente.
     doc.y = Math.max(yEsq, doc.y) + 12;
     regua(doc.y, CORES.texto, 1.4);
     doc.y += 16;

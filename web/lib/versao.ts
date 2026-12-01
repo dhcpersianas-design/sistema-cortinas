@@ -18,5 +18,7 @@
  *   0.0.14 modelos prontos de persiana (comando, cores, bandô, itens obrigatórios/recomendados), alerta crítico de
  *          perda de garantia, botão "Dividir em N peças" e o orçamento lembra o último tipo (cortina/persiana)
  *   0.0.15 cores por produto (lista em Coleção / cor, alerta por cor) e cor obrigatória no orçamento
+ *   0.0.16 tipo de barra (Padrão, Ponta Palito, Soutache, THOMA 1/2/3), SKU automático no cadastro, Vão Inteiro Por
+ *          Junção (cortina acima de 6 m), WhatsApp só com o PDF, PDF sem "rascunho", orçamento vazio não é gravado
  */
-export const VERSAO_SISTEMA = '0.0.15';
+export const VERSAO_SISTEMA = '0.0.16';

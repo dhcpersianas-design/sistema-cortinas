@@ -54,6 +54,8 @@ export const entradaCortina = z.object({
   barra: num.refine((v) => Number(v) >= 0 && Number(v) <= 1, 'Barra fora do normal (0 a 1,00 m). Confira se digitou em metros.').optional(),
   /** Tecido secundário segue a mesma barra do principal (padrão: usa a sobra do rolo como barra). */
   secundarioMesmaBarra: z.boolean().optional(),
+  /** Tipo de barra (SKU do adicional em Mão de Obra Confecção). Em branco = Padrão, sem custo. */
+  tipoBarra: sku.optional(),
   tecido: camada,
   // Altura do forro pela sobra do rolo (ou a barra do principal, se marcado): sem margem própria.
   forro: z.object({ sku, fator: num.optional() }).optional(),

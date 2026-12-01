@@ -8,7 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { classeSelect, Mensagens } from '@/components/cadastro/campos';
 import { buscar as buscarClientes, enviarFila as enviarClientes, type Cliente } from '@/lib/clientes-offline';
 import {
-  baixarPacote, contarPendentes, CONDICOES_PADRAO, enviarPendentes, gravarOrcamento, listar, type ResumoLista,
+  baixarPacote, contarPendentes, CONDICOES_PADRAO, enviarPendentes, guardarNovo, listar, type ResumoLista,
 } from '@/lib/orcamentos-offline';
 import { NOME_ETAPA, SITUACOES, type FiltroSituacao } from '@sistema/motor-calculo/navegador';
 import { EditorOrcamento } from './editor';
@@ -90,23 +90,25 @@ export function Orcamentos({ admin, verCusto }: { admin: boolean; verCusto: bool
     return () => { vivo = false; clearTimeout(t); };
   }, [q, filtro, versao, aberto]);
 
-  async function criar(c: Cliente) {
+  /**
+   * Escolheu o cliente: abre o orçamento novo SEM gravar (Gabriel, 01/12/2026). Ele só é gravado (e
+   * aparece na lista) quando o vendedor salva o primeiro item ou dado; voltar antes disso não deixa nada.
+   */
+  function criar(c: Cliente) {
     setErro(null);
-    try {
-      const r = await gravarOrcamento({
-        id: crypto.randomUUID(), status: 'RASCUNHO', titulo: null, clienteId: c.id, clienteNome: c.nomeCompleto,
-        atualizadoEm: null, editavel: true, condicoes: CONDICOES_PADRAO, itens: [],
-      });
-      setNovo(false);
-      setPendentes(await contarPendentes());
-      irPara(r.orcamento.id);
-    } catch (e) { setErro((e as Error).message); }
+    const id = crypto.randomUUID();
+    guardarNovo({
+      id, status: 'RASCUNHO', titulo: null, clienteId: c.id, clienteNome: c.nomeCompleto,
+      atualizadoEm: null, editavel: true, condicoes: CONDICOES_PADRAO, itens: [],
+    });
+    setNovo(false);
+    irPara(id);
   }
 
   if (aberto) {
     return (
       <EditorOrcamento key={aberto} id={aberto} admin={admin} verCusto={verCusto} recado={recado}
-        onVoltar={(msg) => { irPara(null); setRecado(null); setOk(msg ?? null); setVersao((v) => v + 1); }}
+        onVoltar={(msg) => { irPara(null); setRecado(null); setOk(msg ?? null); setVersao((v) => v + 1); contarPendentes().then(setPendentes).catch(() => {}); }}
         onTrocarId={(id, msg) => { setRecado(msg ?? null); irPara(id, true); }} />
     );
   }

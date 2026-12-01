@@ -287,9 +287,9 @@ export async function rotasOrcamentos(app: FastifyInstance) {
   });
 
   /**
-   * Mensagem do WhatsApp (Gabriel, 27/11/2026): vai SÓ o PDF anexado e um texto de envio para
-   * conferência, sem link e sem valores. O app anexa o PDF pelo compartilhar do celular; o
-   * wa.me leva só o texto (no computador o PDF é baixado para anexar).
+   * Envio pelo WhatsApp. Desde 01/12/2026 (Gabriel, item 03) vai SÓ o PDF, sem texto junto: o app
+   * usa só `arquivo`/`pdf` e o `whatsapp` (wa.me sem texto, abre a conversa do cliente). A `mensagem`
+   * continua na resposta para quem quiser copiar, mas o botão não manda.
    */
   app.post<{ Params: { id: string } }>('/api/orcamentos/:id/mensagem-whatsapp', ver, async (req, res) => {
     if (!uuid.safeParse(req.params.id).success) return res.code(404).send({ erro: 'Orçamento não encontrado.' });
@@ -302,7 +302,7 @@ export async function rotasOrcamentos(app: FastifyInstance) {
     });
     return {
       mensagem,
-      whatsapp: linkWhatsapp(doc.clienteTelefone, mensagem),
+      whatsapp: linkWhatsapp(doc.clienteTelefone),
       arquivo: `proposta-${doc.codigo}-v${doc.versao}.pdf`,
       pdf: `/api/orcamentos/${doc.id}/proposta.pdf`,
     };

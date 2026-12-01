@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { opcoesParcelas, sugerirControles, type Ajuste, type Catalogo, type RegraCartao } from '@sistema/motor-calculo/navegador';
+import { ALERTA_VAO_INTEIRO, opcoesParcelas, sugerirControles, type Ajuste, type Catalogo, type RegraCartao } from '@sistema/motor-calculo/navegador';
 import { Button } from '@/components/ui/button';
 import { classeBotaoPdf, classeBotaoWhatsapp, IconePdf, IconeWhatsapp } from '@/components/icones-acao';
 import { Badge } from '@/components/ui/badge';
@@ -9,10 +9,10 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { classeSelect, classeTextarea, Mensagens } from '@/components/cadastro/campos';
 import {
-  abrirOrcamento, calcularLocal, carregarCatalogo, carregarModelosCortina, carregarModelosPersiana, carregarRegraCartao, chamar, ErroApi, excluirOrcamento, gravarOrcamento,
+  abrirOrcamento, calcularLocal, carregarCatalogo, descartarNovo, carregarModelosCortina, carregarModelosPersiana, carregarRegraCartao, chamar, ErroApi, excluirOrcamento, gravarOrcamento,
   type Exclusao, type Item, type ModeloCortina, type ModeloPersiana, type Orcamento, type ProdutoCatalogo,
 } from '@/lib/orcamentos-offline';
-import { FormItem } from './form-item';
+import { AvisoVaoInteiro, FormItem } from './form-item';
 import { TabelaComponentes } from './componentes';
 import { MedidasDaObra } from './medidas-obra';
 import { corSemaforo, FORMAS, metros, moeda, nomeSemaforo, pct, STATUS } from './formato';
@@ -24,6 +24,8 @@ type Versao = { id: string; versao: number; status: string; total: string; envia
 export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTrocarId }: Props) {
   const [doc, setDoc] = useState<Orcamento | null>(null);
   const [transicoes, setTransicoes] = useState<string[]>([]);
+  /** Orçamento novo que ainda não foi gravado: voltar sem salvar nada não cria orçamento (Gabriel, 01/12/2026). */
+  const [naoGravado, setNaoGravado] = useState(false);
   const [carregando, setCarregando] = useState(true);
   const [produtos, setProdutos] = useState<ProdutoCatalogo[]>([]);
   const [catalogo, setCatalogo] = useState<Catalogo | null>(null);
@@ -55,7 +57,7 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
       carregarModelosCortina().then(setModelos).catch(() => {});
       carregarModelosPersiana().then(setModelosPersiana).catch(() => {});
       carregarRegraCartao().then(setRegraCartao).catch(() => {});
-      if (r) { setDoc(r.orcamento); setTransicoes(r.transicoes); setPodeAprovar(Boolean(r.podeAprovar)); setExclusao(r.exclusao ?? null); }
+      if (r) { setDoc(r.orcamento); setTransicoes(r.transicoes); setNaoGravado(Boolean(r.naoGravado)); setPodeAprovar(Boolean(r.podeAprovar)); setExclusao(r.exclusao ?? null); }
       setHistorico(null);
     } catch (e) { setErro((e as Error).message); }
     setCarregando(false);
@@ -83,6 +85,7 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
     setSalvando(true);
     try {
       const r = await gravarOrcamento(previa, opcoes);
+      setNaoGravado(false);
       setDoc(r.orcamento);
       setAvisos(r.avisos);
       if (!r.offline) setOk(opcoes.mensagem ?? 'Salvo.');
@@ -118,16 +121,17 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
   }
 
   /**
-   * WhatsApp (Gabriel, 27/11/2026): só o PDF anexado + mensagem de envio para conferência,
-   * sem link e sem valores. No celular abre o "compartilhar" com o PDF e o texto (escolha o
-   * WhatsApp). Onde não dá para anexar (computador), baixa o PDF e abre o WhatsApp com o texto.
+   * WhatsApp (Gabriel, 01/12/2026, item 03): vai SÓ o PDF, sem nenhuma mensagem de texto junto.
+   * - Celular: abre o "compartilhar" do aparelho só com o arquivo; o vendedor toca no WhatsApp e no cliente.
+   * - Computador (não anexa arquivo por link): baixa o PDF e abre a conversa do cliente no WhatsApp, sem
+   *   texto; o vendedor arrasta o PDF para a conversa. O link wa.me não consegue anexar arquivo.
    */
-  const [envio, setEnvio] = useState<{ arquivo: File; mensagem: string; whatsapp: string | null } | null>(null);
-  async function compartilhar(x: { arquivo: File; mensagem: string; whatsapp: string | null }) {
+  const [envio, setEnvio] = useState<{ arquivo: File; whatsapp: string | null } | null>(null);
+  async function compartilhar(x: { arquivo: File; whatsapp: string | null }) {
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
     if (nav.share && nav.canShare?.({ files: [x.arquivo] })) {
       try {
-        await nav.share({ files: [x.arquivo], text: x.mensagem, title: x.arquivo.name });
+        await nav.share({ files: [x.arquivo] });
         setEnvio(null);
         return;
       } catch (e) {
@@ -141,18 +145,18 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
     a.download = x.arquivo.name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-    if (x.whatsapp) window.open(x.whatsapp, '_blank', 'noopener');
-    setOk('PDF baixado. No WhatsApp que abriu, anexe o PDF junto com a mensagem.');
+    if (x.whatsapp) window.open(x.whatsapp.replace(/\?text=.*$/, ''), '_blank', 'noopener');
+    setOk('PDF baixado. Na conversa do cliente que abriu no WhatsApp, anexe só o PDF (arraste o arquivo baixado).');
     setEnvio(null);
   }
   async function whatsapp() {
     setErro(null); setOk(null);
     try {
-      const r = await chamar<{ mensagem: string; whatsapp: string | null; arquivo: string; pdf: string }>(`/api/orcamentos/${id}/mensagem-whatsapp`, 'POST', {});
+      const r = await chamar<{ whatsapp: string | null; arquivo: string; pdf: string }>(`/api/orcamentos/${id}/mensagem-whatsapp`, 'POST', {});
       const resp = await fetch(`${r.pdf}${detalhar ? '?detalhar=1' : ''}`, { credentials: 'same-origin' });
       if (!resp.ok) throw new ErroApi((await resp.json().catch(() => ({}))).erro ?? 'Não foi possível gerar o PDF.', resp.status, {});
       const arquivo = new File([await resp.blob()], r.arquivo, { type: 'application/pdf' });
-      await compartilhar({ arquivo, mensagem: r.mensagem, whatsapp: r.whatsapp });
+      await compartilhar({ arquivo, whatsapp: r.whatsapp });
     } catch (e) { setErro(e instanceof ErroApi ? e.message : 'Sem internet: o envio precisa de conexão.'); }
   }
 
@@ -180,6 +184,12 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
       ]);
       setHistorico({ eventos: ev.eventos, versoes: ve.versoes });
     } catch { setErro('O histórico só abre com internet.'); }
+  }
+
+  /** Voltar: orçamento novo sem nada salvo é descartado (não entra na lista). */
+  function voltar() {
+    if (naoGravado) { descartarNovo(id); onVoltar('Nada foi digitado: o orçamento não foi criado.'); return; }
+    onVoltar();
   }
 
   if (carregando && !doc) return <p className="text-sm text-muted-foreground">Carregando…</p>;
@@ -271,7 +281,7 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="ghost" size="sm" onClick={() => onVoltar()}>← Orçamentos</Button>
+        <Button variant="ghost" size="sm" onClick={voltar}>← Orçamentos</Button>
         <h1 className="text-xl font-semibold">{doc.codigo ?? 'Novo orçamento'}{doc.versao ? ` · v${doc.versao}` : ''}</h1>
         <Badge>{STATUS[doc.status] ?? doc.status}</Badge>
         {doc.pendente && <Badge className="border-amber-500/50 text-amber-700 dark:text-amber-400">Guardado no aparelho</Badge>}
@@ -283,6 +293,12 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
       </p>
 
       <Mensagens erro={erro ?? doc.erroSync} ok={ok} avisos={avisos} />
+      {naoGravado && (
+        <p className="rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground">
+          Orçamento novo, ainda não salvo. Ele só entra na lista de orçamentos quando você incluir o primeiro item.
+          Se voltar sem incluir nada, nada fica gravado.
+        </p>
+      )}
       {!ultimaVersao && (
         <p className="rounded-md border px-3 py-2 text-sm">
           Esta é uma versão antiga.{' '}
@@ -363,10 +379,13 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
                           {verCustoDoc && i.custoTotal && <p className="text-xs text-muted-foreground">custo {moeda(i.custoTotal)}</p>}
                         </div>
                       </div>
-                      {(i.alertas?.length ?? 0) > 0 && (
+                      {i.alertas?.some((a) => a.codigo === ALERTA_VAO_INTEIRO) && (
+                        <div className="mt-2"><AvisoVaoInteiro texto={i.alertas.find((a) => a.codigo === ALERTA_VAO_INTEIRO)!.mensagem} /></div>
+                      )}
+                      {(i.alertas?.filter((a) => a.codigo !== ALERTA_VAO_INTEIRO).length ?? 0) > 0 && (
                         <div role="alert" className="mt-2 space-y-1">
                           <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">⚠ Atenção (só para você, não vai para a proposta)</p>
-                          {i.alertas!.map((a) => (
+                          {i.alertas!.filter((a) => a.codigo !== ALERTA_VAO_INTEIRO).map((a) => (
                             <p key={a.codigo + a.mensagem} className={`rounded border px-2 py-1 text-sm ${a.severidade === 'CRITICO' ? 'border-red-500/60 bg-red-50 text-red-800 dark:bg-red-950/30 dark:text-red-300' : 'border-amber-500/60 bg-amber-50 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200'}`}>{a.mensagem}</p>
                           ))}
                         </div>
@@ -492,7 +511,7 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
               </Button>
             )}
             {doc.status !== 'RASCUNHO' && doc.status !== 'PERDIDO' && ultimaVersao && <Button variant="outline" className={classeBotaoWhatsapp} onClick={whatsapp}><IconeWhatsapp />Mandar no WhatsApp</Button>}
-            {envio && <Button onClick={() => compartilhar(envio)}>Enviar agora (PDF + mensagem)</Button>}
+            {envio && <Button onClick={() => compartilhar(envio)}>Enviar agora (só o PDF)</Button>}
             {transicoes.includes('AGUARDANDO_MEDICAO') && <Button variant="outline" onClick={() => acao(`/api/orcamentos/${id}/status`, { status: 'AGUARDANDO_MEDICAO' }, 'Aguardando medição.')}>Aguardando medição</Button>}
             {transicoes.includes('EM_NEGOCIACAO') && <Button variant="outline" onClick={() => acao(`/api/orcamentos/${id}/status`, { status: 'EM_NEGOCIACAO' }, 'Em negociação.')}>Em negociação</Button>}
             {!doc.editavel && ultimaVersao && ['ENVIADO', 'AGUARDANDO_MEDICAO', 'EM_NEGOCIACAO', 'EXPIRADO'].includes(doc.status) && (

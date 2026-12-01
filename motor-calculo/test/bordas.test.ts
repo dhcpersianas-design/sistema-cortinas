@@ -256,11 +256,12 @@ describe('Cortina: deslizantes, garras e trilho', () => {
     expect(bar('12.50')).toEqual(['2x6', '1x1']);
   });
 
-  it('6,10 m = barra de 6 m + barra de 1 m, com alerta e sem emenda', () => {
+  it('6,10 m = barra de 6 m + barra de 1 m, Vão Inteiro Por Junção e sem emenda', () => {
     const r = calcularCortina(cortina({ larguraTrilho: '6.10' }), catalogoSeed);
     expect(qtd(r, 'TRI-002')).toBe('7');
     expect(qtd(r, 'FIX-003')).toBeUndefined();
-    expect(codigos(r)).toEqual(['TRILHO_ACIMA_BARRA_MAX']);
+    expect(codigos(r)).toEqual(['VAO_INTEIRO_JUNCAO']);
+    expect(r.alertas[0]!.severidade).toBe('INFO');
     expect(r.alertas[0]!.mensagem).toContain('1 barra(s) de 6 m + 1 barra(s) de 1 m');
     expect((r.especificacaoTecnica.trilho as { barras: unknown }).barras).toEqual([
       { tamanhoM: '6.00', quantidade: 1 },

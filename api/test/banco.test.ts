@@ -38,8 +38,8 @@ describe('migrações e seed da especificação', () => {
     });
   });
 
-  it('catálogo de exemplo tem 27 SKUs + os 21 serviços de instalação da tabela real (INS-...)', async () => {
-    expect(await contar('SELECT COUNT(*) n FROM produtos')).toBe(48);
+  it('catálogo de exemplo tem 27 SKUs + os 21 serviços de instalação da tabela real (INS-...) + 5 tipos de barra', async () => {
+    expect(await contar('SELECT COUNT(*) n FROM produtos')).toBe(53);
     expect(await contar(`SELECT COUNT(*) n FROM produtos WHERE sku LIKE 'INS-%' AND custo_unitario = 0`)).toBe(21);
   });
 

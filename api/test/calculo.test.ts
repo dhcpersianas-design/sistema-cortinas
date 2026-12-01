@@ -85,7 +85,7 @@ describe('motor de cálculo com o catálogo do banco', () => {
 describe('catálogo', () => {
   it('vendedor vê preço de venda, sem custo', async () => {
     const r = (await app.inject({ method: 'GET', url: '/api/catalogo/produtos', headers: { cookie: await entrar(app, 'vendedor@loja.com') } })).json();
-    expect(r.produtos).toHaveLength(48); // 27 do exemplo + 21 serviços de instalação (INS-...)
+    expect(r.produtos).toHaveLength(53); // 27 do exemplo + 21 serviços de instalação (INS-...) + 5 tipos de barra (0033)
     expect(r.produtos[0]).toHaveProperty('precoVendaUnitario');
     expect(r.produtos[0]).not.toHaveProperty('custoUnitario');
   });

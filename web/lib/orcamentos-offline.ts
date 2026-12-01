@@ -248,6 +248,7 @@ export async function gravarOrcamento(o: Orcamento, opcoes: { atualizarPrecos?: 
   const corpo = corpoDe(o, opcoes);
   try {
     const r = await chamar<RespostaPut>(`/api/orcamentos/${o.id}`, 'PUT', corpo);
+    descartarNovo(o.id);
     if (r.novaVersao) await apagar('orcamentos', o.id);
     await gravar('orcamentos', r.orcamento);
     return { orcamento: r.orcamento, offline: false, avisos: r.avisos, novaVersao: r.novaVersao, idAnterior: o.id };
@@ -255,6 +256,7 @@ export async function gravarOrcamento(o: Orcamento, opcoes: { atualizarPrecos?: 
     if (!semRede(e)) throw e;
     const local: Orcamento = { ...o, pendente: true, idOperacao: corpo.idOperacao, erroSync: null };
     await gravar('orcamentos', local);
+    descartarNovo(o.id);
     return { orcamento: local, offline: true, avisos: ['Sem internet: guardado no aparelho. Será enviado e recalculado quando a conexão voltar.'] };
   }
 }
@@ -318,7 +320,35 @@ export async function carregarRegraCartao(): Promise<RegraCartao | null> {
 /** Exclusão (perdido com motivo; pedido só ADMIN com senha). Precisa de internet. */
 export type Exclusao = { pode: boolean; exigeSenha: boolean; explicacao: string | null };
 
-export async function abrirOrcamento(id: string): Promise<{ orcamento: Orcamento; transicoes: string[]; podeAprovar?: boolean; exclusao?: Exclusao; offline: boolean } | null> {
+// ------------------------------------------------------------------ orçamento novo ainda não gravado
+
+/**
+ * Regra do Gabriel (01/12/2026): escolher o cliente e voltar sem digitar nada NÃO cria orçamento.
+ * O orçamento novo fica só na memória da tela (e na sessão do navegador, para sobreviver a um
+ * recarregar) até o primeiro item ou dado salvo; aí vai para o servidor (ou para a fila offline).
+ */
+const CHAVE_NOVO = 'orcamento.naoGravado.';
+const novos = new Map<string, Orcamento>();
+export function guardarNovo(o: Orcamento) {
+  novos.set(o.id, o);
+  try { sessionStorage.setItem(CHAVE_NOVO + o.id, JSON.stringify(o)); } catch { /* sem armazenamento: fica só na memória */ }
+}
+export function lerNovo(id: string): Orcamento | null {
+  const m = novos.get(id);
+  if (m) return m;
+  try {
+    const t = sessionStorage.getItem(CHAVE_NOVO + id);
+    return t ? (JSON.parse(t) as Orcamento) : null;
+  } catch { return null; }
+}
+export function descartarNovo(id: string) {
+  novos.delete(id);
+  try { sessionStorage.removeItem(CHAVE_NOVO + id); } catch { /* nada */ }
+}
+
+export async function abrirOrcamento(id: string): Promise<{ orcamento: Orcamento; transicoes: string[]; podeAprovar?: boolean; exclusao?: Exclusao; offline: boolean; naoGravado?: boolean } | null> {
+  const novo = lerNovo(id);
+  if (novo) return { orcamento: novo, transicoes: [], offline: false, naoGravado: true };
   const local = await ler<Orcamento>('orcamentos', id);
   if (local?.pendente) return { orcamento: local, transicoes: [], offline: false };
   try {

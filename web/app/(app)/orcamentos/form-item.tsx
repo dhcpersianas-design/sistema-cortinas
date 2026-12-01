@@ -7,7 +7,7 @@ import { classeSelect } from '@/components/cadastro/campos';
 import { SeletorProduto, type OpcaoMenu } from '@/components/seletor-produto';
 import { opcaoProduto, sufixoStatus } from '@/lib/opcao-produto';
 import {
-  ALTURAS_COMANDO, BARRAS_CORTINA, BARRA_PADRAO, CORES_COMPONENTES, MODELOS_ACIONAMENTO, ROTULO_REGRA_EXTRA, acionamentosDoModelo, adicionaisCompativeis, bandosDoModelo, calcularItem, entradaDoModeloPersiana, regrasDoModelo, rotuloBando,
+  ALERTA_VAO_INTEIRO, ALTURAS_COMANDO, BARRAS_CORTINA, ROTULO_VAO_INTEIRO, ehTipoBarra, BARRA_PADRAO, CORES_COMPONENTES, MODELOS_ACIONAMENTO, ROTULO_REGRA_EXTRA, acionamentosDoModelo, adicionaisCompativeis, bandosDoModelo, calcularItem, entradaDoModeloPersiana, regrasDoModelo, rotuloBando,
   temBando, temGuiaLateral, textoAdicional, textoDisponibilidade, type Catalogo, type EntradaItem,
 } from '@sistema/motor-calculo/navegador';
 import { SeletorCor, lerCores } from './seletor-cor';
@@ -143,7 +143,10 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
       forros: m('TECIDO', /^tecido/i).filter((p) => Boolean(p.metadata?.eh_forro)),
       trilhos: m('TRILHO', /^trilho/i),
       persianas: m('PERSIANA', /^persiana/i),
-      maoObra: m('CONFECCAO', /^m[aã]o de obra/i),
+      // Tipo de barra não é mão de obra principal: fica no menu próprio, abaixo do tamanho da barra.
+      maoObra: m('CONFECCAO', /^m[aã]o de obra/i).filter((p) => !ehTipoBarra(p)),
+      tiposBarra: produtos.filter((p) => ehTipoBarra(p) && (p.disponibilidade !== 'FORA_DE_LINHA' || atuais.has(p.sku) || p.sku === e.tipoBarra))
+        .sort((a, b) => Number(a.metadata?.ordem ?? 99) - Number(b.metadata?.ordem ?? 99) || a.nome.localeCompare(b.nome)),
       controles: produtos.filter((p) => Number(p.metadata?.canais) > 0).sort((a, b) => Number(a.metadata.canais) - Number(b.metadata.canais)),
       // Trilho motorizado: uma opção por modelo e cor (a 1ª faixa); o cálculo troca para o produto "ATÉ" a largura.
       trilhosMotorizados: produtos.filter((p) => p.metadata?.trilho_motorizado === true && (p.disponibilidade !== 'FORA_DE_LINHA' || atuais.has(p.sku))
@@ -210,6 +213,7 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
           larguraTrilho, alturaPronta,
           numFolhas: Number(s('numFolhas')) as 1 | 2,
           barra: s('barra') || BARRA_PADRAO,
+          ...(s('tipoBarra') ? { tipoBarra: s('tipoBarra') } : {}),
           confeccao: m.confeccao,
           tecido: { sku: m.tecidoSku, ...(fator ? { fator: String(fator) } : {}) },
           ...(m.secundarioSku ? { forro: { sku: m.secundarioSku, ...(fatorSec ? { fator: String(fatorSec) } : {}) } } : {}),
@@ -228,6 +232,7 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
         larguraTrilho, alturaPronta,
         numFolhas: Number(s('numFolhas')) as 1 | 2,
         barra: s('barra') || BARRA_PADRAO,
+        ...(s('tipoBarra') ? { tipoBarra: s('tipoBarra') } : {}),
         confeccao: s('confeccao'),
         // Fator em branco = padrão do motor (wave 2,8; prega macho 3,0; franzido 2,5; forro 1,8).
         tecido: { sku: s('tecido'), ...(s('fator') ? { fator: s('fator').replace(',', '.') } : {}) },
@@ -274,7 +279,7 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
   }
 
   // Conferência ao vivo: calcula o item com o que está digitado e mostra só o que foge do padrão do fabricante.
-  const [previa, setPrevia] = useState<{ avisos: { critico: boolean; texto: string; pecas?: number }[]; conclusao?: string[] } | null>(null);
+  const [previa, setPrevia] = useState<{ avisos: { critico: boolean; texto: string; pecas?: number }[]; conclusao?: string[]; vaoInteiro?: string } | null>(null);
   useEffect(() => {
     const form = formRef.current;
     if (!form || !catalogo || tipo === 'SERVICO') { setPrevia(null); return; }
@@ -285,7 +290,9 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
     try {
       const r = calcularItem({ tipo, entrada } as unknown as EntradaItem, [], catalogo);
       const conclusao = (r.especificacaoTecnica as { conclusaoCorte?: string[] }).conclusaoCorte;
-      setPrevia({ avisos: r.alertas.filter((a) => a.codigo !== 'BANDO_INCLUSO').map((a) => ({ critico: a.severidade === 'CRITICO', texto: a.mensagem, pecas: a.pecasSugeridas })), conclusao });
+      // Vão Inteiro Por Junção não é problema: aparece num aviso azul próprio, fora do quadro "fora do padrão".
+      const vao = r.alertas.find((a) => a.codigo === ALERTA_VAO_INTEIRO);
+      setPrevia({ avisos: r.alertas.filter((a) => a.codigo !== 'BANDO_INCLUSO' && a.codigo !== ALERTA_VAO_INTEIRO).map((a) => ({ critico: a.severidade === 'CRITICO', texto: a.mensagem, pecas: a.pecasSugeridas })), conclusao, vaoInteiro: vao?.mensagem });
     } catch (err) {
       setPrevia({ avisos: [{ critico: true, texto: (err as Error).message }] });
     }
@@ -450,6 +457,7 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
               )}
               <Selecao nome="numFolhas" rotulo="Folhas" valor={String(e.numFolhas ?? 2)} opcoes={[['2', '2 folhas'], ['1', '1 folha']]} />
               <Selecao nome="barra" rotulo="Tamanho da barra" valor={opcaoBarra(e.barra)} opcoes={BARRAS_CORTINA.map((b) => [b, `${Math.round(Number(b) * 100)} cm${b === BARRA_PADRAO ? ' (padrão)' : ''}`])} />
+              <SelecaoTipoBarra tipos={porCategoria.tiposBarra} valor={e.tipoBarra} />
               <CampoTexto key={`f-${modeloAtual.id}`} nome="fator" rotulo="Fator do tecido primário" valor={e.modelo && e.tecido?.fator && e.tecido.fator !== modeloAtual.tecidoFator ? String(e.tecido.fator).replace('.', ',') : ''}
                 dica={`Em branco: ${String(modeloAtual.tecidoFator ?? { WAVE: '2.8', PREGA: '3.0', FRANZIDO: '2.5' }[modeloAtual.confeccao]).replace('.', ',')}`} />
               {modeloAtual.secundarioSku && (
@@ -468,6 +476,7 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
             </div>
             <Selecao nome="numFolhas" rotulo="Folhas" valor={String(e.numFolhas ?? 2)} opcoes={[['2', '2 folhas'], ['1', '1 folha']]} />
               <Selecao nome="barra" rotulo="Tamanho da barra" valor={opcaoBarra(e.barra)} opcoes={BARRAS_CORTINA.map((b) => [b, `${Math.round(Number(b) * 100)} cm${b === BARRA_PADRAO ? ' (padrão)' : ''}`])} />
+              <SelecaoTipoBarra tipos={porCategoria.tiposBarra} valor={e.tipoBarra} />
             <SeletorProduto nome="tecido" rotulo="Tecido" valorInicial={e.tecido?.sku} onEscolher={aoEscolher('tecido')} opcoes={porCategoria.tecidos.map((p) => opcaoProduto(p))} />
             <SeletorCor key={`ct-${tecidoSku}`} produto={obterProduto(tecidoSku)} valor={e.cores?.[tecidoSku]} rotulo="Cor do tecido" />
             <CampoTexto nome="fator" rotulo="Fator de franzimento" valor={e.tecido?.fator ? String(e.tecido.fator).replace('.', ',') : ''}
@@ -728,6 +737,31 @@ function Selecao({ nome, rotulo, valor, opcoes, largo }: { nome: string; rotulo:
   );
 }
 
+/**
+ * Tipo de barra (Gabriel, 01/12/2026): abaixo do tamanho da barra. Padrão = sem custo (vem marcado em todo
+ * orçamento). Os outros são adicionais da confecção cadastrados em Serviços › Mão de Obra Confecção:
+ * cobram valor x largura do trilho e aparecem nos componentes do item.
+ */
+function SelecaoTipoBarra({ tipos, valor }: { tipos: ProdutoCatalogo[]; valor?: string }) {
+  const nome = (p: ProdutoCatalogo) => p.nome.replace(/^tipo de barra\s*/i, '');
+  const preco = (p: ProdutoCatalogo) => Number(p.precoVendaUnitario).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  return (
+    <Selecao nome="tipoBarra" rotulo="Tipo de barra" valor={valor ?? ''}
+      opcoes={[['', 'Padrão (sem custo)'], ...tipos.map((p) => [p.sku, `${nome(p)} · + ${preco(p)}/m`] as [string, string]),
+        ...(valor && !tipos.some((p) => p.sku === valor) ? [[valor, `${valor} (não está mais no Catálogo)`] as [string, string]] : [])]} />
+  );
+}
+
+/** Vão Inteiro Por Junção (Gabriel, 01/12/2026): aviso azul, informativo (não é erro nem custo a mais). */
+export function AvisoVaoInteiro({ texto }: { texto: string }) {
+  return (
+    <div role="note" className="rounded-md border border-sky-500/60 bg-sky-50 px-3 py-2 text-sm text-sky-950 dark:bg-sky-950/30 dark:text-sky-100">
+      <p className="font-semibold">↔ {ROTULO_VAO_INTEIRO}</p>
+      <p className="mt-0.5">{texto.replace(/^Vão Inteiro Por Junção:\s*l/, 'L').replace(/(\d)\.(\d{2})(?=\s?m)/g, '$1,$2')}</p>
+    </div>
+  );
+}
+
 /** Opção da cortina com tecido secundário: secundário com a mesma barra do principal (pode ir por altura). */
 function CaixaMesmaBarra({ marcado }: { marcado: boolean }) {
   return (
@@ -746,7 +780,7 @@ function CaixaMesmaBarra({ marcado }: { marcado: boolean }) {
  * Exceção: a regra do tecido da cortina (largura do rolo / corte em tiras) aparece sempre.
  */
 export function QuadroRegras({ previa, disponibilidade, tecido, conferindo, onDividir }: {
-  previa: { avisos: { critico: boolean; texto: string; pecas?: number }[]; conclusao?: string[] } | null;
+  previa: { avisos: { critico: boolean; texto: string; pecas?: number }[]; conclusao?: string[]; vaoInteiro?: string } | null;
   disponibilidade: { titulo: string; texto: string }[];
   tecido: { titulo: string; texto: string }[];
   conferindo: boolean;
@@ -757,6 +791,7 @@ export function QuadroRegras({ previa, disponibilidade, tecido, conferindo, onDi
   const dividir = onDividir ? Math.max(0, ...avisos.map((a) => a.pecas ?? 0)) : 0;
   return (
     <div className="flex flex-col gap-2 sm:col-span-2">
+      {previa?.vaoInteiro && <AvisoVaoInteiro texto={previa.vaoInteiro} />}
       {avisos.length > 0 ? (
         <div role="note" className="rounded-md border border-amber-500/60 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">
           <p className="font-semibold">⚠ Atenção: fora do padrão do fabricante</p>
