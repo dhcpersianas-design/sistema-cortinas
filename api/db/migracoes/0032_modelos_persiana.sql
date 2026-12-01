@@ -1,4 +1,4 @@
--- 0031 - Modelos prontos de PERSIANA (Gabriel, 01/12/2026).
+-- 0032 - Modelos prontos de PERSIANA (Gabriel, 01/12/2026).
 -- Igual aos modelos de cortina: o administrador monta a persiana uma vez (produto, acionamento,
 -- lado e altura do comando, cor dos componentes, bandô, opcionais e itens obrigatórios ou
 -- recomendados) e o vendedor, no orçamento, escolhe o modelo, digita largura e altura e a cor.

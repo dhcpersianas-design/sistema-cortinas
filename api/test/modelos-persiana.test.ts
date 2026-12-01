@@ -100,7 +100,7 @@ describe('modelos prontos de persiana', () => {
   });
 
   it('a migração cria os exemplos quando o Rolo Screen 1% existe', async () => {
-    const { rows } = await pool.query(`SELECT count(*)::int AS n FROM migracoes_aplicadas WHERE arquivo = '0031_modelos_persiana.sql'`);
+    const { rows } = await pool.query(`SELECT count(*)::int AS n FROM migracoes_aplicadas WHERE arquivo = '0032_modelos_persiana.sql'`);
     expect(rows[0].n).toBe(1);
   });
 });

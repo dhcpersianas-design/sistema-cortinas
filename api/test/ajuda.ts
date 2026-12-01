@@ -18,7 +18,7 @@ export async function bancoLimpo(): Promise<pg.Pool> {
   await migrar(pool);
   await tirarTabelasFornecedores(pool);
   await pool.query('DELETE FROM modelos_cortina'); // exemplos das migrações 0027 e 0028 só vale em produção
-  await pool.query('DELETE FROM modelos_persiana'); // exemplos da migração 0031 idem
+  await pool.query('DELETE FROM modelos_persiana'); // exemplos da migração 0032 idem
   await pool.query(readFileSync(ARQUIVO_EXEMPLO, 'utf-8'));
   return pool;
 }
