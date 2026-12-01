@@ -86,6 +86,8 @@ export const produtos = pgTable('produtos', {
   disponibilidade: varchar('disponibilidade', { length: 25 }).notNull().default('DISPONIVEL'),
   previsaoDisponivel: date('previsao_disponivel', { mode: 'string' }),
   atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).defaultNow(),
+  /** Data do cadastro (0033): referência do SKU automático. */
+  criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
   nomeBusca: text('nome_busca').generatedAlwaysAs(sql`f_busca(sku || ' ' || nome || ' ' || COALESCE(cor_colecao, ''))`),
 });
 

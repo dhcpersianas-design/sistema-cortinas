@@ -139,6 +139,23 @@ export function EditorProduto({ id, inicial }: { id: string | null; inicial?: { 
   const markup = ehInstalacao ? undefined : final?.markupEfetivo ?? ultima?.markupEfetivo;
   useEffect(() => { if (ehInstalacao && !id && custo === '') setCusto('0,00'); }, [ehInstalacao, id, custo]);
 
+  // SKU automático (Gabriel, 01/12/2026): produto novo, escolheu a subcategoria -> letras do último cadastro
+  // dela + próximo número (MOW-0007 -> MOW-0008). Se o administrador digitar outro, vale o digitado.
+  const [sku, setSku] = useState(inicial?.sku ?? '');
+  const [skuAuto, setSkuAuto] = useState<string | null>(null);
+  const [alternativasSku, setAlternativasSku] = useState<string[]>([]);
+  useEffect(() => {
+    if (id || !final) { setAlternativasSku([]); return; }
+    let vivo = true;
+    api<{ sugestao: string | null; alternativas: string[] }>(`/api/catalogo/proximo-sku?categoriaId=${final.id}`).then((r) => {
+      if (!vivo) return;
+      setSku((atual) => (atual === '' || atual === skuAuto ? r.sugestao ?? '' : atual));
+      setSkuAuto(r.sugestao);
+      setAlternativasSku(r.alternativas);
+    }).catch(() => {});
+    return () => { vivo = false; };
+  }, [id, final?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
   function escolherNivel(nivel: number, valor: string) {
     const novo = valor ? [...caminho.slice(0, nivel), Number(valor)] : caminho.slice(0, nivel);
     const perfilNovo = categorias.find((c) => c.id === novo[novo.length - 1])?.perfil ?? 'GENERICO';
@@ -171,6 +188,7 @@ export function EditorProduto({ id, inicial }: { id: string | null; inicial?: { 
     const metadataTecnica = comExcecaoInstalacao(semInstalacao, perfil === 'PERSIANA' ? { manual: instManual || null, motorizada: instMotor || null } : {});
     const corpo = {
       sku: f.get('sku'), nome: f.get('nome'), corColecao: textoCores, categoriaId: final.id,
+      ...(!id && skuAuto && String(f.get('sku') ?? '').trim().toUpperCase() === skuAuto ? { skuAutomatico: true } : {}),
       // Alerta de cada cor da lista (Disponível / Em falta / Fora de linha).
       alertasCores: Object.fromEntries(lerListaCores(textoCores).map((c) => [c, alertasCor[chaveCor(c)] ?? 'DISPONIVEL'])),
       unidadeMedida: unidade || modelo.unidadePadrao, custoUnitario: custo, precoVendaUnitario: venda || null,
@@ -184,10 +202,12 @@ export function EditorProduto({ id, inicial }: { id: string | null; inicial?: { 
         avisar(r.historicoRegistrado ? 'Produto atualizado. Mudança de preço registrada no histórico.' : 'Produto atualizado.');
         router.push('/catalogo');
       } else {
-        const r = await api<{ id: string }>('/api/catalogo/produtos', { method: 'POST', corpo });
+        const r = await api<{ id: string; sku: string }>('/api/catalogo/produtos', { method: 'POST', corpo });
+        // Outro cadastro pegou o número no meio tempo: o servidor usou o próximo livre.
+        const comoSku = r.sku && r.sku !== String(corpo.sku).trim().toUpperCase() ? ` com o SKU ${r.sku} (o ${String(corpo.sku).toUpperCase()} acabou de ser usado)` : '';
         // Trilho novo fica na tela: a tabela de preço por barra só aparece depois de salvo.
-        if (final.trilho) { avisar('Produto salvo. Agora preencha o preço por tamanho de barra.'); router.replace(`/catalogo/${r.id}`); }
-        else { avisar('Produto salvo.'); router.push('/catalogo'); }
+        if (final.trilho) { avisar(`Produto salvo${comoSku}. Agora preencha o preço por tamanho de barra.`); router.replace(`/catalogo/${r.id}`); }
+        else { avisar(`Produto salvo${comoSku}.`); router.push('/catalogo'); }
       }
     } catch (err) { setErro((err as Error).message); }
   }
@@ -255,7 +275,25 @@ export function EditorProduto({ id, inicial }: { id: string | null; inicial?: { 
             {niveis.length % 2 === 1 && <div className="hidden sm:block" />}
             {ultima && modelo.descricao && <p className="text-sm text-muted-foreground sm:col-span-2">{modelo.descricao}</p>}
 
-            <Campo rotulo="SKU *" nome="sku" required defaultValue={produto?.sku ?? inicial?.sku} className="uppercase" placeholder="TEC-010" />
+            {produto ? (
+              <Campo rotulo="SKU *" nome="sku" required defaultValue={produto.sku} className="uppercase" placeholder="TEC-010" />
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="sku">SKU *</Label>
+                <Input id="sku" name="sku" required value={sku} onChange={(e) => setSku(e.target.value)} className="uppercase" placeholder={final ? 'Digite o primeiro desta subcategoria' : 'Escolha a categoria'} autoComplete="off" />
+                {skuAuto && sku.trim().toUpperCase() === skuAuto && (
+                  <span className="text-xs text-muted-foreground">Preenchido pelo sistema: próximo número depois do último cadastro.</span>
+                )}
+                {alternativasSku.length > 0 && (
+                  <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                    Outras letras desta subcategoria:
+                    {alternativasSku.map((a) => (
+                      <button key={a} type="button" className="rounded border px-1.5 py-0.5 font-mono text-foreground hover:bg-muted" onClick={() => { setSku(a); setSkuAuto(a); }}>{a}</button>
+                    ))}
+                  </span>
+                )}
+              </div>
+            )}
             <Campo rotulo="Nome do produto *" nome="nome" required defaultValue={produto?.nome ?? inicial?.nome} placeholder={modelo.exemploNome ? `Ex.: ${modelo.exemploNome}` : undefined}
               dica={perfil === 'TECIDO' ? 'A largura do rolo entra sozinha no fim do nome ao salvar (ex.: " - 3,00 MT").' : undefined} />
             <CampoCores rotulo={modelo.rotuloCor} texto={textoCores} onTexto={setTextoCores} alertas={alertasCor}

@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { and, asc, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
-import { ALERTAS_COR, d, excecaoInstalacao, INSTALACAO_PADRAO, MARKUP_PADRAO_PCT, MAX_TEXTO_CORES, precoVendaSugerido, sincronizarCores, STATUS_DISPONIBILIDADE } from '@sistema/motor-calculo';
+import { ALERTAS_COR, d, partesSku, proximoDoPrefixo, sugerirSku, excecaoInstalacao, INSTALACAO_PADRAO, MARKUP_PADRAO_PCT, MAX_TEXTO_CORES, precoVendaSugerido, sincronizarCores, STATUS_DISPONIBILIDADE } from '@sistema/motor-calculo';
 import {
   categoriasProduto, fornecedores, historicoPrecosProduto, precosBarraTrilho, produtos, usuarios,
 } from '../db/schema.js';
@@ -53,9 +53,14 @@ const corpoProduto = z.object({
   /** Disponibilidade (Gabriel, 27/11/2026). Previsão obrigatória em "em falta com previsão". */
   disponibilidade: z.enum(STATUS_DISPONIBILIDADE, 'Status de disponibilidade inválido').default('DISPONIVEL'),
   previsaoDisponivel: z.iso.date('Previsão: data inválida').nullish().transform((v) => v ?? null),
+  /**
+   * SKU preenchido pelo sistema (Gabriel, 01/12/2026). Se outro cadastro pegou o mesmo número no meio
+   * tempo, o servidor usa o próximo livre do mesmo prefixo em vez de recusar.
+   */
+  skuAutomatico: z.boolean().optional(),
 });
 // Sem `.default` aqui: no zod 4 o default vale até dentro de `.partial()` e apagaria o metadata.
-const corpoEditarProduto = corpoProduto.omit({ motivo: true })
+const corpoEditarProduto = corpoProduto.omit({ motivo: true, skuAutomatico: true })
   .extend({ metadataTecnica: z.record(z.string(), z.unknown()), ativo: z.boolean(), disponibilidade: z.enum(STATUS_DISPONIBILIDADE, 'Status de disponibilidade inválido') }).partial()
   .extend({ motivo: textoOpcional(200) });
 
@@ -409,23 +414,47 @@ export async function rotasCatalogo(app: FastifyInstance) {
     return null;
   }
 
+  /**
+   * SKU automático (Gabriel, 01/12/2026): letras do último cadastro da subcategoria + próximo número
+   * livre do catálogo inteiro (último MOW-0007 -> MOW-0008). Subcategoria sem SKU numerado: sem sugestão.
+   */
+  app.get<{ Querystring: { categoriaId?: string } }>('/api/catalogo/proximo-sku', editar, async (req, res) => {
+    const cat = Number(req.query.categoriaId);
+    if (!Number.isInteger(cat) || cat <= 0) return res.code(400).send({ erro: 'Escolha a categoria.' });
+    const todos = await app.db.select({ sku: produtos.sku, categoriaId: produtos.categoriaId }).from(produtos)
+      .orderBy(asc(produtos.criadoEm), asc(produtos.sku));
+    return sugerirSku(todos.filter((p) => p.categoriaId === cat).map((p) => p.sku), todos.map((p) => p.sku));
+  });
+
   app.post('/api/catalogo/produtos', editar, async (req, res) => {
     const corpo = corpoProduto.safeParse(req.body);
     if (!corpo.success) return res.code(400).send({ erro: mensagemErro(corpo.error) });
-    const { motivo, precoVendaUnitario, alertasCores, ...dados } = corpo.data;
+    const { motivo, precoVendaUnitario, alertasCores, skuAutomatico, ...dados } = corpo.data;
     dados.metadataTecnica = sincronizarCores(dados.corColecao, dados.metadataTecnica, alertasCores);
     const erroRef = await validarRefs(req.usuario!.lojaId, dados.categoriaId, dados.fornecedorPadraoId);
     if (erroRef) return res.code(400).send({ erro: erroRef });
     const erroPrev = ajustarPrevisao(dados);
     if (erroPrev) return res.code(400).send({ erro: erroPrev });
     const [existe] = await app.db.select({ id: produtos.id }).from(produtos).where(eq(produtos.sku, dados.sku));
-    if (existe) return res.code(409).send({ erro: `Já existe produto com o SKU ${dados.sku}.` });
+    if (existe && !(skuAutomatico && partesSku(dados.sku))) return res.code(409).send({ erro: `Já existe produto com o SKU ${dados.sku}.` });
     const cats = await categorias(req.usuario!.lojaId);
     if (precoVendaUnitario == null && ehCategoriaInstalacao(cats.find((x) => x.id === dados.categoriaId))) {
       return res.code(400).send({ erro: 'Instalação: preencha o preço de venda (o custo é 0 e não usa markup).' });
     }
     const venda = precoVendaUnitario ?? precoVendaSugerido(dados.custoUnitario, markupDe(cats, dados.categoriaId)).toFixed(4);
     const novo = await app.db.transaction(async (tx) => {
+      if (skuAutomatico) {
+        // Dois cadastros ao mesmo tempo: a trava por prefixo faz o segundo pegar o número seguinte.
+        const partes = partesSku(dados.sku);
+        if (partes) {
+          await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`sku:${partes.prefixo}`}))`);
+          const [ja] = await tx.select({ id: produtos.id }).from(produtos).where(eq(produtos.sku, dados.sku));
+          if (ja) {
+            const mesmos = await tx.select({ sku: produtos.sku }).from(produtos).where(sql`upper(${produtos.sku}) LIKE ${`${partes.prefixo}%`}`);
+            dados.sku = proximoDoPrefixo(partes.prefixo, mesmos.map((x) => x.sku));
+          }
+        }
+      }
       const [p] = await tx.insert(produtos).values({ ...dados, precoVendaUnitario: venda }).returning({ id: produtos.id });
       await tx.insert(historicoPrecosProduto).values({
         produtoId: p!.id, custoNovo: dados.custoUnitario, vendaNova: venda, alteradoPor: req.usuario!.id,
@@ -433,7 +462,7 @@ export async function rotasCatalogo(app: FastifyInstance) {
       });
       return p!;
     });
-    return res.code(201).send({ id: novo.id, precoVendaUnitario: venda, vendaSugerida: precoVendaUnitario == null });
+    return res.code(201).send({ id: novo.id, sku: dados.sku, precoVendaUnitario: venda, vendaSugerida: precoVendaUnitario == null });
   });
 
   app.patch<{ Params: { id: string } }>('/api/catalogo/produtos/:id', editar, async (req, res) => {

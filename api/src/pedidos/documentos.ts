@@ -328,7 +328,7 @@ export async function pdfOrdemServico(db: Banco, pedidoId: string): Promise<Buff
     pdf.texto(`${n + 1}. ${i.ambiente}: ${i.descricaoComercial}`, { negrito: true });
     pdf.texto(`Medida: ${m2(i.larguraProducao)} x ${m2(i.alturaProducao)} · ${detalhes.filter(Boolean).join(' · ')}`, { tamanho: 8.5, cor: CINZA });
     const alertas = ((Array.isArray(i.alertas) ? i.alertas : []) as { severidade?: string; mensagem: string; codigo?: string }[])
-      .filter((a) => a.severidade !== 'INFO');
+      .filter((a) => a.severidade !== 'INFO' || a.codigo === 'VAO_INTEIRO_JUNCAO');
     if (alertas.length) pdf.alertas(alertas);
   }
 

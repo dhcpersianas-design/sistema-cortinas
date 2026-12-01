@@ -38,6 +38,10 @@ export {
   type AplicaAcessorio,
   type RegraAcessorio,
   type ModeloCortinaItem,
+  TIPOS_BARRA,
+  ehTipoBarra,
+  ALERTA_VAO_INTEIRO,
+  ROTULO_VAO_INTEIRO,
 } from './cortina.js';
 export {
   calcularPersiana,
@@ -81,3 +85,4 @@ export {
   SITUACOES, NOME_ETAPA, etapaPedido, situacaoOrcamento, passaNoFiltro, ordenarPorImportancia,
   type Situacao, type EtapaPedido, type EntradaSituacao, type ResultadoSituacao, type FiltroSituacao,
 } from './situacao.js';
+export { partesSku, proximoDoPrefixo, sugerirSku, type PartesSku, type SugestaoSku } from './sku.js';

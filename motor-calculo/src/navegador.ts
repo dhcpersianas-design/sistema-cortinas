@@ -20,3 +20,4 @@ export * from './cores.js';
 export * from './linha-persiana.js';
 export * from './instalacao.js';
 export * from './situacao.js';
+export * from './sku.js';

@@ -221,7 +221,38 @@ export interface EntradaCortina {
   qtdControles?: number;
   /** Modelo pronto: acessórios e mão de obra vêm daqui, no lugar dos códigos fixos. */
   modelo?: ModeloCortinaItem;
+  /**
+   * Tipo de barra (Gabriel, 01/12/2026): SKU do adicional cadastrado em Serviços › Mão de Obra Confecção
+   * (metadata `tipo_barra`). Em branco = Padrão, sem custo. Cobra pela mesma regra da confecção do
+   * modelo (MOW-0001): valor x largura do trilho.
+   */
+  tipoBarra?: string;
 }
+
+/**
+ * Tipos de barra (Gabriel, 01/12/2026). O preço vale o do Catálogo (o administrador pode mudar);
+ * `custo` aqui é só o valor inicial da migração 0033. Padrão = sem custo e sem produto.
+ */
+export const TIPOS_BARRA = [
+  { chave: 'PONTA_PALITO', nome: 'Ponta Palito', custo: '10.00' },
+  { chave: 'SOUTACHE', nome: 'Soutache', custo: '5.00' },
+  { chave: 'THOMA_1', nome: 'THOMA 1', custo: '5.00' },
+  { chave: 'THOMA_2', nome: 'THOMA 2', custo: '10.00' },
+  { chave: 'THOMA_3', nome: 'THOMA 3', custo: '15.00' },
+] as const;
+
+/** Produto do catálogo que é um tipo de barra (metadata `tipo_barra`). */
+export function ehTipoBarra(p: Pick<Produto, 'metadata'> | undefined): boolean {
+  return typeof p?.metadata?.['tipo_barra'] === 'string' && p.metadata['tipo_barra'] !== '';
+}
+
+/**
+ * Vão Inteiro Por Junção (Gabriel, 01/12/2026): cortina com largura acima da barra máxima do trilho
+ * (6,00 m) é orçada como uma cortina só, sem custo a mais. Junção e corte do trilho ficam para o
+ * vendedor combinar na visita e acertar no pedido. O trilho continua cobrado em barras (6 m + resto).
+ */
+export const ALERTA_VAO_INTEIRO = 'VAO_INTEIRO_JUNCAO';
+export const ROTULO_VAO_INTEIRO = 'Vão Inteiro Por Junção';
 
 /** Faixa de preço do trilho motorizado: vale a primeira com `ate` >= largura. */
 export interface FaixaTrilhoMotorizado { ate: number; custo: number; sku?: string }
@@ -477,6 +508,13 @@ export function calcularCortina(e: EntradaCortina, catalogo: Catalogo): Resultad
     mdo(skus.maoObraTecido, tec.mlMaoObra ?? tec.quantidade, 'tecido');
     if (forro) mdo(skus.maoObraForro, forro.mlMaoObra ?? forro.quantidade, 'forro');
   }
+  // ---------- Tipo de barra (adicional da confecção) ----------
+  // Mesma regra da confecção do modelo (MOW-0001): valor x largura do trilho. Padrão = nada.
+  let pBarraTipo: Produto | undefined;
+  if (e.tipoBarra) {
+    pBarraTipo = obterAuxiliar(catalogo, e.tipoBarra, alertas, 'O tipo de barra');
+    if (pBarraTipo) comps.push(componente(pBarraTipo, L, `${pBarraTipo.nome}: largura do trilho ${f2(L)} m x valor do adicional`));
+  }
   if (peDireitoAlto) {
     alertas.push({
       codigo: 'PE_DIREITO_ALTO',
@@ -492,15 +530,17 @@ export function calcularCortina(e: EntradaCortina, catalogo: Catalogo): Resultad
   const passoBarra = trilho ? metaNum(trilho, 'passo_venda_m', '1.00') : new Decimal('1.00');
   const barraMax = trilho ? metaNum(trilho, 'barra_max', '6.00') : new Decimal('6.00');
   const barras = decomporBarras(lTrilhoReal, barraMax, passoBarra);
-  const qTrilho = barras.reduce((s, b) => s.plus(b.tamanho.mul(b.quantidade)), ZERO);
   const txtBarras = descreverBarras(barras);
   if (trilho) comps.push(...componentesTrilho(trilho, barras, `Barras: MAX(L_trilho ${f2(L)}, mín ${f2(minTrilho)}) -> ${txtBarras}`));
-  const totalBarras = barras.reduce((s, b) => s + b.quantidade.toNumber(), 0);
-  if (trilho && totalBarras > 1) {
+  // Vão Inteiro Por Junção: acima da barra máxima (6 m) a cortina é uma só, sem custo a mais.
+  // Vale também para o modelo pronto (o trilho do modelo entra aqui). Trilho motorizado tem faixa própria (até 12 m).
+  const vaoInteiro = !pMotor && L.gt(barraMax);
+  if (vaoInteiro) {
     alertas.push({
-      codigo: 'TRILHO_ACIMA_BARRA_MAX',
-      severidade: 'ATENCAO',
-      mensagem: `Trilho de ${f2(L)}m excede a barra máxima de ${f2(barraMax)}m: ${txtBarras} (${f2(qTrilho)} m). Emenda não incluída; confirme a divisão com o instalador.`,
+      codigo: ALERTA_VAO_INTEIRO,
+      severidade: 'INFO',
+      mensagem: `${ROTULO_VAO_INTEIRO}: largura de ${f2(L)} m, acima da barra máxima do trilho (${f2(barraMax)} m). Orçada como uma cortina só, sem custo a mais`
+        + `${trilho ? ` (trilho em ${txtBarras})` : ''}. Junção e corte do trilho: combinar na visita e ajustar no pedido.`,
     });
   }
 
@@ -636,6 +676,8 @@ export function calcularCortina(e: EntradaCortina, catalogo: Catalogo): Resultad
     secundarioMesmaBarra: forro ? mesmaBarra : undefined,
     conclusaoCorte: conclusaoCorte(tec, forro, mesmaBarra),
     modelo: modelo ? { id: modelo.id, nome: modelo.nome } : undefined,
+    tipoBarra: pBarraTipo ? { sku: pBarraTipo.sku, nome: pBarraTipo.nome } : undefined,
+    vaoInteiroJuncao: vaoInteiro || undefined,
     trilhoMotorizado: pMotor ? { sku: pMotor.sku, modelo: metaStr(pMotor, 'modelo'), cor: metaStr(pMotor, 'cor'), faixaAteM: faixaMotor?.ate } : undefined,
     trilhoMotorizadoForro: pMotorForro ? { sku: pMotorForro.sku, modelo: metaStr(pMotorForro, 'modelo'), cor: metaStr(pMotorForro, 'cor'), faixaAteM: faixaMotorForro?.ate } : undefined,
     trilho: pMotor ? undefined : { sku: trilho?.sku ?? skus.trilho, vias: vias.toNumber(), varao: ehVarao, barras: barras.map((b) => ({ tamanhoM: f2(b.tamanho), quantidade: b.quantidade.toNumber() })) },

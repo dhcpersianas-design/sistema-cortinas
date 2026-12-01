@@ -39,7 +39,7 @@ describe('migração 0011: produtos atuais vão para as novas categorias sem per
       await migrar(p);
       const { rows } = await p.query(`SELECT p.sku, c.nome, p.custo_unitario, p.preco_venda_unitario, p.metadata_tecnica
         , p.ativo FROM produtos p JOIN categorias_produto c ON c.id = p.categoria_id
-        WHERE p.sku !~ '^(ARM|COR|SLI)[A-Z]{3}-[0-9]{4}$' AND p.sku NOT LIKE 'INS-%' ORDER BY p.sku`);
+        WHERE p.sku !~ '^(ARM|COR|SLI)[A-Z]{3}-[0-9]{4}$' AND p.sku NOT LIKE 'INS-%' AND NOT p.metadata_tecnica ? 'tipo_barra' ORDER BY p.sku`);
       expect(rows.map((r) => [r.sku, r.nome])).toEqual([
         ['ACP-001', 'Peças e Acabamentos'], ['PX-1', 'Persianas'], ['SRV-001', 'Instalação'], ['SVK-002', 'Horizontal'], ['TEC-001', 'Tecidos'], ['TEC10', 'Vertical'],
       ]);
