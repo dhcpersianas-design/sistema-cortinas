@@ -51,9 +51,6 @@ const SELECT = sql`SELECT id, nome, titulo, confeccao, tecido_sku AS "tecidoSku"
   mao_obra_sku AS "maoObraSku", instalacao_sku AS "instalacaoSku",
   ativo, atualizado_em AS "atualizadoEm" FROM modelos_cortina`;
 
-/** Nome repetido (o erro do Postgres pode vir dentro de `cause`, conforme o driver). */
-const duplicado = (e: unknown) => [e, (e as { cause?: unknown })?.cause].some((x) => (x as { code?: string } | undefined)?.code === '23505');
-
 export async function rotasModelosCortina(app: FastifyInstance) {
   const editar = { preHandler: exigir('catalogo.editar') };
 
@@ -121,17 +118,12 @@ export async function rotasModelosCortina(app: FastifyInstance) {
     if (faltam.length) return res.code(400).send({ erro: `Não achei no Catálogo: ${faltam.join(', ')}.` });
     const erroMotor = await trilhoMotorizadoErrado(m);
     if (erroMotor) return res.code(400).send({ erro: erroMotor });
-    try {
-      const { rows } = await app.db.execute(sql`INSERT INTO modelos_cortina (nome, titulo, confeccao, tecido_sku, tecido_fator, secundario_sku, secundario_fator,
-          trilho_sku, trilho_secundario_sku, acessorios, mao_obra_sku, instalacao_sku, ativo)
-        VALUES (${m.nome}, ${m.titulo}, ${m.confeccao}, ${m.tecidoSku}, ${m.tecidoFator}, ${m.secundarioSku}, ${m.secundarioFator},
-          ${m.trilhoSku}, ${m.trilhoSecundarioSku}, ${JSON.stringify(m.acessorios)}::jsonb, ${m.maoObraSku}, ${m.instalacaoSku}, ${m.ativo})
-        RETURNING id`);
-      return res.code(201).send({ id: (rows[0] as { id: string }).id });
-    } catch (e) {
-      if (duplicado(e)) return res.code(409).send({ erro: `Já existe um modelo chamado "${m.nome}".` });
-      throw e;
-    }
+    const { rows } = await app.db.execute(sql`INSERT INTO modelos_cortina (nome, titulo, confeccao, tecido_sku, tecido_fator, secundario_sku, secundario_fator,
+        trilho_sku, trilho_secundario_sku, acessorios, mao_obra_sku, instalacao_sku, ativo)
+      VALUES (${m.nome}, ${m.titulo}, ${m.confeccao}, ${m.tecidoSku}, ${m.tecidoFator}, ${m.secundarioSku}, ${m.secundarioFator},
+        ${m.trilhoSku}, ${m.trilhoSecundarioSku}, ${JSON.stringify(m.acessorios)}::jsonb, ${m.maoObraSku}, ${m.instalacaoSku}, ${m.ativo})
+      RETURNING id`);
+    return res.code(201).send({ id: (rows[0] as { id: string }).id });
   });
 
   app.put<{ Params: { id: string } }>('/api/catalogo/modelos-cortina/:id', editar, async (req, res) => {
@@ -145,18 +137,13 @@ export async function rotasModelosCortina(app: FastifyInstance) {
     if (faltam.length) return res.code(400).send({ erro: `Não achei no Catálogo: ${faltam.join(', ')}.` });
     const erroMotor = await trilhoMotorizadoErrado(m);
     if (erroMotor) return res.code(400).send({ erro: erroMotor });
-    try {
-      const { rows } = await app.db.execute(sql`UPDATE modelos_cortina SET nome = ${m.nome}, titulo = ${m.titulo}, confeccao = ${m.confeccao},
-          tecido_sku = ${m.tecidoSku}, tecido_fator = ${m.tecidoFator}, secundario_sku = ${m.secundarioSku}, secundario_fator = ${m.secundarioFator},
-          trilho_sku = ${m.trilhoSku}, trilho_secundario_sku = ${m.trilhoSecundarioSku}, acessorios = ${JSON.stringify(m.acessorios)}::jsonb, mao_obra_sku = ${m.maoObraSku},
-          instalacao_sku = ${m.instalacaoSku}, ativo = ${m.ativo}, atualizado_em = NOW()
-        WHERE id = ${req.params.id} RETURNING id`);
-      if (rows.length === 0) return res.code(404).send({ erro: 'Modelo não encontrado.' });
-      return { id: req.params.id };
-    } catch (e) {
-      if (duplicado(e)) return res.code(409).send({ erro: `Já existe um modelo chamado "${m.nome}".` });
-      throw e;
-    }
+    const { rows } = await app.db.execute(sql`UPDATE modelos_cortina SET nome = ${m.nome}, titulo = ${m.titulo}, confeccao = ${m.confeccao},
+        tecido_sku = ${m.tecidoSku}, tecido_fator = ${m.tecidoFator}, secundario_sku = ${m.secundarioSku}, secundario_fator = ${m.secundarioFator},
+        trilho_sku = ${m.trilhoSku}, trilho_secundario_sku = ${m.trilhoSecundarioSku}, acessorios = ${JSON.stringify(m.acessorios)}::jsonb, mao_obra_sku = ${m.maoObraSku},
+        instalacao_sku = ${m.instalacaoSku}, ativo = ${m.ativo}, atualizado_em = NOW()
+      WHERE id = ${req.params.id} RETURNING id`);
+    if (rows.length === 0) return res.code(404).send({ erro: 'Modelo não encontrado.' });
+    return { id: req.params.id };
   });
 
   app.delete<{ Params: { id: string } }>('/api/catalogo/modelos-cortina/:id', editar, async (req, res) => {
