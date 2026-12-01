@@ -173,24 +173,53 @@ describe('trilho motorizado: um produto por faixa (ATÉ x MT)', () => {
     expect(() => trilho('12.01')).toThrow(/não produz/);
   });
 
-  it('modelo pronto com trilho motorizado: faixa pela largura, sem deslizante/garra/terminal, com entretela e controle', () => {
-    const modelo = { nome: 'Exemplo', acessorios: [
-      { sku: 'DES-002', aplica: 'PRIMARIO' as const, regra: 'DESLIZANTE' as const },
-      { sku: 'DES-003', aplica: 'PRIMARIO' as const, regra: 'ENTRETELA' as const },
-      { sku: 'FIX-001', aplica: 'CORTINA' as const, regra: 'TERMINAL' as const },
-      { sku: 'FIX-002', aplica: 'CORTINA' as const, regra: 'GARRA' as const },
-    ] };
-    const r = calcularItem({ tipo: 'CORTINA', entrada: {
-      larguraTrilho: '2.30', alturaPronta: '2.60', numFolhas: 2, confeccao: 'WAVE', tecido: { sku: 'TEC-001' }, forro: { sku: 'TEC-002' },
-      trilhoMotorizado: 'TST-W-0', qtdControles: 1, skus: { controle: 'MOT-002' }, modelo,
-    } }, [], c4);
+  // Trilho Stander (franzida) do forro: custos próprios por faixa.
+  const custosS = [670, 718, 766, 814, 863, 911, 959, 1007, 1056, 1103, 1152, 1227, 1276, 1324, 1372, 1420, 1469, 1517, 1565, 1613, 1662, 1709, 1758];
+  const faixasS = ates.map((ate, i) => ({ ate, sku: `TST-S-${i}` }));
+  const PRODS_S: Produto[] = ates.map((ate, i) => ({
+    sku: `TST-S-${i}`, nome: `TRILHO MOTORIZADO - STANDER - ATÉ ${ate.toFixed(2).replace('.', ',')} MT - BRANCO`, unidade: 'PC',
+    custoUnitario: String(custosS[i]), precoVendaUnitario: String(custosS[i]! * 2),
+    metadata: { trilho_motorizado: true, modelo: 'FRANZIDA', cor: 'BRANCO', vias: 1, faixa_ate: ate, faixas_skus: faixasS },
+  }));
+  const c5 = criarCatalogo([...PRODUTOS_SEED, ...PRODS, ...PRODS_S]);
+  const modelo = { nome: 'Exemplo', acessorios: [
+    { sku: 'DES-002', aplica: 'SECUNDARIO' as const, regra: 'DESLIZANTE' as const },
+    { sku: 'DES-001', aplica: 'PRIMARIO' as const, regra: 'DESLIZANTE' as const },
+    { sku: 'DES-003', aplica: 'PRIMARIO' as const, regra: 'ENTRETELA' as const },
+    { sku: 'FIX-001', aplica: 'CORTINA' as const, regra: 'TERMINAL' as const },
+    { sku: 'FIX-002', aplica: 'CORTINA' as const, regra: 'GARRA' as const },
+  ] };
+  const base = { larguraTrilho: '2.30', alturaPronta: '2.60', numFolhas: 2, confeccao: 'WAVE', tecido: { sku: 'TEC-001' }, trilhoMotorizado: 'TST-W-0', qtdControles: 1, skus: { controle: 'MOT-002' }, modelo };
+  const rodar = (extra: Record<string, unknown>) => calcularItem({ tipo: 'CORTINA', entrada: { ...base, ...extra } as never }, [], c5);
+
+  it('1 trilho motorizado por tecido: Wave no principal + Stander no forro, cada um na faixa de 0,50 m', () => {
+    const r = rodar({ forro: { sku: 'TEC-002' }, trilhoMotorizadoForro: 'TST-S-0' });
     const skus = r.componentes.map((c) => c.sku);
-    expect(skus).toContain('TST-W-3'); // 2,30 m -> faixa ATÉ 2,50 m
-    expect(skus).toContain('DES-003');
-    expect(skus).not.toContain('DES-002');
-    expect(skus).not.toContain('FIX-001');
-    expect(skus).not.toContain('FIX-002');
+    expect(skus).toContain('TST-W-3'); // 2,30 m -> ATÉ 2,50 m (Wave)
+    expect(skus).toContain('TST-S-3'); // 2,30 m -> ATÉ 2,50 m (Stander do forro)
+    expect(r.componentes.find((c) => c.sku === 'TST-W-3')!.custoTotal.toFixed(2)).toBe('905.00');
+    expect(r.componentes.find((c) => c.sku === 'TST-S-3')!.custoTotal.toFixed(2)).toBe('814.00');
+    expect(skus).toContain('DES-003'); // entretela continua
+    for (const fora of ['DES-001', 'DES-002', 'FIX-001', 'FIX-002']) expect(skus).not.toContain(fora); // já vêm nos trilhos
     expect(skus).toContain('MOT-002');
+    expect(r.componentes.find((c) => c.sku === 'INS-013')!.quantidade.toString()).toBe('2'); // 1 instalação por trilho
+    expect(r.alertas.map((a) => a.codigo)).not.toContain('FORRO_SEM_VIA');
+  });
+
+  it('sem forro: só 1 trilho', () => {
+    const r = rodar({});
+    expect(r.componentes.filter((c) => c.sku.startsWith('TST-')).map((c) => c.sku)).toEqual(['TST-W-3']);
+    expect(r.componentes.find((c) => c.sku === 'INS-013')!.quantidade.toString()).toBe('1');
+  });
+
+  it('forro sem o 2º trilho não calcula; trilho do forro sem forro também não', () => {
+    expect(() => rodar({ forro: { sku: 'TEC-002' } })).toThrow(/2 trilhos motorizados/);
+    expect(() => rodar({ trilhoMotorizadoForro: 'TST-S-0' })).toThrow(/não tem tecido secundário/);
+  });
+
+  it('combinação errada vira alerta crítico: Wave no forro ou Stander no tecido Wave', () => {
+    expect(rodar({ forro: { sku: 'TEC-002' }, trilhoMotorizadoForro: 'TST-W-0' }).alertas.map((a) => a.codigo)).toContain('TRILHO_MOTORIZADO_FORRO_MODELO');
+    expect(rodar({ trilhoMotorizado: 'TST-S-0' }).alertas.map((a) => a.codigo)).toContain('TRILHO_MOTORIZADO_MODELO');
   });
 });
 

@@ -62,6 +62,7 @@ export const entradaCortina = z.object({
   profundidadeCortineiroM: num.optional(),
   limitePeDireitoAltoM: num.optional(),
   trilhoMotorizado: sku.optional(),
+  trilhoMotorizadoForro: sku.optional(),
   qtdControles: z.number().int().min(0).max(20).optional(),
   modelo: modeloItem.optional(),
 });

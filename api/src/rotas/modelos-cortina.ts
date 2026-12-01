@@ -32,6 +32,8 @@ const corpoModelo = z.object({
   secundarioSku: skuOpcional,
   secundarioFator: fator,
   trilhoSku: sku,
+  /** Trilho motorizado do tecido secundário (Stander). Obrigatório em modelo motorizado com forro. */
+  trilhoSecundarioSku: skuOpcional,
   acessorios: z.array(acessorioModelo).max(30).default([]),
   maoObraSku: skuOpcional,
   instalacaoSku: skuOpcional,
@@ -40,12 +42,12 @@ const corpoModelo = z.object({
 
 type Linha = {
   id: string; nome: string; titulo: string | null; confeccao: string; tecidoSku: string; tecidoFator: string | null;
-  secundarioSku: string | null; secundarioFator: string | null; trilhoSku: string; acessorios: unknown[];
+  secundarioSku: string | null; secundarioFator: string | null; trilhoSku: string; trilhoSecundarioSku: string | null; acessorios: unknown[];
   maoObraSku: string | null; instalacaoSku: string | null; ativo: boolean; atualizadoEm: string;
 };
 
 const SELECT = sql`SELECT id, nome, titulo, confeccao, tecido_sku AS "tecidoSku", tecido_fator AS "tecidoFator",
-  secundario_sku AS "secundarioSku", secundario_fator AS "secundarioFator", trilho_sku AS "trilhoSku", acessorios,
+  secundario_sku AS "secundarioSku", secundario_fator AS "secundarioFator", trilho_sku AS "trilhoSku", trilho_secundario_sku AS "trilhoSecundarioSku", acessorios,
   mao_obra_sku AS "maoObraSku", instalacao_sku AS "instalacaoSku",
   ativo, atualizado_em AS "atualizadoEm" FROM modelos_cortina`;
 
@@ -57,7 +59,7 @@ export async function rotasModelosCortina(app: FastifyInstance) {
 
   /** Todo SKU do modelo precisa existir no Catálogo (ativo ou não). */
   async function skusFaltando(m: z.infer<typeof corpoModelo>): Promise<string[]> {
-    const todos = [m.tecidoSku, m.secundarioSku, m.trilhoSku, m.maoObraSku, m.instalacaoSku, ...m.acessorios.map((a) => a.sku)]
+    const todos = [m.tecidoSku, m.secundarioSku, m.trilhoSku, m.trilhoSecundarioSku, m.maoObraSku, m.instalacaoSku, ...m.acessorios.map((a) => a.sku)]
       .filter((x): x is string => Boolean(x));
     const unicos = [...new Set(todos)];
     const { rows } = await app.db.execute(sql`SELECT sku FROM produtos WHERE sku IN (${sql.join(unicos.map((s) => sql`${s}`), sql`, `)})`);
@@ -75,19 +77,32 @@ export async function rotasModelosCortina(app: FastifyInstance) {
   }
 
   /**
-   * Trilho motorizado no modelo (Gabriel, 01/12/2026): o trilho do modelo pode ser um trilho motorizado
-   * (a família: modelo + cor). Wave pede o trilho WAVE (botão); prega e franzido, o STANDER (franzida).
+   * Trilho motorizado no modelo (Gabriel, 01/12/2026): 1 trilho motorizado para cada TECIDO.
+   * Wave usa o trilho WAVE (botão) no tecido principal; prega e franzido, o STANDER (franzida).
+   * Com tecido secundário (forro) entra um 2º trilho, sempre STANDER (o forro é franzido).
    */
   async function trilhoMotorizadoErrado(m: z.infer<typeof corpoModelo>): Promise<string | null> {
-    const { rows } = await app.db.execute(sql`SELECT metadata_tecnica->>'modelo' AS modelo FROM produtos
-      WHERE sku = ${m.trilhoSku} AND metadata_tecnica->>'trilho_motorizado' = 'true'`);
-    const tipo = (rows[0] as { modelo: string | null } | undefined)?.modelo;
-    if (!tipo) return null;
+    const tipoDe = async (skuTrilho: string | null) => {
+      if (!skuTrilho) return null;
+      const { rows } = await app.db.execute(sql`SELECT metadata_tecnica->>'modelo' AS modelo FROM produtos
+        WHERE sku = ${skuTrilho} AND metadata_tecnica->>'trilho_motorizado' = 'true'`);
+      return (rows[0] as { modelo: string | null } | undefined)?.modelo ?? null;
+    };
+    const tipo = await tipoDe(m.trilhoSku);
+    if (!tipo) {
+      return m.trilhoSecundarioSku ? 'O trilho do forro só vale para cortina motorizada: escolha um trilho motorizado no tecido principal.' : null;
+    }
     const precisa = m.confeccao === 'WAVE' ? 'WAVE' : 'FRANZIDA';
-    if (tipo === precisa) return null;
-    return m.confeccao === 'WAVE'
-      ? 'Cortina Wave usa o trilho motorizado WAVE (botão). Troque o trilho ou a confecção.'
-      : 'Cortina prega macho ou franzida usa o trilho motorizado STANDER (franzida). Troque o trilho ou a confecção.';
+    if (tipo !== precisa) {
+      return m.confeccao === 'WAVE'
+        ? 'Cortina Wave usa o trilho motorizado WAVE (botão) no tecido principal. Troque o trilho ou a confecção.'
+        : 'Cortina prega macho ou franzida usa o trilho motorizado STANDER (franzida). Troque o trilho ou a confecção.';
+    }
+    if (!m.secundarioSku) return m.trilhoSecundarioSku ? 'Há trilho do forro, mas o modelo não tem tecido secundário.' : null;
+    if (!m.trilhoSecundarioSku) return 'Cortina motorizada com tecido secundário (forro) usa 2 trilhos: 1 Wave no principal e 1 Stander no forro. Escolha o trilho motorizado do forro.';
+    const tipoF = await tipoDe(m.trilhoSecundarioSku);
+    if (tipoF !== 'FRANZIDA') return 'O trilho do forro deve ser motorizado modelo STANDER (franzida), porque o forro é sempre franzido.';
+    return null;
   }
 
   app.get('/api/catalogo/modelos-cortina', { preHandler: exigir('catalogo.ver') }, async (req) => {
@@ -108,9 +123,9 @@ export async function rotasModelosCortina(app: FastifyInstance) {
     if (erroMotor) return res.code(400).send({ erro: erroMotor });
     try {
       const { rows } = await app.db.execute(sql`INSERT INTO modelos_cortina (nome, titulo, confeccao, tecido_sku, tecido_fator, secundario_sku, secundario_fator,
-          trilho_sku, acessorios, mao_obra_sku, instalacao_sku, ativo)
+          trilho_sku, trilho_secundario_sku, acessorios, mao_obra_sku, instalacao_sku, ativo)
         VALUES (${m.nome}, ${m.titulo}, ${m.confeccao}, ${m.tecidoSku}, ${m.tecidoFator}, ${m.secundarioSku}, ${m.secundarioFator},
-          ${m.trilhoSku}, ${JSON.stringify(m.acessorios)}::jsonb, ${m.maoObraSku}, ${m.instalacaoSku}, ${m.ativo})
+          ${m.trilhoSku}, ${m.trilhoSecundarioSku}, ${JSON.stringify(m.acessorios)}::jsonb, ${m.maoObraSku}, ${m.instalacaoSku}, ${m.ativo})
         RETURNING id`);
       return res.code(201).send({ id: (rows[0] as { id: string }).id });
     } catch (e) {
@@ -133,7 +148,7 @@ export async function rotasModelosCortina(app: FastifyInstance) {
     try {
       const { rows } = await app.db.execute(sql`UPDATE modelos_cortina SET nome = ${m.nome}, titulo = ${m.titulo}, confeccao = ${m.confeccao},
           tecido_sku = ${m.tecidoSku}, tecido_fator = ${m.tecidoFator}, secundario_sku = ${m.secundarioSku}, secundario_fator = ${m.secundarioFator},
-          trilho_sku = ${m.trilhoSku}, acessorios = ${JSON.stringify(m.acessorios)}::jsonb, mao_obra_sku = ${m.maoObraSku},
+          trilho_sku = ${m.trilhoSku}, trilho_secundario_sku = ${m.trilhoSecundarioSku}, acessorios = ${JSON.stringify(m.acessorios)}::jsonb, mao_obra_sku = ${m.maoObraSku},
           instalacao_sku = ${m.instalacaoSku}, ativo = ${m.ativo}, atualizado_em = NOW()
         WHERE id = ${req.params.id} RETURNING id`);
       if (rows.length === 0) return res.code(404).send({ erro: 'Modelo não encontrado.' });

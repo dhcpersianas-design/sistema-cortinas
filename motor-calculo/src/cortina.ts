@@ -209,6 +209,12 @@ export interface EntradaCortina {
    * faixa de largura (`metadata.faixas`), máximo 12 m (acima não fabrica).
    */
   trilhoMotorizado?: string;
+  /**
+   * Regra do Gabriel (01/12/2026): 1 trilho motorizado para cada TECIDO, não por janela. Cortina Wave usa o trilho
+   * Wave no tecido principal; com tecido secundário (forro) entra também 1 trilho Stander (franzida) para o forro.
+   * Aqui vai o SKU do trilho do forro; obrigatório quando há forro e a cortina é motorizada.
+   */
+  trilhoMotorizadoForro?: string;
   /** Controles remotos neste item (só cortina motorizada; não vêm com o trilho). Padrão 1. */
   qtdControles?: number;
   /** Modelo pronto: acessórios e mão de obra vêm daqui, no lugar dos códigos fixos. */
@@ -436,7 +442,7 @@ export function calcularCortina(e: EntradaCortina, catalogo: Catalogo): Resultad
     comps.push(componente(pForro, forro.quantidade, forro.log));
     // Marcado pelo vendedor: ir por altura é o esperado, sem aviso (a conclusão já mostra).
     if (!mesmaBarra) alertaCorte(alertas, 'Tecido secundário', forro, pForro, H, d(ACABAMENTO_FRANZIDO));
-    if ((trilho || pMotor) && vias.lt(2)) {
+    if ((trilho || (pMotor && !e.trilhoMotorizadoForro)) && vias.lt(2)) {
       alertas.push({
         codigo: 'FORRO_SEM_VIA',
         severidade: 'ATENCAO',
@@ -498,6 +504,8 @@ export function calcularCortina(e: EntradaCortina, catalogo: Catalogo): Resultad
 
   // ---------- Trilho motorizado (sistema completo: trilho + motor) ----------
   let faixaMotor: FaixaTrilhoMotorizado | undefined;
+  let faixaMotorForro: FaixaTrilhoMotorizado | undefined;
+  let pMotorForro: Produto | undefined;
   if (pMotor) {
     const preco = precoTrilhoMotorizado(pMotor, L, catalogo);
     faixaMotor = preco.faixa;
@@ -509,6 +517,23 @@ export function calcularCortina(e: EntradaCortina, catalogo: Catalogo): Resultad
     if (modeloMotor && modeloMotor !== precisa) {
       alertas.push({ codigo: 'TRILHO_MOTORIZADO_MODELO', severidade: 'CRITICO',
         mensagem: `Cortina ${e.confeccao === 'WAVE' ? 'Wave' : 'franzida/prega'} pede o trilho motorizado modelo ${precisa === 'WAVE' ? 'Wave (botão)' : 'Standard (franzida)'}; o escolhido é ${modeloMotor === 'WAVE' ? 'Wave' : 'Standard'}.` });
+    }
+    // 1 trilho motorizado por tecido: o forro tem o seu (Stander), com a faixa de 0,50 m da mesma largura.
+    if (forro) {
+      if (!e.trilhoMotorizadoForro) throw new ErroEntrada('Cortina motorizada com tecido secundário (forro) usa 2 trilhos motorizados: 1 Wave no tecido principal e 1 Stander no forro. Escolha o trilho do forro.');
+      const pf = catalogo.obter(e.trilhoMotorizadoForro);
+      const precoF = precoTrilhoMotorizado(pf, L, catalogo);
+      faixaMotorForro = precoF.faixa;
+      pMotorForro = precoF.produto;
+      comps.push(componente({ ...precoF.produto, custoUnitario: precoF.custo, precoVendaUnitario: precoF.venda }, new Decimal(1),
+        `Trilho motorizado do forro: largura ${f2(L)} m -> faixa até ${f2(d(precoF.faixa.ate))} m`));
+      const modeloF = metaStr(pMotorForro, 'modelo');
+      if (modeloF && modeloF !== 'FRANZIDA') {
+        alertas.push({ codigo: 'TRILHO_MOTORIZADO_FORRO_MODELO', severidade: 'CRITICO',
+          mensagem: 'O forro usa o trilho motorizado modelo Stander (franzida); o escolhido para o forro é Wave.' });
+      }
+    } else if (e.trilhoMotorizadoForro) {
+      throw new ErroEntrada('Trilho motorizado do forro informado, mas a cortina não tem tecido secundário.');
     }
     const qc = e.qtdControles ?? 1;
     if (qc > 0) {
@@ -576,7 +601,9 @@ export function calcularCortina(e: EntradaCortina, catalogo: Catalogo): Resultad
   const skuInst = pMotor ? skus.instalacaoTrilhoMotorizado
     : modelo?.instalacao || (e.confeccao === 'WAVE' ? skus.instalacaoWave : skus.instalacaoPrega);
   const pInst = obterAuxiliar(catalogo, skuInst, alertas, 'A instalação da cortina');
-  if (pInst) comps.push(componente(pInst, new Decimal(1), '1 UN por cortina'));
+  // Cada trilho motorizado é uma peça a instalar (tecido principal + forro).
+  const qtdInst = pMotorForro ? 2 : 1;
+  if (pInst) comps.push(componente(pInst, new Decimal(qtdInst), qtdInst > 1 ? '2 UN por cortina (1 trilho por tecido)' : '1 UN por cortina'));
 
   // ---------- Alerta de cortineiro ----------
   if (e.profundidadeCortineiroM !== undefined && e.confeccao === 'WAVE') {
@@ -608,6 +635,7 @@ export function calcularCortina(e: EntradaCortina, catalogo: Catalogo): Resultad
     conclusaoCorte: conclusaoCorte(tec, forro, mesmaBarra),
     modelo: modelo ? { id: modelo.id, nome: modelo.nome } : undefined,
     trilhoMotorizado: pMotor ? { sku: pMotor.sku, modelo: metaStr(pMotor, 'modelo'), cor: metaStr(pMotor, 'cor'), faixaAteM: faixaMotor?.ate } : undefined,
+    trilhoMotorizadoForro: pMotorForro ? { sku: pMotorForro.sku, modelo: metaStr(pMotorForro, 'modelo'), cor: metaStr(pMotorForro, 'cor'), faixaAteM: faixaMotorForro?.ate } : undefined,
     trilho: pMotor ? undefined : { sku: trilho?.sku ?? skus.trilho, vias: vias.toNumber(), varao: ehVarao, barras: barras.map((b) => ({ tamanhoM: f2(b.tamanho), quantidade: b.quantidade.toNumber() })) },
     tecido: fichaCorte(pTecido, fTecido, tec),
     forro: forro && e.forro ? fichaCorte(catalogo.obter(e.forro.sku), d(e.forro.fator ?? FATOR_FORRO_PADRAO), forro) : undefined,
