@@ -23,6 +23,9 @@ const medidaOuLista = (m: typeof largura) => z.union([m, z.array(m).min(1).max(3
 const sku = z.string().trim().toUpperCase().min(2).max(30);
 const textoCurto = (max: number) => z.string().trim().max(max);
 
+/** Cor escolhida por SKU do item ({ "SLIPER-0010": "BRANCO" }): ver motor-calculo/src/cores.ts. */
+const cores = z.record(z.string().trim().toUpperCase().max(30), textoCurto(60).min(1)).optional();
+
 const camada = z.object({ sku, fator: num.optional(), margemBarra: num.optional() });
 
 /** Modelo pronto de cortina (cópia guardada no item): acessórios com a regra de cálculo de cada um. */
@@ -65,6 +68,7 @@ export const entradaCortina = z.object({
   trilhoMotorizadoForro: sku.optional(),
   qtdControles: z.number().int().min(0).max(20).optional(),
   modelo: modeloItem.optional(),
+  cores,
 });
 
 /** Item a mais do modelo pronto de persiana (obrigatório ou recomendado), calculado por peça. */
@@ -110,8 +114,7 @@ export const entradaPersiana = z.object({
   extras: z.array(extraPersiana).max(20).optional(),
   /** Modelo pronto de persiana usado (só identificação; o título interno nunca vem aqui). */
   modelo: z.object({ id: z.uuid().optional(), nome: textoCurto(160).min(1) }).optional(),
-  /** Cor escolhida de cada produto: { SKU: nome da cor } (cores por produto). */
-  cores: z.record(z.string(), textoCurto(60)).optional(),
+  cores,
 });
 
 /** Item só de serviço (sem produto): instalação, conserto, visita técnica... */

@@ -9,6 +9,7 @@
  */
 import { nomeBaseTecido } from './cadastro.js';
 import { alertasDisponibilidade } from './disponibilidade.js';
+import { alertasCores, nomeCorDoItem, skusComEscolhaDeCor } from './cores.js';
 import { Decimal, d, dinheiro, ErroEntrada, ZERO, type Numerico } from './decimal.js';
 import { componente, margemPct } from './comum.js';
 import { calcularCortina, type EntradaCortina } from './cortina.js';
@@ -169,7 +170,16 @@ export function calcularItem(item: EntradaItem, ajustes: Ajuste[], catalogo: Cat
   } else {
     throw new ErroEntrada('Tipo de item inválido (use CORTINA, PERSIANA ou SERVICO).');
   }
-  const componentes = aplicarAjustes(motor.componentes, ajustes, catalogo);
+  // Cor escolhida vai na descrição do componente (compra, produção e pedido mostram a cor).
+  const cores = item.tipo === 'SERVICO' ? new Map<string, string>() : new Map(skusComEscolhaDeCor(item.tipo, item.entrada)
+    .map((sku) => [sku, nomeCorDoItem(item.entrada, sku, catalogo)] as const).filter((x): x is [string, string] => Boolean(x[1])));
+  const componentes = aplicarAjustes(motor.componentes, ajustes, catalogo)
+    .map((c) => {
+      if (!cores.has(c.sku)) return c;
+      // A descrição do componente cabe em 160 caracteres no banco: a cor nunca é cortada.
+      const sufixo = ` · Cor: ${cores.get(c.sku)}`;
+      return { ...c, descricao: `${c.descricao.slice(0, 160 - sufixo.length)}${sufixo}` };
+    });
   if (componentes.length === 0) throw new ErroEntrada('O item ficou sem componentes.');
   return {
     tipo: item.tipo,
@@ -177,7 +187,8 @@ export function calcularItem(item: EntradaItem, ajustes: Ajuste[], catalogo: Cat
     custoTotal: componentes.reduce((s, c) => s.plus(c.custoTotal), ZERO),
     vendaTotal: componentes.reduce((s, c) => s.plus(c.precoTotal), ZERO),
     // Em falta / fora de linha / sob consulta: avisa o vendedor (nunca vai para o PDF).
-    alertas: [...motor.alertas, ...alertasDisponibilidade(componentes.map((c) => c.sku), catalogo)],
+    alertas: [...motor.alertas, ...alertasDisponibilidade(componentes.map((c) => c.sku), catalogo),
+      ...(item.tipo === 'SERVICO' ? [] : alertasCores(item.tipo, item.entrada, catalogo))],
     especificacaoTecnica: motor.especificacaoTecnica,
     larguraProducao, alturaProducao, larguraBruta, alturaBruta,
     motor,
@@ -192,8 +203,9 @@ export function descricaoComercial(item: EntradaItem, catalogo: Catalogo): strin
     const e = item.entrada;
     const conf = { WAVE: 'Wave', PREGA: 'Prega macho', FRANZIDO: 'Franzida' }[e.confeccao] ?? e.confeccao;
     // Para o cliente, sem a largura do rolo que fica no fim do nome do tecido (" - 3,00 MT").
-    const forro = e.forro ? ` c/ forro ${nomeBaseTecido(catalogo.obter(e.forro.sku).nome)}` : '';
-    const tecido = nomeBaseTecido(catalogo.obter(e.tecido.sku).nome);
+    const naCor = (sku: string) => { const c = nomeCorDoItem(e, sku, catalogo); return c ? ` na cor ${c}` : ''; };
+    const forro = e.forro ? ` c/ forro ${nomeBaseTecido(catalogo.obter(e.forro.sku).nome)}${naCor(e.forro.sku)}` : '';
+    const tecido = `${nomeBaseTecido(catalogo.obter(e.tecido.sku).nome)}${naCor(e.tecido.sku)}`;
     if (e.trilhoMotorizado) return `Cortina ${conf} motorizada em ${tecido}${forro} (${br(e.larguraTrilho)} m x ${br(e.alturaPronta)} m)`;
     return `Cortina ${conf} em ${tecido}${forro} (${br(e.larguraTrilho)} m x ${br(e.alturaPronta)} m)`;
   }
@@ -211,7 +223,8 @@ export function descricaoComercial(item: EntradaItem, catalogo: Catalogo): strin
   const doCliente = adicionaisAplicados(p, e.adicionais, { larguraPeca: m.largura.div(e.numPecas ?? 1), motorizado: e.acionamento === 'MOTORIZADO', modelo: e.modeloAcionamento })
     .map((a) => a.descricao).filter((x): x is string => !!x);
   const extras = [...doCliente, e.acionamento === 'MOTORIZADO' ? 'motorizada' : null, e.possuiBando && !bandoIncluso(p) ? `c/ ${rotuloBando(p).toLowerCase()}` : null].filter(Boolean).join(', ');
-  return `${p.nome}${extras ? `, ${extras}` : ''} (${br(m.largura)} m x ${br(m.altura)} m)`;
+  const cor = nomeCorDoItem(e, e.sku, catalogo);
+  return `${p.nome}${cor ? ` na cor ${cor}` : ''}${extras ? `, ${extras}` : ''} (${br(m.largura)} m x ${br(m.altura)} m)`;
 }
 
 // ------------------------------------------------------------------ totais e rateio

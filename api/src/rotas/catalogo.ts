@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { and, asc, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
-import { d, excecaoInstalacao, INSTALACAO_PADRAO, MARKUP_PADRAO_PCT, precoVendaSugerido, STATUS_DISPONIBILIDADE } from '@sistema/motor-calculo';
+import { ALERTAS_COR, d, excecaoInstalacao, INSTALACAO_PADRAO, MARKUP_PADRAO_PCT, MAX_TEXTO_CORES, precoVendaSugerido, sincronizarCores, STATUS_DISPONIBILIDADE } from '@sistema/motor-calculo';
 import {
   categoriasProduto, fornecedores, historicoPrecosProduto, precosBarraTrilho, produtos, usuarios,
 } from '../db/schema.js';
@@ -40,7 +40,10 @@ const corpoProduto = z.object({
   sku: z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9._-]{1,29}$/, 'SKU: letras, números, ponto, hífen (2 a 30)'),
   categoriaId: z.coerce.number().int().positive(),
   nome: z.string().trim().min(2, 'Informe o nome').max(160),
-  corColecao: textoOpcional(80),
+  /** Coleção / cor. Com , ou ; vira a lista de cores do produto (Gabriel, 01/12/2026; ver motor cores.ts). */
+  corColecao: textoOpcional(MAX_TEXTO_CORES),
+  /** Alerta marcado por cor na tela: { "PALHA": "EM_FALTA" }. Cor ausente mantém o alerta que tinha. */
+  alertasCores: z.record(z.string().max(60), z.enum(ALERTAS_COR, 'Alerta de cor inválido')).optional(),
   unidadeMedida: z.enum(['M2', 'ML', 'UN', 'PC'], 'Unidade inválida'),
   custoUnitario: valor,
   precoVendaUnitario: valor.nullish(),
@@ -409,7 +412,8 @@ export async function rotasCatalogo(app: FastifyInstance) {
   app.post('/api/catalogo/produtos', editar, async (req, res) => {
     const corpo = corpoProduto.safeParse(req.body);
     if (!corpo.success) return res.code(400).send({ erro: mensagemErro(corpo.error) });
-    const { motivo, precoVendaUnitario, ...dados } = corpo.data;
+    const { motivo, precoVendaUnitario, alertasCores, ...dados } = corpo.data;
+    dados.metadataTecnica = sincronizarCores(dados.corColecao, dados.metadataTecnica, alertasCores);
     const erroRef = await validarRefs(req.usuario!.lojaId, dados.categoriaId, dados.fornecedorPadraoId);
     if (erroRef) return res.code(400).send({ erro: erroRef });
     const erroPrev = ajustarPrevisao(dados);
@@ -436,7 +440,7 @@ export async function rotasCatalogo(app: FastifyInstance) {
     if (!z.uuid().safeParse(req.params.id).success) return res.code(404).send({ erro: 'Produto não encontrado.' });
     const corpo = corpoEditarProduto.safeParse(req.body);
     if (!corpo.success) return res.code(400).send({ erro: mensagemErro(corpo.error) });
-    const { motivo, ...dados } = corpo.data;
+    const { motivo, alertasCores, ...dados } = corpo.data;
     const erroRef = await validarRefs(req.usuario!.lojaId, dados.categoriaId, dados.fornecedorPadraoId);
     if (erroRef) return res.code(400).send({ erro: erroRef });
     const erroPrev = ajustarPrevisao(dados);
@@ -449,6 +453,12 @@ export async function rotasCatalogo(app: FastifyInstance) {
     const resultado = await app.db.transaction(async (tx) => {
       const [atual] = await tx.select().from(produtos).where(eq(produtos.id, req.params.id)).for('update');
       if (!atual) return null;
+      // Cores: a lista sai do texto Coleção / cor; o alerta de cada cor fica guardado no metadata.
+      if (dados.corColecao !== undefined || dados.metadataTecnica !== undefined || alertasCores) {
+        const meta = { ...(dados.metadataTecnica ?? atual.metadataTecnica ?? {}) };
+        if (!('cores' in meta) && atual.metadataTecnica?.['cores']) meta['cores'] = atual.metadataTecnica['cores'];
+        dados.metadataTecnica = sincronizarCores(dados.corColecao !== undefined ? dados.corColecao : atual.corColecao, meta, alertasCores);
+      }
       const mudancas: Partial<typeof produtos.$inferInsert> = { ...dados, precoVendaUnitario: dados.precoVendaUnitario ?? undefined };
       // Custo mudou e a venda não veio: mantém a venda atual (o ADMIN decide se reajusta).
       if (Object.values(mudancas).every((v) => v === undefined)) return 'nada' as const;

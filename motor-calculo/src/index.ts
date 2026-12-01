@@ -69,6 +69,10 @@ export { regrasDoModelo, type RegraModelo, type ModeloEscolhido } from './regras
 export { MODELOS_CADASTRO, ALTERACAO_EM_MASSA, modeloCadastro, metadataDosCampos, nomeBaseTecido, nomeComLarguraRolo, type PerfilCadastro, type CampoTecnico, type ModeloCadastro } from './cadastro.js';
 export { STATUS_DISPONIBILIDADE, ROTULO_DISPONIBILIDADE, alertasDisponibilidade, textoDisponibilidade, dataBr, type StatusDisponibilidade } from './disponibilidade.js';
 export {
+  ALERTAS_COR, ROTULO_ALERTA_COR, MAX_TEXTO_CORES, MAX_CORES, ALERTAS_COR_BLOQUEIAM, chaveCor, temSeparadorCores, lerListaCores, coresDoMetadata, coresDoProduto,
+  sincronizarCores, acharCor, skusComEscolhaDeCor, corEscolhida, alertasCores, nomeCorDoItem, type AlertaCor, type CorProduto,
+} from './cores.js';
+export {
   MODELOS_ACIONAMENTO, adicionaisDoModelo, acionamentosDoModelo, avisosDoModelo, limitesDoModelo, adicionaisAplicados, textoAdicional, bandosDoModelo, rotuloBando, bandoIncluso, adicionalCompativel, adicionaisCompativeis, adicionalAutomatico, motivoAutomatico, linhaTemAlivioProprio, temGuiaLateral, temBando,
   type AdicionalModelo, type LimitesModelo, type TipoAdicional,
 } from './linha-persiana.js';

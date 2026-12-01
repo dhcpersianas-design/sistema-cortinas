@@ -17,5 +17,6 @@
  *   0.0.12 menu Mensagens rápidas: mensagens numeradas para o cliente do WhatsApp (copiar ou enviar, funciona offline)
  *   0.0.14 modelos prontos de persiana (comando, cores, bandô, itens obrigatórios/recomendados), alerta crítico de
  *          perda de garantia, botão "Dividir em N peças" e o orçamento lembra o último tipo (cortina/persiana)
+ *   0.0.15 cores por produto (lista em Coleção / cor, alerta por cor) e cor obrigatória no orçamento
  */
-export const VERSAO_SISTEMA = '0.0.14';
+export const VERSAO_SISTEMA = '0.0.15';

@@ -57,6 +57,8 @@ export type Medida =
 
 export interface EntradaPersiana {
   sku: string;
+  /** Cor escolhida por SKU (a da persiana em cores[sku]): ver cores.ts. */
+  cores?: Record<string, string>;
   medida: Medida;
   acionamento: Acionamento;
   ladoComando: 'DIREITO' | 'ESQUERDO';

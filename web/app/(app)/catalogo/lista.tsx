@@ -8,7 +8,7 @@ import { classeSelect, Mensagens } from '@/components/cadastro/campos';
 import { api } from '@/lib/cliente';
 import { dinheiro } from '@/lib/utils';
 import { semAcento } from '@/lib/texto';
-import { ROTULO_DISPONIBILIDADE, textoDisponibilidade } from '@sistema/motor-calculo/navegador';
+import { ROTULO_DISPONIBILIDADE, coresDoProduto, lerListaCores, textoDisponibilidade } from '@sistema/motor-calculo/navegador';
 
 const COR_STATUS: Record<string, string> = {
   EM_FALTA_SEM_PREVISAO: 'border-amber-500/60 text-amber-600 dark:text-amber-400',
@@ -20,7 +20,7 @@ const COR_STATUS: Record<string, string> = {
 export type ProdutoLista = {
   id: string; sku: string; nome: string; corColecao: string | null; categoriaId: number; categoria: string; unidade: string;
   categoriaPrincipalId?: number | null; categoriaPrincipal?: string; faltaSubcategoria?: boolean;
-  disponibilidade?: string; previsaoDisponivel?: string | null;
+  disponibilidade?: string; previsaoDisponivel?: string | null; metadata?: Record<string, unknown>;
   custoUnitario?: string; precoVendaUnitario: string; ativo: boolean | null; fornecedorNome?: string | null;
   tabelaBarrasCompleta: boolean; barras: { tamanhoM: number; custo?: string; venda: string }[];
 };
@@ -121,7 +121,12 @@ export function ListaCatalogo({ verCusto, editar }: { verCusto: boolean; editar:
                 <tr key={p.id} className={`border-t ${p.ativo === false ? 'opacity-50' : ''}`}>
                   <td className="px-3 py-2 font-mono text-xs">{editar ? <Link className="underline" href={`/catalogo/${p.id}`}>{p.sku}</Link> : p.sku}</td>
                   <td className="px-3 py-2">
-                    {p.nome}{p.corColecao ? ` · ${p.corColecao}` : ''}
+                    {p.nome}{p.corColecao ? (lerListaCores(p.corColecao).length >= 2 ? ` · ${lerListaCores(p.corColecao).length} cores` : ` · ${p.corColecao}`) : ''}
+                    {(() => {
+                      // Cores com alerta (em falta / fora de linha): só o vendedor vê.
+                      const n = coresDoProduto({ metadata: p.metadata ?? {} }).filter((c) => c.alerta !== 'DISPONIVEL').length;
+                      return n > 0 && <Badge className="ml-2 border-amber-500/50">{n} {n === 1 ? 'cor com alerta' : 'cores com alerta'}</Badge>;
+                    })()}
                     {p.disponibilidade && p.disponibilidade !== 'DISPONIVEL' && (
                       <Badge className={`ml-2 ${COR_STATUS[p.disponibilidade] ?? ''}`}>{textoDisponibilidade(p.disponibilidade, p.previsaoDisponivel)}</Badge>
                     )}
