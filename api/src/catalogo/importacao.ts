@@ -1,5 +1,5 @@
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
-import { d, dataBr, MARKUP_PADRAO_PCT, nomeBaseTecido, ROTULO_DISPONIBILIDADE, PRODUTOS_SEED, precoVendaSugerido, textoDisponibilidade, type StatusDisponibilidade } from '@sistema/motor-calculo';
+import { d, dataBr, MARKUP_PADRAO_PCT, MAX_TEXTO_CORES, nomeBaseTecido, ROTULO_DISPONIBILIDADE, PRODUTOS_SEED, precoVendaSugerido, sincronizarCores, textoDisponibilidade, type StatusDisponibilidade } from '@sistema/motor-calculo';
 import type { Banco } from '../db/conexao.js';
 import { historicoPrecosProduto, precosBarraTrilho, produtos } from '../db/schema.js';
 import { parametro } from './parametros.js';
@@ -273,7 +273,7 @@ export async function analisar(db: Exec, lojaId: string, arquivo: string, lido: 
       else novo.unidadeMedida = u;
     }
     if (l.cor) {
-      if (l.cor.texto.length > 80) it.erros.push('Cor/Coleção com mais de 80 caracteres.');
+      if (l.cor.texto.length > MAX_TEXTO_CORES) it.erros.push(`Cor/Coleção com mais de ${MAX_TEXTO_CORES} caracteres.`);
       else novo.corColecao = l.cor.texto;
     }
     if (l.previsao) {
@@ -340,7 +340,7 @@ export async function analisar(db: Exec, lojaId: string, arquivo: string, lido: 
       if (!fixo && ['PERSIANA', 'TECIDO', 'MOTORIZACAO'].includes(categorias.find((c) => c.id === dados.categoriaId)?.perfil ?? '')) {
         it.avisos.push('Depois confira os dados técnicos na tela do produto (ex.: largura do rolo, medidas máximas, canais).');
       }
-      operacoes.push({ tipo: 'CRIAR_PRODUTO', sku, dados: dados as DadosProduto, metadata: fixo?.metadata ?? {} });
+      operacoes.push({ tipo: 'CRIAR_PRODUTO', sku, dados: dados as DadosProduto, metadata: sincronizarCores(dados.corColecao, fixo?.metadata ?? {}) });
       categoriaFinal.set(sku, dados.categoriaId!);
       criados.add(sku);
       continue;
@@ -491,7 +491,9 @@ export async function aplicar(db: Banco, lojaId: string, usuarioId: string, arqu
         await item(p!.id, null, 'CRIOU_PRODUTO', null, { ...op.dados, nome: p!.nome });
       } else if (op.tipo === 'ATUALIZAR_PRODUTO') {
         const [atual] = await tx.select().from(produtos).where(eq(produtos.id, op.produtoId));
-        const [gravado] = await tx.update(produtos).set({ ...op.depois, atualizadoEm: sql`NOW()` }).where(eq(produtos.id, op.produtoId)).returning({ nome: produtos.nome });
+        // Cores (01/12/2026): a lista vem do texto Cor/Coleção; cada cor mantém o alerta que já tinha.
+        const meta = op.depois.corColecao !== undefined ? { metadataTecnica: sincronizarCores(op.depois.corColecao, atual!.metadataTecnica) } : {};
+        const [gravado] = await tx.update(produtos).set({ ...op.depois, ...meta, atualizadoEm: sql`NOW()` }).where(eq(produtos.id, op.produtoId)).returning({ nome: produtos.nome });
         if (op.depois.nome !== undefined) op.depois.nome = gravado!.nome;
         if (op.depois.custoUnitario !== undefined || op.depois.precoVendaUnitario !== undefined) {
           await tx.insert(historicoPrecosProduto).values({
@@ -588,7 +590,9 @@ export async function desfazer(db: Banco, lojaId: string, usuarioId: string, imp
       if (it.acao === 'CRIOU_PRODUTO') {
         await tx.update(produtos).set({ ativo: false, atualizadoEm: sql`NOW()` }).where(eq(produtos.id, p.id));
       } else {
-        await tx.update(produtos).set({ ...(it.antes as Partial<DadosProduto>), atualizadoEm: sql`NOW()` }).where(eq(produtos.id, p.id));
+        const antes = it.antes as Partial<DadosProduto>;
+        const meta = antes.corColecao !== undefined ? { metadataTecnica: sincronizarCores(antes.corColecao, p.metadataTecnica) } : {};
+        await tx.update(produtos).set({ ...antes, ...meta, atualizadoEm: sql`NOW()` }).where(eq(produtos.id, p.id));
         if ('custoUnitario' in it.depois || 'precoVendaUnitario' in it.depois) {
           await tx.insert(historicoPrecosProduto).values({
             produtoId: p.id, custoAnterior: p.custoUnitario, vendaAnterior: p.precoVendaUnitario,

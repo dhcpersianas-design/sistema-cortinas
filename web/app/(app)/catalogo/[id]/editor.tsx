@@ -10,6 +10,8 @@ import { Campo, classeSelect, classeTextarea, Mensagens } from '@/components/cad
 import { api } from '@/lib/cliente';
 import { avisar } from '@/components/aviso-flutuante';
 import { dinheiro } from '@/lib/utils';
+import { CampoCores, alertasIniciais } from '@/components/cores-produto';
+import { chaveCor, lerListaCores, type AlertaCor } from '@sistema/motor-calculo/navegador';
 import { formatarData } from '@/lib/texto';
 import { comExcecaoInstalacao, excecaoInstalacao, metadataDosCampos, modeloCadastro, ROTULO_DISPONIBILIDADE, STATUS_DISPONIBILIDADE, type CampoTecnico } from '@sistema/motor-calculo/navegador';
 
@@ -44,6 +46,8 @@ function dividir(meta: Record<string, unknown>, perfil: string): { valores: Valo
   const valores: Valores = {};
   // A instalação deste produto tem campo próprio (fora do avançado).
   const resto: Record<string, unknown> = comExcecaoInstalacao({ ...meta }, {});
+  // As cores têm tela própria (Coleção / cor); o servidor guarda a lista.
+  delete resto['cores'];
   for (const c of m.campos) {
     const v = meta[c.chave];
     delete resto[c.chave];
@@ -91,6 +95,8 @@ export function EditorProduto({ id, inicial }: { id: string | null; inicial?: { 
   const [versao, setVersao] = useState(0);
   const [instManual, setInstManual] = useState('');
   const [instMotor, setInstMotor] = useState('');
+  const [textoCores, setTextoCores] = useState('');
+  const [alertasCor, setAlertasCor] = useState<Record<string, AlertaCor>>({});
   const [servicosInst, setServicosInst] = useState<ServicoInstalacao[]>([]);
 
   useEffect(() => {
@@ -110,6 +116,7 @@ export function EditorProduto({ id, inicial }: { id: string | null; inicial?: { 
       setProduto(r.produto); setHistorico(r.historico ?? []);
       setCusto(paraCampo(r.produto.custoUnitario)); setVenda(paraCampo(r.produto.precoVendaUnitario)); setUnidade(r.produto.unidade);
       setDisponibilidade(r.produto.disponibilidade ?? 'DISPONIVEL'); setPrevisao(r.produto.previsaoDisponivel ?? '');
+      setTextoCores(r.produto.corColecao ?? ''); setAlertasCor(alertasIniciais(r.produto.metadata));
     }).catch((e) => setErro((e as Error).message));
   }, [id, versao]);
   // Com produto e categorias carregados: monta o caminho e separa os dados técnicos.
@@ -163,7 +170,9 @@ export function EditorProduto({ id, inicial }: { id: string | null; inicial?: { 
     // Exceção de instalação só vale em persiana; outro tipo de produto não guarda.
     const metadataTecnica = comExcecaoInstalacao(semInstalacao, perfil === 'PERSIANA' ? { manual: instManual || null, motorizada: instMotor || null } : {});
     const corpo = {
-      sku: f.get('sku'), nome: f.get('nome'), corColecao: f.get('corColecao'), categoriaId: final.id,
+      sku: f.get('sku'), nome: f.get('nome'), corColecao: textoCores, categoriaId: final.id,
+      // Alerta de cada cor da lista (Disponível / Em falta / Fora de linha).
+      alertasCores: Object.fromEntries(lerListaCores(textoCores).map((c) => [c, alertasCor[chaveCor(c)] ?? 'DISPONIVEL'])),
       unidadeMedida: unidade || modelo.unidadePadrao, custoUnitario: custo, precoVendaUnitario: venda || null,
       fornecedorPadraoId: f.get('fornecedorPadraoId') || null, metadataTecnica, motivo: f.get('motivo') || null,
       disponibilidade, previsaoDisponivel: disponibilidade === 'EM_FALTA_COM_PREVISAO' ? previsao || null : null,
@@ -249,7 +258,8 @@ export function EditorProduto({ id, inicial }: { id: string | null; inicial?: { 
             <Campo rotulo="SKU *" nome="sku" required defaultValue={produto?.sku ?? inicial?.sku} className="uppercase" placeholder="TEC-010" />
             <Campo rotulo="Nome do produto *" nome="nome" required defaultValue={produto?.nome ?? inicial?.nome} placeholder={modelo.exemploNome ? `Ex.: ${modelo.exemploNome}` : undefined}
               dica={perfil === 'TECIDO' ? 'A largura do rolo entra sozinha no fim do nome ao salvar (ex.: " - 3,00 MT").' : undefined} />
-            <Campo rotulo={modelo.rotuloCor} nome="corColecao" defaultValue={produto?.corColecao ?? ''} />
+            <CampoCores rotulo={modelo.rotuloCor} texto={textoCores} onTexto={setTextoCores} alertas={alertasCor}
+              onAlerta={(nome, a) => setAlertasCor((x) => ({ ...x, [chaveCor(nome)]: a }))} />
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="unidadeMedida">Unidade *</Label>
               <select id="unidadeMedida" required value={unidade || modelo.unidadePadrao} onChange={(e) => setUnidade(e.target.value)} className={classeSelect}>

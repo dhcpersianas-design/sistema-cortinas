@@ -174,6 +174,8 @@ export function garrasModelo(larguraTrilho: Decimal) {
 }
 
 export interface EntradaCortina {
+  /** Cor escolhida por SKU (tecido, forro, trilho): ver cores.ts. */
+  cores?: Record<string, string>;
   /** Largura final do trilho/varão instalado (m). */
   larguraTrilho: Numerico;
   /** Altura pronta (m), já descontado o 1-2 cm do piso. */

@@ -10,6 +10,7 @@ import {
   BARRAS_CORTINA, BARRA_PADRAO, MODELOS_ACIONAMENTO, acionamentosDoModelo, adicionaisCompativeis, bandosDoModelo, calcularItem, regrasDoModelo, rotuloBando,
   temBando, temGuiaLateral, textoAdicional, textoDisponibilidade, type Catalogo, type EntradaItem,
 } from '@sistema/motor-calculo/navegador';
+import { SeletorCor, lerCores } from './seletor-cor';
 import { modeloParaItem, type Item, type ModeloCortina, type ProdutoCatalogo } from '@/lib/orcamentos-offline';
 
 /**
@@ -151,12 +152,17 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
   /** Persiana escolhida agora: opcionais e modelos de acionamento da linha dela. */
   const persianaAtual = useMemo(() => produtos.find((p) => p.sku === (escolha.persiana || porCategoria.persianas[0]?.sku)), [escolha.persiana, produtos, porCategoria]);
   const persianaMotorizada = escolha.acionamento === 'MOTORIZADO';
+  // Tecido e trilho escolhidos agora (o menu começa no 1º da lista, igual a um select): mostram o seletor de cor.
+  const tecidoSku = escolha.tecido || porCategoria.tecidos[0]?.sku || '';
+  const trilhoSku = escolha.trilho || porCategoria.trilhos[0]?.sku || '';
   const opcoesBando = bandosDoModelo(persianaAtual, { motorizado: persianaMotorizada, obter: obterProduto });
   const opcionais = adicionaisCompativeis(persianaAtual, { motorizado: persianaMotorizada, modelo: escolha.modeloAcionamento || undefined });
 
   /** Monta a entrada do item a partir do formulário. `medida` devolve null quando a medida ainda não foi digitada. */
   function lerEntrada(f: FormData, medida: (k: string, rotulo: string, lim: number) => string | null): Record<string, unknown> | null {
     const s = (k: string) => String(f.get(k) ?? '').trim();
+    // Cor escolhida por produto (só entra quando o produto tem lista de cores).
+    const comCores = (skus: (string | null | undefined)[]) => { const c = lerCores(f, skus); return c ? { cores: c } : {}; };
     if (tipo === 'CORTINA') {
       const larguraTrilho = medida('largura', 'Largura do trilho', LIM.largura);
       const alturaPronta = medida('altura', 'Altura pronta', LIM.altura);
@@ -180,6 +186,7 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
           },
           ...(cortinaMotor ? { trilhoMotorizado: s('trilhoMotorizado'), ...(m.secundarioSku && (m.trilhoSecundarioSku || s('trilhoMotorizadoForro')) ? { trilhoMotorizadoForro: s('trilhoMotorizadoForro') || m.trilhoSecundarioSku } : {}), qtdControles: s('controle') ? 1 : 0 } : {}),
           modelo: modeloId === 'COPIA' && e.modelo ? e.modelo : modeloParaItem(m),
+          ...comCores([m.tecidoSku, m.secundarioSku, cortinaMotor ? undefined : m.trilhoSku]),
         };
       }
       const forro = s('forro');
@@ -198,6 +205,7 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
           ...(cortinaMotor && s('controle') ? { controle: s('controle') } : {}),
         },
         ...(cortinaMotor ? { trilhoMotorizado: s('trilhoMotorizado'), ...(forro ? { trilhoMotorizadoForro: s('trilhoMotorizadoForro') } : {}), qtdControles: s('controle') ? 1 : 0 } : {}),
+        ...comCores([s('tecido'), forro, cortinaMotor ? undefined : s('trilho')]),
       };
     }
     const modo = s('modoMedida');
@@ -208,6 +216,7 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
     const bando = f.get('possuiBando') === 'on';
     return {
       sku: s('persiana'),
+      ...comCores([s('persiana')]),
       medida: modo === 'PRODUCAO' ? { tipo: 'PRODUCAO', largura: larg, altura: alt } : { tipo: 'VAO_BRUTO', modo, largura: larg, altura: alt },
       acionamento: s('acionamento'), ladoComando: s('ladoComando'), sentidoEnrolamento: s('sentidoEnrolamento'),
       possuiBando: bando, ...(bando && s('skuBando') ? { skuBando: s('skuBando') } : {}),
@@ -387,6 +396,13 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
           {modeloAtual ? (
             <>
               <ResumoModelo modelo={modeloAtual} nome={(sku) => obterProduto(sku)?.nome ?? sku} />
+              <SeletorCor key={`cm-${modeloAtual.tecidoSku}`} produto={obterProduto(modeloAtual.tecidoSku)} valor={e.cores?.[modeloAtual.tecidoSku]} rotulo="Cor do tecido primário" />
+              {modeloAtual.secundarioSku && (
+                <SeletorCor key={`cs-${modeloAtual.secundarioSku}`} produto={obterProduto(modeloAtual.secundarioSku)} valor={e.cores?.[modeloAtual.secundarioSku]} rotulo="Cor do tecido secundário" />
+              )}
+              {!cortinaMotor && (
+                <SeletorCor key={`ct-${modeloAtual.trilhoSku}`} produto={obterProduto(modeloAtual.trilhoSku)} valor={e.cores?.[modeloAtual.trilhoSku]} rotulo="Cor do trilho" />
+              )}
               <Selecao nome="numFolhas" rotulo="Folhas" valor={String(e.numFolhas ?? 2)} opcoes={[['2', '2 folhas'], ['1', '1 folha']]} />
               <Selecao nome="barra" rotulo="Tamanho da barra" valor={opcaoBarra(e.barra)} opcoes={BARRAS_CORTINA.map((b) => [b, `${Math.round(Number(b) * 100)} cm${b === BARRA_PADRAO ? ' (padrão)' : ''}`])} />
               <CampoTexto key={`f-${modeloAtual.id}`} nome="fator" rotulo="Fator do tecido primário" valor={e.modelo && e.tecido?.fator && e.tecido.fator !== modeloAtual.tecidoFator ? String(e.tecido.fator).replace('.', ',') : ''}
@@ -408,9 +424,11 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
             <Selecao nome="numFolhas" rotulo="Folhas" valor={String(e.numFolhas ?? 2)} opcoes={[['2', '2 folhas'], ['1', '1 folha']]} />
               <Selecao nome="barra" rotulo="Tamanho da barra" valor={opcaoBarra(e.barra)} opcoes={BARRAS_CORTINA.map((b) => [b, `${Math.round(Number(b) * 100)} cm${b === BARRA_PADRAO ? ' (padrão)' : ''}`])} />
             <SeletorProduto nome="tecido" rotulo="Tecido" valorInicial={e.tecido?.sku} onEscolher={aoEscolher('tecido')} opcoes={porCategoria.tecidos.map((p) => opcaoProduto(p))} />
+            <SeletorCor key={`ct-${tecidoSku}`} produto={obterProduto(tecidoSku)} valor={e.cores?.[tecidoSku]} rotulo="Cor do tecido" />
             <CampoTexto nome="fator" rotulo="Fator de franzimento" valor={e.tecido?.fator ? String(e.tecido.fator).replace('.', ',') : ''}
               dica={`Em branco: ${{ WAVE: '2,8', PREGA: '3,0', FRANZIDO: '2,5' }[confeccao] ?? ''} (padrão da loja)`} />
             <SeletorProduto nome="forro" rotulo="Forro" valorInicial={e.forro?.sku ?? ''} vazio="Sem forro" onEscolher={aoEscolher('forro')} opcoes={porCategoria.forros.map((p) => opcaoProduto(p))} />
+            {escolha.forro && <SeletorCor key={`cf-${escolha.forro}`} produto={obterProduto(escolha.forro)} valor={e.cores?.[escolha.forro]} rotulo="Cor do forro" />}
             <CampoTexto nome="fatorForro" rotulo="Fator do forro" valor={e.forro?.fator ? String(e.forro.fator).replace('.', ',') : ''} dica="Em branco: 1,8 (padrão da loja)" />
             {escolha.forro && <CaixaMesmaBarra marcado={Boolean(e.secundarioMesmaBarra)} />}
             {porCategoria.maoObra.length > 0 && (
@@ -449,13 +467,17 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
                 opcoes={[['', 'Sem controle neste item (usa o de outra peça)'], ...porCategoria.controles.map((p) => [p.sku, `${p.nome} (${p.metadata.canais} canal/is)`] as [string, string])]} />
             </>
           ) : modeloAtual ? null : (
+            <>
             <SeletorProduto nome="trilho" rotulo="Trilho / varão" valorInicial={e.skus?.trilho} onEscolher={aoEscolher('trilho')} largo
               opcoes={porCategoria.trilhos.map((p) => ({ ...opcaoProduto(p), detalhe: `${p.sku}${p.tabelaBarrasCompleta ? ' · por barra' : ''}${sufixoStatus(p)}` }))} />
+            <SeletorCor key={`ctr-${trilhoSku}`} produto={obterProduto(trilhoSku)} valor={e.cores?.[trilhoSku]} rotulo="Cor do trilho" />
+            </>
           )}
         </>
       ) : (
         <>
           <SeletorProduto nome="persiana" rotulo="Persiana" valorInicial={e.sku} onEscolher={aoEscolher('persiana')} opcoes={porCategoria.persianas.map((p) => opcaoProduto(p))} largo />
+          <SeletorCor key={`cp-${persianaAtual?.sku}`} produto={persianaAtual} valor={persianaAtual ? e.cores?.[persianaAtual.sku] : undefined} rotulo="Cor do tecido" largo />
           <Selecao nome="modoMedida" rotulo="A medida é" valor={e.medida?.tipo === 'VAO_BRUTO' ? e.medida.modo : 'PRODUCAO'} largo
             opcoes={[['PRODUCAO', 'Medida final da persiana'], ['DENTRO_VAO', 'Vão bruto, instalação dentro do vão'], ['FORA_VAO', 'Vão bruto, instalação fora do vão'], ['TETO', 'Vão bruto, instalação no teto']]} />
           <CampoMedida nome="largura" rotulo={`Largura (${medidaRotulo})`} valor={deMetros(Array.isArray(e.medida?.largura) ? e.medida.largura[0] : e.medida?.largura, unidade)} key={`pl${unidade}`} />

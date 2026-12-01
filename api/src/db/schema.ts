@@ -77,7 +77,7 @@ export const produtos = pgTable('produtos', {
   categoriaId: integer('categoria_id').notNull(),
   fornecedorPadraoId: uuid('fornecedor_padrao_id'),
   nome: varchar('nome', { length: 160 }).notNull(),
-  corColecao: varchar('cor_colecao', { length: 80 }),
+  corColecao: varchar('cor_colecao', { length: 2000 }),
   unidadeMedida: unidadeMedida('unidade_medida').notNull(),
   custoUnitario: numeric('custo_unitario', { precision: 12, scale: 4 }).notNull(),
   precoVendaUnitario: numeric('preco_venda_unitario', { precision: 12, scale: 4 }).notNull(),

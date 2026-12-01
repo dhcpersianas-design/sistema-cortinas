@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
 import {
-  calcularItem, checarLiberacao, d, descontoValeNaForma, precificarInstalacoes, descricaoComercial, garantiaDoItem, ErroEntrada, LIMITES_SEMAFORO_PADRAO, ratearDesconto, tetoDesconto, totalizarOrcamento,
+  ALERTAS_COR_BLOQUEIAM, alertasCores, calcularItem, checarLiberacao, d, descontoValeNaForma, precificarInstalacoes, descricaoComercial, garantiaDoItem, ErroEntrada, LIMITES_SEMAFORO_PADRAO, ratearDesconto, tetoDesconto, totalizarOrcamento,
   type Ajuste, type Catalogo, type Decimal, type EntradaItem,
 } from '@sistema/motor-calculo';
 import type { Banco } from '../db/conexao.js';
@@ -651,6 +651,16 @@ export async function mudarStatus(db: Banco, u: UsuarioSessao, id: string, statu
       const consulta = status.filter((s) => s.disponibilidade === 'SOB_CONSULTA');
       if (consulta.length && u.perfil !== 'ADMIN') {
         throw new ErroOrcamento(`${consulta.map((s) => `${s.nome} (${s.sku})`).join(', ')} é sob consulta: o administrador precisa confirmar o preço e enviar.`, 409);
+      }
+      // Cores (Gabriel, 01/12/2026): produto com cores precisa da cor escolhida; cor fora de linha não vai ao cliente.
+      // Confere com o cadastro de AGORA (a cor pode ter saído de linha depois que o item foi salvo).
+      const itensCor = await linhas<{ ambiente: string; tipo: string; entrada: Record<string, unknown> }>(tx, sql`
+        SELECT ambiente, tipo_item::text AS tipo, entrada_calculo AS entrada FROM orcamento_itens_compostos WHERE orcamento_id = ${id} AND tipo_item::text IN ('PERSIANA', 'CORTINA') ORDER BY ordem`);
+      if (itensCor.length) {
+        const { catalogo } = await carregarCatalogoDoBanco(tx as unknown as Banco);
+        const travas = itensCor.flatMap((i) => alertasCores(i.tipo, i.entrada, catalogo)
+          .filter((a) => ALERTAS_COR_BLOQUEIAM.has(a.codigo)).map((a) => `${i.ambiente}: ${a.mensagem}`));
+        if (travas.length) throw new ErroOrcamento(`Não dá para enviar. ${travas.join(' ')}`, 409);
       }
       const lib = situacaoLiberacao(c);
       if (lib.pendente) {
