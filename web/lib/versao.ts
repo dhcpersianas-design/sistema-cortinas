@@ -24,5 +24,6 @@
  *          modelo pronto; "Ver tudo numa tela" volta à tela anterior.
  *   0.0.18 Condição de pagamento: desconto do PIX automático (o máximo com margem saudável), TOTAL da proposta
  *          sempre à vista no PIX, débito e crédito até 3x pelo valor cheio, 4x a 12x com a taxa repassada.
+ *   0.0.19 nome do modelo de cortina e de persiana pode se repetir (o modelo é identificado pelo id e pelo título).
  */
-export const VERSAO_SISTEMA = '0.0.18';
+export const VERSAO_SISTEMA = '0.0.19';
