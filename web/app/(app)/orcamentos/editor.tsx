@@ -9,8 +9,8 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { classeSelect, classeTextarea, Mensagens } from '@/components/cadastro/campos';
 import {
-  abrirOrcamento, calcularLocal, carregarCatalogo, carregarModelosCortina, carregarRegraCartao, chamar, ErroApi, excluirOrcamento, gravarOrcamento,
-  type Exclusao, type Item, type ModeloCortina, type Orcamento, type ProdutoCatalogo,
+  abrirOrcamento, calcularLocal, carregarCatalogo, carregarModelosCortina, carregarModelosPersiana, carregarRegraCartao, chamar, ErroApi, excluirOrcamento, gravarOrcamento,
+  type Exclusao, type Item, type ModeloCortina, type ModeloPersiana, type Orcamento, type ProdutoCatalogo,
 } from '@/lib/orcamentos-offline';
 import { FormItem } from './form-item';
 import { TabelaComponentes } from './componentes';
@@ -28,6 +28,7 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
   const [produtos, setProdutos] = useState<ProdutoCatalogo[]>([]);
   const [catalogo, setCatalogo] = useState<Catalogo | null>(null);
   const [modelos, setModelos] = useState<ModeloCortina[]>([]);
+  const [modelosPersiana, setModelosPersiana] = useState<ModeloPersiana[]>([]);
   const [form, setForm] = useState<string | null>(null); // id do item em edição ou 'novo'
   const [ambienteNovo, setAmbienteNovo] = useState<string | undefined>();
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
@@ -52,6 +53,7 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
       const [r, cat] = await Promise.all([abrirOrcamento(id), carregarCatalogo().catch(() => null)]);
       if (cat) { setProdutos(cat.produtos); setCatalogo(cat.catalogo); }
       carregarModelosCortina().then(setModelos).catch(() => {});
+      carregarModelosPersiana().then(setModelosPersiana).catch(() => {});
       carregarRegraCartao().then(setRegraCartao).catch(() => {});
       if (r) { setDoc(r.orcamento); setTransicoes(r.transicoes); setPodeAprovar(Boolean(r.podeAprovar)); setExclusao(r.exclusao ?? null); }
       setHistorico(null);
@@ -343,7 +345,7 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
               {itens.map((i) => (
                 <div key={i.id} className="rounded-md border p-3">
                   {form === i.id ? (
-                    <FormItem produtos={produtos} catalogo={catalogo} modelos={modelos} ambientes={ambientes} inicial={i} temControleNoOrcamento={temControleNoOrcamento}
+                    <FormItem produtos={produtos} catalogo={catalogo} modelos={modelos} modelosPersiana={modelosPersiana} ambientes={ambientes} inicial={i} temControleNoOrcamento={temControleNoOrcamento}
                       onSalvar={salvarItem} onCancelar={() => setForm(null)} />
                   ) : (
                     <>
@@ -388,7 +390,7 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
             </div>
           ))}
           {form === 'novo' ? (
-            <FormItem produtos={produtos} catalogo={catalogo} modelos={modelos} ambientes={ambientes} ambienteSugerido={ambienteNovo} temControleNoOrcamento={temControleNoOrcamento}
+            <FormItem produtos={produtos} catalogo={catalogo} modelos={modelos} modelosPersiana={modelosPersiana} ambientes={ambientes} ambienteSugerido={ambienteNovo} temControleNoOrcamento={temControleNoOrcamento}
               onSalvar={salvarItem} onCancelar={() => setForm(null)} />
           ) : editavel && (
             <Button onClick={() => { setAmbienteNovo(undefined); setForm('novo'); }}>Incluir item (novo ambiente ou vão)</Button>

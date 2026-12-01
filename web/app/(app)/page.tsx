@@ -20,6 +20,7 @@ const MODULOS: Modulo[] = [
   { id: 'pos-venda', titulo: 'Pós-venda', descricao: 'Ligar para o cliente depois da instalação e anotar a avaliação', permissao: 'pedidos.proprios', href: '/pos-venda', icone: 'pos-venda' },
   { id: 'catalogo', titulo: 'Catálogo', descricao: 'Produtos, preços e tabela de barras do trilho', permissao: 'catalogo.ver', href: '/catalogo', icone: 'catalogo' },
   { id: 'modelos', titulo: 'Modelos de cortina', descricao: 'Cortinas prontas: tecidos, trilho, acessórios e mão de obra para puxar no orçamento', permissao: 'catalogo.editar', href: '/catalogo/modelos', icone: 'modelos' },
+  { id: 'modelos-persiana', titulo: 'Modelos de persiana', descricao: 'Persianas prontas: produto, comando, cores, bandô e itens obrigatórios para puxar no orçamento', permissao: 'catalogo.editar', href: '/catalogo/modelos-persiana', icone: 'modelosPersiana' },
   { id: 'fornecedores', titulo: 'Fornecedores', descricao: 'Fábricas, ateliês e instaladores terceirizados', permissao: 'fornecedores.ver', href: '/fornecedores', icone: 'fornecedores' },
   { id: 'financeiro', titulo: 'Financeiro', descricao: 'Contas a receber e a pagar, taxas do cartão, DAS e limite do MEI', permissao: 'financeiro.gerenciar', href: '/financeiro', icone: 'financeiro' },
   { id: 'relatorios', titulo: 'Relatórios', descricao: 'DRE, faturamento, lucro por pedido, fluxo de caixa e mais (PDF e Excel)', permissao: 'relatorios.ver', href: '/relatorios', icone: 'relatorios' },

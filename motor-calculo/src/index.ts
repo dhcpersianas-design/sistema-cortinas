@@ -51,6 +51,10 @@ export {
   type ModoInstalacao,
   type Acionamento,
 } from './persiana.js';
+export {
+  ROTULO_REGRA_EXTRA, ALTURAS_COMANDO, CORES_COMPONENTES, quantidadeExtra, entradaDoModeloPersiana,
+  type ExtraPersiana, type RegraExtraPersiana, type ModeloPersiana,
+} from './modelo-persiana.js';
 export { resumirOrcamento, paraJSON, type ItemOrcamento, type ResumoOrcamento } from './orcamento.js';
 export { lerPrecosBarraCSV, aplicarPrecosBarra, normalizarNumero, type LinhaPrecoBarra, type ResultadoPrecosBarra } from './precos-barra.js';
 export { carregarCatalogo, CAMINHO_PRECOS_BARRA } from './carregar.js';

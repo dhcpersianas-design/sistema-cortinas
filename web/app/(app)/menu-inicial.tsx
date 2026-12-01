@@ -8,7 +8,7 @@ import { arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordi
 import { CSS } from '@dnd-kit/utilities';
 import {
   Blinds, CalendarDays, Check, ChartColumn, ChevronLeft, ChevronRight, ClipboardList, DatabaseBackup, Factory, FileText,
-  GripVertical, Layers, LayoutGrid, MessageSquareText, PhoneCall, Star, Truck, UserCog, Users, Wallet, Wrench, type LucideIcon,
+  AlignJustify, GripVertical, Layers, LayoutGrid, MessageSquareText, PhoneCall, Star, Truck, UserCog, Users, Wallet, Wrench, type LucideIcon,
 } from 'lucide-react';
 import { api } from '@/lib/cliente';
 import { avisar } from '@/components/aviso-flutuante';
@@ -26,7 +26,7 @@ export type PreferenciasMenu = { favoritos: string[]; ordem: string[]; atualizad
 
 const ICONES = {
   orcamentos: FileText, agenda: CalendarDays, clientes: Users, pedidos: ClipboardList, compras: Truck,
-  instalacoes: Wrench, 'pos-venda': PhoneCall, catalogo: Blinds, modelos: Layers, fornecedores: Factory,
+  instalacoes: Wrench, 'pos-venda': PhoneCall, catalogo: Blinds, modelos: Layers, modelosPersiana: AlignJustify, fornecedores: Factory,
   financeiro: Wallet, relatorios: ChartColumn, equipe: UserCog, backups: DatabaseBackup, 'mensagens-rapidas': MessageSquareText,
 } satisfies Record<string, LucideIcon>;
 
