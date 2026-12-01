@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { useBuscaComLista } from '@/lib/teclado';
 import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -50,6 +51,7 @@ export function Pedidos({ admin }: { admin: boolean }) {
   const sp = useSearchParams();
   const aberto = sp.get('p');
   const [q, setQ] = useState('');
+  const { listaRef, propsBusca } = useBuscaComLista(q);
   const [status, setStatus] = useState('ABERTOS');
   const [lista, setLista] = useState<Resumo[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -76,7 +78,7 @@ export function Pedidos({ admin }: { admin: boolean }) {
       </div>
       <p className="text-sm text-muted-foreground">Pedido nasce quando o cliente aprova o orçamento (botão &quot;Cliente aprovou&quot; no orçamento enviado).</p>
       <div className="flex flex-wrap gap-2">
-        <Input className="w-64" placeholder="Buscar cliente, número ou projeto" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Input className="w-64" type="search" placeholder="Buscar cliente, número ou projeto" aria-label="Buscar pedidos" value={q} onChange={(e) => setQ(e.target.value)} {...propsBusca} />
         <select className={`${classeSelect} w-56`} value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="ABERTOS">Em andamento</option>
           <option value="">Todos</option>
@@ -85,9 +87,9 @@ export function Pedidos({ admin }: { admin: boolean }) {
       </div>
       <Mensagens erro={erro} />
       {lista && lista.length === 0 && <p className="text-sm text-muted-foreground">Nenhum pedido.</p>}
-      <div className="space-y-2">
+      <div ref={listaRef} className="space-y-2">
         {lista?.map((p) => (
-          <button key={p.id} type="button" onClick={() => irPara(p.id)} className="block w-full rounded-md border bg-card p-3 text-left hover:bg-muted">
+          <button key={p.id} type="button" data-teclado-item onClick={() => irPara(p.id)} className="block w-full rounded-md border bg-card p-3 text-left hover:bg-muted">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{p.numero}</span>
               <Badge className={corStatus(p.status)}>{STATUS_PEDIDO[p.status] ?? p.status}</Badge>

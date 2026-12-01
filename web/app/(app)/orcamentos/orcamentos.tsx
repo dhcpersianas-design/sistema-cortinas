@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { useBuscaComLista, useListaTeclado } from '@/lib/teclado';
 import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -57,6 +58,8 @@ export function Orcamentos({ admin, verCusto }: { admin: boolean; verCusto: bool
   const [ok, setOk] = useState<string | null>(null);
   const [versao, setVersao] = useState(0);
   const [novo, setNovo] = useState(Boolean(clienteInicial));
+  // Com "Novo orçamento" aberto, o cursor fica na busca de cliente, não na da lista.
+  const { listaRef, propsBusca } = useBuscaComLista(q, { focar: !novo });
   // Mensagem que sobrevive à troca de versão (o configurador reabre com o novo id).
   const [recado, setRecado] = useState<string | null>(null);
 
@@ -131,7 +134,7 @@ export function Orcamentos({ admin, verCusto }: { admin: boolean; verCusto: bool
       <Legenda />
 
       <div className="flex flex-wrap gap-2">
-        <Input className="max-w-xs" placeholder="Buscar por cliente, código ou obra" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Input className="max-w-xs" type="search" placeholder="Buscar por cliente, código ou obra" aria-label="Buscar orçamentos" value={q} onChange={(e) => setQ(e.target.value)} {...propsBusca} />
         <select className={`${classeSelect} max-w-60`} value={filtro} onChange={(e) => setFiltro(e.target.value as FiltroSituacao)} aria-label="Mostrar">
           <option value="ATIVOS">Mais importantes primeiro</option>
           {SITUACOES.filter((s) => !s.arquivado).map((s) => <option key={s.valor} value={s.valor}>Só {s.nome.toLowerCase()}</option>)}
@@ -143,9 +146,9 @@ export function Orcamentos({ admin, verCusto }: { admin: boolean; verCusto: bool
       {lista === null ? <p className="text-sm text-muted-foreground">Carregando…</p> : lista.length === 0 ? (
         <p className="text-sm text-muted-foreground">{filtro === 'ARQUIVADOS' ? 'Nenhum orçamento arquivado.' : 'Nenhum orçamento encontrado.'}</p>
       ) : (
-        <div className="grid gap-2">
+        <div ref={listaRef} className="grid gap-2">
           {lista.map((o) => (
-            <button key={o.id} type="button" className="text-left" onClick={() => irPara(o.id)}>
+            <button key={o.id} type="button" data-teclado-item className="rounded-xl text-left" onClick={() => irPara(o.id)}>
               <Card className="transition-colors hover:bg-muted">
                 <CardContent className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div className="flex min-w-0 items-start gap-3">
@@ -176,6 +179,8 @@ export function Orcamentos({ admin, verCusto }: { admin: boolean; verCusto: bool
 function EscolherCliente({ inicial, onEscolher, onCancelar }: { inicial: string | null; onEscolher: (c: Cliente) => void; onCancelar: () => void }) {
   const [q, setQ] = useState('');
   const [lista, setLista] = useState<Cliente[]>([]);
+  // Digita o nome, ↑/↓ escolhe e Enter abre o orçamento para esse cliente.
+  const { listaRef, onKeyDown } = useListaTeclado({ chave: q, destacarPrimeiro: q.trim() !== '' });
   useEffect(() => {
     let vivo = true;
     const t = setTimeout(async () => {
@@ -193,10 +198,11 @@ function EscolherCliente({ inicial, onEscolher, onCancelar }: { inicial: string 
     <Card>
       <CardContent className="space-y-3 p-4">
         <p className="text-sm font-medium">Para qual cliente?</p>
-        <Input autoFocus placeholder="Nome, telefone ou CPF" value={q} onChange={(e) => setQ(e.target.value)} />
-        <div className="grid gap-1">
+        <Input autoFocus placeholder="Nome, telefone ou CPF" aria-label="Buscar cliente" autoComplete="off" value={q} onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Escape') onCancelar(); else onKeyDown(e); }} />
+        <div ref={listaRef} className="grid gap-1">
           {lista.map((c) => (
-            <button key={c.id} type="button" className="rounded-md border px-3 py-2 text-left text-sm hover:bg-muted" onClick={() => onEscolher(c)}>
+            <button key={c.id} type="button" data-teclado-item className="rounded-md border px-3 py-2 text-left text-sm hover:bg-muted" onClick={() => onEscolher(c)}>
               {c.nomeCompleto} <span className="text-xs text-muted-foreground">{c.telefoneFormatado}{c.pendente ? ' · ainda no aparelho' : ''}</span>
             </button>
           ))}

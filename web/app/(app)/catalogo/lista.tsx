@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
+import { useBuscaComLista } from '@/lib/teclado';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -35,6 +36,7 @@ export function ListaCatalogo({ verCusto, editar }: { verCusto: boolean; editar:
   const [produtos, setProdutos] = useState<ProdutoLista[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [q, setQ] = useState('');
+  const { listaRef, propsBusca } = useBuscaComLista(q);
   const [categoria, setCategoria] = useState('');
   const [inativos, setInativos] = useState(false);
   const [status, setStatus] = useState('');
@@ -84,7 +86,7 @@ export function ListaCatalogo({ verCusto, editar }: { verCusto: boolean; editar:
         )}
       </div>
       <div className="grid gap-2 sm:grid-cols-[1fr_14rem_12rem_11rem_auto]">
-        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar produto (nome, código ou cor)" aria-label="Buscar produtos" />
+        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar produto (nome, código ou cor)" aria-label="Buscar produtos" {...propsBusca} />
         <select value={categoria} onChange={(e) => setCategoria(e.target.value)} className={classeSelect} aria-label="Categoria">
           <option value="">Todas as categorias</option>
           {categorias.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
@@ -104,7 +106,7 @@ export function ListaCatalogo({ verCusto, editar }: { verCusto: boolean; editar:
       {produtos === null ? <p className="text-sm text-muted-foreground">Carregando…</p> : filtrados.length === 0 ? (
         <p className="text-sm text-muted-foreground">{produtos.length ? 'Nenhum produto encontrado.' : 'Nenhum produto cadastrado ainda.'}</p>
       ) : (
-        <div className="overflow-x-auto rounded-lg border bg-card">
+        <div ref={listaRef} className="overflow-x-auto rounded-lg border bg-card">
           <table className="w-full text-sm">
             <thead className="bg-muted text-left">
               <tr>
@@ -118,8 +120,8 @@ export function ListaCatalogo({ verCusto, editar }: { verCusto: boolean; editar:
             </thead>
             <tbody>
               {filtrados.map((p) => (
-                <tr key={p.id} className={`border-t ${p.ativo === false ? 'opacity-50' : ''}`}>
-                  <td className="px-3 py-2 font-mono text-xs">{editar ? <Link className="underline" href={`/catalogo/${p.id}`}>{p.sku}</Link> : p.sku}</td>
+                <tr key={p.id} data-teclado-item className={`border-t ${p.ativo === false ? 'opacity-50' : ''}`}>
+                  <td className="px-3 py-2 font-mono text-xs">{editar ? <Link className="underline" data-teclado-abrir href={`/catalogo/${p.id}`}>{p.sku}</Link> : p.sku}</td>
                   <td className="px-3 py-2">
                     {p.nome}{p.corColecao ? (lerListaCores(p.corColecao).length >= 2 ? ` · ${lerListaCores(p.corColecao).length} cores` : ` · ${p.corColecao}`) : ''}
                     {(() => {

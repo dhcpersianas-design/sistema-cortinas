@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useBuscaComLista } from '@/lib/teclado';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -67,6 +68,7 @@ export function ModelosCortina() {
   const [erro, setErro] = useState<string | null>(null);
   const [excluir, setExcluir] = useState<string | null>(null);
   const [busca, setBusca] = useState('');
+  const { listaRef, propsBusca } = useBuscaComLista(busca, { focar: false });
 
   async function recarregar() {
     try { setModelos((await api<{ modelos: ModeloCortina[] }>('/api/catalogo/modelos-cortina?inativos=1')).modelos); }
@@ -161,12 +163,12 @@ export function ModelosCortina() {
       ) : (
         <>
         {modelos.length > 0 && (
-          <Input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar modelo pelo título, nome, tecido ou trilho" aria-label="Buscar modelo" />
+          <Input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar modelo pelo título, nome, tecido ou trilho" aria-label="Buscar modelo" {...propsBusca} />
         )}
         {busca.trim() && visiveis.length === 0 && <p className="text-sm text-muted-foreground">Nenhum modelo encontrado com “{busca.trim()}”.</p>}
-        <div className="grid gap-3 md:grid-cols-2">
+        <div ref={listaRef} className="grid gap-3 md:grid-cols-2">
           {visiveis.map((m) => (
-            <Card key={m.id} className={m.ativo ? '' : 'opacity-60'}>
+            <Card key={m.id} data-teclado-item className={m.ativo ? '' : 'opacity-60'}>
               <CardHeader className="pb-2">
                 {m.titulo && <TituloIdentificacao texto={m.titulo} className="block" />}
                 <CardTitle className="flex flex-wrap items-center gap-2 text-base">
@@ -190,7 +192,7 @@ export function ModelosCortina() {
                   </div>
                 ) : (
                   <div className="flex gap-2 pt-1">
-                    <Button size="sm" variant="outline" onClick={() => abrir(m)}>Editar</Button>
+                    <Button size="sm" variant="outline" data-teclado-abrir onClick={() => abrir(m)}>Editar</Button>
                     <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setExcluir(m.id)}>Excluir</Button>
                   </div>
                 )}
@@ -208,6 +210,9 @@ function EditorModelo({ r, mudar, produtos, catalogo, onSalvar, onCancelar }: {
   r: Rascunho; mudar: (r: Rascunho) => void; produtos: ProdutoCatalogo[]; catalogo: Catalogo | null; onSalvar: () => void; onCancelar: () => void;
 }) {
   const set = (p: Partial<Rascunho>) => mudar({ ...r, ...p });
+  // Linha nova do "+": o menu de produto já abre, com o cursor na busca (Gabriel, 01/12/2026).
+  const novaLinha = useRef<number | null>(null);
+  useEffect(() => { novaLinha.current = null; });
   const ativos = useMemo(() => produtos.filter((p) => p.disponibilidade !== 'FORA_DE_LINHA'), [produtos]);
   const grupo = useMemo(() => ({
     tecidos: ativos.filter((p) => p.perfil === 'TECIDO' || (!p.perfil && /^tecido/i.test(p.categoria))),
@@ -348,7 +353,7 @@ function EditorModelo({ r, mudar, produtos, catalogo, onSalvar, onCancelar }: {
             <p className="text-xs text-muted-foreground">{pt.dica}</p>
             {r.acessorios.map((a, i) => a.aplica !== pt.aplica ? null : (
               <div key={i} className="grid gap-2 sm:grid-cols-[1fr_18rem_5rem_auto] sm:items-end">
-                <SeletorProduto id={`m-acess-${i}`} rotulo="Produto" semRotulo titulo="Acessórios" valor={a.sku} vazio="Escolha o produto…"
+                <SeletorProduto id={`m-acess-${i}`} rotulo="Produto" semRotulo titulo="Acessórios" valor={a.sku} vazio="Escolha o produto…" abrirAoMontar={novaLinha.current === i}
                   onEscolher={(v) => mudarAcessorio(i, { sku: v, regra: regraSugerida(produtos.find((p) => p.sku === v), pt.aplica) })}
                   opcoes={opcoes(grupo.acessorios)} />
                 <select aria-label="Como calcula" value={a.regra} onChange={(e) => mudarAcessorio(i, { regra: e.target.value })} className={classeSelect}>
@@ -364,7 +369,7 @@ function EditorModelo({ r, mudar, produtos, catalogo, onSalvar, onCancelar }: {
               </div>
             ))}
             <div>
-              <Button type="button" variant="outline" size="sm" onClick={() => set({ acessorios: [...r.acessorios, { sku: '', aplica: pt.aplica, regra: 'FIXA' }] })}>+ Acessório</Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => { novaLinha.current = r.acessorios.length; set({ acessorios: [...r.acessorios, { sku: '', aplica: pt.aplica, regra: 'FIXA' }] }); }}>+ Acessório</Button>
             </div>
           </fieldset>
         ))}

@@ -1,9 +1,10 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as TeclaReact } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowLeft, Check, ChevronDown, ChevronRight, Folder, Search, X } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { buscarOpcoes, caminhoAte, montarArvore, type NoMenu, type OpcaoMenu } from '@/lib/arvore-produtos';
+import { focarNoComputador, useListaTeclado } from '@/lib/teclado';
 
 export type { OpcaoMenu } from '@/lib/arvore-produtos';
 
@@ -27,6 +28,8 @@ type Props = {
   className?: string;
   /** Esconde o rótulo na tela (continua para leitor de tela), para linhas compactas. */
   semRotulo?: boolean;
+  /** Já abre o menu ao aparecer (ex.: linha nova do "+ Acessório"). */
+  abrirAoMontar?: boolean;
 };
 
 /**
@@ -34,7 +37,7 @@ type Props = {
  * em cada nível e busca por nome ou código. No celular abre em tela cheia.
  * Substitui o select aberto, que ficava enorme no iPhone (Gabriel, 28/11/2026).
  */
-export function SeletorProduto({ nome, id, rotulo, opcoes, valorInicial, valor, vazio, onEscolher, largo, titulo, className, semRotulo }: Props) {
+export function SeletorProduto({ nome, id, rotulo, opcoes, valorInicial, valor, vazio, onEscolher, largo, titulo, className, semRotulo, abrirAoMontar }: Props) {
   const controlado = valor !== undefined;
   const [interno, setInterno] = useState<string>(() => {
     // Igual a um select: valor que não está na lista cai na primeira opção (ou no "nenhum").
@@ -42,7 +45,10 @@ export function SeletorProduto({ nome, id, rotulo, opcoes, valorInicial, valor, 
     return vazio !== undefined ? '' : opcoes[0]?.valor ?? '';
   });
   const atual = controlado ? valor : interno;
-  const [aberto, setAberto] = useState(false);
+  const [aberto, setAberto] = useState(!!abrirAoMontar);
+  // Letra digitada com o campo em foco: abre o menu já buscando por ela.
+  const [buscaInicial, setBuscaInicial] = useState('');
+  const botao = useRef<HTMLButtonElement>(null);
   // Item novo (valor só por ser o 1º da lista): o menu abre no topo. Já escolhido: abre na pasta dele.
   const [tocado, setTocado] = useState(() => valorInicial !== undefined && opcoes.some((o) => o.valor === valorInicial));
   const escolhida = opcoes.find((o) => o.valor === atual);
@@ -51,15 +57,32 @@ export function SeletorProduto({ nome, id, rotulo, opcoes, valorInicial, valor, 
   function escolher(v: string) {
     if (!controlado) setInterno(v);
     setTocado(true);
-    setAberto(false);
+    fechar();
     onEscolher?.(v);
+  }
+
+  function abrir(texto = '') {
+    setBuscaInicial(texto);
+    setAberto(true);
+  }
+
+  // Ao fechar, o cursor volta para o campo: Tab segue para o próximo, Enter/↓ reabre.
+  function fechar() {
+    setAberto(false);
+    focarNoComputador(botao.current);
+  }
+
+  function teclaNoCampo(ev: TeclaReact<HTMLButtonElement>) {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    if (ev.key === 'ArrowDown') { ev.preventDefault(); abrir(); return; }
+    if (ev.key.length === 1 && ev.key.trim() !== '') { ev.preventDefault(); abrir(ev.key); }
   }
 
   return (
     <div className={`flex flex-col gap-1.5 ${largo ? 'sm:col-span-2' : ''} ${className ?? ''}`}>
       <Label htmlFor={idCampo} className={semRotulo ? 'sr-only' : undefined}>{rotulo}</Label>
       {nome && <input type="hidden" name={nome} value={atual} />}
-      <button id={idCampo} type="button" onClick={() => setAberto(true)} aria-haspopup="dialog"
+      <button ref={botao} id={idCampo} type="button" onClick={() => abrir()} onKeyDown={teclaNoCampo} aria-haspopup="dialog"
         className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-input bg-card px-3 py-2 text-left text-base outline-none transition-shadow focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 sm:min-h-10 sm:text-sm">
         <span className="min-w-0 flex-1">
           {escolhida ? (
@@ -76,24 +99,39 @@ export function SeletorProduto({ nome, id, rotulo, opcoes, valorInicial, valor, 
       </button>
       {aberto && (
         <MenuProduto titulo={titulo ?? rotulo} opcoes={opcoes} atual={atual} vazio={vazio} abrirEm={controlado || tocado ? atual : ''}
-          onEscolher={escolher} onFechar={() => setAberto(false)} />
+          buscaInicial={buscaInicial} onEscolher={escolher} onFechar={fechar} />
       )}
     </div>
   );
 }
 
-function MenuProduto({ titulo, opcoes, atual, vazio, abrirEm, onEscolher, onFechar }: {
-  titulo: string; opcoes: OpcaoMenu[]; atual: string; vazio?: string; abrirEm: string;
+function MenuProduto({ titulo, opcoes, atual, vazio, abrirEm, buscaInicial, onEscolher, onFechar }: {
+  titulo: string; opcoes: OpcaoMenu[]; atual: string; vazio?: string; abrirEm: string; buscaInicial: string;
   onEscolher: (v: string) => void; onFechar: () => void;
 }) {
   const raiz = useMemo(() => montarArvore(opcoes, titulo), [opcoes, titulo]);
   // Abre já na pasta do produto escolhido; Voltar sobe um nível.
   const [pilha, setPilha] = useState<NoMenu[]>(() => caminhoAte(raiz, abrirEm) ?? [raiz]);
-  const [busca, setBusca] = useState('');
-  const lista = useRef<HTMLDivElement>(null);
+  const [busca, setBusca] = useState(buscaInicial);
+  const campoBusca = useRef<HTMLInputElement>(null);
   const no = pilha[pilha.length - 1]!;
   const achados = useMemo(() => buscarOpcoes(opcoes, busca), [opcoes, busca]);
   const buscando = busca.trim() !== '';
+  // Setas ↑/↓ andam pela lista e Enter escolhe (Gabriel, 01/12/2026). Na busca o 1º resultado
+  // já vem destacado; nas pastas, só depois que a pessoa usa as setas.
+  const [usouSetas, setUsouSetas] = useState(false);
+  const { listaRef: lista, onKeyDown } = useListaTeclado({
+    chave: `${pilha.length}|${no.id}|${busca}`, destacarPrimeiro: buscando || usouSetas,
+    onVoltar: () => { if (pilha.length > 1) setPilha((p) => p.slice(0, -1)); },
+  });
+
+  // No computador o cursor já fica na busca (também depois de abrir uma pasta com o mouse).
+  // No iPhone não: o teclado abriria cobrindo as pastas; quem quer buscar toca na barra.
+  useEffect(() => {
+    const el = campoBusca.current;
+    focarNoComputador(el);
+    if (el && document.activeElement === el) { const n = el.value.length; try { el.setSelectionRange(n, n); } catch { /* */ } }
+  }, [pilha.length]);
 
   useEffect(() => {
     const antes = document.body.style.overflow;
@@ -113,7 +151,7 @@ function MenuProduto({ titulo, opcoes, atual, vazio, abrirEm, onEscolher, onFech
   const linha = 'flex min-h-12 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-base transition-colors hover:bg-muted active:bg-muted sm:text-sm';
   const item = (o: OpcaoMenu, comCaminho = false) => (
     <li key={o.valor}>
-      <button type="button" onClick={() => onEscolher(o.valor)} className={`${linha} ${o.valor === atual ? 'bg-muted font-medium' : ''}`}>
+      <button type="button" data-teclado-item onClick={() => onEscolher(o.valor)} className={`${linha} ${o.valor === atual ? 'bg-muted font-medium' : ''}`}>
         <span className="min-w-0 flex-1">
           {o.destaque && <TituloIdentificacao texto={o.destaque} className="block" />}
           <span className="block">{o.rotulo}</span>
@@ -144,8 +182,9 @@ function MenuProduto({ titulo, opcoes, atual, vazio, abrirEm, onEscolher, onFech
         <div className="border-b px-3 py-2">
           <label className="flex min-h-11 items-center gap-2 rounded-lg border border-input bg-background px-3 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25">
             <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-            <input type="search" value={busca} onChange={(ev) => setBusca(ev.target.value)} placeholder="Buscar pelo nome ou código"
-              enterKeyHint="search" className="h-10 min-w-0 flex-1 bg-transparent text-base outline-none sm:text-sm" />
+            <input ref={campoBusca} type="search" value={busca} onChange={(ev) => setBusca(ev.target.value)} placeholder="Buscar pelo nome ou código"
+              onKeyDown={(ev) => { if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') setUsouSetas(true); onKeyDown(ev); }}
+              aria-label="Buscar pelo nome ou código" autoComplete="off" enterKeyHint="search" className="h-10 min-w-0 flex-1 bg-transparent text-base outline-none sm:text-sm" />
           </label>
           {!buscando && pilha.length > 1 && (
             <p className="mt-1.5 truncate text-xs text-muted-foreground">{pilha.map((n) => n.nome).join(' › ')}</p>
@@ -159,7 +198,7 @@ function MenuProduto({ titulo, opcoes, atual, vazio, abrirEm, onEscolher, onFech
             <ul className="flex flex-col">
               {pilha.length === 1 && vazio !== undefined && (
                 <li>
-                  <button type="button" onClick={() => onEscolher('')} className={`${linha} ${atual === '' ? 'bg-muted font-medium' : ''}`}>
+                  <button type="button" data-teclado-item onClick={() => onEscolher('')} className={`${linha} ${atual === '' ? 'bg-muted font-medium' : ''}`}>
                     <span className="flex-1 text-muted-foreground">{vazio}</span>
                     {atual === '' && <Check aria-label="escolhido" className="size-4 shrink-0 text-primary" />}
                   </button>
@@ -167,7 +206,7 @@ function MenuProduto({ titulo, opcoes, atual, vazio, abrirEm, onEscolher, onFech
               )}
               {no.pastas.map((p) => (
                 <li key={p.id}>
-                  <button type="button" onClick={() => setPilha((s) => [...s, p])} className={linha}>
+                  <button type="button" data-teclado-item onClick={() => setPilha((s) => [...s, p])} className={linha}>
                     <Folder aria-hidden className="size-5 shrink-0 text-muted-foreground" />
                     <span className="min-w-0 flex-1 font-medium">{p.nome}</span>
                     <span className="text-xs text-muted-foreground">{p.total}</span>

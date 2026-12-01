@@ -24,5 +24,8 @@
  *          modelo pronto; "Ver tudo numa tela" volta à tela anterior.
  *   0.0.18 Condição de pagamento: desconto do PIX automático (o máximo com margem saudável), TOTAL da proposta
  *          sempre à vista no PIX, débito e crédito até 3x pelo valor cheio, 4x a 12x com a taxa repassada.
+ *   0.0.19 Busca pelo teclado: o seletor de produto abre com o cursor na busca (↑/↓ andam, Enter escolhe, Esc fecha),
+ *          "+ Acessório"/"+ Item" já abrem o seletor, e as listas (clientes, catálogo, orçamentos, pedidos,
+ *          fornecedores, modelos, agenda) aceitam digitar, ↑/↓ e Enter. No celular o teclado não abre sozinho.
  */
-export const VERSAO_SISTEMA = '0.0.18';
+export const VERSAO_SISTEMA = '0.0.19';

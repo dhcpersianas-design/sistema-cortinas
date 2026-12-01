@@ -1,5 +1,6 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useBuscaComLista } from '@/lib/teclado';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -62,6 +63,7 @@ export function ModelosPersiana() {
   const [erro, setErro] = useState<string | null>(null);
   const [excluir, setExcluir] = useState<string | null>(null);
   const [busca, setBusca] = useState('');
+  const { listaRef, propsBusca } = useBuscaComLista(busca, { focar: false });
 
   async function recarregar() {
     try { setModelos((await api<{ modelos: ModeloPersiana[] }>('/api/catalogo/modelos-persiana?inativos=1')).modelos); }
@@ -143,12 +145,12 @@ export function ModelosPersiana() {
       ) : (
         <>
           {modelos.length > 0 && (
-            <Input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar modelo pelo título, nome, persiana ou cor" aria-label="Buscar modelo" />
+            <Input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar modelo pelo título, nome, persiana ou cor" aria-label="Buscar modelo" {...propsBusca} />
           )}
           {busca.trim() && visiveis.length === 0 && <p className="text-sm text-muted-foreground">Nenhum modelo encontrado com “{busca.trim()}”.</p>}
-          <div className="grid gap-3 md:grid-cols-2">
+          <div ref={listaRef} className="grid gap-3 md:grid-cols-2">
             {visiveis.map((m) => (
-              <Card key={m.id} className={m.ativo ? '' : 'opacity-60'}>
+              <Card key={m.id} data-teclado-item className={m.ativo ? '' : 'opacity-60'}>
                 <CardHeader className="pb-2">
                   {m.titulo && <TituloIdentificacao texto={m.titulo} className="block" />}
                   <CardTitle className="flex flex-wrap items-center gap-2 text-base">
@@ -172,7 +174,7 @@ export function ModelosPersiana() {
                     </div>
                   ) : (
                     <div className="flex gap-2 pt-1">
-                      <Button size="sm" variant="outline" onClick={() => abrir(m)}>Editar</Button>
+                      <Button size="sm" variant="outline" data-teclado-abrir onClick={() => abrir(m)}>Editar</Button>
                       <Button size="sm" variant="ghost" onClick={() => abrir({ ...m, id: undefined as unknown as string, nome: `${m.nome} (cópia)`, titulo: m.titulo })}>Duplicar</Button>
                       <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setExcluir(m.id)}>Excluir</Button>
                     </div>
@@ -191,6 +193,9 @@ function EditorModelo({ r, mudar, produtos, catalogo, onSalvar, onCancelar }: {
   r: Rascunho; mudar: (r: Rascunho) => void; produtos: ProdutoCatalogo[]; catalogo: Catalogo | null; onSalvar: () => void; onCancelar: () => void;
 }) {
   const set = (p: Partial<Rascunho>) => mudar({ ...r, ...p });
+  // Linha nova do "+": o menu de produto já abre, com o cursor na busca (Gabriel, 01/12/2026).
+  const novaLinha = useRef<number | null>(null);
+  useEffect(() => { novaLinha.current = null; });
   const ativos = useMemo(() => produtos.filter((p) => p.disponibilidade !== 'FORA_DE_LINHA'), [produtos]);
   const persianas = useMemo(() => ativos.filter((p) => p.perfil === 'PERSIANA' || (!p.perfil && /^persiana/i.test(p.categoria))), [ativos]);
   const outros = useMemo(() => ativos.filter((p) => p.perfil !== 'PERSIANA' && p.perfil !== 'TECIDO'), [ativos]);
@@ -364,7 +369,7 @@ function EditorModelo({ r, mudar, produtos, catalogo, onSalvar, onCancelar }: {
           </p>
           {r.extras.map((x, i) => (
             <div key={i} className="grid gap-2 sm:grid-cols-[1fr_13rem_5rem_auto_auto] sm:items-end">
-              <SeletorProduto id={`mp-extra-${i}`} rotulo="Produto" semRotulo titulo="Itens" valor={x.sku} vazio="Escolha o produto…"
+              <SeletorProduto id={`mp-extra-${i}`} rotulo="Produto" semRotulo titulo="Itens" valor={x.sku} vazio="Escolha o produto…" abrirAoMontar={novaLinha.current === i}
                 onEscolher={(v) => mudarExtra(i, { sku: v, regra: obter(v)?.unidade === 'ML' ? 'ML_LARGURA' : obter(v)?.unidade === 'M2' ? 'M2' : 'PECA' })}
                 opcoes={outros.map((p) => opcaoProduto(p))} />
               <select aria-label="Como calcula" className={classeSelect} value={x.regra} onChange={(e) => mudarExtra(i, { regra: e.target.value as RegraExtraPersiana })}>
@@ -376,7 +381,7 @@ function EditorModelo({ r, mudar, produtos, catalogo, onSalvar, onCancelar }: {
             </div>
           ))}
           <div>
-            <Button type="button" variant="outline" size="sm" onClick={() => set({ extras: [...r.extras, { sku: '', regra: 'PECA', quantidade: '1', recomendado: false }] })}>+ Item</Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => { novaLinha.current = r.extras.length; set({ extras: [...r.extras, { sku: '', regra: 'PECA', quantidade: '1', recomendado: false }] }); }}>+ Item</Button>
           </div>
         </fieldset>
 

@@ -1,10 +1,11 @@
 'use client';
-import { useState } from 'react';
+import { useState, type KeyboardEvent } from 'react';
 import type { Ajuste } from '@sistema/motor-calculo/navegador';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { SeletorProduto } from '@/components/seletor-produto';
 import { opcaoProduto } from '@/lib/opcao-produto';
+import { focarNoComputador } from '@/lib/teclado';
 import type { Item, ProdutoCatalogo } from '@/lib/orcamentos-offline';
 import { moeda, qtd } from './formato';
 
@@ -47,6 +48,14 @@ export function TabelaComponentes({ item, produtos, editavel, verCusto, onAjuste
     onAjustes([...item.ajustes, { tipo: 'ADICIONAR', sku: skuAdd, quantidade: qtdAdd.replace(',', '.'), motivo: motivo.trim() || undefined }]);
     setEdicao(null); setSkuAdd(''); setQtdAdd('1'); setMotivo('');
   }
+
+  // Enter nos campos da caixa confirma (Aplicar / Incluir), sem precisar do mouse.
+  const enter = (acao: () => void, pode: boolean) => (ev: KeyboardEvent<HTMLInputElement>) => {
+    if (ev.key !== 'Enter' || ev.nativeEvent.isComposing) return;
+    ev.preventDefault();
+    if (pode) acao();
+  };
+  const podeAplicar = edicao?.tipo === 'REMOVER' || !!valor;
 
   return (
     <div className="space-y-2">
@@ -93,15 +102,15 @@ export function TabelaComponentes({ item, produtos, editavel, verCusto, onAjuste
           <span className="font-medium">
             {edicao.tipo === 'QUANTIDADE' ? `Quantidade de ${edicao.sku}` : edicao.tipo === 'SUBSTITUIR' ? `Trocar ${edicao.sku} por` : `Remover ${edicao.sku}?`}
           </span>
-          {edicao.tipo === 'QUANTIDADE' && <Input className="w-24" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} />}
+          {edicao.tipo === 'QUANTIDADE' && <Input ref={focarNoComputador} className="w-24" inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} onKeyDown={enter(aplicar, podeAplicar)} />}
           {edicao.tipo === 'SUBSTITUIR' && (
             <SeletorProduto id="trocar-componente" rotulo={`Trocar ${edicao.sku} por`} semRotulo titulo="Trocar por" className="w-full sm:w-80"
-              valor={valor} vazio="Escolha…" onEscolher={setValor}
+              valor={valor} vazio="Escolha…" onEscolher={setValor} abrirAoMontar
               opcoes={produtos.filter((p) => p.unidade === unidadeDe(edicao.sku) && p.sku !== edicao.sku && !comps.some((c) => c.sku === p.sku))
                 .map((p) => opcaoProduto(p))} />
           )}
-          <Input className="w-56" placeholder="Motivo (opcional)" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
-          <Button size="sm" type="button" onClick={aplicar} disabled={edicao.tipo !== 'REMOVER' && !valor}>Aplicar</Button>
+          <Input className="w-56" placeholder="Motivo (opcional)" value={motivo} onChange={(e) => setMotivo(e.target.value)} onKeyDown={enter(aplicar, podeAplicar)} />
+          <Button size="sm" type="button" onClick={aplicar} disabled={!podeAplicar}>Aplicar</Button>
           <Button size="sm" type="button" variant="ghost" onClick={() => setEdicao(null)}>Cancelar</Button>
         </div>
       )}
@@ -110,10 +119,10 @@ export function TabelaComponentes({ item, produtos, editavel, verCusto, onAjuste
         edicao?.tipo === 'ADICIONAR' ? (
           <div className="flex flex-wrap items-end gap-2 rounded-md border p-2 text-sm">
             <SeletorProduto id="incluir-componente" rotulo="Componente" semRotulo titulo="Incluir componente" className="w-full sm:w-80"
-              valor={skuAdd} vazio="Componente…" onEscolher={setSkuAdd}
+              valor={skuAdd} vazio="Componente…" onEscolher={setSkuAdd} abrirAoMontar
               opcoes={produtos.filter((p) => !comps.some((c) => c.sku === p.sku)).map((p) => opcaoProduto(p, undefined, true))} />
-            <Input className="w-20" inputMode="decimal" value={qtdAdd} onChange={(e) => setQtdAdd(e.target.value)} />
-            <Input className="w-56" placeholder="Motivo (opcional)" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+            <Input className="w-20" inputMode="decimal" aria-label="Quantidade" value={qtdAdd} onChange={(e) => setQtdAdd(e.target.value)} onKeyDown={enter(incluir, !!skuAdd)} />
+            <Input className="w-56" placeholder="Motivo (opcional)" value={motivo} onChange={(e) => setMotivo(e.target.value)} onKeyDown={enter(incluir, !!skuAdd)} />
             <Button size="sm" type="button" disabled={!skuAdd} onClick={incluir}>Incluir</Button>
             <Button size="sm" type="button" variant="ghost" onClick={() => setEdicao(null)}>Cancelar</Button>
           </div>
