@@ -74,6 +74,9 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
     } as ModeloCortina;
   }, [modeloId, modelos]); // eslint-disable-line react-hooks/exhaustive-deps
   const confeccaoAtual = modeloAtual?.confeccao ?? confeccao;
+  // Modelo motorizado (Gabriel, 01/12/2026): o trilho do modelo é um trilho motorizado; a cortina já entra motorizada.
+  const modeloMotorizado = Boolean(modeloAtual && produtos.find((p) => p.sku === modeloAtual.trilhoSku)?.metadata?.trilho_motorizado === true);
+  useEffect(() => { if (modeloMotorizado) setCortinaMotor(true); }, [modeloMotorizado, modeloId]);
   const [unidade, setUnidade] = useState<Unidade>('m');
   const [erro, setErro] = useState<string | null>(null);
   const [confirmar, setConfirmar] = useState<string | null>(null);
@@ -126,11 +129,11 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
     // Sem escolha ainda: vale a primeira opção da lista (é a que aparece selecionada).
     const ou = (v: string | undefined, lista: ProdutoCatalogo[]) => v || lista[0]?.sku;
     if (tipo === 'SERVICO') return { tecido: [], disponibilidade: [] };
-    const trilhoMot = cortinaMotor ? ou(escolha.trilhoMotorizado, porCategoria.trilhosMotorizados) : undefined;
     const m = modeloAtual;
+    const trilhoMot = cortinaMotor ? (escolha.trilhoMotorizado || (modeloMotorizado ? m?.trilhoSku : undefined) || porCategoria.trilhosMotorizados[0]?.sku) : undefined;
     const tecido = tipo === 'CORTINA'
       ? regrasDoModelo(m
-        ? { tipo, confeccao: m.confeccao, tecido: m.tecidoSku, forro: m.secundarioSku ?? undefined, trilho: m.trilhoSku, trilhoMotorizado: trilhoMot }
+        ? { tipo, confeccao: m.confeccao, tecido: m.tecidoSku, forro: m.secundarioSku ?? undefined, trilho: modeloMotorizado ? undefined : m.trilhoSku, trilhoMotorizado: trilhoMot }
         : { tipo, confeccao, tecido: ou(escolha.tecido, porCategoria.tecidos), forro: escolha.forro || undefined, trilho: ou(escolha.trilho, porCategoria.trilhos), trilhoMotorizado: trilhoMot }, obter)
         .filter((r) => r.titulo.startsWith('Largura do rolo'))
       : [];
@@ -139,7 +142,7 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
       : m ? [m.tecidoSku, m.secundarioSku ?? undefined, cortinaMotor ? trilhoMot : m.trilhoSku]
       : [ou(escolha.tecido, porCategoria.tecidos), escolha.forro, cortinaMotor ? trilhoMot : ou(escolha.trilho, porCategoria.trilhos)], obter);
     return { tecido, disponibilidade };
-  }, [tipo, confeccao, escolha, produtos, porCategoria, cortinaMotor, modeloAtual]);
+  }, [tipo, confeccao, escolha, produtos, porCategoria, cortinaMotor, modeloAtual, modeloMotorizado]);
   /** Persiana escolhida agora: opcionais e modelos de acionamento da linha dela. */
   const persianaAtual = useMemo(() => produtos.find((p) => p.sku === (escolha.persiana || porCategoria.persianas[0]?.sku)), [escolha.persiana, produtos, porCategoria]);
   const persianaMotorizada = escolha.acionamento === 'MOTORIZADO';
@@ -413,6 +416,9 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
           )}
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <Label>Acionamento</Label>
+            {modeloMotorizado ? (
+              <span className="text-sm">Motorizada (vem do modelo). O preço do trilho segue a faixa de 0,50 m da largura.</span>
+            ) : (
             <div className="flex gap-2">
               {[false, true].map((m) => (
                 <Button key={String(m)} type="button" size="sm" variant={cortinaMotor === m ? 'default' : 'outline'} onClick={() => setCortinaMotor(m)}>
@@ -420,11 +426,12 @@ export function FormItem({ produtos, catalogo, modelos = [], ambientes, inicial,
                 </Button>
               ))}
             </div>
+            )}
           </div>
           {cortinaMotor ? (
             <>
-              <SeletorProduto nome="trilhoMotorizado" rotulo="Trilho motorizado" largo onEscolher={aoEscolher('trilhoMotorizado')}
-                valorInicial={e.trilhoMotorizado ?? porCategoria.trilhosMotorizados.find((p) => p.metadata?.modelo === (confeccaoAtual === 'WAVE' ? 'WAVE' : 'FRANZIDA'))?.sku}
+              <SeletorProduto key={`tm-${modeloMotorizado ? modeloId : ''}`} nome="trilhoMotorizado" rotulo="Trilho motorizado" largo onEscolher={aoEscolher('trilhoMotorizado')}
+                valorInicial={(modeloMotorizado && (!e.trilhoMotorizado || e.modelo?.id !== modeloId) ? modeloAtual?.trilhoSku : undefined) ?? e.trilhoMotorizado ?? porCategoria.trilhosMotorizados.find((p) => p.metadata?.modelo === (confeccaoAtual === 'WAVE' ? 'WAVE' : 'FRANZIDA'))?.sku}
                 opcoes={porCategoria.trilhosMotorizados.map((p) => Array.isArray(p.metadata?.faixas_skus)
                   ? { ...opcaoProduto(p, String(p.nome).replace(/ - ATÉ [\d,.]+ ?MT?/i, '')), detalhe: `Faixa escolhida pela largura${sufixoStatus(p)}` }
                   : opcaoProduto(p))} />

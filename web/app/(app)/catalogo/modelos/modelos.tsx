@@ -27,12 +27,18 @@ type Rascunho = {
   id?: string; nome: string; titulo: string; confeccao: 'WAVE' | 'PREGA' | 'FRANZIDO';
   tecidoSku: string; tecidoFator: string; secundarioSku: string; secundarioFator: string; trilhoSku: string;
   acessorios: Acessorio[]; maoObraSku: string; instalacaoSku: string; ativo: boolean;
+  /** Cortina motorizada: o trilho do modelo é um trilho motorizado (só na tela; vem do produto escolhido). */
+  motorizado: boolean;
 };
 
 const VAZIO: Rascunho = {
   nome: '', titulo: '', confeccao: 'WAVE', tecidoSku: '', tecidoFator: '', secundarioSku: '', secundarioFator: '', trilhoSku: '',
-  acessorios: [], maoObraSku: '', instalacaoSku: '', ativo: true,
+  acessorios: [], maoObraSku: '', instalacaoSku: '', ativo: true, motorizado: false,
 };
+/** Trilho motorizado (Gabriel, 01/12/2026): o modelo guarda a família (modelo + cor); a faixa de 0,50 m sai da largura. */
+const ehMotorizado = (p: ProdutoCatalogo | undefined) => p?.metadata?.trilho_motorizado === true;
+/** "TRILHO MOTORIZADO - WAVE - ATÉ 1,00 MT - BRANCO" -> "TRILHO MOTORIZADO - WAVE - BRANCO". */
+const nomeFamiliaMotor = (nome: string) => nome.replace(/ - ATÉ [\d,.]+ ?MT?/i, '');
 const CONFECCAO = { WAVE: 'Wave', PREGA: 'Prega macho', FRANZIDO: 'Franzido' } as const;
 const PARTES: { aplica: Aplica; titulo: string; dica: string }[] = [
   { aplica: 'PRIMARIO', titulo: 'Acessórios do tecido primário', dica: 'Ex.: deslizante wave e entretela.' },
@@ -72,6 +78,7 @@ export function ModelosCortina() {
   }, []);
 
   const nome = (sku: string | null | undefined) => (sku ? produtos.find((p) => p.sku === sku)?.nome ?? sku : '');
+  const produto = (sku: string | null | undefined) => (sku ? produtos.find((p) => p.sku === sku) : undefined);
   // Busca por nome do modelo ou dos produtos dele, sem ligar para acento; lista sempre de A a Z.
   const visiveis = useMemo(() => {
     const partes = semAcento(busca.trim()).split(/\s+/).filter(Boolean);
@@ -93,6 +100,7 @@ export function ModelosCortina() {
       secundarioSku: m.secundarioSku ?? '', secundarioFator: campo(m.secundarioFator), trilhoSku: m.trilhoSku,
       acessorios: m.acessorios.map((a) => ({ ...a, quantidade: a.quantidade ? campo(a.quantidade) : undefined })),
       maoObraSku: m.maoObraSku ?? '', instalacaoSku: m.instalacaoSku ?? '', ativo: m.ativo,
+      motorizado: ehMotorizado(produto(m.trilhoSku)),
     } : { ...VAZIO });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -111,7 +119,7 @@ export function ModelosCortina() {
     };
     try {
       if (!r.tecidoSku) throw new Error('Escolha o tecido primário.');
-      if (!r.trilhoSku) throw new Error('Escolha o trilho.');
+      if (!r.trilhoSku) throw new Error(r.motorizado ? 'Escolha o trilho motorizado (modelo e cor).' : 'Escolha o trilho.');
       if (r.id) await api(`/api/catalogo/modelos-cortina/${r.id}`, { method: 'PUT', corpo });
       else await api('/api/catalogo/modelos-cortina', { method: 'POST', corpo });
       avisar(r.id ? 'Modelo atualizado.' : 'Modelo salvo.');
@@ -168,7 +176,9 @@ export function ModelosCortina() {
               </CardHeader>
               <CardContent className="flex flex-col gap-2 text-sm">
                 <p><span className="text-muted-foreground">Tecidos:</span> {nome(m.tecidoSku)}{m.secundarioSku ? ` + ${nome(m.secundarioSku)}` : ''}</p>
-                <p><span className="text-muted-foreground">Trilho:</span> {nome(m.trilhoSku)}</p>
+                {ehMotorizado(produto(m.trilhoSku))
+                  ? <p><span className="text-muted-foreground">Trilho motorizado:</span> {nomeFamiliaMotor(nome(m.trilhoSku))} <Badge>Motorizada</Badge></p>
+                  : <p><span className="text-muted-foreground">Trilho:</span> {nome(m.trilhoSku)}</p>}
                 <p><span className="text-muted-foreground">Acessórios:</span> {m.acessorios.length ? m.acessorios.map((a) => nome(a.sku)).join(', ') : 'nenhum'}</p>
                 {m.maoObraSku && <p><span className="text-muted-foreground">Mão de obra:</span> {nome(m.maoObraSku)}</p>}
                 {excluir === m.id ? (
@@ -204,7 +214,13 @@ function EditorModelo({ r, mudar, produtos, catalogo, onSalvar, onCancelar }: {
     maoObra: ativos.filter((p) => p.perfil === 'CONFECCAO' || /^m[aã]o de obra/i.test(p.categoria)),
     instalacao: ativos.filter((p) => (p.perfil === 'INSTALACAO' || /instala/i.test(p.nome)) && p.metadata?.['avulso'] !== true),
     acessorios: ativos.filter((p) => p.perfil !== 'PERSIANA' && p.metadata?.trilho_motorizado !== true),
+    // Uma opção por modelo e cor (a 1ª faixa da família); o cálculo troca para a faixa "ATÉ" a largura.
+    trilhosMotorizados: ativos.filter((p) => ehMotorizado(p)
+      && (!Array.isArray(p.metadata?.faixas_skus) || p.metadata.faixas_skus[0]?.sku === p.sku)),
   }), [ativos]);
+  const familiaMotor = (lista: ProdutoCatalogo[]) => lista.map((p) => Array.isArray(p.metadata?.faixas_skus)
+    ? { ...opcaoProduto(p, nomeFamiliaMotor(p.nome)), detalhe: 'A faixa de 0,50 m é escolhida pela largura' }
+    : opcaoProduto(p));
 
   // Prévia: o modelo calculado numa janela de 2,50 m x 2,60 m (2 folhas).
   const previa = useMemo(() => {
@@ -220,7 +236,8 @@ function EditorModelo({ r, mudar, produtos, catalogo, onSalvar, onCancelar }: {
         larguraTrilho: '2.50', alturaPronta: '2.60', numFolhas: 2, confeccao: m.confeccao,
         tecido: { sku: m.tecidoSku, ...(m.tecidoFator ? { fator: m.tecidoFator } : {}) },
         ...(m.secundarioSku ? { forro: { sku: m.secundarioSku, ...(m.secundarioFator ? { fator: m.secundarioFator } : {}) } } : {}),
-        skus: { trilho: m.trilhoSku }, modelo: modeloParaItem(m),
+        ...(r.motorizado ? { trilhoMotorizado: m.trilhoSku, skus: {} } : { skus: { trilho: m.trilhoSku } }),
+        modelo: modeloParaItem(m),
       };
       const res = calcularItem({ tipo: 'CORTINA', entrada } as unknown as EntradaItem, [], catalogo);
       return { linhas: res.componentes.map((c) => ({ descricao: c.descricao, qtd: `${c.quantidade.toNumber().toLocaleString('pt-BR')} ${c.unidade}`, log: c.formulaLog })), total: res.vendaTotal.toFixed(2), alertas: res.alertas.map((a) => a.mensagem) };
@@ -267,7 +284,31 @@ function EditorModelo({ r, mudar, produtos, catalogo, onSalvar, onCancelar }: {
           </select>
           <span className="text-xs text-muted-foreground">O tecido secundário é sempre franzido.</span>
         </div>
-        {sel('m-trilho', 'Trilho', r.trilhoSku, (v) => set({ trilhoSku: v }), grupo.trilhos, 'Escolha o trilho…')}
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <Label>Acionamento</Label>
+          <div className="flex gap-2">
+            {[false, true].map((mot) => (
+              <Button key={String(mot)} type="button" size="sm" variant={r.motorizado === mot ? 'default' : 'outline'}
+                onClick={() => mot !== r.motorizado && set({ motorizado: mot, trilhoSku: '' })}>
+                {mot ? 'Motorizada (trilho motorizado)' : 'Manual'}
+              </Button>
+            ))}
+          </div>
+        </div>
+        {r.motorizado ? (
+          <div className="flex flex-col gap-1.5 sm:col-span-2">
+            <SeletorProduto id="m-trilho" rotulo="Trilho motorizado (modelo e cor)" valor={r.trilhoSku} vazio="Escolha o trilho motorizado…" largo
+              onEscolher={(v) => set({ trilhoSku: v })}
+              opcoes={r.trilhoSku && !grupo.trilhosMotorizados.some((p) => p.sku === r.trilhoSku)
+                ? [...familiaMotor(grupo.trilhosMotorizados), { valor: r.trilhoSku, rotulo: nomeFamiliaMotor(produtos.find((p) => p.sku === r.trilhoSku)?.nome ?? r.trilhoSku), caminho: [] }]
+                : familiaMotor(grupo.trilhosMotorizados)} />
+            <span className="text-xs text-muted-foreground">
+              O preço muda a cada 0,50 m: no orçamento o sistema usa sozinho a faixa que atende a largura (ex.: 2,30 m cobra a faixa ATÉ 2,50 m; máximo 12 m).
+              Cortina Wave usa o trilho WAVE; prega e franzida usam o STANDER. O motor já vem no trilho, e também os deslizantes, garras e terminais
+              (não coloque esses acessórios). O controle remoto é escolhido no orçamento.
+            </span>
+          </div>
+        ) : sel('m-trilho', 'Trilho', r.trilhoSku, (v) => set({ trilhoSku: v }), grupo.trilhos, 'Escolha o trilho…')}
 
         {sel('m-tecido', 'Tecido primário', r.tecidoSku, (v) => set({ tecidoSku: v }), grupo.tecidos, 'Escolha o tecido…')}
         <div className="flex flex-col gap-1.5">

@@ -74,6 +74,22 @@ export async function rotasModelosCortina(app: FastifyInstance) {
     return null;
   }
 
+  /**
+   * Trilho motorizado no modelo (Gabriel, 01/12/2026): o trilho do modelo pode ser um trilho motorizado
+   * (a família: modelo + cor). Wave pede o trilho WAVE (botão); prega e franzido, o STANDER (franzida).
+   */
+  async function trilhoMotorizadoErrado(m: z.infer<typeof corpoModelo>): Promise<string | null> {
+    const { rows } = await app.db.execute(sql`SELECT metadata_tecnica->>'modelo' AS modelo FROM produtos
+      WHERE sku = ${m.trilhoSku} AND metadata_tecnica->>'trilho_motorizado' = 'true'`);
+    const tipo = (rows[0] as { modelo: string | null } | undefined)?.modelo;
+    if (!tipo) return null;
+    const precisa = m.confeccao === 'WAVE' ? 'WAVE' : 'FRANZIDA';
+    if (tipo === precisa) return null;
+    return m.confeccao === 'WAVE'
+      ? 'Cortina Wave usa o trilho motorizado WAVE (botão). Troque o trilho ou a confecção.'
+      : 'Cortina prega macho ou franzida usa o trilho motorizado STANDER (franzida). Troque o trilho ou a confecção.';
+  }
+
   app.get('/api/catalogo/modelos-cortina', { preHandler: exigir('catalogo.ver') }, async (req) => {
     const todos = (req.query as { inativos?: string }).inativos === '1' && pode(req.usuario!, 'catalogo.editar');
     const { rows } = await app.db.execute(todos ? sql`${SELECT} ORDER BY nome` : sql`${SELECT} WHERE ativo ORDER BY nome`);
@@ -88,6 +104,8 @@ export async function rotasModelosCortina(app: FastifyInstance) {
     if (erro) return res.code(400).send({ erro });
     const faltam = await skusFaltando(m);
     if (faltam.length) return res.code(400).send({ erro: `Não achei no Catálogo: ${faltam.join(', ')}.` });
+    const erroMotor = await trilhoMotorizadoErrado(m);
+    if (erroMotor) return res.code(400).send({ erro: erroMotor });
     try {
       const { rows } = await app.db.execute(sql`INSERT INTO modelos_cortina (nome, titulo, confeccao, tecido_sku, tecido_fator, secundario_sku, secundario_fator,
           trilho_sku, acessorios, mao_obra_sku, instalacao_sku, ativo)
@@ -110,6 +128,8 @@ export async function rotasModelosCortina(app: FastifyInstance) {
     if (erro) return res.code(400).send({ erro });
     const faltam = await skusFaltando(m);
     if (faltam.length) return res.code(400).send({ erro: `Não achei no Catálogo: ${faltam.join(', ')}.` });
+    const erroMotor = await trilhoMotorizadoErrado(m);
+    if (erroMotor) return res.code(400).send({ erro: erroMotor });
     try {
       const { rows } = await app.db.execute(sql`UPDATE modelos_cortina SET nome = ${m.nome}, titulo = ${m.titulo}, confeccao = ${m.confeccao},
           tecido_sku = ${m.tecidoSku}, tecido_fator = ${m.tecidoFator}, secundario_sku = ${m.secundarioSku}, secundario_fator = ${m.secundarioFator},
