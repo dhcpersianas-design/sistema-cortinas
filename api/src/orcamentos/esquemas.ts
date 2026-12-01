@@ -71,6 +71,14 @@ export const entradaCortina = z.object({
   cores,
 });
 
+/** Item a mais do modelo pronto de persiana (obrigatório ou recomendado), calculado por peça. */
+export const extraPersiana = z.object({
+  sku,
+  regra: z.enum(['PECA', 'ML_LARGURA', 'ML_ALTURA', 'M2']),
+  quantidade: num.refine((v) => Number(v) > 0 && Number(v) <= 100, 'Quantidade do item: de 0 a 100.').optional(),
+  recomendado: z.boolean().optional(),
+});
+
 const folga = z.object({ largura: num, altura: num });
 export const entradaPersiana = z.object({
   sku,
@@ -100,6 +108,12 @@ export const entradaPersiana = z.object({
   skus: z.record(z.string(), sku).optional(),
   adicionais: z.array(z.string().trim().toUpperCase().min(1).max(40)).max(20).optional(),
   modeloAcionamento: z.string().trim().toUpperCase().max(10).optional(),
+  /** Altura (comprimento) do comando em m; vazio = padrão da fábrica. Só produção. */
+  alturaComandoM: num.refine((v) => Number(v) > 0 && Number(v) <= 10, 'Altura do comando: em metros (ex.: 1,50).').optional(),
+  corComponentes: textoCurto(40).optional(),
+  extras: z.array(extraPersiana).max(20).optional(),
+  /** Modelo pronto de persiana usado (só identificação; o título interno nunca vem aqui). */
+  modelo: z.object({ id: z.uuid().optional(), nome: textoCurto(160).min(1) }).optional(),
   cores,
 });
 

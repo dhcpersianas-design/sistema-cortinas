@@ -9,7 +9,7 @@
  */
 import {
   aplicarPrecosBarra, aplicarRegraInstalacao, calcularItem, d, marcarInstalacaoPeca, ordenarPorImportancia, passaNoFiltro, situacaoOrcamento, precificarInstalacoes, criarCatalogo, descontoValeNaForma, descricaoComercial, totalizarOrcamento,
-  type Ajuste, type RegraCartao, type Catalogo, type EntradaItem, type EtapaPedido, type FiltroSituacao, type LinhaPrecoBarra, type Produto, type Situacao,
+  type Ajuste, type RegraCartao, type Catalogo, type EntradaItem, type EtapaPedido, type FiltroSituacao, type LinhaPrecoBarra, type ModeloPersiana, type Produto, type Situacao,
 } from '@sistema/motor-calculo/navegador';
 import { apagar, gravar, ler, todos } from './offline-db';
 
@@ -149,6 +149,23 @@ export async function carregarModelosCortina(): Promise<ModeloCortina[]> {
   } catch (e) {
     if (!semRede(e) && (e as ErroApi).status !== 503 && (e as ErroApi).status !== 404) throw e;
     return (await ler<ModeloCortina[]>('meta', 'modelosCortina')) ?? [];
+  }
+}
+
+// ------------------------------------------------------------------ modelos prontos de persiana
+
+export type { ModeloPersiana, ExtraPersiana } from '@sistema/motor-calculo/navegador';
+
+/** Modelos prontos de persiana (Gabriel, 01/12/2026). Com internet vêm da API; sem, da cópia no aparelho. */
+export async function carregarModelosPersiana(): Promise<ModeloPersiana[]> {
+  type M = ModeloPersiana;
+  try {
+    const m = (await chamar<{ modelos: M[] }>('/api/catalogo/modelos-persiana')).modelos;
+    await gravar('meta', m, 'modelosPersiana');
+    return m;
+  } catch (e) {
+    if (!semRede(e) && (e as ErroApi).status !== 503 && (e as ErroApi).status !== 404) throw e;
+    return (await ler<M[]>('meta', 'modelosPersiana')) ?? [];
   }
 }
 

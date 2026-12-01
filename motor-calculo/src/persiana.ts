@@ -5,6 +5,7 @@ import {
   bandosDoModelo, rotuloBando, bandoIncluso, motivoAutomatico, linhaTemAlivioProprio,
 } from './linha-persiana.js';
 import type { Alerta, Catalogo, ComponenteCalculado, Produto, ResultadoCalculo } from './tipos.js';
+import { quantidadeExtra, ROTULO_REGRA_EXTRA, type ExtraPersiana } from './modelo-persiana.js';
 
 export type ModoInstalacao = 'DENTRO_VAO' | 'FORA_VAO' | 'TETO';
 export type Acionamento = 'MANUAL' | 'MOTORIZADO';
@@ -82,6 +83,17 @@ export interface EntradaPersiana {
   adicionais?: string[];
   /** Modelo de acionamento (D, E, B, C, SPT, DUPLEX, H, EL, DE, DD, ED), quando a linha define. */
   modeloAcionamento?: string;
+  /**
+   * Altura (comprimento) do comando em metros: corrente/cordão. Vazio = padrão da fábrica.
+   * Só especificação de produção: não muda o preço.
+   */
+  alturaComandoM?: Numerico;
+  /** Cor dos componentes (suportes, ponteiras, corrente, bandô). Só especificação. */
+  corComponentes?: string;
+  /** Itens a mais do modelo pronto (obrigatórios e recomendados marcados), com a regra de quantidade. */
+  extras?: ExtraPersiana[];
+  /** Cópia do modelo pronto de persiana usado no item (só identificação; nunca o título interno). */
+  modelo?: { id?: string; nome: string };
 }
 
 /** Peças da linha cadastradas no produto (`metadata.skus`), ex.: o bandô certo de cada linha. */
@@ -210,37 +222,47 @@ export function calcularPersiana(e: EntradaPersiana, catalogo: Catalogo): Result
     alertas.push({ codigo: 'AREA_ABAIXO_MINIMO', severidade: 'ATENCAO',
       mensagem: `Área de ${f2(L.mul(H))}m² por peça abaixo da mínima de ${f2(areaMin)}m² deste modelo: cobrada pela área mínima (${f2(area.areaFaturavel)}m²).` });
   }
-  // Máximos: com "sob consulta" cadastrado, passar do recomendado só avisa; passar do sob consulta é crítico.
-  const SEM_GARANTIA = 'Acima do recomendado é sob consulta à fábrica e a característica não é defeito (sem garantia).';
+  // Máximos: com "sob consulta" cadastrado, passar do recomendado é PERDA DE GARANTIA (crítico, Gabriel 01/12/2026:
+  // acima do recomendado a característica não é defeito); passar do sob consulta é crítico (não produzir sem a fábrica).
+  const GARANTIA = 'Acima do recomendado a fábrica não dá garantia (a característica não é defeito). Avise o cliente por escrito.';
   if (lim.larg_min_producao !== undefined && L.lt(lim.larg_min_producao)) {
     alertas.push({ codigo: 'LARGURA_ABAIXO_PRODUCAO', severidade: 'CRITICO',
       mensagem: `Largura ${f2(L)}m abaixo da mínima que a fábrica produz (${f2(d(lim.larg_min_producao))}m) para este modelo.` });
   }
+  // Largura acima do máximo do tecido: sugere dividir em módulos (peças) que caibam no máximo recomendado.
+  const sugestaoModulos = (): Pick<Alerta, 'pecasSugeridas'> & { texto: string } => {
+    if (lim.larg_max === undefined || lim.larg_max <= 0) return { texto: '' };
+    const n = larguraTotal.div(lim.larg_max).ceil().toNumber();
+    if (n <= numPecas) return { texto: '' };
+    return { pecasSugeridas: n, texto: ` Sugestão: dividir em ${n} módulos de ${f2(larguraTotal.div(n).toDecimalPlaces(3, Decimal.ROUND_DOWN))}m.` };
+  };
   const checarMaximo = (medida: Decimal, max: number | undefined, consulta: number | undefined, oQue: 'Largura' | 'Altura', codigo: string, msgCritica: string) => {
     if (max === undefined || !medida.gt(max)) return;
+    const mod = oQue === 'Largura' ? sugestaoModulos() : { texto: '' };
+    const { texto, ...extra } = mod;
     if (consulta !== undefined && medida.lte(consulta)) {
-      alertas.push({ codigo: 'SOB_CONSULTA', severidade: 'ATENCAO',
-        mensagem: `${oQue} ${f2(medida)}m acima do recomendado (${f2(d(max))}m), até ${f2(d(consulta))}m. ${SEM_GARANTIA}` });
+      alertas.push({ codigo: 'PERDA_GARANTIA', severidade: 'CRITICO', ...extra,
+        mensagem: `PERDA DE GARANTIA: ${oQue.toLowerCase()} ${f2(medida)}m acima do recomendado (${f2(d(max))}m) deste modelo, sob consulta à fábrica até ${f2(d(consulta))}m. ${GARANTIA}${texto}` });
       return;
     }
-    alertas.push({ codigo, severidade: 'CRITICO', mensagem: msgCritica });
+    alertas.push({ codigo, severidade: 'CRITICO', mensagem: `${msgCritica}${texto}`, ...extra });
   };
   checarMaximo(L, lim.larg_max, lim.larg_max_consulta, 'Largura', 'LARGURA_EXCEDE_ROLO',
     lim.larg_max_consulta !== undefined
-      ? `Largura ${f2(L)}m acima do máximo sob consulta (${f2(d(lim.larg_max_consulta))}m) deste modelo. Divida o vão em mais peças.`
-      : `Largura ${f2(L)}m excede o limite de ${f2(d(lim.larg_max ?? 0))}m do rolo/tubo deste tecido. Divida o vão em 2 peças ou consulte fábrica sobre rotação/emenda.`);
+      ? `Largura ${f2(L)}m acima do máximo sob consulta (${f2(d(lim.larg_max_consulta))}m) deste modelo: a fábrica não produz.`
+      : `Largura ${f2(L)}m excede a largura máxima de ${f2(d(lim.larg_max ?? 0))}m do tecido/tubo deste modelo.`);
   checarMaximo(H, lim.alt_max, lim.alt_max_consulta, 'Altura', 'ALTURA_EXCEDE_MAXIMO',
     lim.alt_max_consulta !== undefined
       ? `Altura ${f2(H)}m acima do máximo sob consulta (${f2(d(lim.alt_max_consulta))}m) deste modelo. Não vender sem a fábrica confirmar.`
       : `Altura ${f2(H)}m acima da máxima de ${f2(d(lim.alt_max ?? 0))}m deste modelo. Consulte a fábrica antes de vender.`);
   if (lim.area_max !== undefined && L.mul(H).gt(lim.area_max)) {
-    alertas.push({ codigo: 'SOB_CONSULTA', severidade: 'ATENCAO',
-      mensagem: `Área de ${f2(L.mul(H))}m² por peça acima da máxima recomendada (${f2(d(lim.area_max))}m²). ${SEM_GARANTIA}` });
+    alertas.push({ codigo: 'PERDA_GARANTIA', severidade: 'CRITICO',
+      mensagem: `PERDA DE GARANTIA: área de ${f2(L.mul(H))}m² por peça acima da máxima recomendada (${f2(d(lim.area_max))}m²) deste modelo. ${GARANTIA}` });
   }
   const semGarantia = pPer.metadata?.['sem_garantia_larg_acima'];
   if (semGarantia !== undefined && L.gt(d(semGarantia as number))) {
-    alertas.push({ codigo: 'SEM_GARANTIA', severidade: 'ATENCAO',
-      mensagem: `Largura ${f2(L)}m acima de ${f2(d(semGarantia as number))}m: a fábrica não dá garantia neste modelo. Avise o cliente.` });
+    alertas.push({ codigo: 'PERDA_GARANTIA', severidade: 'CRITICO',
+      mensagem: `PERDA DE GARANTIA: largura ${f2(L)}m acima de ${f2(d(semGarantia as number))}m, a fábrica não dá garantia neste modelo. Avise o cliente por escrito.` });
   }
   const limiteRedutor = (() => {
     try {
@@ -320,6 +342,13 @@ export function calcularPersiana(e: EntradaPersiana, catalogo: Catalogo): Result
   } else {
     aux(skus.instalacaoManual, 'A instalação de persiana manual', nP, `1 PC por persiana manual${txtPecas}`);
   }
+  // Itens a mais do modelo pronto (ex.: suporte extra, ponteira): quantidade pela regra de cada um, por peça.
+  for (const x of e.extras ?? []) {
+    const q = quantidadeExtra(x, L, H).mul(nP);
+    if (q.lte(0)) continue;
+    aux(x.sku, `O item ${x.sku} do modelo`, q, `${ROTULO_REGRA_EXTRA[x.regra]}: ${f2(q)}${txtPecas} (modelo pronto${x.recomendado ? ', recomendado' : ''})`);
+  }
+  const alturaComando = e.alturaComandoM !== undefined && String(e.alturaComandoM).trim() !== '' ? positivo('alturaComandoM', e.alturaComandoM) : undefined;
 
   return fecharResultado('PERSIANA', comps, alertas, {
     sku: pPer.sku,
@@ -341,5 +370,9 @@ export function calcularPersiana(e: EntradaPersiana, catalogo: Catalogo): Result
     rotuloBando: nomeBando,
     guiaLateral: !!e.possuiGuiaLateral,
     calhaInferior: !!e.possuiCalhaInferior,
+    alturaComandoM: alturaComando ? f2(alturaComando) : undefined,
+    corComponentes: e.corComponentes?.trim() || undefined,
+    modelo: e.modelo?.nome,
+    extras: e.extras?.length ? e.extras.map((x) => x.sku) : undefined,
   });
 }

@@ -8,6 +8,7 @@ export type * from './tipos.js';
 export { PRODUTOS_SEED, criarCatalogo, catalogoSeed } from './catalogo-seed.js';
 export * from './cortina.js';
 export * from './persiana.js';
+export * from './modelo-persiana.js';
 export * from './orcamento.js';
 export * from './precos-barra.js';
 export * from './precificacao.js';

@@ -15,6 +15,8 @@
  *   0.0.10 modelo de exemplo [EXEMPLO PÉ DIREITO ALTO] (3,50 x 6,20) e testes do corte por altura
  *   0.0.11 cortina motorizada: 1 trilho motorizado por tecido (Wave no principal + Stander no forro)
  *   0.0.12 menu Mensagens rápidas: mensagens numeradas para o cliente do WhatsApp (copiar ou enviar, funciona offline)
- *   0.0.13 cores por produto (lista em Coleção / cor, alerta por cor) e cor obrigatória no orçamento
+ *   0.0.14 modelos prontos de persiana (comando, cores, bandô, itens obrigatórios/recomendados), alerta crítico de
+ *          perda de garantia, botão "Dividir em N peças" e o orçamento lembra o último tipo (cortina/persiana)
+ *   0.0.15 cores por produto (lista em Coleção / cor, alerta por cor) e cor obrigatória no orçamento
  */
-export const VERSAO_SISTEMA = '0.0.13';
+export const VERSAO_SISTEMA = '0.0.15';

@@ -75,6 +75,7 @@ export function ListaCatalogo({ verCusto, editar }: { verCusto: boolean; editar:
         {editar && (
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="outline"><Link href="/catalogo/modelos">Modelos de cortina</Link></Button>
+            <Button asChild variant="outline"><Link href="/catalogo/modelos-persiana">Modelos de persiana</Link></Button>
             <Button asChild variant="outline"><Link href="/catalogo/categorias">Categorias e markup</Link></Button>
             <Button asChild variant="outline"><Link href="/catalogo/instalacao">Regras de instalação</Link></Button>
             <Button asChild variant="outline"><Link href="/catalogo/importar">Importar preços</Link></Button>
