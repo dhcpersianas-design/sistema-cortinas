@@ -147,7 +147,7 @@ export async function montarProposta(db: Banco, id: string, detalhar: boolean): 
   const garantia = async (i: (typeof itens)[number]) => {
     let g = (i.especificacaoTecnica as { garantia?: GarantiaItem }).garantia;
     if (!g) {
-      catalogo ??= (await carregarCatalogoDoBanco(db)).catalogo;
+      catalogo ??= (await carregarCatalogoDoBanco(db, { tabelaAntiga: c.tabelaComercial === 1 })).catalogo;
       g = garantiaDoItem(i.componentes.map((x) => x.sku), catalogo, i.tipo);
     }
     return textoGarantia(i.tipo === 'CORTINA' ? { ...g, meses: null } : g);
@@ -169,12 +169,12 @@ export async function montarProposta(db: Banco, id: string, detalhar: boolean): 
   // Formas de pagamento (Gabriel, 27/11/2026): desconto só no PIX à vista; débito (à vista) e crédito até 3x sem
   // juros pelo valor cheio; de 4x a 12x a taxa (tabela Visa/Mastercard) vai embutida no valor cheio.
   // A proposta mostra só o valor final das parcelas, sem falar em taxa.
-  const regra = await regraCartao(db, c.lojaId);
+  const regra = await regraCartao(db, c.lojaId, c.tabelaComercial);
   // Desde 01/12/2026: o desconto do PIX é automático (o máximo com margem saudável) e o TOTAL em
   // destaque é sempre o valor à vista no PIX, com o desconto. Débito e crédito até 3x: valor cheio.
   const { cheio, desconto: descontoPix, totalPix: pix } = valoresPix(c);
   const parcelaTxt = async (n: number) => {
-    const sim = await simularCartao(db, c.lojaId, cheio, n > 1 ? 'CREDITO_PARCELADO' : 'CREDITO_AVISTA', n, 'VISA_MASTER');
+    const sim = await simularCartao(db, c.lojaId, cheio, n > 1 ? 'CREDITO_PARCELADO' : 'CREDITO_AVISTA', n, 'VISA_MASTER', c.tabelaComercial);
     return `${n}x de ${dinheiroBR(sim.valorParcela)}`;
   };
   const linhasPg: string[] = [];

@@ -8,8 +8,8 @@
  * - Conflito (editado em dois lugares) não sobrescreve: o servidor grava como nova versão.
  */
 import {
-  aplicarPrecosBarra, aplicarRegraInstalacao, calcularItem, d, marcarInstalacaoPeca, ordenarPorImportancia, passaNoFiltro, situacaoOrcamento, precificarInstalacoes, criarCatalogo, descontoValeNaForma, descontoPixEfetivo, descricaoComercial, totalizarOrcamento,
-  type Ajuste, type RegraCartao, type Catalogo, type EntradaItem, type EtapaPedido, type FiltroSituacao, type LinhaPrecoBarra, type ModeloPersiana, type Produto, type Situacao,
+  aplicarPrecosBarra, aplicarRegraInstalacao, calcularItem, d, marcarInstalacaoPeca, ordenarPorImportancia, passaNoFiltro, situacaoOrcamento, precificarInstalacoes, criarCatalogo, descontoValeNaForma, descontoPixEfetivo, baseDescontoPix, descontoPixFixo, descricaoComercial, totalizarOrcamento,
+  type Ajuste, type Decimal, type RegraCartao, type Catalogo, type EntradaItem, type EtapaPedido, type FiltroSituacao, type LinhaPrecoBarra, type ModeloPersiana, type Produto, type Situacao,
 } from '@sistema/motor-calculo/navegador';
 import { apagar, gravar, ler, todos } from './offline-db';
 
@@ -43,7 +43,9 @@ export type Totais = {
   valorCheio?: string; descontoPix?: string; totalPix?: string;
 };
 export type TetoDesconto = {
-  maximo: { valor: string; pct: string; pelo: 'VENDEDOR' | 'MARGEM' };
+  maximo: { valor: string; pct: string; pelo: 'VENDEDOR' | 'MARGEM' | 'REGRA_PIX' };
+  /** Tabela nova: 5% padrão, 7% e 8% só na renegociação, sobre produtos e confecção (instalação integral). */
+  pix?: { baseValor: string; padraoPct: string; renegociacaoPct: string; tetoPct: string; padraoValor: string; tetoValor: string } | null;
   saudavel: { valor: string; pct: string; margemPct: string };
   minimo: { valor: string; pct: string; margemPct: string };
   vendedorPct: string | null; senhaAcima: { valor: string; pct: string }; descontoAtual: string; aindaCabe: string; passou: boolean;
@@ -58,6 +60,8 @@ export type Orcamento = {
   id: string; grupoId?: string; codigo?: string; versao?: number; origemId?: string | null; status: string; titulo: string | null;
   clienteId: string; clienteNome: string; clienteTelefone?: string; vendedorNome?: string;
   atualizadoEm: string | null; enviadoEm?: string | null; congeladoEm?: string | null; motivoPerda?: string | null;
+  /** 1 = tabela comercial antiga (orçamento de antes de 04/12/2026); 2 ou vazio = nova. */
+  tabelaComercial?: number;
   editavel: boolean; versaoMaisNovaId?: string; versaoMaisNova?: number; podeVerCustos?: boolean;
   /** Pedido do projeto (depois de aprovado) e se este rascunho é um aditivo do pedido. */
   pedidoId?: string | null; pedidoNumero?: string | null; aditivo?: boolean;
@@ -100,17 +104,31 @@ export type ProdutoCatalogo = {
   /** Disponibilidade (DISPONIVEL, EM_FALTA_..., FORA_DE_LINHA, SOB_CONSULTA). Cache antigo pode vir sem. */
   disponibilidade?: string; previsaoDisponivel?: string | null;
   precoVendaUnitario: string; custoUnitario?: string; metadata: Record<string, unknown>;
-  barras: { tamanhoM: number; venda: string; custo?: string }[]; tabelaBarrasCompleta: boolean;
+  /** Venda da tabela comercial antiga (orçamentos de antes de 04/12/2026). Cache antigo pode vir sem. */
+  precoVendaAntiga?: string;
+  barras: { tamanhoM: number; venda: string; vendaAntiga?: string; custo?: string }[]; tabelaBarrasCompleta: boolean;
   /** Regra de instalação da linha (Catálogo › Regras de instalação). Cache antigo pode vir sem. */
   instalacao?: { manual: string; motorizada: string } | null;
   /** Serviço de instalação de peça e o valor da 2ª peça em diante (= custo). Cache antigo pode vir sem. */
   instalacaoPeca?: boolean;
 };
 
-let catalogoCache: { produtos: ProdutoCatalogo[]; catalogo: Catalogo } | null = null;
+export type CatalogoCarregado = { produtos: ProdutoCatalogo[]; catalogo: Catalogo; produtosAntigos: ProdutoCatalogo[]; catalogoAntigo: Catalogo };
+let catalogoCache: CatalogoCarregado | null = null;
+
+function montarCatalogo(produtos: ProdutoCatalogo[]): Catalogo {
+  // Quem não vê custo calcula com custo 0: no aparelho só o preço de venda vale.
+  const base: Produto[] = produtos.map((p) => aplicarRegraInstalacao({
+    sku: p.sku, nome: p.nome, unidade: p.unidade as Produto['unidade'], categoria: p.categoria,
+    disponibilidade: p.disponibilidade ? { status: p.disponibilidade, previsao: p.previsaoDisponivel ?? null } : undefined,
+    custoUnitario: p.custoUnitario ?? '0', precoVendaUnitario: p.precoVendaUnitario, metadata: p.metadata,
+  }, p.instalacao)).map((b, n) => (produtos[n]!.instalacaoPeca ? marcarInstalacaoPeca(b) : b));
+  const linhas: LinhaPrecoBarra[] = produtos.flatMap((p) => p.barras.map((b) => ({ sku: p.sku, tamanhoM: String(b.tamanhoM), custo: b.custo ?? '0', venda: b.venda })));
+  return criarCatalogo(aplicarPrecosBarra(base, linhas).produtos);
+}
 
 /** Catálogo para o cálculo. Com internet vem da API (o service worker guarda cópia); sem, do aparelho. */
-export async function carregarCatalogo(): Promise<{ produtos: ProdutoCatalogo[]; catalogo: Catalogo }> {
+export async function carregarCatalogo(): Promise<CatalogoCarregado> {
   let produtos: ProdutoCatalogo[];
   try {
     produtos = (await chamar<{ produtos: ProdutoCatalogo[] }>('/api/catalogo/produtos')).produtos;
@@ -120,14 +138,9 @@ export async function carregarCatalogo(): Promise<{ produtos: ProdutoCatalogo[];
     if (catalogoCache) return catalogoCache;
     produtos = (await ler<ProdutoCatalogo[]>('meta', 'catalogo')) ?? [];
   }
-  // Quem não vê custo calcula com custo 0: no aparelho só o preço de venda vale.
-  const base: Produto[] = produtos.map((p) => aplicarRegraInstalacao({
-    sku: p.sku, nome: p.nome, unidade: p.unidade as Produto['unidade'], categoria: p.categoria,
-    disponibilidade: p.disponibilidade ? { status: p.disponibilidade, previsao: p.previsaoDisponivel ?? null } : undefined,
-    custoUnitario: p.custoUnitario ?? '0', precoVendaUnitario: p.precoVendaUnitario, metadata: p.metadata,
-  }, p.instalacao)).map((b, n) => (produtos[n]!.instalacaoPeca ? marcarInstalacaoPeca(b) : b));
-  const linhas: LinhaPrecoBarra[] = produtos.flatMap((p) => p.barras.map((b) => ({ sku: p.sku, tamanhoM: String(b.tamanhoM), custo: b.custo ?? '0', venda: b.venda })));
-  catalogoCache = { produtos, catalogo: criarCatalogo(aplicarPrecosBarra(base, linhas).produtos) };
+  // Orçamentos de antes de 04/12/2026 seguem na tabela comercial antiga (venda de antes do markup 110%).
+  const antigos = produtos.map((p) => ({ ...p, precoVendaUnitario: p.precoVendaAntiga ?? p.precoVendaUnitario, barras: p.barras.map((b) => ({ ...b, venda: b.vendaAntiga ?? b.venda })) }));
+  catalogoCache = { produtos, catalogo: montarCatalogo(produtos), produtosAntigos: antigos, catalogoAntigo: montarCatalogo(antigos) };
   return catalogoCache;
 }
 
@@ -215,9 +228,17 @@ export function calcularLocal(o: Orcamento, catalogo: Catalogo, verCusto: boolea
   const subtotal = itens.reduce((s, i) => s.plus(d(i.vendaTotal!)), d(0));
   const dig = d(o.condicoes.descontoValor || '0');
   const digitado = o.condicoes.descontoTipo === 'PERCENTUAL' ? subtotal.mul(dig).div(100).toDecimalPlaces(2) : dig;
-  const automatico = o.teto ? subtotal.mul(d(o.teto.maximo.pct)).div(100).toDecimalPlaces(2, 1) : d(0);
-  const descontoPix = descontoPixEfetivo(automatico, digitado.gt(subtotal) ? subtotal : digitado);
-  const pixFinal = descontoPix.gt(subtotal) ? subtotal : descontoPix;
+  let pixFinal: Decimal;
+  if (o.tabelaComercial === 1) {
+    const automatico = o.teto ? subtotal.mul(d(o.teto.maximo.pct)).div(100).toDecimalPlaces(2, 1) : d(0);
+    const descontoPix = descontoPixEfetivo(automatico, digitado.gt(subtotal) ? subtotal : digitado);
+    pixFinal = descontoPix.gt(subtotal) ? subtotal : descontoPix;
+  } else {
+    // Tabela nova: 5% fixo (7% e 8% na renegociação) só sobre produtos e confecção; instalação integral.
+    const base = baseDescontoPix(itens.map((i) => ({ vendaTotal: i.vendaTotal!, componentes: i.componentes?.map((c) => ({ sku: c.sku, precoTotal: c.precoTotal })) })));
+    const dBase = o.condicoes.descontoTipo === 'PERCENTUAL' ? base.mul(dig).div(100).toDecimalPlaces(2) : dig;
+    pixFinal = descontoPixFixo(base, dBase, o.teto?.pix?.padraoPct, o.teto?.pix?.tetoPct).efetivo;
+  }
   const t = totalizarOrcamento(itens.map((i) => ({ vendaTotal: i.vendaTotal!, custoTotal: i.custoTotal ?? '0' })), {
     descontoTipo: 'VALOR', acrescimo: o.condicoes.acrescimo || '0',
     // Desconto só vale no PIX (mesma regra do servidor).
@@ -317,7 +338,7 @@ export async function baixarPacote(): Promise<void> {
   await gravar('meta', new Date().toISOString(), 'orcamentosBaixadosEm');
 }
 
-/** Regra do crédito (sem juros até 3x, depois taxa embutida). Sem internet, usa a cópia do aparelho. */
+/** Regra do crédito (sem juros até 4x nos orçamentos novos, 3x nos antigos; depois taxa embutida). Sem internet, usa a cópia do aparelho. */
 export async function carregarRegraCartao(): Promise<RegraCartao | null> {
   try {
     const r = await chamar<RegraCartao>('/api/orcamentos/regra-cartao');

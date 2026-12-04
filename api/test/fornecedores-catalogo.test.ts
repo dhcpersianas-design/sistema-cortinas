@@ -127,7 +127,7 @@ describe('catálogo com histórico de preços', () => {
       barras: [{ tamanhoM: 1, custo: '40', venda: '95' }, { tamanhoM: 2, custo: '70' }],
     });
     expect(r.statusCode).toBe(200);
-    expect(r.json().barras).toEqual([
+    expect(r.json().barras).toMatchObject([
       { tamanhoM: 1, custo: '40.0000', venda: '95.0000' },
       { tamanhoM: 2, custo: '70.0000', venda: '140.0000' },
     ]);
@@ -160,7 +160,8 @@ describe('catálogo com histórico de preços', () => {
 
   it('vendedor vê a tabela de barras só com venda', async () => {
     const lista = (await req(vendedor, 'GET', '/api/catalogo/produtos?q=TRI-002')).json().produtos;
-    expect(lista[0].barras[0]).toEqual({ tamanhoM: 1, venda: '80.0000' });
+    expect(lista[0].barras[0]).toMatchObject({ tamanhoM: 1, venda: '80.0000' });
+    expect(lista[0].barras[0].custo).toBeUndefined();
     expect((await req(vendedor, 'PUT', `/api/catalogo/produtos/${idTrilho}/barras`, { barras: [] })).statusCode).toBe(403);
   });
 

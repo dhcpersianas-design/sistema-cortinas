@@ -81,6 +81,8 @@ export const produtos = pgTable('produtos', {
   unidadeMedida: unidadeMedida('unidade_medida').notNull(),
   custoUnitario: numeric('custo_unitario', { precision: 12, scale: 4 }).notNull(),
   precoVendaUnitario: numeric('preco_venda_unitario', { precision: 12, scale: 4 }).notNull(),
+  /** Venda da tabela comercial antiga (antes do markup 110%, 04/12/2026). NULL = igual à atual. */
+  precoVendaV1: numeric('preco_venda_v1', { precision: 12, scale: 4 }),
   metadataTecnica: jsonb('metadata_tecnica').$type<Record<string, unknown>>().notNull().default({}),
   ativo: boolean('ativo').default(true),
   disponibilidade: varchar('disponibilidade', { length: 25 }).notNull().default('DISPONIVEL'),
@@ -170,6 +172,8 @@ export const precosBarraTrilho = pgTable('precos_barra_trilho', {
   tamanhoM: integer('tamanho_m').notNull(),
   custo: numeric('custo', { precision: 12, scale: 4 }).notNull(),
   venda: numeric('venda', { precision: 12, scale: 4 }).notNull(),
+  /** Venda da tabela comercial antiga. NULL = igual à atual. */
+  vendaV1: numeric('venda_v1', { precision: 12, scale: 4 }),
   atualizadoEm: timestamp('atualizado_em', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.produtoId, t.tamanhoM] })]);
 

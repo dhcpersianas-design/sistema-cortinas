@@ -1,7 +1,7 @@
 import { d, dinheiro, type Decimal, type Numerico } from './decimal.js';
 
-/** Markup padrão v1.1: 100% sobre o custo (venda = 2x custo). Parâmetro MARKUP_PADRAO_PCT. */
-export const MARKUP_PADRAO_PCT = '100';
+/** Markup padrão (Gabriel, 04/12/2026): 110% sobre o custo (venda = 2,10x custo). Antes era 100%. Parâmetro MARKUP_PADRAO_PCT. */
+export const MARKUP_PADRAO_PCT = '110';
 
 /** Preço de venda sugerido no cadastro/reajuste: custo x (1 + markup/100), 2 casas. O ADMIN pode alterar. */
 export function precoVendaSugerido(custo: Numerico, markupPct: Numerico = MARKUP_PADRAO_PCT): Decimal {

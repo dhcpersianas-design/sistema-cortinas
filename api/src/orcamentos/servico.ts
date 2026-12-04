@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
 import {
-  ALERTAS_COR_BLOQUEIAM, alertasCores, calcularItem, checarLiberacao, d, descontoPixAutomatico, descontoPixEfetivo, descontoValeNaForma, precificarInstalacoes, descricaoComercial, garantiaDoItem, ErroEntrada, LIMITES_SEMAFORO_PADRAO, ratearDesconto, tetoDesconto, totalizarOrcamento,
+  ALERTAS_COR_BLOQUEIAM, alertasCores, baseDescontoPix, calcularItem, descontoPixFixo, PIX_DESCONTO_PADRAO_PCT, PIX_DESCONTO_RENEGOCIACAO_PCT, PIX_DESCONTO_TETO_PCT, checarLiberacao, d, descontoPixAutomatico, descontoPixEfetivo, descontoValeNaForma, precificarInstalacoes, descricaoComercial, garantiaDoItem, ErroEntrada, LIMITES_SEMAFORO_PADRAO, ratearDesconto, tetoDesconto, totalizarOrcamento,
   type Ajuste, type Catalogo, type Decimal, type EntradaItem,
 } from '@sistema/motor-calculo';
 import type { Banco } from '../db/conexao.js';
@@ -43,14 +43,14 @@ async function linhas<T>(db: Exec, q: SQL): Promise<T[]> {
 
 // ------------------------------------------------------------------ parâmetros de margem
 
-export async function parametrosMargem(db: Exec, lojaId: string, vendedorId: string, forma: string | null, parcelas: number) {
+export async function parametrosMargem(db: Exec, lojaId: string, vendedorId: string, forma: string | null, parcelas: number, tabelaComercial = 2) {
   const p = (k: string) => parametro(db as Banco, lojaId, k);
   const [v] = await linhas<{ comissao: string | null; descontoMax: string | null }>(db,
     sql`SELECT comissao_padrao AS comissao, desconto_max_pct AS "descontoMax" FROM usuarios WHERE id = ${vendedorId}`);
   let taxaPct = '0';
   // Crédito de 4x a 12x leva a taxa embutida no valor (a loja recebe o mesmo que sem juros), então a
   // taxa não reduz a margem. Débito, crédito à vista e até 3x sem juros: a taxa sai da margem da loja.
-  const repasse = (await regraCartao(db, lojaId)).repassa(forma, parcelas);
+  const repasse = (await regraCartao(db, lojaId, tabelaComercial)).repassa(forma, parcelas);
   if (forma && !repasse) {
     const [t] = await linhas<{ taxa: string }>(db, sql`
       SELECT (taxa_mdr_pct + taxa_antecip_pct)::text AS taxa FROM taxas_pagamento
@@ -79,6 +79,8 @@ type Cabecalho = {
   descontoTipo: 'PERCENTUAL' | 'VALOR'; descontoInformado: string; descontoValor: string; descontoPct: string; acrescimo: string;
   /** Desconto do PIX gravado (automático ou o digitado, o maior). NULL = gravado antes de 01/12/2026. */
   descontoPix: string | null;
+  /** Tabela comercial: 1 = antiga (orçamentos de antes de 04/12/2026), 2 = nova (markup 110%, PIX 5%, 4x sem juros). */
+  tabelaComercial: number;
   subtotal: string; total: string; custoTotal: string; lucroBruto: string; margemBrutaPct: string; margemLiquidaPct: string;
   taxaPct: string; taxaValor: string; impostoValor: string; comissaoPct: string; comissaoValor: string; lucroLiquido: string;
   semaforo: string | null; formaPagamento: string | null; parcelas: number | null;
@@ -103,7 +105,7 @@ const SELECT_CABECALHO = sql`
          o.motivo_perda AS "motivoPerda",
          o.desconto_tipo AS "descontoTipo", o.desconto_informado AS "descontoInformado",
          o.desconto_valor AS "descontoValor", o.desconto_percentual AS "descontoPct", o.acrescimo_outros AS acrescimo,
-         o.desconto_pix_valor AS "descontoPix",
+         o.desconto_pix_valor AS "descontoPix", o.tabela_comercial AS "tabelaComercial",
          o.subtotal_venda AS subtotal, o.valor_total_venda AS total, o.custo_total_previsto AS "custoTotal",
          o.lucro_bruto_previsto AS "lucroBruto", o.margem_bruta_pct AS "margemBrutaPct", o.margem_prevista_pct AS "margemLiquidaPct",
          o.taxa_financeira_pct AS "taxaPct", o.taxa_pagamento_valor AS "taxaValor", o.imposto_valor AS "impostoValor",
@@ -209,6 +211,7 @@ export function documentoPublico(u: UsuarioSessao, doc: NonNullable<Awaited<Retu
     pedidoId: c.pedidoId, pedidoNumero: c.pedidoNumero,
     aditivo: ehRascunhoAditivo(c),
     podeVerCustos: verCusto,
+    tabelaComercial: c.tabelaComercial,
     condicoes: {
       descontoTipo: c.descontoTipo, descontoValor: c.descontoInformado, acrescimo: c.acrescimo,
       formaPagamento: c.formaPagamento, parcelas: c.parcelas ?? 1, validadeAte: c.validadeAte,
@@ -251,25 +254,29 @@ export type DocumentoPublico = ReturnType<typeof documentoPublico>;
 export async function tetoDoOrcamento(db: Exec, doc: NonNullable<Awaited<ReturnType<typeof lerDocumento>>>) {
   const { c, itens } = doc;
   // O desconto só existe no PIX, então o teto é calculado para o PIX (sem taxa de cartão).
-  const p = await parametrosMargem(db, c.lojaId, c.vendedorId, 'PIX', 1);
+  const p = await parametrosMargem(db, c.lojaId, c.vendedorId, 'PIX', 1, c.tabelaComercial);
   const base = itens.map((i) => ({ vendaTotal: i.vendaTotal, custoTotal: i.custoTotal }));
   // Cartão sem juros (até PARCELAS_SEM_JUROS): valor cheio, a loja paga a taxa da maior parcela sem juros.
-  const regra = await regraCartao(db, c.lojaId);
-  const pCartao = await parametrosMargem(db, c.lojaId, c.vendedorId, regra.semJuros >= 2 ? 'CREDITO_PARCELADO' : 'CREDITO_AVISTA', regra.semJuros);
+  const regra = await regraCartao(db, c.lojaId, c.tabelaComercial);
+  const pCartao = await parametrosMargem(db, c.lojaId, c.vendedorId, regra.semJuros >= 2 ? 'CREDITO_PARCELADO' : 'CREDITO_AVISTA', regra.semJuros, c.tabelaComercial);
   const tCartao = totalizarOrcamento(base, { descontoTipo: 'VALOR', descontoValor: '0', acrescimo: c.acrescimo }, pCartao);
   const saudavel = tetoDesconto(base, c.acrescimo, p, p.limites.verdeMinPct);
   const minimo = tetoDesconto(base, c.acrescimo, p, p.limites.amareloMinPct);
   const subtotal = d(c.subtotal);
   const vendedorPct = p.descontoMaxPct != null ? d(p.descontoMaxPct) : null;
   const vendedorValor = vendedorPct ? subtotal.mul(vendedorPct).div(100).toDecimalPlaces(2, 1) : null;
-  const maximo = vendedorValor && vendedorValor.lt(saudavel.valor) ? vendedorValor : saudavel.valor;
   const soPix = descontoValeNaForma(c.formaPagamento);
   // Desconto do PIX (automático ou o digitado, o maior): vale no PIX, mesmo que a forma escolhida agora seja outra.
   const pix = await descontoPixDe(db, c, itens);
+  // Tabela nova: o teto é o desconto máximo de renegociação (8% de produtos e confecção), não a margem.
+  const fixo = pix.teto != null;
+  const maximo = fixo ? pix.teto! : vendedorValor && vendedorValor.lt(saudavel.valor) ? vendedorValor : saudavel.valor;
   const atual = pix.efetivo;
   const pctDe = (v: Decimal) => (subtotal.gt(0) ? v.div(subtotal).mul(100).toDecimalPlaces(2, 1).toFixed(2) : '0.00');
   return {
-    maximo: { valor: maximo.toFixed(2), pct: pctDe(maximo), pelo: vendedorValor && vendedorValor.lt(saudavel.valor) ? 'VENDEDOR' : 'MARGEM' },
+    maximo: { valor: maximo.toFixed(2), pct: pctDe(maximo), pelo: fixo ? 'REGRA_PIX' : vendedorValor && vendedorValor.lt(saudavel.valor) ? 'VENDEDOR' : 'MARGEM' },
+    /** Tabela nova: 5% padrão, 7% e 8% só para renegociação, sobre produtos e confecção (instalação integral). */
+    pix: fixo ? { baseValor: pix.base.toFixed(2), padraoPct: PIX_DESCONTO_PADRAO_PCT, renegociacaoPct: PIX_DESCONTO_RENEGOCIACAO_PCT, tetoPct: PIX_DESCONTO_TETO_PCT, padraoValor: pix.automatico.toFixed(2), tetoValor: pix.teto!.toFixed(2) } : null,
     saudavel: { valor: saudavel.valor.toFixed(2), pct: saudavel.pct.toFixed(2), margemPct: d(p.limites.verdeMinPct).toFixed(0) },
     minimo: { valor: minimo.valor.toFixed(2), pct: minimo.pct.toFixed(2), margemPct: d(p.limites.amareloMinPct).toFixed(0) },
     vendedorPct: vendedorPct?.toFixed(2) ?? null,
@@ -280,6 +287,7 @@ export async function tetoDoOrcamento(db: Exec, doc: NonNullable<Awaited<ReturnT
     descontoAutomatico: pix.automatico.toFixed(2),
     /** O vendedor digitou um desconto maior que o automático. */
     descontoManual: pix.digitado.gt(pix.automatico),
+    tabelaComercial: c.tabelaComercial,
     aindaCabe: (maximo.gt(atual) ? maximo.minus(atual) : d(0)).toFixed(2),
     passou: atual.gt(maximo),
     /** A forma escolhida não é PIX: o desconto informado não vale (cliente paga o valor cheio). */
@@ -401,7 +409,7 @@ export async function criarVersao(tx: Tx, origem: Cabecalho, u: UsuarioSessao, c
       titulo, criado_por_id, validade_ate, desconto_tipo, desconto_informado, desconto_valor, desconto_percentual, acrescimo_outros,
       forma_pagamento_prevista, parcelas, prazo_entrega_dias, garantia_texto, condicoes_pagamento_texto,
       observacoes_cliente, observacoes_internas, medidas_conferidas,
-      liberado_por_id, liberado_em, liberado_margem_pct, liberado_desconto_pct, aditivo_pedido_id)
+      liberado_por_id, liberado_em, liberado_margem_pct, liberado_desconto_pct, aditivo_pedido_id, tabela_comercial)
     SELECT ${id}, loja_id, codigo_sequencial,
            (SELECT MAX(versao) + 1 FROM orcamentos WHERE grupo_id = ${origem.grupoId}), ${origem.id}, grupo_id, cliente_id, vendedor_id,
            'RASCUNHO', titulo, ${u.id}, NULL, desconto_tipo, desconto_informado, desconto_valor, desconto_percentual, acrescimo_outros,
@@ -410,7 +418,9 @@ export async function criarVersao(tx: Tx, origem: Cabecalho, u: UsuarioSessao, c
            -- A liberação do ADMIN segue valendo enquanto margem e desconto não piorarem.
            liberado_por_id, liberado_em, liberado_margem_pct, liberado_desconto_pct,
            -- Conflito dentro de um aditivo continua sendo o aditivo do mesmo pedido.
-           CASE WHEN status = 'RASCUNHO' THEN aditivo_pedido_id END
+           CASE WHEN status = 'RASCUNHO' THEN aditivo_pedido_id END,
+           -- Nova versão continua na tabela comercial do orçamento (Gabriel, 04/12/2026).
+           tabela_comercial
       FROM orcamentos WHERE id = ${origem.id}`);
   if (copiarItens) {
     for (const i of await lerItens(tx, origem.id)) await inserirItem(tx, id, randomUUID(), i, i.componentes);
@@ -466,7 +476,16 @@ function descontoDigitado(c: Pick<Cabecalho, 'descontoTipo' | 'descontoInformado
  * limitado ao desconto máximo do vendedor; se o vendedor digitou mais (com a senha quando precisa),
  * vale o digitado. Calculado com os parâmetros do PIX (sem taxa de cartão).
  */
-export async function descontoPixDe(db: Exec, c: Cabecalho, itens: { vendaTotal: string; custoTotal: string }[]) {
+export async function descontoPixDe(db: Exec, c: Cabecalho, itens: { vendaTotal: string; custoTotal: string; componentes?: { sku: string; precoTotal: string }[] }[]) {
+  // Tabela comercial nova (04/12/2026): 5% fixo (7% e 8% na renegociação) só sobre produtos e confecção.
+  if (c.tabelaComercial !== 1) {
+    const base = baseDescontoPix(itens);
+    const par = async (k: string, padrao: string) => (await parametro(db as Banco, c.lojaId, k)) ?? padrao;
+    const dig = d(c.descontoInformado || 0);
+    const digitado = c.descontoTipo === 'PERCENTUAL' ? base.mul(dig).div(100).toDecimalPlaces(2) : dig;
+    const f = descontoPixFixo(base, digitado, await par('PIX_DESCONTO_PADRAO_PCT', PIX_DESCONTO_PADRAO_PCT), await par('PIX_DESCONTO_TETO_PCT', PIX_DESCONTO_TETO_PCT));
+    return { automatico: f.padrao, digitado, efetivo: f.efetivo, teto: f.teto, base };
+  }
   const p = await parametrosMargem(db, c.lojaId, c.vendedorId, 'PIX', 1);
   const base = itens.map((i) => ({ vendaTotal: i.vendaTotal, custoTotal: i.custoTotal }));
   const subtotal = base.reduce((s, i) => s.plus(d(i.vendaTotal)), d(0));
@@ -475,13 +494,13 @@ export async function descontoPixDe(db: Exec, c: Cabecalho, itens: { vendaTotal:
   const digitado = descontoDigitado(c, subtotal);
   const efetivo0 = descontoPixEfetivo(automatico, digitado);
   const efetivo = efetivo0.gt(subtotal) ? subtotal : efetivo0;
-  return { automatico, digitado, efetivo };
+  return { automatico, digitado, efetivo, teto: null as Decimal | null, base: subtotal };
 }
 
 export async function recalcularTotais(tx: Exec, orcamentoId: string) {
   const c = (await lerCabecalho(tx, orcamentoId))!;
   const itens = await lerItens(tx, orcamentoId);
-  const p = await parametrosMargem(tx, c.lojaId, c.vendedorId, c.formaPagamento, c.parcelas ?? 1);
+  const p = await parametrosMargem(tx, c.lojaId, c.vendedorId, c.formaPagamento, c.parcelas ?? 1, c.tabelaComercial);
   // Desconto só no PIX (Gabriel, 27/11/2026): nas outras formas o total é o valor cheio.
   // Desde 01/12/2026 o desconto do PIX é automático: o máximo que mantém a margem saudável.
   const pix = await descontoPixDe(tx, c, itens);
@@ -581,7 +600,8 @@ export async function salvarDocumento(db: Banco, u: UsuarioSessao, id: string, e
     // Itens: snapshot mantido para o que não mudou; o resto passa pelo motor.
     const baseItens = new Map((base?.itens ?? []).map((i) => [i.id, i]));
     let catalogo: Catalogo | null = null;
-    const cat = async () => (catalogo ??= (await carregarCatalogoDoBanco(tx as unknown as Banco)).catalogo);
+    const tabelaAntiga = (base?.c.tabelaComercial ?? 2) === 1;
+    const cat = async () => (catalogo ??= (await carregarCatalogoDoBanco(tx as unknown as Banco, { tabelaAntiga })).catalogo);
     await tx.execute(sql`DELETE FROM orcamento_itens_compostos WHERE orcamento_id = ${alvo}`);
     let recalculados = 0;
     // Monta todos os itens antes de gravar: a regra da instalação olha o orçamento inteiro.
@@ -703,7 +723,7 @@ export async function mudarStatus(db: Banco, u: UsuarioSessao, id: string, statu
       const itensCor = await linhas<{ ambiente: string; tipo: string; entrada: Record<string, unknown> }>(tx, sql`
         SELECT ambiente, tipo_item::text AS tipo, entrada_calculo AS entrada FROM orcamento_itens_compostos WHERE orcamento_id = ${id} AND tipo_item::text IN ('PERSIANA', 'CORTINA') ORDER BY ordem`);
       if (itensCor.length) {
-        const { catalogo } = await carregarCatalogoDoBanco(tx as unknown as Banco);
+        const { catalogo } = await carregarCatalogoDoBanco(tx as unknown as Banco, { tabelaAntiga: c.tabelaComercial === 1 });
         const travas = itensCor.flatMap((i) => alertasCores(i.tipo, i.entrada, catalogo)
           .filter((a) => ALERTAS_COR_BLOQUEIAM.has(a.codigo)).map((a) => `${i.ambiente}: ${a.mensagem}`));
         if (travas.length) throw new ErroOrcamento(`Não dá para enviar. ${travas.join(' ')}`, 409);

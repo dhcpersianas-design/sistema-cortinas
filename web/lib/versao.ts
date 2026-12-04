@@ -28,5 +28,8 @@
  *   0.0.20 Busca pelo teclado: o seletor de produto abre com o cursor na busca (↑/↓ andam, Enter escolhe, Esc fecha),
  *          "+ Acessório"/"+ Item" já abrem o seletor, e as listas (clientes, catálogo, orçamentos, pedidos,
  *          fornecedores, modelos, agenda) aceitam digitar, ↑/↓ e Enter. No celular o teclado não abre sozinho.
+ *   0.0.21 Tabela comercial nova (só orçamentos NOVOS): markup padrão 110% (2,10x), desconto à vista no PIX de 5% só em
+ *          produtos e confecção (instalação integral; 7% e 8% só para renegociar), até 4x sem juros e taxa de 5x a 12x.
+ *          Orçamentos que já existiam (e as novas versões deles) ficam na tabela antiga.
  */
-export const VERSAO_SISTEMA = '0.0.20';
+export const VERSAO_SISTEMA = '0.0.21';
