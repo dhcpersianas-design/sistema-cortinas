@@ -31,5 +31,7 @@
  *   0.0.21 Tabela comercial nova (só orçamentos NOVOS): markup padrão 110% (2,10x), desconto à vista no PIX de 5% só em
  *          produtos e confecção (instalação integral; 7% e 8% só para renegociar), até 4x sem juros e taxa de 5x a 12x.
  *          Orçamentos que já existiam (e as novas versões deles) ficam na tabela antiga.
+ *   0.0.22 Mensagens rápidas: 5 respostas para objeções do cliente, [CONT-1] a [CONT-5] (achei caro, vou pensar,
+ *          achei mais barato, vou falar com cônjuge/sócio, prazo de entrega), no fim da lista.
  */
-export const VERSAO_SISTEMA = '0.0.21';
+export const VERSAO_SISTEMA = '0.0.22';
