@@ -30,12 +30,13 @@ describe('mensagens rápidas', () => {
     expect((await app.inject({ method: 'GET', url: URL })).statusCode).toBe(401);
   });
 
-  it('já vem com as 7 mensagens sugeridas, numeradas na ordem de envio', async () => {
+  it('já vem com as 7 mensagens sugeridas + 5 de objeção [CONT-1] a [CONT-5], numeradas na ordem de envio', async () => {
     const r = await listar(vend);
-    expect(r.mensagens.map((m) => m.ordem)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(r.mensagens.map((m) => m.ordem)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
     expect(r.mensagens[0]!.titulo).toBe('Boas-vindas');
     expect(r.mensagens[0]!.texto).toContain('{nome}');
-    expect(r.mensagens.at(-1)!.titulo).toBe('Lembrete da proposta');
+    expect(r.mensagens[6]!.titulo).toBe('Lembrete da proposta');
+    expect(r.mensagens.slice(7).map((m) => m.titulo.slice(0, 8))).toEqual(['[CONT-1]', '[CONT-2]', '[CONT-3]', '[CONT-4]', '[CONT-5]']);
     // Só decisões do projeto: validade de 15 dias e entrega em 14 dias úteis; nada de preço.
     const tudo = r.mensagens.map((m) => m.texto).join('\n');
     expect(tudo).toContain('15 dias');
@@ -59,7 +60,7 @@ describe('mensagens rápidas', () => {
     const novo = await app.inject({ method: 'POST', url: URL, headers: { cookie: admin }, payload: { titulo: '  Fotos  ', texto: 'Pode me mandar uma foto, {nome}?' } });
     expect(novo.statusCode).toBe(201);
     const criada = (novo.json().mensagens as Msg[]).at(-1)!;
-    expect(criada).toMatchObject({ ordem: 8, titulo: 'Fotos' });
+    expect(criada).toMatchObject({ ordem: 13, titulo: 'Fotos' });
 
     const ed = await app.inject({ method: 'PUT', url: `${URL}/${criada.id}`, headers: { cookie: admin }, payload: { titulo: 'Fotos do vão', texto: 'Me manda uma foto?' } });
     expect(ed.statusCode).toBe(200);
