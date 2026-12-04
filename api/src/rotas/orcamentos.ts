@@ -110,7 +110,7 @@ export async function rotasOrcamentos(app: FastifyInstance) {
     for (const r of rows) { const doc = await documento(req, r.id); if (doc) orcamentos.push(doc); }
     const p = await parametrosMargem(app.db, u.lojaId, u.id, null, 1);
     // Mesma regra de parametrosMargem: de 4x a 12x a taxa vai embutida para o cliente e não pesa na margem.
-    const regra = await regraCartao(app.db, u.lojaId);
+    const regra = await regraCartao(app.db, u.lojaId, 2);
     const { rows: taxas } = await app.db.execute(sql`
       SELECT forma_pagamento AS forma, parcelas,
              (CASE WHEN ${regra.ligado} AND forma_pagamento = 'CREDITO_PARCELADO' AND parcelas > ${regra.semJuros} THEN 0

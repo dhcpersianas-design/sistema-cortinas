@@ -269,11 +269,11 @@ describe('aditivo, cancelamento e cartão na aprovação', () => {
     const { lucro, p: pp } = await fin(p.id);
     expect(pp.saldo).toBe('0.00');
     expect(lucro.venda).toBe(d(p.valorTotal).toFixed(2));
-    // De 4x a 12x a taxa vai embutida no valor.
-    const q = await req(admin, 'GET', '/api/financeiro/simular-cartao?valor=1000&forma=CREDITO_PARCELADO&parcelas=4');
+    // Tabela nova (04/12/2026): até 4x sem juros; de 5x a 12x a taxa vai embutida no valor.
+    const q = await req(admin, 'GET', '/api/financeiro/simular-cartao?valor=1000&forma=CREDITO_PARCELADO&parcelas=5');
     expect(q.json()).toMatchObject({ repasse: true });
-    const q3 = await req(admin, 'GET', '/api/financeiro/simular-cartao?valor=1000&forma=CREDITO_PARCELADO&parcelas=3');
-    expect(q3.json()).toMatchObject({ repasse: false, cobrado: '1000.00' });
+    const q4 = await req(admin, 'GET', '/api/financeiro/simular-cartao?valor=1000&forma=CREDITO_PARCELADO&parcelas=4');
+    expect(q4.json()).toMatchObject({ repasse: false, cobrado: '1000.00' });
   });
 
   it('pedido antigo (sem cobranças) ganha o plano com o sinal já pago ao abrir o financeiro', async () => {

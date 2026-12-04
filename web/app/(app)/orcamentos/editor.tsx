@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { classeSelect, classeTextarea, Mensagens } from '@/components/cadastro/campos';
 import {
-  abrirOrcamento, calcularLocal, carregarCatalogo, descartarNovo, carregarModelosCortina, carregarModelosPersiana, carregarRegraCartao, chamar, ErroApi, excluirOrcamento, gravarOrcamento,
+  abrirOrcamento, calcularLocal, carregarCatalogo, type CatalogoCarregado, descartarNovo, carregarModelosCortina, carregarModelosPersiana, carregarRegraCartao, chamar, ErroApi, excluirOrcamento, gravarOrcamento,
   type Exclusao, type Item, type ModeloCortina, type ModeloPersiana, type Orcamento, type ProdutoCatalogo,
 } from '@/lib/orcamentos-offline';
 import { AvisoVaoInteiro, FormItem } from './form-item';
@@ -27,8 +27,7 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
   /** Orçamento novo que ainda não foi gravado: voltar sem salvar nada não cria orçamento (Gabriel, 01/12/2026). */
   const [naoGravado, setNaoGravado] = useState(false);
   const [carregando, setCarregando] = useState(true);
-  const [produtos, setProdutos] = useState<ProdutoCatalogo[]>([]);
-  const [catalogo, setCatalogo] = useState<Catalogo | null>(null);
+  const [cats, setCats] = useState<CatalogoCarregado | null>(null);
   const [modelos, setModelos] = useState<ModeloCortina[]>([]);
   const [modelosPersiana, setModelosPersiana] = useState<ModeloPersiana[]>([]);
   const [form, setForm] = useState<string | null>(null); // id do item em edição ou 'novo'
@@ -45,7 +44,7 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
   const [exclusao, setExclusao] = useState<Exclusao | null>(null);
   const [excluindo, setExcluindo] = useState(false);
   const [aprovacao, setAprovacao] = useState<{ medidasConferidas: boolean; formaPagamento: string; parcelas: number } | null>(null);
-  const [regraCartao, setRegraCartao] = useState<RegraCartao | null>(null);
+  const [regraBase, setRegraBase] = useState<RegraCartao | null>(null);
   /** Forma, parcelas e acréscimo enquanto o vendedor mexe no formulário (antes de salvar). */
   const [pg, setPg] = useState({ forma: '', parcelas: 1, acrescimo: '0' });
 
@@ -53,10 +52,10 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
     setCarregando(true);
     try {
       const [r, cat] = await Promise.all([abrirOrcamento(id), carregarCatalogo().catch(() => null)]);
-      if (cat) { setProdutos(cat.produtos); setCatalogo(cat.catalogo); }
+      if (cat) setCats(cat);
       carregarModelosCortina().then(setModelos).catch(() => {});
       carregarModelosPersiana().then(setModelosPersiana).catch(() => {});
-      carregarRegraCartao().then(setRegraCartao).catch(() => {});
+      carregarRegraCartao().then(setRegraBase).catch(() => {});
       if (r) { setDoc(r.orcamento); setTransicoes(r.transicoes); setNaoGravado(Boolean(r.naoGravado)); setPodeAprovar(Boolean(r.podeAprovar)); setExclusao(r.exclusao ?? null); }
       setHistorico(null);
     } catch (e) { setErro((e as Error).message); }
@@ -71,6 +70,12 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
   useEffect(() => {
     if (doc) setPg({ forma: doc.condicoes.formaPagamento ?? '', parcelas: doc.condicoes.parcelas || 1, acrescimo: doc.condicoes.acrescimo });
   }, [doc]);
+
+  // Tabela comercial (Gabriel, 04/12/2026): orçamento de antes de 04/12 segue com os preços e o parcelamento antigos.
+  const tabelaAntiga = doc?.tabelaComercial === 1;
+  const produtos = useMemo(() => (cats ? (tabelaAntiga ? cats.produtosAntigos : cats.produtos) : []), [cats, tabelaAntiga]);
+  const catalogo: Catalogo | null = cats ? (tabelaAntiga ? cats.catalogoAntigo : cats.catalogo) : null;
+  const regraCartao = useMemo<RegraCartao | null>(() => (regraBase && tabelaAntiga ? { ...regraBase, semJuros: regraBase.semJurosAntiga ?? 3 } : regraBase), [regraBase, tabelaAntiga]);
 
   const ambientes = useMemo(() => [...new Set(doc?.itens.map((i) => i.ambiente) ?? [])], [doc]);
   const grupos = useMemo(() => {
@@ -439,7 +444,7 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
           {t && Number(t.acrescimo) > 0 && <Linha rotulo="Acréscimo" valor={moeda(t.acrescimo)} />}
           <Linha rotulo="Total à vista no PIX" valor={moeda(t?.totalPix ?? t?.total)} forte destaque />
           {t?.valorCheio && Number(t.descontoPix ?? 0) > 0 && (
-            <Linha rotulo={`Débito e crédito até ${regraCartao?.semJuros ?? 3}x`} valor={moeda(t.valorCheio)} />
+            <Linha rotulo={`Débito e crédito até ${regraCartao?.semJuros ?? (tabelaAntiga ? 3 : 4)}x`} valor={moeda(t.valorCheio)} />
           )}
           {verCustoDoc && t?.custoTotal && (
             <div className="mt-2 space-y-1 border-t pt-2 text-muted-foreground">
@@ -472,6 +477,19 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
           <form onSubmit={salvarCondicoes} onChange={mudouCondicao} className="grid gap-4 sm:grid-cols-2" key={`${doc.id}-${doc.atualizadoEm}`}>
             <fieldset disabled={!editavel} className="contents">
               <Campo nome="titulo" rotulo="Projeto / obra" valor={doc.titulo} largo />
+              {!tabelaAntiga ? (
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="descontoValor">Desconto à vista no PIX</Label>
+                  <input type="hidden" name="descontoTipo" value="PERCENTUAL" />
+                  <select id="descontoValor" name="descontoValor" className={classeSelect}
+                    defaultValue={Number(doc.condicoes.descontoValor) >= Number(doc.teto?.pix?.tetoPct ?? 8) ? '8' : Number(doc.condicoes.descontoValor) >= Number(doc.teto?.pix?.renegociacaoPct ?? 7) ? '7' : '0'}>
+                    <option value="0">{doc.teto?.pix?.padraoPct ?? 5}% (padrão)</option>
+                    <option value="7">{doc.teto?.pix?.renegociacaoPct ?? 7}% (só renegociação)</option>
+                    <option value="8">{doc.teto?.pix?.tetoPct ?? 8}% (teto, só renegociação)</option>
+                  </select>
+                  <span className="text-xs text-muted-foreground">O padrão entra sozinho, só em produtos e confecção (instalação integral). Use 7% ou 8% apenas para renegociar.</span>
+                </div>
+              ) : (
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="descontoTipo">Desconto extra no PIX</Label>
                 <div className="flex gap-2">
@@ -482,6 +500,7 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
                 </div>
                 <span className="text-xs text-muted-foreground">O desconto do PIX já entra sozinho (o máximo com margem saudável). Só digite se quiser dar mais.</span>
               </div>
+              )}
               <Campo nome="acrescimo" rotulo="Acréscimo (R$)" valor={doc.condicoes.acrescimo.replace('.', ',')} />
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="formaPagamento">Forma de pagamento</Label>
@@ -742,7 +761,9 @@ function TetoNegociacao({ teto, desatualizado }: { teto: NonNullable<Orcamento['
           <div className="text-xs text-muted-foreground">Desconto máximo nesta venda (só no PIX)</div>
           <div className="text-lg font-semibold">{moeda(teto.maximo.valor)} <span className="text-sm font-normal">({pct(teto.maximo.pct)})</span></div>
           <div className="text-xs text-muted-foreground">
-            {teto.maximo.pelo === 'VENDEDOR'
+            {teto.maximo.pelo === 'REGRA_PIX'
+              ? `É o teto de renegociação (${teto.pix?.tetoPct ?? 8}% de produtos e confecção; a instalação não tem desconto). O padrão é ${teto.pix?.padraoPct ?? 5}%.`
+              : teto.maximo.pelo === 'VENDEDOR'
               ? `É o seu limite de desconto (${pct(teto.vendedorPct ?? undefined)}).`
               : `Mantém a margem saudável (${teto.saudavel.margemPct}% ou mais).`}
           </div>

@@ -28,13 +28,17 @@ describe('migrações e seed da especificação', () => {
       DESCONTO_PIX_AUTOMATICO: '0.0000', // 1 na migração 0034; os testes desligam (ajuda.ts)
       GARANTIA_MESES: '12.0000',
       LIMITE_FATURAMENTO_ANUAL_MEI: '110000.0000',
-      MARKUP_PADRAO_PCT: '100.0000',
+      MARKUP_PADRAO_PCT: '100.0000', // 110 na migração 0036; os testes voltam para 100 (ajuda.ts)
       POS_VENDA_DIAS: '7.0000',
       PRAZO_ENTREGA_DIAS_UTEIS: '12.0000', // 14 na 0004; 12 desde a 0014
       SEMAFORO_AMARELO_MIN_PCT: '35.0000',
       SEMAFORO_VERDE_MIN_PCT: '45.0000',
       REPASSAR_TAXA_CARTAO: '1.0000',
-      PARCELAS_SEM_JUROS: '3.0000',
+      PARCELAS_SEM_JUROS: '4.0000', // 3 até 0035; 4 desde a 0036 (a antiga fica em PARCELAS_SEM_JUROS_ANTIGA)
+      PARCELAS_SEM_JUROS_ANTIGA: '3.0000',
+      PIX_DESCONTO_PADRAO_PCT: '5.0000',
+      PIX_DESCONTO_RENEGOCIACAO_PCT: '7.0000',
+      PIX_DESCONTO_TETO_PCT: '8.0000',
       SINAL_PADRAO_PCT: '50.0000',
       VALIDADE_ORCAMENTO_DIAS: '15.0000',
     });

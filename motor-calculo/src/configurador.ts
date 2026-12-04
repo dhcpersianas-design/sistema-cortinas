@@ -357,6 +357,8 @@ export function descontoValeNaForma(forma: string | null | undefined): boolean {
 export interface RegraCartao {
   /** Até quantas parcelas é "sem juros" (a loja paga a taxa). */
   semJuros: number;
+  /** Até quantas parcelas sem juros nos orçamentos da tabela comercial antiga (3). */
+  semJurosAntiga?: number;
   /** REPASSAR_TAXA_CARTAO ligado: acima do "sem juros" a taxa vai embutida no valor. */
   repassa: boolean;
   /** Taxa total (MDR + antecipação, %) por número de parcelas: 1 = crédito à vista. */
@@ -417,6 +419,41 @@ export function descontoPixAutomatico(
 /** Desconto que vale no PIX: o automático ou o digitado pelo vendedor, o que for maior. */
 export function descontoPixEfetivo(automatico: Numerico, informado: Numerico): Decimal {
   return dinheiro(Decimal.max(d(automatico), d(informado || 0)));
+}
+
+/**
+ * Desconto do PIX da tabela comercial nova (Gabriel, 04/12/2026): 5% padrão, aplicado no envio do
+ * orçamento; 7% (empata com a taxa do cartão) e 8% (teto máximo, preserva a margem estudada) só para
+ * RENEGOCIAÇÃO. Incide apenas em produtos e confecção: a instalação (SKU INS-) fica integral.
+ */
+export const PIX_DESCONTO_PADRAO_PCT = '5';
+export const PIX_DESCONTO_RENEGOCIACAO_PCT = '7';
+export const PIX_DESCONTO_TETO_PCT = '8';
+
+/** Serviço de instalação (INS-001...): fica fora do desconto do PIX. */
+export function ehSkuInstalacao(sku: string | null | undefined): boolean {
+  return /^INS-/i.test(sku ?? '');
+}
+
+/** Base do desconto do PIX: venda dos componentes que NÃO são instalação (produtos e confecção). */
+export function baseDescontoPix(itens: { vendaTotal: Numerico; componentes?: { sku: string; precoTotal: Numerico }[] }[]): Decimal {
+  return itens.reduce((s, i) => {
+    if (!i.componentes) return s.plus(d(i.vendaTotal));
+    return s.plus(i.componentes.filter((c) => !ehSkuInstalacao(c.sku)).reduce((t, c) => t.plus(d(c.precoTotal)), ZERO));
+  }, ZERO);
+}
+
+export interface DescontoPixFixo { padrao: Decimal; teto: Decimal; efetivo: Decimal }
+/**
+ * Desconto do PIX fixo: o padrão (5% da base) vale sempre; o vendedor pode subir (7% ou 8%) e o
+ * valor nunca passa do teto (8% da base). `digitado` = R$ já calculado sobre a base.
+ */
+export function descontoPixFixo(base: Numerico, digitado: Numerico, padraoPct: Numerico = PIX_DESCONTO_PADRAO_PCT, tetoPct: Numerico = PIX_DESCONTO_TETO_PCT): DescontoPixFixo {
+  const b = d(base);
+  const padrao = dinheiro(b.mul(d(padraoPct)).div(100));
+  const teto = dinheiro(b.mul(d(tetoPct)).div(100));
+  const efetivo = Decimal.min(Decimal.max(padrao, d(digitado || 0)), teto);
+  return { padrao, teto, efetivo: dinheiro(efetivo) };
 }
 
 export interface TetoDesconto {

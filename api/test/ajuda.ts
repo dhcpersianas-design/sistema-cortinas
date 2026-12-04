@@ -22,6 +22,14 @@ export async function bancoLimpo(): Promise<pg.Pool> {
   // Os testes antigos contam o orçamento sem o desconto automático do PIX (migração 0034); o teste
   // desconto-pix.test.ts liga a chave.
   await pool.query("UPDATE parametros_sistema SET valor = 0 WHERE chave = 'DESCONTO_PIX_AUTOMATICO'");
+  // Os testes antigos valem para a tabela comercial ANTIGA (migração 0036: preços de antes do markup 110%, PIX
+  // automático, até 3x sem juros). Orçamento criado aqui nasce nela; tabela-comercial.test.ts liga a nova.
+  await pool.query('ALTER TABLE orcamentos ALTER COLUMN tabela_comercial SET DEFAULT 1');
+  // Idem para o markup: os testes de catálogo partem do markup antigo (100%); o 110% está no teste novo.
+  await pool.query("UPDATE categorias_produto SET markup_pct = 100 WHERE markup_pct = 110");
+  await pool.query('UPDATE produtos SET preco_venda_unitario = preco_venda_v1 WHERE preco_venda_v1 IS NOT NULL');
+  await pool.query('UPDATE precos_barra_trilho SET venda = venda_v1 WHERE venda_v1 IS NOT NULL');
+  await pool.query("DELETE FROM parametros_sistema WHERE chave = 'MARKUP_PADRAO_PCT' AND vigente_desde > '2026-01-01'");
   await pool.query(readFileSync(ARQUIVO_EXEMPLO, 'utf-8'));
   return pool;
 }
@@ -33,6 +41,7 @@ export async function bancoLimpo(): Promise<pg.Pool> {
 export async function tirarTabelasFornecedores(pool: pg.Pool) {
   const reais = `SELECT id FROM produtos WHERE sku ~ '^(ARM|COR|SLI)[A-Z]{3}-[0-9]{4}$'`;
   await pool.query(`DELETE FROM precos_barra_trilho WHERE produto_id IN (${reais})`);
+  await pool.query(`DELETE FROM historico_precos_produto WHERE produto_id IN (${reais})`);
   await pool.query(`DELETE FROM produtos WHERE id IN (${reais})`);
 }
 

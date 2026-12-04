@@ -47,18 +47,18 @@ describe('migração 0011: produtos atuais vão para as novas categorias sem per
       // (a tabela real entra como INS-...).
       expect(rows.filter((r) => r.ativo).map((r) => r.sku)).toEqual([]);
       const novos = await p.query(`SELECT sku, nome, custo_unitario, preco_venda_unitario FROM produtos WHERE sku IN ('ARMTEC-0001', 'SLIPER-0001') ORDER BY sku`);
-      // venda = custo x (1 + markup da categoria); aqui o markup padrão vigente é 120%.
+      // 0036 (04/12/2026): markup de todas as categorias vai para 110% e a venda = custo x 2,10 (antes: 120% do teste).
       expect(novos.rows).toEqual([
-        { sku: 'ARMTEC-0001', nome: 'Voil Sorelle - 3,00 MT', custo_unitario: '19.9000', preco_venda_unitario: '43.7800' },
-        { sku: 'SLIPER-0001', nome: 'Vertical Tecido Acquas', custo_unitario: '74.9000', preco_venda_unitario: '164.7800' },
+        { sku: 'ARMTEC-0001', nome: 'Voil Sorelle - 3,00 MT', custo_unitario: '19.9000', preco_venda_unitario: '41.7900' },
+        { sku: 'SLIPER-0001', nome: 'Vertical Tecido Acquas', custo_unitario: '74.9000', preco_venda_unitario: '157.2900' },
       ]);
       const svk = rows.find((r) => r.sku === 'SVK-002');
-      expect([svk.custo_unitario, svk.preco_venda_unitario, svk.metadata_tecnica]).toEqual(['92.0000', '184.0000', { larg_max: 2.5 }]);
-      // Markup das principais começa no markup padrão vigente.
+      expect([svk.custo_unitario, svk.preco_venda_unitario, svk.metadata_tecnica]).toEqual(['92.0000', '193.2000', { larg_max: 2.5 }]);
+      // Markup das principais: 110% depois da 0036.
       const m = await p.query(`SELECT nome, markup_pct FROM categorias_produto WHERE pai_id IS NULL ORDER BY ordem_exibicao`);
       expect(m.rows).toEqual([
-        { nome: 'Persianas', markup_pct: '120.00' }, { nome: 'Tecidos', markup_pct: '120.00' }, { nome: 'Acessórios Persianas', markup_pct: '120.00' },
-        { nome: 'Acessórios Cortinas', markup_pct: '120.00' }, { nome: 'Serviços', markup_pct: '120.00' },
+        { nome: 'Persianas', markup_pct: '110.00' }, { nome: 'Tecidos', markup_pct: '110.00' }, { nome: 'Acessórios Persianas', markup_pct: '110.00' },
+        { nome: 'Acessórios Cortinas', markup_pct: '110.00' }, { nome: 'Serviços', markup_pct: '110.00' },
       ]);
     } finally {
       rmSync(pasta, { recursive: true, force: true });

@@ -41,8 +41,11 @@ export const PARAMETROS_EDITAVEIS: Record<string, { rotulo: string; dica: string
   SEMAFORO_VERDE_MIN_PCT: { rotulo: 'Margem verde a partir de (%)', dica: 'Padrão 45%.', min: 0, max: 100 },
   SEMAFORO_AMARELO_MIN_PCT: { rotulo: 'Margem amarela a partir de (%)', dica: 'Padrão 35%. Abaixo disso pede a senha do administrador.', min: 0, max: 100 },
   MARKUP_PADRAO_PCT: { rotulo: 'Markup padrão do catálogo (%)', dica: 'Reserva: só vale se a categoria não tiver markup. O markup de cada categoria fica em Catálogo > Categorias e markup.', min: 0, max: 1000 },
-  REPASSAR_TAXA_CARTAO: { rotulo: 'Embutir a taxa no parcelado acima do "sem juros" (1 = sim, 0 = não)', dica: 'Com 1, de 4x a 12x o cliente paga o valor cheio com a taxa embutida.', min: 0, max: 1 },
-  PARCELAS_SEM_JUROS: { rotulo: 'Cartão sem juros até quantas parcelas', dica: 'Padrão 3x. Até aqui no crédito (e no débito, que é só à vista) o cliente paga o valor cheio e a loja paga a taxa. O desconto vale só no PIX.', min: 1, max: 12 },
+  REPASSAR_TAXA_CARTAO: { rotulo: 'Embutir a taxa no parcelado acima do "sem juros" (1 = sim, 0 = não)', dica: 'Com 1, a partir de 5x o cliente paga o valor cheio com a taxa embutida.', min: 0, max: 1 },
+  PARCELAS_SEM_JUROS: { rotulo: 'Cartão sem juros até quantas parcelas', dica: 'Padrão 4x (orçamentos novos; os antigos seguem em 3x). Até aqui no crédito (e no débito, que é só à vista) o cliente paga o valor cheio e a loja paga a taxa. O desconto vale só no PIX.', min: 1, max: 12 },
+  PIX_DESCONTO_PADRAO_PCT: { rotulo: 'Desconto padrão à vista no PIX (%)', dica: 'Padrão 5%. Só em produtos e confecção; a instalação fica integral. Orçamentos novos.', min: 0, max: 100 },
+  PIX_DESCONTO_RENEGOCIACAO_PCT: { rotulo: 'Desconto de renegociação no PIX (%)', dica: 'Padrão 7% (empata com a taxa do cartão). Só para renegociar.', min: 0, max: 100 },
+  PIX_DESCONTO_TETO_PCT: { rotulo: 'Desconto máximo no PIX (%)', dica: 'Padrão 8%: teto para manter a margem estudada. O vendedor não passa disso.', min: 0, max: 100 },
   POS_VENDA_DIAS: { rotulo: 'Pós-venda: ligar quantos dias depois da instalação', dica: 'Padrão 7 dias.', min: 1, max: 90 },
 };
 

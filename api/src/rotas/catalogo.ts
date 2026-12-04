@@ -148,11 +148,11 @@ export async function rotasCatalogo(app: FastifyInstance) {
   }
 
   async function barrasDe(ids: string[]) {
-    if (ids.length === 0) return new Map<string, { tamanhoM: number; custo: string; venda: string }[]>();
+    if (ids.length === 0) return new Map<string, { tamanhoM: number; custo: string; venda: string; vendaAntiga?: string }[]>();
     const linhas = await app.db.select().from(precosBarraTrilho)
       .where(inArray(precosBarraTrilho.produtoId, ids)).orderBy(asc(precosBarraTrilho.tamanhoM));
-    const m = new Map<string, { tamanhoM: number; custo: string; venda: string }[]>();
-    for (const l of linhas) m.set(l.produtoId, [...(m.get(l.produtoId) ?? []), { tamanhoM: l.tamanhoM, custo: l.custo, venda: l.venda }]);
+    const m = new Map<string, { tamanhoM: number; custo: string; venda: string; vendaAntiga?: string }[]>();
+    for (const l of linhas) m.set(l.produtoId, [...(m.get(l.produtoId) ?? []), { tamanhoM: l.tamanhoM, custo: l.custo, venda: l.venda, vendaAntiga: l.vendaV1 ?? l.venda }]);
     return m;
   }
 
@@ -160,14 +160,15 @@ export async function rotasCatalogo(app: FastifyInstance) {
     id: produtos.id, sku: produtos.sku, nome: produtos.nome, corColecao: produtos.corColecao,
     categoriaId: produtos.categoriaId, categoria: categoriasProduto.nome,
     unidade: produtos.unidadeMedida, custoUnitario: produtos.custoUnitario,
-    precoVendaUnitario: produtos.precoVendaUnitario, metadata: produtos.metadataTecnica,
+    precoVendaUnitario: produtos.precoVendaUnitario, precoVendaV1: produtos.precoVendaV1, metadata: produtos.metadataTecnica,
     fornecedorPadraoId: produtos.fornecedorPadraoId, fornecedorNome: fornecedores.nomeFantasia,
     ativo: produtos.ativo, atualizadoEm: produtos.atualizadoEm,
     disponibilidade: produtos.disponibilidade, previsaoDisponivel: produtos.previsaoDisponivel,
   };
 
-  function produtoPublico(req: FastifyRequest, p: Record<string, unknown>, barras: { tamanhoM: number; custo: string; venda: string }[]) {
-    const base = filtrarCusto(req, p, ['custoUnitario']);
+  function produtoPublico(req: FastifyRequest, p: Record<string, unknown>, barras: { tamanhoM: number; custo: string; venda: string; vendaAntiga?: string }[]) {
+    const { precoVendaV1, ...semV1 } = p;
+    const base = { ...filtrarCusto(req, semV1, ['custoUnitario']), precoVendaAntiga: (precoVendaV1 as string | null) ?? (p['precoVendaUnitario'] as string) } as Record<string, unknown>;
     if (!pode(req.usuario!, 'fornecedores.ver')) { delete base.fornecedorPadraoId; delete base.fornecedorNome; }
     return {
       ...base,

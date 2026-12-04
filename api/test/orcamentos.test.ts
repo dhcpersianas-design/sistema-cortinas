@@ -348,12 +348,14 @@ describe('versões, snapshot congelado e sincronização offline', () => {
     expect(p.orcamentos.every((o: { status: string }) => o.status !== 'PERDIDO')).toBe(true);
     expect(p.parametros.limites).toEqual({ verdeMinPct: '45.0000', amareloMinPct: '35.0000' });
     expect(p.parametros.descontoMaxPct).toBe('10.00');
-    expect(p.parametros.cartao.semJuros).toBe(3);
+    expect(p.parametros.cartao.semJuros).toBe(4);
+    expect(p.parametros.cartao.semJurosAntiga).toBe(3);
   });
 
   it('regra do cartão para as parcelas (1x a 12x) e parcelas só no crédito parcelado', async () => {
     const r = (await req(ana, 'GET', '/api/orcamentos/regra-cartao')).json();
-    expect(r.semJuros).toBe(3);
+    expect(r.semJuros).toBe(4);
+    expect(r.semJurosAntiga).toBe(3);
     expect(Object.keys(r.taxas)).toHaveLength(12);
     const id = randomUUID();
     const pix = (await req(ana, 'PUT', `/api/orcamentos/${id}`, documento(clienteAna, { condicoes: { formaPagamento: 'PIX', parcelas: 6 } }))).json();

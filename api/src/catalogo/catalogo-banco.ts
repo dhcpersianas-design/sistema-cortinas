@@ -9,7 +9,7 @@ import { carregarCategorias, ehCategoriaInstalacao, regraInstalacaoDe } from './
  * tabela de preço por tamanho de barra. Reaproveita `aplicarPrecosBarra` do motor
  * (mesma regra da planilha: só cobra por barra quando os 6 tamanhos existem).
  */
-export async function carregarCatalogoDoBanco(db: Banco): Promise<{ catalogo: Catalogo; avisos: string[]; skusComTabela: string[] }> {
+export async function carregarCatalogoDoBanco(db: Banco, opcoes: { tabelaAntiga?: boolean } = {}): Promise<{ catalogo: Catalogo; avisos: string[]; skusComTabela: string[] }> {
   const linhasProdutos = await db.select().from(produtos).where(eq(produtos.ativo, true));
   const cats = new Map((await carregarCategorias(db, null)).map((c) => [c.id, c]));
   // Regra de instalação da linha (Catálogo › Regras de instalação); a exceção do produto vence.
@@ -21,14 +21,15 @@ export async function carregarCatalogoDoBanco(db: Banco): Promise<{ catalogo: Ca
     nome: p.nome,
     unidade: p.unidadeMedida,
     custoUnitario: p.custoUnitario,
-    precoVendaUnitario: p.precoVendaUnitario,
+    // Tabela comercial antiga (orçamentos feitos antes de 04/12/2026): venda de antes do markup 110%.
+    precoVendaUnitario: opcoes.tabelaAntiga ? (p.precoVendaV1 ?? p.precoVendaUnitario) : p.precoVendaUnitario,
     metadata: p.metadataTecnica,
   }, regraInstalacaoDe(cats.get(p.categoriaId)))).map((p, n) => (instalacao.has(linhasProdutos[n]!.categoriaId) ? marcarInstalacaoPeca(p) : p));
   const barras = await db
-    .select({ sku: produtos.sku, tamanhoM: precosBarraTrilho.tamanhoM, custo: precosBarraTrilho.custo, venda: precosBarraTrilho.venda })
+    .select({ sku: produtos.sku, tamanhoM: precosBarraTrilho.tamanhoM, custo: precosBarraTrilho.custo, venda: precosBarraTrilho.venda, vendaV1: precosBarraTrilho.vendaV1 })
     .from(precosBarraTrilho)
     .innerJoin(produtos, eq(produtos.id, precosBarraTrilho.produtoId));
-  const linhas: LinhaPrecoBarra[] = barras.map((b) => ({ sku: b.sku, tamanhoM: String(b.tamanhoM), custo: b.custo, venda: b.venda }));
+  const linhas: LinhaPrecoBarra[] = barras.map((b) => ({ sku: b.sku, tamanhoM: String(b.tamanhoM), custo: b.custo, venda: opcoes.tabelaAntiga ? (b.vendaV1 ?? b.venda) : b.venda }));
   const r = aplicarPrecosBarra(base, linhas);
   return { catalogo: criarCatalogo(r.produtos), avisos: r.avisos, skusComTabela: r.skusComTabela };
 }
