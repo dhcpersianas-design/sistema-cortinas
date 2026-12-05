@@ -33,5 +33,7 @@
  *          Orçamentos que já existiam (e as novas versões deles) ficam na tabela antiga.
  *   0.0.22 Mensagens rápidas: 5 respostas para objeções do cliente, [CONT-1] a [CONT-5] (achei caro, vou pensar,
  *          achei mais barato, vou falar com cônjuge/sócio, prazo de entrega), no fim da lista.
+ *   0.0.23 Botão flutuante "Site" (canto inferior esquerdo, todas as telas) abre o site da empresa em nova aba;
+ *          endereço em lib/site-empresa.ts (provisório: rascunho.dhcpersianas.com.br).
  */
-export const VERSAO_SISTEMA = '0.0.22';
+export const VERSAO_SISTEMA = '0.0.23';
