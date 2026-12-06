@@ -1,4 +1,4 @@
-import { asc } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { INSTALACAO_PADRAO, MARKUP_PADRAO_PCT } from '@sistema/motor-calculo';
 import type { Banco } from '../db/conexao.js';
 import { categoriasProduto } from '../db/schema.js';
@@ -48,9 +48,9 @@ export interface CategoriaArvore {
 
 type Exec = Pick<Banco, 'select'>;
 
-/** `lojaId` null = sem consultar o parâmetro de markup padrão (usa 100%). */
-export async function carregarCategorias(db: Exec, lojaId: string | null): Promise<CategoriaArvore[]> {
-  const linhas = await db.select().from(categoriasProduto).orderBy(asc(categoriasProduto.ordemExibicao), asc(categoriasProduto.id));
+/** Categorias da empresa `lojaId` (cada empresa tem as suas) e o markup padrão dela. */
+export async function carregarCategorias(db: Exec, lojaId: string): Promise<CategoriaArvore[]> {
+  const linhas = await db.select().from(categoriasProduto).where(eq(categoriasProduto.lojaId, lojaId)).orderBy(asc(categoriasProduto.ordemExibicao), asc(categoriasProduto.id));
   const padrao = (lojaId ? await parametro(db as Banco, lojaId, 'MARKUP_PADRAO_PCT') : null) ?? MARKUP_PADRAO_PCT;
   const porId = new Map(linhas.map((c) => [c.id, c]));
   const comFilhas = new Set(linhas.map((c) => c.paiId).filter((x): x is number => x != null));

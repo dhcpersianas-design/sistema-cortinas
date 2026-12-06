@@ -19,7 +19,7 @@ beforeAll(async () => {
   await pool.query(`INSERT INTO produtos (sku, categoria_id, nome, unidade_medida, custo_unitario, preco_venda_unitario, metadata_tecnica) VALUES
     ('SRV-001', 9, 'Instalacao Cortina ate 3,00m', 'UN', 80, 180, '{}'), ('SRV-002', 9, 'Instalacao Persiana Manual', 'PC', 60, 140, '{}'),
     ('SRV-003', 9, 'Instalacao Persiana Motorizada', 'PC', 110, 250, '{}'), ('SRV-006', 9, 'Adicional Pe-Direito Alto >3m', 'UN', 60, 150, '{}')
-    ON CONFLICT (sku) DO UPDATE SET ativo = true, custo_unitario = EXCLUDED.custo_unitario, preco_venda_unitario = EXCLUDED.preco_venda_unitario`);
+    ON CONFLICT (loja_id, sku) DO UPDATE SET ativo = true, custo_unitario = EXCLUDED.custo_unitario, preco_venda_unitario = EXCLUDED.preco_venda_unitario`);
   admin = await entrar(app, 'admin@loja.com');
   vendedor = await entrar(app, 'vendedor@loja.com');
 });

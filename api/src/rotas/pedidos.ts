@@ -253,7 +253,7 @@ export async function rotasPedidos(app: FastifyInstance) {
          AND p.status_operacional IN ('EM_COMPRA', 'EM_PRODUCAO', 'PRONTO_ESTOQUE', 'INSTALACAO_AGENDADA')
        ORDER BY p.data_instalacao_agendada LIMIT 60`);
     const instalacoes = [];
-    const cats = (await app.db.execute(sql`SELECT sku, categoria_id AS c FROM produtos`)).rows as { sku: string; c: number }[];
+    const cats = (await app.db.execute(sql`SELECT sku, categoria_id AS c FROM produtos WHERE loja_id = ${u.lojaId}`)).rows as { sku: string; c: number }[];
     const cat = new Map(cats.map((x) => [x.sku, Number(x.c)]));
     for (const r of rows) {
       const p = (await lerPedido(app.db, r.id))!;

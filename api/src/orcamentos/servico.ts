@@ -54,7 +54,7 @@ export async function parametrosMargem(db: Exec, lojaId: string, vendedorId: str
   if (forma && !repasse) {
     const [t] = await linhas<{ taxa: string }>(db, sql`
       SELECT (taxa_mdr_pct + taxa_antecip_pct)::text AS taxa FROM taxas_pagamento
-       WHERE forma_pagamento = ${forma} AND parcelas = ${parcelas} AND bandeira IN ('TODAS', 'VISA_MASTER')`);
+       WHERE loja_id = ${lojaId} AND forma_pagamento = ${forma} AND parcelas = ${parcelas} AND bandeira IN ('TODAS', 'VISA_MASTER')`);
     taxaPct = t?.taxa ?? '0';
   }
   return {
@@ -444,7 +444,8 @@ async function inserirItem(
       ${JSON.stringify(i.entrada)}::jsonb, ${JSON.stringify(i.ajustes)}::jsonb, ${i.hash}, ${JSON.stringify(i.alertas)}::jsonb)`);
   if (comps.length === 0) return;
   const valores = comps.map((c, n) => sql`(
-    ${itemId}, (SELECT id FROM produtos WHERE sku = ${c.sku}), (SELECT fornecedor_padrao_id FROM produtos WHERE sku = ${c.sku}),
+    ${itemId}, (SELECT id FROM produtos WHERE sku = ${c.sku} AND loja_id = (SELECT loja_id FROM orcamentos WHERE id = ${orcamentoId})),
+    (SELECT fornecedor_padrao_id FROM produtos WHERE sku = ${c.sku} AND loja_id = (SELECT loja_id FROM orcamentos WHERE id = ${orcamentoId})),
     ${c.sku}, ${c.descricao}, ${c.unidade}::unidade_medida_enum, ${c.quantidadeCalculada}, ${c.quantidadeOverride}, ${c.quantidade},
     ${(c.formulaLog ?? '').slice(0, 255)}, ${c.custoUnitario}, ${c.custoTotal}, ${c.precoUnitario}, ${c.precoTotal}, ${c.precoTotal},
     ${c.origem}, ${n + 1})`);
@@ -601,7 +602,7 @@ export async function salvarDocumento(db: Banco, u: UsuarioSessao, id: string, e
     const baseItens = new Map((base?.itens ?? []).map((i) => [i.id, i]));
     let catalogo: Catalogo | null = null;
     const tabelaAntiga = (base?.c.tabelaComercial ?? 2) === 1;
-    const cat = async () => (catalogo ??= (await carregarCatalogoDoBanco(tx as unknown as Banco, { tabelaAntiga })).catalogo);
+    const cat = async () => (catalogo ??= (await carregarCatalogoDoBanco(tx as unknown as Banco, u.lojaId, { tabelaAntiga })).catalogo);
     await tx.execute(sql`DELETE FROM orcamento_itens_compostos WHERE orcamento_id = ${alvo}`);
     let recalculados = 0;
     // Monta todos os itens antes de gravar: a regra da instalação olha o orçamento inteiro.
@@ -710,7 +711,7 @@ export async function mudarStatus(db: Banco, u: UsuarioSessao, id: string, statu
       const status = await linhas<{ sku: string; nome: string; disponibilidade: string }>(tx, sql`
         SELECT DISTINCT p.sku, p.nome, p.disponibilidade FROM orcamento_componentes oc
           JOIN orcamento_itens_compostos i ON i.id = oc.item_composto_id
-          JOIN produtos p ON p.sku = oc.sku_snapshot
+          JOIN produtos p ON p.sku = oc.sku_snapshot AND p.loja_id = ${c.lojaId}
          WHERE i.orcamento_id = ${id} AND p.disponibilidade IN ('FORA_DE_LINHA', 'SOB_CONSULTA') ORDER BY p.sku`);
       const fora = status.filter((s) => s.disponibilidade === 'FORA_DE_LINHA');
       if (fora.length) throw new ErroOrcamento(`Não dá para enviar: ${fora.map((s) => `${s.nome} (${s.sku})`).join(', ')} está fora de linha. Troque o produto.`, 409);
@@ -723,7 +724,7 @@ export async function mudarStatus(db: Banco, u: UsuarioSessao, id: string, statu
       const itensCor = await linhas<{ ambiente: string; tipo: string; entrada: Record<string, unknown> }>(tx, sql`
         SELECT ambiente, tipo_item::text AS tipo, entrada_calculo AS entrada FROM orcamento_itens_compostos WHERE orcamento_id = ${id} AND tipo_item::text IN ('PERSIANA', 'CORTINA') ORDER BY ordem`);
       if (itensCor.length) {
-        const { catalogo } = await carregarCatalogoDoBanco(tx as unknown as Banco, { tabelaAntiga: c.tabelaComercial === 1 });
+        const { catalogo } = await carregarCatalogoDoBanco(tx as unknown as Banco, c.lojaId, { tabelaAntiga: c.tabelaComercial === 1 });
         const travas = itensCor.flatMap((i) => alertasCores(i.tipo, i.entrada, catalogo)
           .filter((a) => ALERTAS_COR_BLOQUEIAM.has(a.codigo)).map((a) => `${i.ambiente}: ${a.mensagem}`));
         if (travas.length) throw new ErroOrcamento(`Não dá para enviar. ${travas.join(' ')}`, 409);

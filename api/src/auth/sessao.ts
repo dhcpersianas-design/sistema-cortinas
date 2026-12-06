@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gt, lt, sql } from 'drizzle-orm';
 import type { Banco } from '../db/conexao.js';
-import { sessoes, usuarios } from '../db/schema.js';
+import { lojas, sessoes, usuarios } from '../db/schema.js';
 
 export const COOKIE_SESSAO = 'sessao';
 
@@ -22,7 +22,8 @@ export async function criarSessao(
 }
 
 export type UsuarioSessao = {
-  id: string; lojaId: string; nome: string; email: string;
+  /** `lojaId` = empresa EM USO nesta sessão; `lojaOrigemId` = a do cadastro do usuário (o administrador pode trocar de empresa). */
+  id: string; lojaId: string; lojaOrigemId: string; nome: string; email: string;
   perfil: 'ADMIN' | 'VENDEDOR'; podeVerCustos: boolean | null; descontoMaxPct: string | null;
   deveTrocarSenha: boolean;
 };
@@ -32,7 +33,7 @@ export async function lerSessao(db: Banco, token: string, dias: number): Promise
   const id = hashToken(token);
   const [linha] = await db
     .select({
-      id: usuarios.id, lojaId: usuarios.lojaId, nome: usuarios.nome, email: usuarios.email,
+      id: usuarios.id, lojaOrigemId: usuarios.lojaId, lojaAtivaId: sessoes.lojaAtivaId, nome: usuarios.nome, email: usuarios.email,
       perfil: usuarios.perfil, podeVerCustos: usuarios.podeVerCustos, descontoMaxPct: usuarios.descontoMaxPct,
       deveTrocarSenha: usuarios.deveTrocarSenha, ultimoUsoEm: sessoes.ultimoUsoEm,
     })
@@ -46,8 +47,14 @@ export async function lerSessao(db: Banco, token: string, dias: number): Promise
       .set({ ultimoUsoEm: new Date(), expiraEm: new Date(Date.now() + dias * 86_400_000) })
       .where(eq(sessoes.id, id));
   }
-  const { ultimoUsoEm: _, ...usuario } = linha;
-  return usuario;
+  const { ultimoUsoEm: _, lojaAtivaId, ...resto } = linha;
+  // Só o administrador troca de empresa; o vendedor fica sempre na empresa do cadastro dele.
+  let lojaId = resto.lojaOrigemId;
+  if (resto.perfil === 'ADMIN' && lojaAtivaId && lojaAtivaId !== lojaId) {
+    const [l] = await db.select({ id: lojas.id }).from(lojas).where(and(eq(lojas.id, lojaAtivaId), eq(lojas.ativo, true)));
+    if (l) lojaId = l.id;
+  }
+  return { ...resto, lojaId };
 }
 
 export async function encerrarSessao(db: Banco, token: string): Promise<void> {
@@ -63,4 +70,9 @@ export async function encerrarSessoesDoUsuario(db: Banco, usuarioId: string, exc
 
 export async function limparSessoesExpiradas(db: Banco): Promise<void> {
   await db.delete(sessoes).where(lt(sessoes.expiraEm, sql`NOW()`));
+}
+
+/** O administrador escolhe a empresa em uso nesta sessão. */
+export async function trocarEmpresaDaSessao(db: Banco, token: string, lojaId: string): Promise<void> {
+  await db.update(sessoes).set({ lojaAtivaId: lojaId }).where(eq(sessoes.id, hashToken(token)));
 }

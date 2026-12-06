@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { TriangleAlert } from 'lucide-react';
-import { apiServidor, exigirUsuario } from '@/lib/sessao';
+import { apiServidor, empresaAtual, exigirUsuario } from '@/lib/sessao';
 import { VERSAO_SISTEMA } from '@/lib/versao';
 import { MenuInicial, type ModuloMenu, type PreferenciasMenu } from './menu-inicial';
 
@@ -25,6 +25,7 @@ const MODULOS: Modulo[] = [
   { id: 'financeiro', titulo: 'Financeiro', descricao: 'Contas a receber e a pagar, taxas do cartão, DAS e limite do MEI', permissao: 'financeiro.gerenciar', href: '/financeiro', icone: 'financeiro' },
   { id: 'relatorios', titulo: 'Relatórios', descricao: 'DRE, faturamento, lucro por pedido, fluxo de caixa e mais (PDF e Excel)', permissao: 'relatorios.ver', href: '/relatorios', icone: 'relatorios' },
   { id: 'equipe', titulo: 'Equipe', descricao: 'Usuários, perfis e acesso a custos', permissao: 'usuarios.gerenciar', href: '/equipe', icone: 'equipe' },
+  { id: 'empresas', titulo: 'Empresas', descricao: 'Dados, logo e site de cada empresa; criar uma empresa nova copiando o cadastro da atual', permissao: 'usuarios.gerenciar', href: '/empresas', icone: 'empresas' },
   { id: 'configurar-pdf', titulo: 'Configurar PDF', descricao: 'Layout, cores (degradê ou lisa) e empresa do PDF da proposta, com prévia', permissao: 'parametros.editar', href: '/configurar-pdf', icone: 'configurar-pdf' },
   { id: 'backups', titulo: 'Backups', descricao: 'Cópias de segurança do banco: baixar e conferir a cópia diária', permissao: 'backups.gerenciar', href: '/backups', icone: 'backups' },
 ];
@@ -36,6 +37,7 @@ function saudacao() {
 
 export default async function Painel() {
   const u = await exigirUsuario();
+  const { empresa } = await empresaAtual();
   const meus: ModuloMenu[] = MODULOS.filter((m) => u.permissoes.includes(m.permissao)).map(({ permissao: _p, ...m }) => m);
   const prefs = (await apiServidor<{ preferencias: PreferenciasMenu | null }>('/api/preferencias/menu')).dados?.preferencias ?? null;
   // Alerta do limite do MEI (só para o administrador).
@@ -48,7 +50,7 @@ export default async function Painel() {
       <section className="mb-8">
         <p className="mb-1 text-sm font-medium text-muted-foreground first-letter:uppercase">{hoje}</p>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-          {saudacao()}, <span className="texto-marca">{u.nome.split(' ')[0]}</span>
+          {saudacao()}, <span className="texto-marca">{empresa?.nome ?? u.nome.split(' ')[0]}</span>
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {u.perfil === 'ADMIN' ? 'Acesso total.' : u.podeVerCustos ? 'Vendedor com acesso a custos.' : 'Vendedor: você vê preço de venda e o semáforo de margem.'}

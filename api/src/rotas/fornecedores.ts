@@ -56,7 +56,7 @@ export async function rotasFornecedores(app: FastifyInstance) {
   app.get('/api/fornecedores', ver, async (req, res) => {
     const f = filtros.safeParse(req.query);
     if (!f.success) return res.code(400).send({ erro: mensagemErro(f.error) });
-    const cond: (SQL | undefined)[] = [];
+    const cond: (SQL | undefined)[] = [eq(fornecedores.lojaId, req.usuario!.lojaId)];
     if (f.data.inativos !== '1') cond.push(eq(fornecedores.ativo, true));
     if (f.data.categoria) cond.push(eq(fornecedores.categoria, f.data.categoria));
     if (f.data.q) {
@@ -79,7 +79,7 @@ export async function rotasFornecedores(app: FastifyInstance) {
 
   app.get<{ Params: { id: string } }>('/api/fornecedores/:id', ver, async (req, res) => {
     if (!z.uuid().safeParse(req.params.id).success) return res.code(404).send({ erro: 'Fornecedor não encontrado.' });
-    const [f] = await app.db.select().from(fornecedores).where(eq(fornecedores.id, req.params.id));
+    const [f] = await app.db.select().from(fornecedores).where(and(eq(fornecedores.id, req.params.id), eq(fornecedores.lojaId, req.usuario!.lojaId)));
     if (!f) return res.code(404).send({ erro: 'Fornecedor não encontrado.' });
     const itens = await app.db.select({ id: produtos.id, sku: produtos.sku, nome: produtos.nome, ativo: produtos.ativo })
       .from(produtos).where(eq(produtos.fornecedorPadraoId, f.id)).orderBy(asc(produtos.sku));
@@ -90,7 +90,7 @@ export async function rotasFornecedores(app: FastifyInstance) {
     const corpo = corpoCriar.safeParse(req.body);
     if (!corpo.success) return res.code(400).send({ erro: mensagemErro(corpo.error) });
     const { documento, ...dados } = corpo.data;
-    const [novo] = await app.db.insert(fornecedores).values({ ...dados, cnpj: documento?.digitos ?? null }).returning();
+    const [novo] = await app.db.insert(fornecedores).values({ ...dados, lojaId: req.usuario!.lojaId, cnpj: documento?.digitos ?? null }).returning();
     return res.code(201).send({ fornecedor: publico(novo!) });
   });
 
@@ -103,7 +103,7 @@ export async function rotasFornecedores(app: FastifyInstance) {
     if (documento !== undefined) mudancas.cnpj = documento?.digitos ?? null;
     if (Object.keys(mudancas).length === 0) return res.code(400).send({ erro: 'Nada para alterar.' });
     const [f] = await app.db.update(fornecedores).set({ ...mudancas, atualizadoEm: sql`NOW()` })
-      .where(eq(fornecedores.id, req.params.id)).returning();
+      .where(and(eq(fornecedores.id, req.params.id), eq(fornecedores.lojaId, req.usuario!.lojaId))).returning();
     if (!f) return res.code(404).send({ erro: 'Fornecedor não encontrado.' });
     return { fornecedor: publico(f) };
   });

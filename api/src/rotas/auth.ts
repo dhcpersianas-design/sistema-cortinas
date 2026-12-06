@@ -7,6 +7,9 @@ import { COOKIE_SESSAO, criarSessao, encerrarSessao, encerrarSessoesDoUsuario } 
 import { permissoesDe } from '../auth/permissoes.js';
 import { exigir } from '../auth/plugin.js';
 import type { UsuarioSessao } from '../auth/sessao.js';
+import { sql } from 'drizzle-orm';
+import type { Banco } from '../db/conexao.js';
+import { lerEmpresa } from '../empresas/identidade.js';
 
 const corpoLogin = z.object({ email: z.string().trim().toLowerCase().email(), senha: z.string().min(1).max(200) });
 const corpoTrocaSenha = z.object({ senhaAtual: z.string().min(1).max(200), novaSenha: z.string().max(200) });
@@ -18,6 +21,15 @@ export function usuarioPublico(u: UsuarioSessao) {
     descontoMaxPct: u.descontoMaxPct, deveTrocarSenha: u.deveTrocarSenha,
     permissoes: [...permissoesDe(u)].sort(),
   };
+}
+
+/** Empresa em uso e (para o administrador) a lista das empresas, para o seletor do topo. */
+async function contextoEmpresa(db: Banco, u: UsuarioSessao) {
+  const empresa = await lerEmpresa(db, u.lojaId);
+  const empresas = u.perfil === 'ADMIN'
+    ? (await db.execute(sql`SELECT id, nome FROM lojas WHERE ativo ORDER BY criada_em, id`)).rows as { id: string; nome: string }[]
+    : [];
+  return { empresa, empresas };
 }
 
 export async function rotasAuth(app: FastifyInstance) {
@@ -40,7 +52,8 @@ export async function rotasAuth(app: FastifyInstance) {
     });
     await app.db.update(usuarios).set({ ultimoLoginEm: new Date() }).where(eq(usuarios.id, u.id));
     res.setCookie(COOKIE_SESSAO, token, opcoesCookie(expiraEm));
-    return { usuario: usuarioPublico({ ...u, perfil: u.perfil }) };
+    const sessao = { ...u, lojaOrigemId: u.lojaId };
+    return { usuario: usuarioPublico(sessao), ...(await contextoEmpresa(app.db, sessao)) };
   });
 
   app.post('/api/auth/logout', async (req, res) => {
@@ -50,7 +63,7 @@ export async function rotasAuth(app: FastifyInstance) {
     return { ok: true };
   });
 
-  app.get('/api/auth/eu', { preHandler: exigir() }, async (req) => ({ usuario: usuarioPublico(req.usuario!) }));
+  app.get('/api/auth/eu', { preHandler: exigir() }, async (req) => ({ usuario: usuarioPublico(req.usuario!), ...(await contextoEmpresa(app.db, req.usuario!)) }));
 
   app.post('/api/auth/trocar-senha', { preHandler: exigir() }, async (req, res) => {
     const corpo = corpoTrocaSenha.safeParse(req.body);

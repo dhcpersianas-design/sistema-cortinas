@@ -1,14 +1,16 @@
 import { Globe } from 'lucide-react';
-import { URL_SITE_EMPRESA } from '@/lib/site-empresa';
 
 /**
- * Botão redondo fixo no canto inferior esquerdo que abre o site da empresa em nova aba.
+ * Botão redondo fixo no canto inferior esquerdo que abre o site da empresa em uso, em nova aba.
  * Fica abaixo das janelas (z-40) e some na impressão. O aviso verde ocupa o canto direito.
  */
-export function BotaoSite() {
+export function BotaoSite({ site }: { site: string | null }) {
+  // O site é da empresa em uso (cadastro da empresa); sem site cadastrado, o botão não aparece.
+  if (!site) return null;
+  const href = /^https?:\/\//i.test(site) ? site : `https://${site}`;
   return (
     <a
-      href={URL_SITE_EMPRESA}
+      href={href}
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Abrir o site da empresa em nova aba"

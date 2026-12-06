@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { usuarios } from '../db/schema.js';
+import { lojas, usuarios } from '../db/schema.js';
 import { gerarHashSenha, validarForcaSenha } from '../auth/senha.js';
 import { encerrarSessoesDoUsuario } from '../auth/sessao.js';
 import { exigir } from '../auth/plugin.js';
@@ -17,6 +17,8 @@ const corpoCriar = z.object({
   podeVerCustos: z.boolean().default(false),
   descontoMaxPct: pct.default('10.00'),
   comissaoPadrao: pct.default('0.00'),
+  /** Empresa do usuário (vendedor fica preso a ela). Vazio = a empresa em uso. */
+  lojaId: z.uuid().optional(),
 });
 
 const corpoEditar = z.object({
@@ -26,6 +28,7 @@ const corpoEditar = z.object({
   descontoMaxPct: pct.optional(),
   comissaoPadrao: pct.optional(),
   ativo: z.boolean().optional(),
+  lojaId: z.uuid().optional(),
   novaSenha: z.string().max(200).optional(),
 });
 
@@ -33,17 +36,23 @@ const colunasPublicas = {
   id: usuarios.id, nome: usuarios.nome, email: usuarios.email, perfil: usuarios.perfil,
   podeVerCustos: usuarios.podeVerCustos, descontoMaxPct: usuarios.descontoMaxPct,
   comissaoPadrao: usuarios.comissaoPadrao, ativo: usuarios.ativo, ultimoLoginEm: usuarios.ultimoLoginEm,
-  deveTrocarSenha: usuarios.deveTrocarSenha,
+  deveTrocarSenha: usuarios.deveTrocarSenha, lojaId: usuarios.lojaId, empresa: lojas.nome,
 };
 
 /** Gestão da equipe: só ADMIN. */
 export async function rotasUsuarios(app: FastifyInstance) {
   const soAdmin = { preHandler: exigir('usuarios.gerenciar') };
 
-  app.get('/api/usuarios', soAdmin, async (req) => ({
+  // Equipe de todas as empresas (o administrador enxerga e escolhe a empresa de cada vendedor).
+  app.get('/api/usuarios', soAdmin, async () => ({
     usuarios: await app.db.select(colunasPublicas).from(usuarios)
-      .where(eq(usuarios.lojaId, req.usuario!.lojaId)).orderBy(asc(usuarios.nome)),
+      .innerJoin(lojas, eq(lojas.id, usuarios.lojaId)).orderBy(asc(lojas.nome), asc(usuarios.nome)),
   }));
+
+  async function lojaExiste(id: string) {
+    const [l] = await app.db.select({ id: lojas.id }).from(lojas).where(eq(lojas.id, id));
+    return !!l;
+  }
 
   app.post('/api/usuarios', soAdmin, async (req, res) => {
     const corpo = corpoCriar.safeParse(req.body);
@@ -52,11 +61,14 @@ export async function rotasUsuarios(app: FastifyInstance) {
     if (fraca) return res.code(400).send({ erro: fraca });
     const [existe] = await app.db.select({ id: usuarios.id }).from(usuarios).where(eq(usuarios.email, corpo.data.email));
     if (existe) return res.code(409).send({ erro: 'Já existe usuário com este e-mail.' });
-    const { senhaInicial, ...dados } = corpo.data;
+    const { senhaInicial, lojaId: lojaEscolhida, ...dados } = corpo.data;
+    const lojaId = lojaEscolhida ?? req.usuario!.lojaId;
+    if (!(await lojaExiste(lojaId))) return res.code(400).send({ erro: 'Empresa não encontrada.' });
     const [novo] = await app.db.insert(usuarios).values({
-      ...dados, lojaId: req.usuario!.lojaId, senhaHash: await gerarHashSenha(senhaInicial), deveTrocarSenha: true,
-    }).returning(colunasPublicas);
-    return res.code(201).send({ usuario: novo });
+      ...dados, lojaId, senhaHash: await gerarHashSenha(senhaInicial), deveTrocarSenha: true,
+    }).returning({ id: usuarios.id });
+    const [completo] = await app.db.select(colunasPublicas).from(usuarios).innerJoin(lojas, eq(lojas.id, usuarios.lojaId)).where(eq(usuarios.id, novo!.id));
+    return res.code(201).send({ usuario: completo });
   });
 
   app.patch<{ Params: { id: string } }>('/api/usuarios/:id', soAdmin, async (req, res) => {
@@ -64,12 +76,13 @@ export async function rotasUsuarios(app: FastifyInstance) {
     if (!corpo.success) return res.code(400).send({ erro: corpo.error.issues[0]?.message ?? 'Dados inválidos.' });
     if (!z.string().uuid().safeParse(req.params.id).success) return res.code(404).send({ erro: 'Usuário não encontrado.' });
     const [alvo] = await app.db.select().from(usuarios).where(eq(usuarios.id, req.params.id));
-    if (!alvo || alvo.lojaId !== req.usuario!.lojaId) return res.code(404).send({ erro: 'Usuário não encontrado.' });
+    if (!alvo) return res.code(404).send({ erro: 'Usuário não encontrado.' });
 
     const proprio = alvo.id === req.usuario!.id;
     if (proprio && (corpo.data.ativo === false || corpo.data.perfil === 'VENDEDOR')) {
       return res.code(400).send({ erro: 'Você não pode desativar nem rebaixar o próprio acesso.' });
     }
+    if (corpo.data.lojaId && !(await lojaExiste(corpo.data.lojaId))) return res.code(400).send({ erro: 'Empresa não encontrada.' });
     const { novaSenha, ...campos } = corpo.data;
     const mudancas: Partial<typeof usuarios.$inferInsert> = { ...campos };
     if (novaSenha !== undefined) {
@@ -79,9 +92,11 @@ export async function rotasUsuarios(app: FastifyInstance) {
       mudancas.deveTrocarSenha = true;
     }
     if (Object.keys(mudancas).length === 0) return res.code(400).send({ erro: 'Nada para alterar.' });
-    const [atualizado] = await app.db.update(usuarios).set(mudancas).where(eq(usuarios.id, alvo.id)).returning(colunasPublicas);
-    // Desativou, trocou senha ou mudou perfil: derruba as sessões abertas.
-    if (corpo.data.ativo === false || novaSenha !== undefined || (corpo.data.perfil && corpo.data.perfil !== alvo.perfil)) {
+    await app.db.update(usuarios).set(mudancas).where(eq(usuarios.id, alvo.id));
+    const [atualizado] = await app.db.select(colunasPublicas).from(usuarios).innerJoin(lojas, eq(lojas.id, usuarios.lojaId)).where(eq(usuarios.id, alvo.id));
+    // Desativou, trocou senha, mudou perfil ou de empresa: derruba as sessões abertas.
+    if (corpo.data.ativo === false || novaSenha !== undefined || (corpo.data.perfil && corpo.data.perfil !== alvo.perfil)
+      || (corpo.data.lojaId && corpo.data.lojaId !== alvo.lojaId)) {
       await encerrarSessoesDoUsuario(app.db, alvo.id);
     }
     return { usuario: atualizado };

@@ -182,7 +182,7 @@ export async function rotasCatalogo(app: FastifyInstance) {
   app.get('/api/catalogo/produtos', { preHandler: exigir('catalogo.ver') }, async (req, res) => {
     const f = filtros.safeParse(req.query);
     if (!f.success) return res.code(400).send({ erro: mensagemErro(f.error) });
-    const cond: (SQL | undefined)[] = [];
+    const cond: (SQL | undefined)[] = [eq(produtos.lojaId, req.usuario!.lojaId)];
     if (f.data.inativos !== '1' || !pode(req.usuario!, 'catalogo.editar')) cond.push(eq(produtos.ativo, true));
     if (f.data.categoriaId) cond.push(eq(produtos.categoriaId, f.data.categoriaId));
     if (f.data.q) cond.push(sql`${produtos.nomeBusca} LIKE f_busca(${termoLike(f.data.q)})`);
@@ -219,7 +219,7 @@ export async function rotasCatalogo(app: FastifyInstance) {
     const [paiLinha] = await app.db.select().from(categoriasProduto).where(eq(categoriasProduto.id, pai.id));
     const ordem = Math.max(paiLinha!.ordemExibicao ?? 0, ...cats.filter((c) => c.paiId === pai.id).map((c) => c.ordem)) + 1;
     const [nova] = await app.db.insert(categoriasProduto).values({
-      nome: corpo.data.nome, paiId: pai.id, tipoGrupo: paiLinha!.tipoGrupo, perfil: paiLinha!.perfil, ordemExibicao: ordem,
+      lojaId: req.usuario!.lojaId, nome: corpo.data.nome, paiId: pai.id, tipoGrupo: paiLinha!.tipoGrupo, perfil: paiLinha!.perfil, ordemExibicao: ordem,
     }).returning({ id: categoriasProduto.id });
     const produtosNoPai = await app.db.select({ id: produtos.id }).from(produtos).where(eq(produtos.categoriaId, pai.id)).limit(1);
     return res.code(201).send({
@@ -298,7 +298,7 @@ export async function rotasCatalogo(app: FastifyInstance) {
       id: produtos.id, sku: produtos.sku, nome: produtos.nome, categoriaId: produtos.categoriaId,
       precoVendaUnitario: produtos.precoVendaUnitario, custoUnitario: produtos.custoUnitario, unidade: produtos.unidadeMedida,
       ativo: produtos.ativo, metadata: produtos.metadataTecnica,
-    }).from(produtos).orderBy(asc(produtos.sku));
+    }).from(produtos).where(eq(produtos.lojaId, req.usuario!.lojaId)).orderBy(asc(produtos.sku));
     const verCusto = pode(req.usuario!, 'custos.ver');
     const servicoPublico = (p: (typeof todos)[number]) => ({
       id: p.id, sku: p.sku, nome: p.nome, unidade: p.unidade, precoVendaUnitario: p.precoVendaUnitario,
@@ -356,7 +356,7 @@ export async function rotasCatalogo(app: FastifyInstance) {
     const avisos: string[] = [];
     for (const sku of [corpo.data.manual, corpo.data.motorizada]) {
       if (!sku) continue;
-      const [p] = await app.db.select({ ativo: produtos.ativo }).from(produtos).where(eq(produtos.sku, sku));
+      const [p] = await app.db.select({ ativo: produtos.ativo }).from(produtos).where(and(eq(produtos.lojaId, req.usuario!.lojaId), eq(produtos.sku, sku)));
       if (!p) return res.code(400).send({ erro: `O serviço ${sku} não existe no Catálogo. Cadastre-o antes.` });
       if (p.ativo === false) avisos.push(`${sku} está inativo: enquanto estiver assim, a instalação não entra no preço.`);
     }
@@ -384,7 +384,7 @@ export async function rotasCatalogo(app: FastifyInstance) {
     const [p] = await app.db.select(colunasLista).from(produtos)
       .innerJoin(categoriasProduto, eq(categoriasProduto.id, produtos.categoriaId))
       .leftJoin(fornecedores, eq(fornecedores.id, produtos.fornecedorPadraoId))
-      .where(eq(produtos.id, req.params.id));
+      .where(and(eq(produtos.id, req.params.id), eq(produtos.lojaId, req.usuario!.lojaId)));
     if (!p || (!p.ativo && !pode(req.usuario!, 'catalogo.editar'))) return res.code(404).send({ erro: 'Produto não encontrado.' });
     const barras = (await barrasDe([p.id])).get(p.id) ?? [];
     const prod = comCategoria(p, await categorias(req.usuario!.lojaId));
@@ -409,7 +409,7 @@ export async function rotasCatalogo(app: FastifyInstance) {
       if (e) return e;
     }
     if (fornecedorId) {
-      const [f] = await app.db.select({ id: fornecedores.id }).from(fornecedores).where(eq(fornecedores.id, fornecedorId));
+      const [f] = await app.db.select({ id: fornecedores.id }).from(fornecedores).where(and(eq(fornecedores.id, fornecedorId), eq(fornecedores.lojaId, lojaId)));
       if (!f) return 'Fornecedor inválido.';
     }
     return null;
@@ -422,7 +422,7 @@ export async function rotasCatalogo(app: FastifyInstance) {
   app.get<{ Querystring: { categoriaId?: string } }>('/api/catalogo/proximo-sku', editar, async (req, res) => {
     const cat = Number(req.query.categoriaId);
     if (!Number.isInteger(cat) || cat <= 0) return res.code(400).send({ erro: 'Escolha a categoria.' });
-    const todos = await app.db.select({ sku: produtos.sku, categoriaId: produtos.categoriaId }).from(produtos)
+    const todos = await app.db.select({ sku: produtos.sku, categoriaId: produtos.categoriaId }).from(produtos).where(eq(produtos.lojaId, req.usuario!.lojaId))
       .orderBy(asc(produtos.criadoEm), asc(produtos.sku));
     return sugerirSku(todos.filter((p) => p.categoriaId === cat).map((p) => p.sku), todos.map((p) => p.sku));
   });
@@ -436,7 +436,7 @@ export async function rotasCatalogo(app: FastifyInstance) {
     if (erroRef) return res.code(400).send({ erro: erroRef });
     const erroPrev = ajustarPrevisao(dados);
     if (erroPrev) return res.code(400).send({ erro: erroPrev });
-    const [existe] = await app.db.select({ id: produtos.id }).from(produtos).where(eq(produtos.sku, dados.sku));
+    const [existe] = await app.db.select({ id: produtos.id }).from(produtos).where(and(eq(produtos.lojaId, req.usuario!.lojaId), eq(produtos.sku, dados.sku)));
     if (existe && !(skuAutomatico && partesSku(dados.sku))) return res.code(409).send({ erro: `Já existe produto com o SKU ${dados.sku}.` });
     const cats = await categorias(req.usuario!.lojaId);
     if (precoVendaUnitario == null && ehCategoriaInstalacao(cats.find((x) => x.id === dados.categoriaId))) {
@@ -448,15 +448,15 @@ export async function rotasCatalogo(app: FastifyInstance) {
         // Dois cadastros ao mesmo tempo: a trava por prefixo faz o segundo pegar o número seguinte.
         const partes = partesSku(dados.sku);
         if (partes) {
-          await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`sku:${partes.prefixo}`}))`);
-          const [ja] = await tx.select({ id: produtos.id }).from(produtos).where(eq(produtos.sku, dados.sku));
+          await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${`sku:${req.usuario!.lojaId}:${partes.prefixo}`}))`);
+          const [ja] = await tx.select({ id: produtos.id }).from(produtos).where(and(eq(produtos.lojaId, req.usuario!.lojaId), eq(produtos.sku, dados.sku)));
           if (ja) {
-            const mesmos = await tx.select({ sku: produtos.sku }).from(produtos).where(sql`upper(${produtos.sku}) LIKE ${`${partes.prefixo}%`}`);
+            const mesmos = await tx.select({ sku: produtos.sku }).from(produtos).where(and(eq(produtos.lojaId, req.usuario!.lojaId), sql`upper(${produtos.sku}) LIKE ${`${partes.prefixo}%`}`));
             dados.sku = proximoDoPrefixo(partes.prefixo, mesmos.map((x) => x.sku));
           }
         }
       }
-      const [p] = await tx.insert(produtos).values({ ...dados, precoVendaUnitario: venda }).returning({ id: produtos.id });
+      const [p] = await tx.insert(produtos).values({ ...dados, lojaId: req.usuario!.lojaId, precoVendaUnitario: venda }).returning({ id: produtos.id });
       await tx.insert(historicoPrecosProduto).values({
         produtoId: p!.id, custoNovo: dados.custoUnitario, vendaNova: venda, alteradoPor: req.usuario!.id,
         motivo: motivo ?? 'Cadastro do produto',
@@ -477,11 +477,11 @@ export async function rotasCatalogo(app: FastifyInstance) {
     if (erroPrev) return res.code(400).send({ erro: erroPrev });
     if (dados.sku) {
       const [outro] = await app.db.select({ id: produtos.id }).from(produtos)
-        .where(and(eq(produtos.sku, dados.sku), sql`${produtos.id} <> ${req.params.id}`));
+        .where(and(eq(produtos.lojaId, req.usuario!.lojaId), eq(produtos.sku, dados.sku), sql`${produtos.id} <> ${req.params.id}`));
       if (outro) return res.code(409).send({ erro: `Já existe produto com o SKU ${dados.sku}.` });
     }
     const resultado = await app.db.transaction(async (tx) => {
-      const [atual] = await tx.select().from(produtos).where(eq(produtos.id, req.params.id)).for('update');
+      const [atual] = await tx.select().from(produtos).where(and(eq(produtos.id, req.params.id), eq(produtos.lojaId, req.usuario!.lojaId))).for('update');
       if (!atual) return null;
       // Cores: a lista sai do texto Coleção / cor; o alerta de cada cor fica guardado no metadata.
       if (dados.corColecao !== undefined || dados.metadataTecnica !== undefined || alertasCores) {
@@ -517,7 +517,7 @@ export async function rotasCatalogo(app: FastifyInstance) {
   app.delete<{ Params: { id: string } }>('/api/catalogo/produtos/:id', { preHandler: exigir('catalogo.excluir') }, async (req, res) => {
     if (!z.uuid().safeParse(req.params.id).success) return res.code(404).send({ erro: 'Produto não encontrado.' });
     const r = await app.db.transaction(async (tx) => {
-      const [p] = (await tx.execute(sql`SELECT id, sku, nome FROM produtos WHERE id = ${req.params.id} FOR UPDATE`)).rows as { id: string; sku: string; nome: string }[];
+      const [p] = (await tx.execute(sql`SELECT id, sku, nome FROM produtos WHERE id = ${req.params.id} AND loja_id = ${req.usuario!.lojaId} FOR UPDATE`)).rows as { id: string; sku: string; nome: string }[];
       if (!p) return null;
       const [uso] = (await tx.execute(sql`SELECT
           (SELECT COUNT(*) FROM orcamento_componentes WHERE produto_id = ${p.id})::int AS orcamentos,
@@ -549,7 +549,7 @@ export async function rotasCatalogo(app: FastifyInstance) {
     if (!corpo.success) return res.code(400).send({ erro: mensagemErro(corpo.error) });
     const tamanhos = corpo.data.barras.map((b) => b.tamanhoM);
     if (new Set(tamanhos).size !== tamanhos.length) return res.code(400).send({ erro: 'Tamanho de barra repetido.' });
-    const [p] = await app.db.select({ id: produtos.id, categoriaId: produtos.categoriaId }).from(produtos).where(eq(produtos.id, req.params.id));
+    const [p] = await app.db.select({ id: produtos.id, categoriaId: produtos.categoriaId }).from(produtos).where(and(eq(produtos.id, req.params.id), eq(produtos.lojaId, req.usuario!.lojaId)));
     if (!p) return res.code(404).send({ erro: 'Produto não encontrado.' });
     const cats = await categorias(req.usuario!.lojaId);
     if (!cats.find((c) => c.id === p.categoriaId)?.trilho) return res.code(400).send({ erro: 'Tabela de barras só vale para produtos da categoria Trilhos e Varões.' });

@@ -137,7 +137,7 @@ describe('modelo com trilho motorizado: 1 trilho por tecido', () => {
     const meta = (modelo: string) => JSON.stringify({ trilho_motorizado: true, modelo, cor: 'BRANCO', vias: 1, faixa_ate: 1 });
     for (const [sku, m] of [['TMW-001', 'WAVE'], ['TMS-001', 'FRANZIDA']] as const) {
       await pool.query(`INSERT INTO produtos (sku, categoria_id, nome, unidade_medida, custo_unitario, preco_venda_unitario, metadata_tecnica)
-        VALUES ($1, 33, $2, 'PC', 700, 1400, $3::jsonb) ON CONFLICT (sku) DO NOTHING`, [sku, `TRILHO MOTORIZADO - ${m} - ATÉ 1,00 MT - BRANCO`, meta(m)]);
+        VALUES ($1, 33, $2, 'PC', 700, 1400, $3::jsonb) ON CONFLICT (loja_id, sku) DO NOTHING`, [sku, `TRILHO MOTORIZADO - ${m} - ATÉ 1,00 MT - BRANCO`, meta(m)]);
     }
     const post = async (extra: object) => req(admin, 'POST', '/api/catalogo/modelos-cortina', { ...modelo, nome: `Motorizada ${randomUUID().slice(0, 6)}`, acessorios: [], maoObraSku: null, ...extra });
     // Wave com trilho Stander no principal: recusa.

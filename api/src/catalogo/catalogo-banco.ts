@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { aplicarPrecosBarra, aplicarRegraInstalacao, criarCatalogo, marcarInstalacaoPeca, type Catalogo, type LinhaPrecoBarra, type Produto } from '@sistema/motor-calculo';
 import type { Banco } from '../db/conexao.js';
 import { precosBarraTrilho, produtos } from '../db/schema.js';
@@ -9,9 +9,9 @@ import { carregarCategorias, ehCategoriaInstalacao, regraInstalacaoDe } from './
  * tabela de preço por tamanho de barra. Reaproveita `aplicarPrecosBarra` do motor
  * (mesma regra da planilha: só cobra por barra quando os 6 tamanhos existem).
  */
-export async function carregarCatalogoDoBanco(db: Banco, opcoes: { tabelaAntiga?: boolean } = {}): Promise<{ catalogo: Catalogo; avisos: string[]; skusComTabela: string[] }> {
-  const linhasProdutos = await db.select().from(produtos).where(eq(produtos.ativo, true));
-  const cats = new Map((await carregarCategorias(db, null)).map((c) => [c.id, c]));
+export async function carregarCatalogoDoBanco(db: Banco, lojaId: string, opcoes: { tabelaAntiga?: boolean } = {}): Promise<{ catalogo: Catalogo; avisos: string[]; skusComTabela: string[] }> {
+  const linhasProdutos = await db.select().from(produtos).where(and(eq(produtos.lojaId, lojaId), eq(produtos.ativo, true)));
+  const cats = new Map((await carregarCategorias(db, lojaId)).map((c) => [c.id, c]));
   // Regra de instalação da linha (Catálogo › Regras de instalação); a exceção do produto vence.
   const instalacao = new Set([...cats.values()].filter((c) => ehCategoriaInstalacao(c)).map((c) => c.id));
   const base: Produto[] = linhasProdutos.map((p) => aplicarRegraInstalacao({
@@ -28,7 +28,8 @@ export async function carregarCatalogoDoBanco(db: Banco, opcoes: { tabelaAntiga?
   const barras = await db
     .select({ sku: produtos.sku, tamanhoM: precosBarraTrilho.tamanhoM, custo: precosBarraTrilho.custo, venda: precosBarraTrilho.venda, vendaV1: precosBarraTrilho.vendaV1 })
     .from(precosBarraTrilho)
-    .innerJoin(produtos, eq(produtos.id, precosBarraTrilho.produtoId));
+    .innerJoin(produtos, eq(produtos.id, precosBarraTrilho.produtoId))
+    .where(eq(produtos.lojaId, lojaId));
   const linhas: LinhaPrecoBarra[] = barras.map((b) => ({ sku: b.sku, tamanhoM: String(b.tamanhoM), custo: b.custo, venda: opcoes.tabelaAntiga ? (b.vendaV1 ?? b.venda) : b.venda }));
   const r = aplicarPrecosBarra(base, linhas);
   return { catalogo: criarCatalogo(r.produtos), avisos: r.avisos, skusComTabela: r.skusComTabela };

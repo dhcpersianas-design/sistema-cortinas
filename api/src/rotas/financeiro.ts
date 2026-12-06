@@ -95,7 +95,7 @@ export async function rotasFinanceiro(app: FastifyInstance) {
        WHERE p.loja_id = ${lojaId} AND p.status_operacional = 'INSTALADO_CONCLUIDO'
        GROUP BY p.id, c.nome_completo ORDER BY MIN(l.data_vencimento) LIMIT 50`);
     const { rows: [conf] } = await app.db.execute<{ taxas: number; das: boolean }>(sql`
-      SELECT (SELECT COUNT(*) FROM taxas_pagamento WHERE taxa_mdr_pct + taxa_antecip_pct > 0)::int AS taxas,
+      SELECT (SELECT COUNT(*) FROM taxas_pagamento WHERE loja_id = ${lojaId} AND taxa_mdr_pct + taxa_antecip_pct > 0)::int AS taxas,
              EXISTS (SELECT 1 FROM despesas_recorrentes r JOIN plano_contas pc ON pc.id = r.plano_conta_id
                       WHERE r.loja_id = ${lojaId} AND pc.codigo = '5.04' AND r.ativo AND r.valor > 0) AS das`);
     const pendencias: string[] = [];
@@ -187,7 +187,7 @@ export async function rotasFinanceiro(app: FastifyInstance) {
     if (!e) return;
     const u = req.usuario!;
     const [pc] = (await app.db.execute<{ codigo: string; grupo: string }>(sql`
-      SELECT codigo, grupo_dre AS grupo FROM plano_contas WHERE id = ${e.planoContaId}`)).rows;
+      SELECT codigo, grupo_dre AS grupo FROM plano_contas WHERE id = ${e.planoContaId} AND loja_id = ${u.lojaId}`)).rows;
     if (!pc) return res.code(400).send({ erro: 'Escolha a conta (categoria) do lançamento.' });
     if ((e.tipo === 'RECEITA') !== (pc.grupo === 'RECEITA')) {
       return res.code(400).send({ erro: e.tipo === 'RECEITA' ? 'Receita precisa de uma conta de receita (1.xx).' : 'Despesa não pode usar conta de receita.' });
@@ -238,7 +238,7 @@ export async function rotasFinanceiro(app: FastifyInstance) {
     const valor = e.valor ?? null;
     let taxa: string | null = null;
     if (valor && l.tipo === 'RECEITA') {
-      const t = await taxaDe(app.db, e.forma === undefined ? l.forma : e.forma, l.parcelas);
+      const t = await taxaDe(app.db, req.usuario!.lojaId, e.forma === undefined ? l.forma : e.forma, l.parcelas);
       taxa = d(valor).mul(t.pct).div(100).toDecimalPlaces(2).toFixed(2);
     }
     await app.db.execute(sql`UPDATE lancamentos_financeiros SET
@@ -351,7 +351,7 @@ export async function rotasFinanceiro(app: FastifyInstance) {
     const lojaId = req.usuario!.lojaId;
     const { rows: taxas } = await app.db.execute(sql`
       SELECT id, forma_pagamento AS forma, parcelas, bandeira, taxa_mdr_pct AS mdr, taxa_antecip_pct AS antecipacao, dias_repasse AS "diasRepasse"
-        FROM taxas_pagamento
+        FROM taxas_pagamento WHERE loja_id = ${lojaId}
        ORDER BY array_position(ARRAY['TODAS','VISA_MASTER','ELO_AMEX']::text[], bandeira::text),
                 array_position(ARRAY['PIX','DINHEIRO','BOLETO','DEBITO','CREDITO_AVISTA','CREDITO_PARCELADO']::text[], forma_pagamento::text), parcelas`);
     const { rows: recorrentes } = await app.db.execute(sql`
@@ -360,7 +360,7 @@ export async function rotasFinanceiro(app: FastifyInstance) {
              to_char(r.inicio, 'YYYY-MM-DD') AS inicio, r.ativo
         FROM despesas_recorrentes r JOIN plano_contas pc ON pc.id = r.plano_conta_id LEFT JOIN fornecedores f ON f.id = r.fornecedor_id
        WHERE r.loja_id = ${lojaId} ORDER BY r.ativo DESC, r.descricao`);
-    const { rows: plano } = await app.db.execute(sql`SELECT id, codigo, nome, grupo_dre AS grupo FROM plano_contas ORDER BY codigo`);
+    const { rows: plano } = await app.db.execute(sql`SELECT id, codigo, nome, grupo_dre AS grupo FROM plano_contas WHERE loja_id = ${lojaId} ORDER BY codigo`);
     const parametros = [];
     for (const [chave, meta] of Object.entries(PARAMETROS_EDITAVEIS)) {
       parametros.push({ chave, ...meta, valor: await parametro(app.db, lojaId, chave) });
@@ -376,7 +376,7 @@ export async function rotasFinanceiro(app: FastifyInstance) {
     await app.db.transaction(async (tx) => {
       for (const t of e.taxas) {
         await tx.execute(sql`UPDATE taxas_pagamento SET taxa_mdr_pct = ${t.mdr}, taxa_antecip_pct = ${t.antecipacao},
-          dias_repasse = ${t.diasRepasse} WHERE id = ${t.id}`);
+          dias_repasse = ${t.diasRepasse} WHERE id = ${t.id} AND loja_id = ${req.usuario!.lojaId}`);
       }
     });
     return { ok: true };
@@ -389,10 +389,10 @@ export async function rotasFinanceiro(app: FastifyInstance) {
     if (!e) return;
     const n = e.forma === 'CREDITO_PARCELADO' ? Math.max(2, e.parcelas) : 1;
     const cartao = ['DEBITO', 'CREDITO_AVISTA', 'CREDITO_PARCELADO'].includes(e.forma);
-    await app.db.execute(sql`INSERT INTO taxas_pagamento (forma_pagamento, parcelas, dias_repasse, bandeira)
-      VALUES (${e.forma}::forma_pagamento_enum, ${n}, ${['DEBITO'].includes(e.forma) ? 1 : e.forma.startsWith('CREDITO') ? 30 : 0},
+    await app.db.execute(sql`INSERT INTO taxas_pagamento (loja_id, forma_pagamento, parcelas, dias_repasse, bandeira)
+      VALUES (${req.usuario!.lojaId}, ${e.forma}::forma_pagamento_enum, ${n}, ${['DEBITO'].includes(e.forma) ? 1 : e.forma.startsWith('CREDITO') ? 30 : 0},
               ${cartao ? e.bandeira : 'TODAS'})
-      ON CONFLICT (forma_pagamento, parcelas, bandeira) DO NOTHING`);
+      ON CONFLICT (loja_id, forma_pagamento, parcelas, bandeira) DO NOTHING`);
     return res.code(201).send({ ok: true });
   });
 
@@ -432,14 +432,14 @@ export async function rotasFinanceiro(app: FastifyInstance) {
     inicio: dataTxt.optional(),
     ativo: z.boolean().default(true),
   });
-  async function validarContaDespesa(id: number) {
-    const [pc] = (await app.db.execute<{ grupo: string }>(sql`SELECT grupo_dre AS grupo FROM plano_contas WHERE id = ${id}`)).rows;
+  async function validarContaDespesa(lojaId: string, id: number) {
+    const [pc] = (await app.db.execute<{ grupo: string }>(sql`SELECT grupo_dre AS grupo FROM plano_contas WHERE id = ${id} AND loja_id = ${lojaId}`)).rows;
     return pc && pc.grupo !== 'RECEITA';
   }
   app.post('/api/financeiro/recorrentes', admin, async (req, res) => {
     const e = corpoOu400(recorrenteEntrada, req, res);
     if (!e) return;
-    if (!await validarContaDespesa(e.planoContaId)) return res.code(400).send({ erro: 'Escolha uma conta de despesa.' });
+    if (!await validarContaDespesa(req.usuario!.lojaId, e.planoContaId)) return res.code(400).send({ erro: 'Escolha uma conta de despesa.' });
     await app.db.execute(sql`INSERT INTO despesas_recorrentes (loja_id, descricao, plano_conta_id, fornecedor_id, valor, dia_vencimento, inicio, ativo)
       VALUES (${req.usuario!.lojaId}, ${e.descricao}, ${e.planoContaId}, ${e.fornecedorId ?? null}, ${e.valor}, ${e.dia},
               date_trunc('month', COALESCE(${e.inicio ?? null}::date, CURRENT_DATE))::date, ${e.ativo})`);
@@ -450,7 +450,7 @@ export async function rotasFinanceiro(app: FastifyInstance) {
     if (!Number.isInteger(id)) return res.code(404).send({ erro: 'Despesa fixa não encontrada.' });
     const e = corpoOu400(recorrenteEntrada, req, res);
     if (!e) return;
-    if (!await validarContaDespesa(e.planoContaId)) return res.code(400).send({ erro: 'Escolha uma conta de despesa.' });
+    if (!await validarContaDespesa(req.usuario!.lojaId, e.planoContaId)) return res.code(400).send({ erro: 'Escolha uma conta de despesa.' });
     // Ligar uma despesa que estava desligada começa a lançar a partir deste mês (não cobra meses passados).
     const r = await app.db.execute(sql`UPDATE despesas_recorrentes SET descricao = ${e.descricao}, plano_conta_id = ${e.planoContaId},
         fornecedor_id = ${e.fornecedorId ?? null}, valor = ${e.valor}, dia_vencimento = ${e.dia},

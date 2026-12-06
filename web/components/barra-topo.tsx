@@ -3,18 +3,21 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ArrowLeft, House, LogOut } from 'lucide-react';
-import { Logo } from '@/components/logo';
+import { MarcaEmpresa } from '@/components/marca-empresa';
+import { SeletorEmpresa } from '@/components/seletor-empresa';
+import type { EmpresaAtual, EmpresaResumo } from '@/lib/sessao-tipos';
 import { BotaoTema, SeletorTema } from '@/components/tema';
 import { api } from '@/lib/cliente';
 import { cn } from '@/lib/utils';
 
 type Props = { nome: string; perfil: 'ADMIN' | 'VENDEDOR' };
+type PropsTopo = Props & { empresa: EmpresaAtual; empresas: EmpresaResumo[] };
 
 /**
  * Barra fixa no topo (Gabriel, 28/11/2026): sem menu de módulos (o acesso é pelos cards da tela inicial);
  * só Voltar, Início (sempre leva aos cards), a logo, o sol/lua do tema e o menu do usuário (tema e sair).
  */
-export function BarraTopo({ nome, perfil }: Props) {
+export function BarraTopo({ nome, perfil, empresa, empresas }: PropsTopo) {
   const router = useRouter();
   const naInicial = usePathname() === '/';
 
@@ -40,9 +43,10 @@ export function BarraTopo({ nome, perfil }: Props) {
           <House className="size-5" aria-hidden />
           <span className="hidden min-[380px]:inline">Início</span>
         </Link>
-        <Link href="/" aria-label="DHC Persianas e Cortinas, início" className="mx-auto flex h-9 items-center sm:h-10">
-          <Logo className="h-full" />
+        <Link href="/" aria-label={`${empresa.nome}, início`} className="mx-auto flex h-9 items-center sm:h-10">
+          <MarcaEmpresa empresa={empresa} />
         </Link>
+        {perfil === 'ADMIN' && <SeletorEmpresa atualId={empresa.id} empresas={empresas} />}
         <BotaoTema />
         <MenuUsuario nome={nome} perfil={perfil} />
       </div>

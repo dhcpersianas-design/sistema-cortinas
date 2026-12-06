@@ -460,7 +460,7 @@ export async function gerarCompras(tx: Exec, pedidoId: string, lojaId: string, a
   const hoje = hojeLoja();
   for (const [forn, itens] of porFornecedor) {
     const [f] = forn ? await linhas<{ categoria: string; prazo: number | null }>(tx, sql`
-      SELECT categoria, prazo_entrega_dias AS prazo FROM fornecedores WHERE id = ${forn}`) : [];
+      SELECT categoria, prazo_entrega_dias AS prazo FROM fornecedores WHERE id = ${forn} AND loja_id = ${lojaId}`) : [];
     const tipo = f?.categoria === 'COSTUREIRA' ? 'COSTURA' : f?.categoria === 'PERSIANA' ? 'FABRICA' : 'COMPRA';
     const [n] = await linhas<{ n: string }>(tx, sql`SELECT nextval('ordem_compra_numero_seq')::text AS n`);
     const numero = `OC-${hoje.slice(0, 4)}-${n!.n.padStart(4, '0')}`;
@@ -526,7 +526,7 @@ export async function atualizarOrdem(db: Banco, u: UsuarioSessao, ordemId: strin
     if (e.fornecedorId !== undefined) {
       if (o.status !== 'ABERTA') throw new ErroPedido('Só dá para trocar o fornecedor antes de enviar a ordem.', 409);
       if (e.fornecedorId) {
-        const [f] = await linhas<{ categoria: string }>(tx, sql`SELECT categoria FROM fornecedores WHERE id = ${e.fornecedorId} AND ativo`);
+        const [f] = await linhas<{ categoria: string }>(tx, sql`SELECT categoria FROM fornecedores WHERE id = ${e.fornecedorId} AND loja_id = ${u.lojaId} AND ativo`);
         if (!f) throw new ErroPedido('Fornecedor não encontrado.');
         const tipo = f.categoria === 'COSTUREIRA' ? 'COSTURA' : f.categoria === 'PERSIANA' ? 'FABRICA' : 'COMPRA';
         await tx.execute(sql`UPDATE ordens_compra SET fornecedor_id = ${e.fornecedorId}, tipo = ${tipo} WHERE id = ${o.id}`);
@@ -583,7 +583,7 @@ export async function agendarInstalacao(db: Banco, u: UsuarioSessao, pedidoId: s
       throw new ErroPedido(p.status === 'INSTALADO_CONCLUIDO' ? 'Pedido já instalado.' : 'Libere as compras antes de agendar a instalação.', 409);
     }
     const [f] = await linhas<{ nome: string; categoria: string }>(tx, sql`
-      SELECT nome_fantasia AS nome, categoria FROM fornecedores WHERE id = ${e.instaladorId} AND ativo`);
+      SELECT nome_fantasia AS nome, categoria FROM fornecedores WHERE id = ${e.instaladorId} AND loja_id = ${u.lojaId} AND ativo`);
     if (!f) throw new ErroPedido('Instalador não encontrado.');
     if (f.categoria !== 'INSTALADOR') throw new ErroPedido(`${f.nome} não está cadastrado como instalador.`);
     await tx.execute(sql`UPDATE pedidos SET data_instalacao_agendada = ${e.data}::timestamptz, instalador_fornecedor_id = ${e.instaladorId},

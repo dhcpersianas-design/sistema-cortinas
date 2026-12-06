@@ -231,7 +231,7 @@ export async function analisar(db: Exec, lojaId: string, arquivo: string, lido: 
 
   const skuDe = (c?: Celula) => (c?.texto ?? '').trim().toUpperCase();
   const skus = [...new Set([...lido.produtos, ...lido.barras].map((l) => skuDe(l.sku)).filter(Boolean))];
-  const consulta = db.select().from(produtos).where(inArray(produtos.sku, skus.length ? skus : ['']));
+  const consulta = db.select().from(produtos).where(and(eq(produtos.lojaId, lojaId), inArray(produtos.sku, skus.length ? skus : [''])));
   const atuais = new Map((travar ? await consulta.for('update') : await consulta).map((p) => [p.sku, p]));
   const barrasAtuais = new Map<string, { custo: string; venda: string }>();
   const ids = [...atuais.values()].map((p) => p.id);
@@ -482,7 +482,7 @@ export async function aplicar(db: Banco, lojaId: string, usuarioId: string, arqu
 
     for (const op of operacoes) {
       if (op.tipo === 'CRIAR_PRODUTO') {
-        const [p] = await tx.insert(produtos).values({ sku: op.sku, ...op.dados, metadataTecnica: op.metadata }).returning({ id: produtos.id, nome: produtos.nome });
+        const [p] = await tx.insert(produtos).values({ lojaId, sku: op.sku, ...op.dados, metadataTecnica: op.metadata }).returning({ id: produtos.id, nome: produtos.nome });
         idPorSku.set(op.sku, p!.id);
         await tx.insert(historicoPrecosProduto).values({
           produtoId: p!.id, custoNovo: op.dados.custoUnitario, vendaNova: op.dados.precoVendaUnitario, alteradoPor: usuarioId, motivo, importacaoId,
@@ -621,10 +621,10 @@ const num = (v: string | null | undefined) => (v == null ? null : Number(d(v).to
 export async function planilhaPrecos(db: Banco, lojaId: string): Promise<Buffer> {
   const categorias = await carregarCategorias(db, lojaId);
   const nomeCat = new Map(categorias.map((c) => [c.id, c.caminho.replace(/ › /g, ' > ')]));
-  const lista = await db.select().from(produtos).where(eq(produtos.ativo, true));
+  const lista = await db.select().from(produtos).where(and(eq(produtos.lojaId, lojaId), eq(produtos.ativo, true)));
   const ordem = new Map(categorias.map((c, i) => [c.id, i]));
   lista.sort((a, b) => (ordem.get(a.categoriaId)! - ordem.get(b.categoriaId)!) || a.sku.localeCompare(b.sku));
-  const existentes = new Set((await db.select({ sku: produtos.sku }).from(produtos)).map((p) => p.sku));
+  const existentes = new Set((await db.select({ sku: produtos.sku }).from(produtos).where(eq(produtos.lojaId, lojaId))).map((p) => p.sku));
   const faltando = SKUS_FIXOS.filter((p) => !existentes.has(p.sku));
 
   const linhasProdutos: (string | number | null)[][] = [['SKU', 'Nome', 'Categoria', 'Unidade', 'Cor/Coleção', 'Custo', 'Venda', 'Status', 'Previsão']];

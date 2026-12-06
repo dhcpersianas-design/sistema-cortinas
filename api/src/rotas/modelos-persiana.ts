@@ -55,10 +55,10 @@ export async function rotasModelosPersiana(app: FastifyInstance) {
   const editar = { preHandler: exigir('catalogo.editar') };
 
   /** Confere o modelo contra o cadastro do produto (opcionais, bandô e acionamentos da linha). */
-  async function erroDoModelo(m: Corpo): Promise<string | null> {
+  async function erroDoModelo(lojaId: string, m: Corpo): Promise<string | null> {
     const todos = [...new Set([m.sku, m.skuBando, m.controleSku, ...m.extras.map((x) => x.sku)].filter((x): x is string => Boolean(x)))];
     const { rows } = await app.db.execute(sql`SELECT p.sku, p.nome, p.metadata_tecnica AS metadata, c.perfil FROM produtos p
-      LEFT JOIN categorias_produto c ON c.id = p.categoria_id WHERE p.sku IN (${sql.join(todos.map((s) => sql`${s}`), sql`, `)})`);
+      LEFT JOIN categorias_produto c ON c.id = p.categoria_id WHERE p.loja_id = ${lojaId} AND p.sku IN (${sql.join(todos.map((s) => sql`${s}`), sql`, `)})`);
     const achados = new Map((rows as { sku: string; nome: string; metadata: Record<string, unknown> | null; perfil: string | null }[]).map((r) => [r.sku, r]));
     const faltam = todos.filter((s) => !achados.has(s));
     if (faltam.length) return `Não achei no Catálogo: ${faltam.join(', ')}.`;
@@ -102,21 +102,21 @@ export async function rotasModelosPersiana(app: FastifyInstance) {
 
   app.get('/api/catalogo/modelos-persiana', { preHandler: exigir('catalogo.ver') }, async (req) => {
     const todos = (req.query as { inativos?: string }).inativos === '1' && pode(req.usuario!, 'catalogo.editar');
-    const { rows } = await app.db.execute(todos ? sql`${SELECT} ORDER BY nome` : sql`${SELECT} WHERE ativo ORDER BY nome`);
+    const { rows } = await app.db.execute(todos ? sql`${SELECT} WHERE loja_id = ${req.usuario!.lojaId} ORDER BY nome` : sql`${SELECT} WHERE loja_id = ${req.usuario!.lojaId} AND ativo ORDER BY nome`);
     return { modelos: rows };
   });
 
   app.post('/api/catalogo/modelos-persiana', editar, async (req, res) => {
     const c = corpoModelo.safeParse(req.body);
     if (!c.success) return res.code(400).send({ erro: mensagemErro(c.error) });
-    const erro = await erroDoModelo(c.data);
+    const erro = await erroDoModelo(req.usuario!.lojaId, c.data);
     if (erro) return res.code(400).send({ erro });
     const v = valores(c.data);
     const { rows } = await app.db.execute(sql`INSERT INTO modelos_persiana (nome, titulo, sku, acionamento, modelo_acionamento, lado_comando, sentido_enrolamento,
-        altura_comando_m, cor_componentes, cor, modo_medida, possui_bando, sku_bando, possui_guia_lateral, adicionais, extras, controle_sku, ativo)
+        altura_comando_m, cor_componentes, cor, modo_medida, possui_bando, sku_bando, possui_guia_lateral, adicionais, extras, controle_sku, ativo, loja_id)
       VALUES (${v.nome}, ${v.titulo}, ${v.sku}, ${v.acionamento}, ${v.modeloAcionamento}, ${v.ladoComando}, ${v.sentidoEnrolamento},
         ${v.alturaComandoM}, ${v.corComponentes}, ${v.cor}, ${v.modoMedida}, ${v.possuiBando}, ${v.skuBando}, ${v.possuiGuiaLateral},
-        ${v.adicionais}::jsonb, ${v.extras}::jsonb, ${v.controleSku}, ${v.ativo})
+        ${v.adicionais}::jsonb, ${v.extras}::jsonb, ${v.controleSku}, ${v.ativo}, ${req.usuario!.lojaId})
       RETURNING id`);
     return res.code(201).send({ id: (rows[0] as { id: string }).id });
   });
@@ -125,7 +125,7 @@ export async function rotasModelosPersiana(app: FastifyInstance) {
     if (!z.uuid().safeParse(req.params.id).success) return res.code(404).send({ erro: 'Modelo não encontrado.' });
     const c = corpoModelo.safeParse(req.body);
     if (!c.success) return res.code(400).send({ erro: mensagemErro(c.error) });
-    const erro = await erroDoModelo(c.data);
+    const erro = await erroDoModelo(req.usuario!.lojaId, c.data);
     if (erro) return res.code(400).send({ erro });
     const v = valores(c.data);
     const { rows } = await app.db.execute(sql`UPDATE modelos_persiana SET nome = ${v.nome}, titulo = ${v.titulo}, sku = ${v.sku}, acionamento = ${v.acionamento},
@@ -133,14 +133,14 @@ export async function rotasModelosPersiana(app: FastifyInstance) {
         altura_comando_m = ${v.alturaComandoM}, cor_componentes = ${v.corComponentes}, cor = ${v.cor}, modo_medida = ${v.modoMedida},
         possui_bando = ${v.possuiBando}, sku_bando = ${v.skuBando}, possui_guia_lateral = ${v.possuiGuiaLateral},
         adicionais = ${v.adicionais}::jsonb, extras = ${v.extras}::jsonb, controle_sku = ${v.controleSku}, ativo = ${v.ativo}, atualizado_em = NOW()
-      WHERE id = ${req.params.id} RETURNING id`);
+      WHERE id = ${req.params.id} AND loja_id = ${req.usuario!.lojaId} RETURNING id`);
     if (rows.length === 0) return res.code(404).send({ erro: 'Modelo não encontrado.' });
     return { id: req.params.id };
   });
 
   app.delete<{ Params: { id: string } }>('/api/catalogo/modelos-persiana/:id', editar, async (req, res) => {
     if (!z.uuid().safeParse(req.params.id).success) return res.code(404).send({ erro: 'Modelo não encontrado.' });
-    const { rows } = await app.db.execute(sql`DELETE FROM modelos_persiana WHERE id = ${req.params.id} RETURNING id`);
+    const { rows } = await app.db.execute(sql`DELETE FROM modelos_persiana WHERE id = ${req.params.id} AND loja_id = ${req.usuario!.lojaId} RETURNING id`);
     if (rows.length === 0) return res.code(404).send({ erro: 'Modelo não encontrado.' });
     return { ok: true };
   });

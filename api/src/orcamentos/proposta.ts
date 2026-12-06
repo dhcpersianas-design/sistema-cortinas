@@ -1,7 +1,7 @@
-import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
 import { sql } from 'drizzle-orm';
+import { dimensoesDaImagem } from '../empresas/identidade.js';
 import { d, garantiaDoItem, nomeBaseTecido, textoGarantia, SKUS_CORTINA_PADRAO, BARRA_PADRAO, type GarantiaItem } from '@sistema/motor-calculo';
 import { carregarCatalogoDoBanco } from '../catalogo/catalogo-banco.js';
 import type { Banco } from '../db/conexao.js';
@@ -56,7 +56,8 @@ export type ItemProposta = {
 };
 
 export type DadosProposta = {
-  loja: { nome: string; cnpj: string | null; telefone: string | null; email: string | null; instagram: string | null };
+  /** `logo` = imagem (PNG/JPEG) enviada no cadastro da empresa; sem ela a proposta sai só com o nome. */
+  loja: { nome: string; cnpj: string | null; telefone: string | null; email: string | null; instagram: string | null; logo?: Buffer | null };
   codigo: string; versao: number; data: string; validadeAte: string; titulo: string | null; rascunho: boolean;
   cliente: { nome: string; telefone: string; endereco: string };
   vendedor: string;
@@ -139,8 +140,8 @@ export async function montarProposta(db: Banco, id: string, detalhar: boolean): 
   const doc = await lerDocumento(db, id);
   if (!doc) return null;
   const { c, itens } = doc;
-  const [loja] = (await db.execute(sql`SELECT nome, cnpj, telefone, email, instagram FROM lojas WHERE id = ${c.lojaId}`)).rows as
-    { nome: string; cnpj: string | null; telefone: string | null; email: string | null; instagram: string | null }[];
+  const [loja] = (await db.execute(sql`SELECT nome, cnpj, telefone, email, instagram, logo_dados AS logo FROM lojas WHERE id = ${c.lojaId}`)).rows as
+    { nome: string; cnpj: string | null; telefone: string | null; email: string | null; instagram: string | null; logo: Buffer | null }[];
   const [cli] = (await db.execute(sql`SELECT CONCAT_WS(', ', NULLIF(CONCAT_WS(' ', logradouro, numero), ''), complemento, bairro,
       NULLIF(CONCAT_WS(' - ', cidade, uf), '')) AS endereco FROM clientes WHERE id = ${c.clienteId}`)).rows as { endereco: string | null }[];
   // Garantia por item: a gravada no item (snapshot); orçamento antigo sem ela usa o catálogo de hoje.
@@ -150,7 +151,7 @@ export async function montarProposta(db: Banco, id: string, detalhar: boolean): 
   const garantia = async (i: (typeof itens)[number]) => {
     let g = (i.especificacaoTecnica as { garantia?: GarantiaItem }).garantia;
     if (!g) {
-      catalogo ??= (await carregarCatalogoDoBanco(db, { tabelaAntiga: c.tabelaComercial === 1 })).catalogo;
+      catalogo ??= (await carregarCatalogoDoBanco(db, c.lojaId, { tabelaAntiga: c.tabelaComercial === 1 })).catalogo;
       g = garantiaDoItem(i.componentes.map((x) => x.sku), catalogo, i.tipo);
     }
     return textoGarantia(i.tipo === 'CORTINA' ? { ...g, meses: null } : g);
@@ -209,7 +210,7 @@ export async function montarProposta(db: Banco, id: string, detalhar: boolean): 
   return {
     loja: {
       nome: loja?.nome ?? 'Loja', cnpj: loja?.cnpj || null, telefone: loja?.telefone || null,
-      email: loja?.email || null, instagram: loja?.instagram || null,
+      email: loja?.email || null, instagram: loja?.instagram || null, logo: loja?.logo ? Buffer.from(loja.logo) : null,
     },
     codigo: c.codigo, versao: c.versao, data: dataBR(c.enviadoEm ?? c.atualizadoEm), validadeAte: dataBR(c.validadeAte),
     titulo: c.titulo, rascunho: c.status === 'RASCUNHO',
@@ -237,7 +238,6 @@ export async function montarProposta(db: Banco, id: string, detalhar: boolean): 
 
 /** Logo e fontes ficam em api/assets (mesmo caminho a partir de src/ e de dist/). */
 const ASSETS = fileURLToPath(new URL('../../assets/', import.meta.url));
-const LOGO = `${ASSETS}logo-dhc.png`;
 const FONTES = {
   normal: `${ASSETS}fontes/Montserrat-Regular.ttf`,
   medio: `${ASSETS}fontes/Montserrat-Medium.ttf`,
@@ -348,8 +348,17 @@ export function gerarPdf(p: DadosProposta, opcoes: { comprimir?: boolean } = {})
     // ---------------- cabeçalho
     const larguraDir = 210;
     const xDir = x0 + largura - larguraDir;
-    if (existsSync(LOGO)) doc.image(LOGO, x0 - 6, M - 8, { width: 168 });
-    let yEsq = M - 8 + 168 * (120 / 400) + 6;
+    // Logo da própria empresa (cadastro), cabendo numa caixa de 168 x 50,4 (a proporção da logo original).
+    const caixaW = 168, caixaH = 168 * (120 / 400);
+    if (p.loja.logo) {
+      try {
+        const img = dimensoesDaImagem(p.loja.logo);
+        if (!img || !img.width || !img.height) throw new Error('logo ilegível');
+        const esc = Math.min(caixaW / img.width, caixaH / img.height);
+        doc.image(p.loja.logo, x0 - 6, M - 8 + (caixaH - img.height * esc) / 2, { width: img.width * esc });
+      } catch { /* imagem inválida: segue só com o nome */ }
+    }
+    let yEsq = M - 8 + (p.loja.logo ? caixaH : 0) + (p.loja.logo ? 6 : 0);
     // Nome da loja em maiúsculas, negrito, com o degradê da logo (coral → pêssego, da esquerda para a direita).
     const nomeLoja = p.loja.nome.toUpperCase();
     const larguraNome = largura - larguraDir - 10;
