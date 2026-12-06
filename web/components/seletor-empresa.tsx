@@ -29,13 +29,13 @@ export function SeletorEmpresa({ atualId, empresas }: { atualId: string; empresa
   }
 
   return (
-    <div className="relative">
-      <label className="flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-sm font-medium">
-        <Building2 className="size-4 text-muted-foreground" aria-hidden />
+    <div className="relative min-w-0 max-sm:flex-1">
+      <label className="flex h-10 min-w-0 items-center gap-1.5 rounded-full border bg-card px-2.5 text-sm font-medium">
+        <Building2 className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         <span className="sr-only">Empresa em uso</span>
         <select
           value={atualId} disabled={trocando} onChange={(e) => trocar(e.target.value)}
-          className="max-w-36 cursor-pointer truncate bg-transparent py-1 text-sm focus:outline-none sm:max-w-56"
+          className="h-full w-full min-w-0 flex-1 cursor-pointer truncate bg-transparent text-sm focus:outline-none sm:max-w-56"
         >
           {empresas.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
         </select>

@@ -20,6 +20,8 @@ type PropsTopo = Props & { empresa: EmpresaAtual; empresas: EmpresaResumo[] };
 export function BarraTopo({ nome, perfil, empresa, empresas }: PropsTopo) {
   const router = useRouter();
   const naInicial = usePathname() === '/';
+  // No celular o seletor já mostra o nome da empresa e ocupa o lugar da logo.
+  const comSeletor = perfil === 'ADMIN' && empresas.length > 1;
 
   function voltar() {
     // Sem página anterior nesta aba (link aberto direto): volta para o início.
@@ -27,13 +29,13 @@ export function BarraTopo({ nome, perfil, empresa, empresas }: PropsTopo) {
     else router.push('/');
   }
 
-  const botao = 'inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-medium transition-colors hover:bg-muted active:scale-95';
+  const botao = 'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium sm:px-3 transition-colors hover:bg-muted active:scale-95';
   return (
     <header className="sticky top-0 z-30 border-b bg-card/75 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-1 px-3 sm:gap-2 sm:px-6">
+      <div className="mx-auto flex h-16 max-w-6xl items-center gap-1 px-2 sm:gap-2 sm:px-6">
         <button type="button" onClick={voltar} className={botao} aria-label="Voltar para a tela anterior">
           <ArrowLeft className="size-5" aria-hidden />
-          <span className="hidden min-[380px]:inline">Voltar</span>
+          <span className="hidden min-[440px]:inline">Voltar</span>
         </button>
         <Link
           href="/"
@@ -41,12 +43,12 @@ export function BarraTopo({ nome, perfil, empresa, empresas }: PropsTopo) {
           aria-current={naInicial ? 'page' : undefined}
         >
           <House className="size-5" aria-hidden />
-          <span className="hidden min-[380px]:inline">Início</span>
+          <span className="hidden min-[440px]:inline">Início</span>
         </Link>
-        <Link href="/" aria-label={`${empresa.nome}, início`} className="mx-auto flex h-9 items-center sm:h-10">
+        <Link href="/" aria-label={`${empresa.nome}, início`} className={cn('mx-auto flex h-9 min-w-0 shrink items-center overflow-hidden sm:h-10', comSeletor && 'max-sm:hidden')}>
           <MarcaEmpresa empresa={empresa} />
         </Link>
-        {perfil === 'ADMIN' && <SeletorEmpresa atualId={empresa.id} empresas={empresas} />}
+        {comSeletor && <SeletorEmpresa atualId={empresa.id} empresas={empresas} />}
         <BotaoTema />
         <MenuUsuario nome={nome} perfil={perfil} />
       </div>
@@ -87,7 +89,7 @@ function MenuUsuario({ nome, perfil }: Props) {
         aria-expanded={aberto}
         aria-haspopup="menu"
         aria-label="Menu do usuário: tema e sair"
-        className="flex items-center gap-2 rounded-full p-1 transition-colors hover:bg-muted sm:pr-3"
+        className="flex shrink-0 items-center gap-2 rounded-full p-1 transition-colors hover:bg-muted sm:pr-3"
       >
         <span className="faixa-marca flex size-9 items-center justify-center rounded-full text-sm font-semibold text-white shadow-marca">
           {iniciais(nome)}

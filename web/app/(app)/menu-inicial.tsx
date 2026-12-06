@@ -130,7 +130,7 @@ export function MenuInicial({ modulos, usuarioId, inicial }: { modulos: ModuloMe
           onClick={() => setOrganizando((o) => !o)}
           aria-pressed={organizando}
           className={cn(
-            'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors active:scale-95',
+            'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors active:scale-95',
             organizando ? 'border-transparent bg-primary text-primary-foreground' : 'bg-card hover:bg-muted',
           )}
         >
@@ -267,7 +267,7 @@ function CardConteudo({ m, favorito, organizando, indice, total, onEstrela, onMo
         aria-pressed={favorito}
         aria-label={favorito ? `Tirar ${m.titulo} dos favoritos` : `Colocar ${m.titulo} nos favoritos`}
         title={favorito ? 'Tirar dos favoritos' : 'Colocar nos favoritos'}
-        className="absolute right-1.5 top-1.5 flex size-9 items-center justify-center rounded-full transition-transform hover:bg-muted/70 active:scale-90"
+        className="absolute right-1 top-1 flex size-10 items-center justify-center rounded-full transition-transform hover:bg-muted/70 active:scale-90"
       >
         <Star className={cn('size-5 transition-colors', favorito ? 'fill-[var(--estrela)] text-[var(--estrela)]' : 'text-muted-foreground/70 hover:text-[var(--estrela)]')} aria-hidden />
       </button>
@@ -292,7 +292,7 @@ function BotaoSeta({ rotulo, desativado, onClick, children }: { rotulo: string; 
       disabled={desativado}
       aria-label={rotulo}
       title={rotulo}
-      className="flex size-8 items-center justify-center rounded-full border bg-card transition-colors hover:bg-muted active:scale-90 disabled:opacity-30"
+      className="flex size-10 items-center justify-center rounded-full border bg-card sm:size-8 transition-colors hover:bg-muted active:scale-90 disabled:opacity-30"
     >
       {children}
     </button>

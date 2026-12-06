@@ -66,11 +66,11 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId }: { inicial: 
               <Badge>{m.perfil === 'ADMIN' ? 'Administrador' : 'Vendedor'}</Badge>
               {empresas.length > 1 && (
                 m.perfil === 'VENDEDOR' ? (
-                  <label className="flex items-center gap-2 text-sm">
+                  <label className="flex w-full min-w-0 items-center gap-2 text-sm sm:w-auto">
                     empresa
                     <select
                       value={m.lojaId} onChange={(e) => alterar(m.id, { lojaId: e.target.value })}
-                      className="h-9 rounded-md border border-input bg-card px-2 text-sm"
+                      className="h-10 min-w-0 flex-1 rounded-md border border-input bg-card px-2 text-sm sm:flex-none"
                     >
                       {empresas.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
                     </select>
@@ -80,8 +80,8 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId }: { inicial: 
               {m.perfil === 'VENDEDOR' && (
                 <>
                   <Badge className="text-muted-foreground">desconto até {m.descontoMaxPct}%</Badge>
-                  <label className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" checked={Boolean(m.podeVerCustos)} onChange={(e) => alterar(m.id, { podeVerCustos: e.target.checked })} />
+                  <label className="flex min-h-10 items-center gap-2 text-sm">
+                    <input type="checkbox" className="size-5" checked={Boolean(m.podeVerCustos)} onChange={(e) => alterar(m.id, { podeVerCustos: e.target.checked })} />
                     vê custos
                   </label>
                 </>
@@ -99,7 +99,7 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId }: { inicial: 
       <Card>
         <CardHeader><CardTitle>Novo usuário</CardTitle></CardHeader>
         <CardContent>
-          <form onSubmit={criar} className="grid gap-4 sm:grid-cols-2">
+          <form onSubmit={criar} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2"><Label htmlFor="nome">Nome</Label><Input id="nome" name="nome" required /></div>
             <div className="flex flex-col gap-2"><Label htmlFor="email">E-mail</Label><Input id="email" name="email" type="email" required /></div>
             <div className="flex flex-col gap-2">
@@ -108,7 +108,7 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId }: { inicial: 
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="perfil">Perfil</Label>
-              <select id="perfil" name="perfil" defaultValue="VENDEDOR" className="h-11 rounded-md border border-input bg-card px-3 sm:h-10 sm:text-sm">
+              <select id="perfil" name="perfil" defaultValue="VENDEDOR" className="h-11 w-full min-w-0 rounded-md border border-input bg-card px-3 sm:h-10 sm:text-sm">
                 <option value="VENDEDOR">Vendedor em campo</option>
                 <option value="ADMIN">Administrador (acesso total)</option>
               </select>
@@ -120,7 +120,7 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId }: { inicial: 
             {empresas.length > 1 && (
               <div className="flex flex-col gap-2">
                 <Label htmlFor="lojaId">Empresa do vendedor</Label>
-                <select id="lojaId" name="lojaId" defaultValue={empresaAtualId} className="h-11 rounded-md border border-input bg-card px-3 sm:h-10 sm:text-sm">
+                <select id="lojaId" name="lojaId" defaultValue={empresaAtualId} className="h-11 w-full min-w-0 rounded-md border border-input bg-card px-3 sm:h-10 sm:text-sm">
                   {empresas.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
                 </select>
               </div>

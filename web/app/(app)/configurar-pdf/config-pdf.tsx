@@ -92,7 +92,7 @@ export function ConfigPdf() {
           </p>
           <p className="mt-1 text-sm text-muted-foreground">Layout, cores e efeito do PDF do orçamento. Nada muda até você clicar em Salvar.</p>
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={previa}><Eye className="size-4" />Ver prévia</Button>
+        <Button type="button" variant="outline" size="sm" className="max-sm:h-10" onClick={previa}><Eye className="size-4" />Ver prévia</Button>
       </div>
       <Mensagens erro={erro} />
 

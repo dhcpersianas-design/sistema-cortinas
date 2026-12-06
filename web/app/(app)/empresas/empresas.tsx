@@ -80,7 +80,7 @@ function CoresSistema({ empresa, aoSalvar, aviso }: { empresa: EmpresaAtual; aoS
         <div className="flex flex-wrap gap-2">
           {PREDEFINIDAS.map((p) => (
             <button key={p.nome} type="button" onClick={() => escolher(p.modo, p.fundo, p.destaque)}
-              className="flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm hover:bg-muted">
+              className="flex min-h-10 items-center gap-2 rounded-full border px-3 py-1.5 text-sm hover:bg-muted">
               <span className="size-4 rounded-full border" style={{ background: p.fundo }} /><span className="-ml-3 size-4 rounded-full border" style={{ background: p.destaque }} />
               {p.nome}
             </button>
@@ -206,7 +206,7 @@ export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: Empresa
             {todas.map((t) => (
               <div key={t.id} className="flex items-center justify-between gap-3 text-sm">
                 <span className="font-medium">{t.nome}{t.id === empresa.id && <span className="ml-2 text-muted-foreground">(em uso)</span>}</span>
-                {t.id !== empresa.id && <Button size="sm" variant="outline" onClick={() => trocarPara(t.id)}>Usar esta empresa</Button>}
+                {t.id !== empresa.id && <Button size="sm" variant="outline" className="max-sm:h-10" onClick={() => trocarPara(t.id)}>Usar esta empresa</Button>}
               </div>
             ))}
             <p className="text-xs text-muted-foreground">Também dá para trocar pelo seletor no topo da tela.</p>
