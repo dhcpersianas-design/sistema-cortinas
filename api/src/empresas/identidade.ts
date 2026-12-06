@@ -8,11 +8,14 @@ export type Empresa = {
   instagram: string | null; site: string | null; endereco: string | null; temLogo: boolean; logoVersao: string | null;
   /** SISTEMA = logo que veio com o sistema (tela usa as versões clara/escura); ENVIADO = enviado pela empresa. */
   logoOrigem: 'SISTEMA' | 'ENVIADO' | null;
+  /** Cor do sistema: DHC = visual areia/laranja original; PERSONALIZADA = gerada de fundo + destaque. */
+  corModo: 'DHC' | 'PERSONALIZADA'; corFundo: string; corDestaque: string;
 };
 
 export async function lerEmpresa(db: Pick<Banco, 'execute'>, lojaId: string): Promise<Empresa | null> {
   const { rows } = await db.execute(sql`SELECT id, nome, cnpj, telefone, email, instagram, site, endereco,
-    (logo_dados IS NOT NULL) AS "temLogo", logo_atualizado_em::text AS "logoVersao", logo_origem AS "logoOrigem" FROM lojas WHERE id = ${lojaId}`);
+    (logo_dados IS NOT NULL) AS "temLogo", logo_atualizado_em::text AS "logoVersao", logo_origem AS "logoOrigem",
+    cor_modo AS "corModo", cor_fundo AS "corFundo", cor_destaque AS "corDestaque" FROM lojas WHERE id = ${lojaId}`);
   return (rows[0] as Empresa | undefined) ?? null;
 }
 
