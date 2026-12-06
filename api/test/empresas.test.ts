@@ -179,3 +179,25 @@ describe('voltar para a empresa original (id 0000…0001)', () => {
     expect((await chamar(c, 'POST', '/api/empresas', { nome: 'Terceira', copiarDe: LOJA })).statusCode).toBe(201);
   });
 });
+
+describe('cor do sistema por empresa', () => {
+  it('empresa nova nasce branco e cinza escuro; a original mantém o visual DHC', async () => {
+    const eu = (await chamar(admin, 'GET', '/api/empresa')).json().empresa;
+    expect(eu).toMatchObject({ corModo: 'DHC', corFundo: '#f4efe6', corDestaque: '#ec5242' });
+    const r = await chamar(admin, 'POST', '/api/empresas', { nome: 'Empresa Cores' });
+    expect(r.json().empresa).toMatchObject({ corModo: 'PERSONALIZADA', corFundo: '#ffffff', corDestaque: '#374151' });
+  });
+
+  it('só o administrador altera; cor inválida é recusada; vale por empresa', async () => {
+    const corpo = { modo: 'PERSONALIZADA', fundo: '#F7FAF7', destaque: '#2F7D4F' };
+    vend = await entrar(app, 'vendedor@loja.com');
+    admin = await entrar(app, 'admin@loja.com');
+    expect((await chamar(vend, 'PUT', '/api/empresa/cor', corpo)).statusCode).toBe(403);
+    expect((await chamar(admin, 'PUT', '/api/empresa/cor', { ...corpo, fundo: 'verde' })).statusCode).toBe(400);
+    const r = await chamar(admin, 'PUT', '/api/empresa/cor', corpo);
+    expect(r.statusCode).toBe(200);
+    expect(r.json().empresa).toMatchObject({ corModo: 'PERSONALIZADA', corFundo: '#f7faf7', corDestaque: '#2f7d4f' });
+    // o vendedor (mesma empresa) enxerga a mesma cor
+    expect((await chamar(vend, 'GET', '/api/empresa')).json().empresa).toMatchObject({ corFundo: '#f7faf7' });
+  });
+});

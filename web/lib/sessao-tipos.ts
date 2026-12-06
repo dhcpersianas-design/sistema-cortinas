@@ -2,5 +2,6 @@
 export type EmpresaAtual = {
   id: string; nome: string; cnpj: string | null; telefone: string | null; email: string | null; instagram: string | null;
   site: string | null; endereco: string | null; temLogo: boolean; logoVersao: string | null; logoOrigem: 'SISTEMA' | 'ENVIADO' | null;
+  corModo: 'DHC' | 'PERSONALIZADA'; corFundo: string; corDestaque: string;
 };
 export type EmpresaResumo = { id: string; nome: string };

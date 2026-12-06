@@ -20,6 +20,8 @@ const corpoCriar = identidade.extend({
   /** Empresa de onde o cadastro é copiado (vazio = a que está em uso). */
   copiarDe: idUuid.optional(),
 });
+const hex = z.string().trim().toLowerCase().regex(/^#[0-9a-f]{6}$/, 'Cor inválida.');
+const corpoCor = z.object({ modo: z.enum(['DHC', 'PERSONALIZADA']), fundo: hex, destaque: hex });
 const corpoLogo = z.object({ dados: z.string().min(20).max(2_800_000) });
 const LIMITE_LOGO = 2_000_000;
 
@@ -28,6 +30,14 @@ export async function rotasEmpresas(app: FastifyInstance) {
 
   /** Empresa em uso (qualquer usuário): nome, contatos, site e se tem logo. */
   app.get('/api/empresa', { preHandler: exigir() }, async (req) => ({ empresa: await lerEmpresa(app.db, req.usuario!.lojaId) }));
+
+  /** Cor do sistema desta empresa (só o administrador). DHC = visual original areia/laranja. */
+  app.put('/api/empresa/cor', admin, async (req, res) => {
+    const c = corpoCor.safeParse(req.body);
+    if (!c.success) return res.code(400).send({ erro: mensagemErro(c.error) });
+    await app.db.execute(sql`UPDATE lojas SET cor_modo = ${c.data.modo}, cor_fundo = ${c.data.fundo}, cor_destaque = ${c.data.destaque} WHERE id = ${req.usuario!.lojaId}`);
+    return { empresa: await lerEmpresa(app.db, req.usuario!.lojaId) };
+  });
 
   app.put('/api/empresa', admin, async (req, res) => {
     const c = identidade.safeParse(req.body);

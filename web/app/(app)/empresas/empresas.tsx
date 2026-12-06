@@ -1,6 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
-import { Building2, ImagePlus, Trash2 } from 'lucide-react';
+import { Building2, ImagePlus, Palette, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { api } from '@/lib/cliente';
 import { pendenciasNoAparelho } from '@/lib/empresa-offline';
 import { MarcaEmpresa } from '@/components/marca-empresa';
+import { PADRAO_NOVA, PREDEFINIDAS, avisoContraste, cssDaEmpresa, hexValido, type CorModo } from '@/lib/cores-empresa';
 import type { EmpresaAtual, EmpresaResumo } from '@/lib/sessao-tipos';
 
 /**
@@ -36,6 +37,75 @@ function Formulario({ dados, mudar }: { dados: Dados; mudar: (k: Campo, v: strin
         </div>
       ))}
     </div>
+  );
+}
+
+/** Prévia ao vivo: mini tela com as cores escolhidas, nos temas claro e escuro. */
+function Previa({ modo, fundo, destaque }: { modo: CorModo; fundo: string; destaque: string }) {
+  const css = cssDaEmpresa({ corModo: modo, corFundo: fundo, corDestaque: destaque }).replace(/:root/g, '.previa-cor').replace(/\.dark/g, '.previa-cor.dark');
+  const ok = modo === 'DHC' || (hexValido(fundo) && hexValido(destaque));
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <style dangerouslySetInnerHTML={{ __html: ok ? css : '' }} />
+      {['', 'dark'].map((t) => (
+        <div key={t} className={`previa-cor ${t} rounded-xl border p-4`} style={{ background: 'var(--background)', color: 'var(--foreground)', borderColor: 'var(--border)' }}>
+          <p className="mb-2 text-xs" style={{ color: 'var(--muted-foreground)' }}>Tema {t ? 'escuro' : 'claro'}</p>
+          <p className="mb-2 text-base font-semibold" style={{ color: 'var(--primary)' }}>Título da tela</p>
+          <div className="mb-3 rounded-lg border p-3 text-sm" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>Cartão com texto de exemplo</div>
+          <span className="inline-block rounded-md px-3 py-1.5 text-sm font-medium" style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}>Botão</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function CoresSistema({ empresa, aoSalvar, aviso }: { empresa: EmpresaAtual; aoSalvar: (e: EmpresaAtual) => void; aviso: (t: 'ok' | 'erro', s: string) => void }) {
+  const [modo, setModo] = useState<CorModo>(empresa.corModo);
+  const [fundo, setFundo] = useState(empresa.corFundo);
+  const [destaque, setDestaque] = useState(empresa.corDestaque);
+  const alerta = avisoContraste(fundo, destaque);
+  async function salvar() {
+    try {
+      const r = await api<{ empresa: EmpresaAtual }>('/api/empresa/cor', { method: 'PUT', corpo: { modo, fundo, destaque } });
+      aoSalvar(r.empresa); aviso('ok', 'Cores salvas. Já valem para esta empresa (administrador e vendedores). Se alguém estiver com a tela aberta, ela muda ao atualizar.');
+      window.location.reload();
+    } catch (err) { aviso('erro', (err as Error).message); }
+  }
+  const escolher = (m: CorModo, f: string, d: string) => { setModo(m); setFundo(f); setDestaque(d); };
+  return (
+    <Card>
+      <CardHeader><CardTitle className="flex items-center gap-2"><Palette className="size-5" aria-hidden /> Cores do sistema desta empresa</CardTitle></CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <p className="text-sm text-muted-foreground">Ajuda a não confundir uma empresa com a outra. A cor muda sozinha quando você troca de empresa e vale também para os vendedores dela. Funciona nos temas claro e escuro.</p>
+        <div className="flex flex-wrap gap-2">
+          {PREDEFINIDAS.map((p) => (
+            <button key={p.nome} type="button" onClick={() => escolher(p.modo, p.fundo, p.destaque)}
+              className="flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm hover:bg-muted">
+              <span className="size-4 rounded-full border" style={{ background: p.fundo }} /><span className="-ml-3 size-4 rounded-full border" style={{ background: p.destaque }} />
+              {p.nome}
+            </button>
+          ))}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {([['Cor de fundo das telas', fundo, setFundo], ['Cor de destaque (botões e títulos)', destaque, setDestaque]] as const).map(([rotulo, valor, set]) => (
+            <div key={rotulo} className="flex flex-col gap-2">
+              <Label>{rotulo}</Label>
+              <div className="flex items-center gap-2">
+                <input type="color" aria-label={rotulo} value={hexValido(valor) ? valor : '#ffffff'} onChange={(e) => { setModo('PERSONALIZADA'); set(e.target.value); }} className="h-10 w-14 cursor-pointer rounded border bg-transparent p-1" />
+                <Input value={valor} onChange={(e) => { setModo('PERSONALIZADA'); set(e.target.value.trim().toLowerCase()); }} maxLength={7} className="w-32 font-mono" />
+              </div>
+            </div>
+          ))}
+        </div>
+        {modo === 'DHC' && <p className="text-xs text-muted-foreground">Visual original da DHC (areia e laranja). Mexer nas cores acima passa para cores personalizadas.</p>}
+        {alerta && <p className="text-sm text-destructive">{alerta}</p>}
+        <Previa modo={modo} fundo={fundo} destaque={destaque} />
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" disabled={modo === 'PERSONALIZADA' && !(hexValido(fundo) && hexValido(destaque))} onClick={salvar}>Salvar cores</Button>
+          <Button type="button" variant="outline" onClick={() => escolher('PERSONALIZADA', PADRAO_NOVA.corFundo, PADRAO_NOVA.corDestaque)}>Voltar para branco e cinza escuro</Button>
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -126,6 +196,8 @@ export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: Empresa
           </form>
         </CardContent>
       </Card>
+
+      <CoresSistema key={empresa.id} empresa={empresa} aoSalvar={setEmpresa} aviso={aviso} />
 
       {todas.length > 1 && (
         <Card>

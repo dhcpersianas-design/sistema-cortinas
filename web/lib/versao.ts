@@ -45,5 +45,7 @@
  *          estrito); agora troca e volta normalmente.
  *   0.0.27 Novo layout de PDF "Ficha técnica" (Configurar PDF), exclusivo e original: só ambiente, produto, fixação,
  *          medidas e valor por linha; logo da empresa no canto, cores editáveis, degradê ou cor lisa. Outros layouts não mudam.
+ *   0.0.28 Cor do sistema por empresa (Empresas > Cores do sistema): fundo e destaque editáveis com prévia, nos temas claro e
+ *          escuro; empresa nova nasce branco e cinza escuro; DHC mantém o visual areia/laranja.
  */
-export const VERSAO_SISTEMA = '0.0.27';
+export const VERSAO_SISTEMA = '0.0.28';
