@@ -14,5 +14,5 @@ export function MarcaEmpresa({ empresa }: { empresa: EmpresaAtual }) {
         className="h-full w-auto max-w-48 rounded-md bg-white object-contain px-1.5 py-0.5" />
     );
   }
-  return <span className="max-w-48 truncate text-base font-bold tracking-tight">{empresa.nome}</span>;
+  return <span className="min-w-0 max-w-48 truncate text-base font-bold tracking-tight">{empresa.nome}</span>;
 }
