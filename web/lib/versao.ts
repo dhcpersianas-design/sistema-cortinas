@@ -43,5 +43,7 @@
  *          nome da empresa; logo da empresa no PDF; botão Site usa o site da empresa em uso.
  *   0.0.26 Correção: o seletor de empresa dava "Escolha a empresa" ao escolher a empresa original (id fora do padrão do UUID
  *          estrito); agora troca e volta normalmente.
+ *   0.0.27 Novo layout de PDF "Ficha técnica" (Configurar PDF), exclusivo e original: só ambiente, produto, fixação,
+ *          medidas e valor por linha; logo da empresa no canto, cores editáveis, degradê ou cor lisa. Outros layouts não mudam.
  */
-export const VERSAO_SISTEMA = '0.0.26';
+export const VERSAO_SISTEMA = '0.0.27';

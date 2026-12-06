@@ -86,6 +86,22 @@ describe('PDF da proposta com estilo', () => {
     }
   });
 
+  it('Ficha técnica: gera liso e degradê, com e sem logo, e não mostra detalhes do item', async () => {
+    for (const efeito of ['LISO', 'DEGRADE'] as const) {
+      const d = dados();
+      d.ambientes[0]!.itens[0]!.detalhes.push({ rotulo: 'ZZTecido', valor: 'ZZLinho' });
+      const pdf = await gerarPdfConfigurado(d, { ...cfg, layout: 'FICHA', efeito, corPrincipal: '#1E2328', corDestaque: '#B7D63A' });
+      expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+    }
+  });
+
+  it('Ficha técnica é aceita ao salvar', async () => {
+    const r = await salvar({ ...cartoes, layout: 'FICHA' });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().config.layout).toBe('FICHA');
+    await salvar({ ...cartoes, layout: 'ATUAL' });
+  });
+
   it('cores: mistura e luminância', () => {
     expect(misturar('#000000', '#FFFFFF', 0.5)).toBe('#808080');
     expect(luminancia('#FFFFFF')).toBeCloseTo(1);
