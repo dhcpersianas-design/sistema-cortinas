@@ -115,6 +115,7 @@ export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: Empresa
   const [dados, setDados] = useState<Dados>(deEmpresa(atual));
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null);
   const [nova, setNova] = useState<Dados>(vazio);
+  const [codigoNova, setCodigoNova] = useState('');
   const [criada, setCriada] = useState<{ id: string; nome: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const arquivo = useRef<HTMLInputElement>(null);
@@ -162,10 +163,10 @@ export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: Empresa
     e.preventDefault();
     setMsg(null); setOcupado(true);
     try {
-      const r = await api<{ id: string; empresa: EmpresaAtual; resumo: Record<string, number> }>('/api/empresas', { method: 'POST', corpo: paraApi(nova) });
+      const r = await api<{ id: string; empresa: EmpresaAtual; resumo: Record<string, number> }>('/api/empresas', { method: 'POST', corpo: { ...paraApi(nova), codigoNumeracao: codigoNova.trim() || null } });
       setCriada({ id: r.id, nome: r.empresa.nome });
       aviso('ok', `Empresa "${r.empresa.nome}" criada com ${r.resumo['produtos']} produtos, ${r.resumo['categorias']} categorias, ${r.resumo['modelosCortina']} modelos de cortina e ${r.resumo['modelosPersiana']} de persiana. Daqui em diante ela é independente.`);
-      setNova(vazio);
+      setNova(vazio); setCodigoNova('');
       roteador.refresh(); // a empresa nova entra no seletor do topo
     } catch (err) { aviso('erro', (err as Error).message); }
     setOcupado(false);
@@ -189,6 +190,7 @@ export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: Empresa
       <Card>
         <CardHeader><CardTitle>Empresa em uso: {empresa.nome}</CardTitle></CardHeader>
         <CardContent className="flex flex-col gap-5">
+          <p className="text-sm text-muted-foreground">Numeração dos documentos: {empresa.codigoNumeracao ? `ORC-${empresa.codigoNumeracao}.1, ORC-${empresa.codigoNumeracao}.2...` : 'formato original (ORC-ano-0001...)'}</p>
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex h-14 min-w-32 items-center rounded-lg border bg-muted/40 px-3"><MarcaEmpresa empresa={empresa} /></div>
             <input ref={arquivo} type="file" accept="image/png,image/jpeg" className="hidden" onChange={(e) => enviarLogo(e.target.files?.[0])} />
@@ -231,6 +233,11 @@ export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: Empresa
           </p>
           <form onSubmit={criar} className="flex flex-col gap-4">
             <Formulario dados={nova} mudar={(k, v) => setNova((d) => ({ ...d, [k]: v }))} />
+            <div className="flex flex-col gap-2 sm:max-w-xs">
+              <Label htmlFor="emp-codigo-num">Código da numeração (opcional)</Label>
+              <Input id="emp-codigo-num" value={codigoNova} onChange={(e) => setCodigoNova(e.target.value)} maxLength={12} placeholder="ex.: 062006" />
+              <p className="text-xs text-muted-foreground">Os orçamentos desta empresa ficam ORC-código.1, ORC-código.2... (pedido, medição e ordem de compra também, cada um começando em 1). Vazio = gerado sozinho.</p>
+            </div>
             <div><Button type="submit" disabled={ocupado}>{ocupado ? 'Criando e copiando…' : 'Criar empresa e copiar o cadastro'}</Button></div>
           </form>
           {criada && (

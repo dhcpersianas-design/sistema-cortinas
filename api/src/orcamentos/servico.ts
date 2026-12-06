@@ -11,6 +11,7 @@ import { carregarCatalogoDoBanco } from '../catalogo/catalogo-banco.js';
 import { parametro } from '../catalogo/parametros.js';
 import { hashItem, jsonEstavel, type DocumentoEntrada, type ItemDocumento } from './esquemas.js';
 import { regraCartao } from '../financeiro/servico.js';
+import { proximoNumero } from '../empresas/numeracao.js';
 
 /**
  * Regras do configurador de orçamento (especificação v1.1: seções 1, 9, 11.1 e 12).
@@ -384,9 +385,11 @@ function diferencas(base: Awaited<ReturnType<typeof lerDocumento>> | null, novo:
 
 // ------------------------------------------------------------------ gravação
 
-async function proximoCodigo(db: Exec): Promise<string> {
-  const [r] = await linhas<{ n: string }>(db, sql`SELECT nextval('orcamento_numero_seq')::text AS n`);
-  return `ORC-${new Date().getFullYear()}-${r!.n.padStart(4, '0')}`;
+async function proximoCodigo(db: Exec, lojaId: string): Promise<string> {
+  return proximoNumero(db, lojaId, 'ORC', async () => {
+    const [r] = await linhas<{ n: string }>(db, sql`SELECT nextval('orcamento_numero_seq')::text AS n`);
+    return `ORC-${new Date().getFullYear()}-${r!.n.padStart(4, '0')}`;
+  });
 }
 
 async function clienteDoEscopo(db: Exec, u: UsuarioSessao, clienteId: string) {
@@ -557,7 +560,7 @@ export async function salvarDocumento(db: Banco, u: UsuarioSessao, id: string, e
       await tx.execute(sql`
         INSERT INTO orcamentos (id, grupo_id, loja_id, codigo_sequencial, versao, cliente_id, vendedor_id, criado_por_id,
           validade_ate, prazo_entrega_dias)
-        VALUES (${id}, ${id}, ${u.lojaId}, ${await proximoCodigo(tx)}, 1, ${e.clienteId}, ${u.id}, ${u.id},
+        VALUES (${id}, ${id}, ${u.lojaId}, ${await proximoCodigo(tx, u.lojaId)}, 1, ${e.clienteId}, ${u.id}, ${u.id},
           CURRENT_DATE + ${Math.round(Number(validade))}::int, ${Math.round(Number(prazo))})`);
     } else {
       base = await lerDocumento(tx, id);

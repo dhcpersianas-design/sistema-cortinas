@@ -12,6 +12,7 @@ import {
   ajustarPorAditivo, atualizarVencimentoSaldo, cancelarFinanceiroPedido, criarPlanoRecebimento, ErroFinanceiro, lucroPedidos,
   receberDoCliente, sincronizarComissao, sincronizarPagarInstalacao, sincronizarPagarOrdem, situacaoCliente, somarDias,
 } from '../financeiro/servico.js';
+import { proximoNumero } from '../empresas/numeracao.js';
 
 /**
  * Pedido, compras, produção e instalação (especificação v1.1, seção 9 etapas 3 a 6, e 12.4).
@@ -196,8 +197,10 @@ export async function aprovarOrcamento(db: Banco, u: UsuarioSessao, orcamentoId:
     // PIX (ou a combinar) leva o desconto do PIX gravado no orçamento, mesmo que a forma prevista fosse outra.
     const vp = valoresPix(c);
     const valor = (descontoValeNaForma(forma) ? vp.totalPix : vp.cheio).toFixed(2);
-    const [n] = await linhas<{ n: string }>(tx, sql`SELECT nextval('pedido_numero_seq')::text AS n`);
-    const numero = `PED-${hojeLoja().slice(0, 4)}-${n!.n.padStart(4, '0')}`;
+    const numero = await proximoNumero(tx, c.lojaId, 'PED', async () => {
+      const [n] = await linhas<{ n: string }>(tx, sql`SELECT nextval('pedido_numero_seq')::text AS n`);
+      return `PED-${hojeLoja().slice(0, 4)}-${n!.n.padStart(4, '0')}`;
+    });
     const previsao = conferidas ? await previsaoEntrega(tx, { lojaId: c.lojaId, prazoEntregaDias: c.prazoEntregaDias }) : null;
 
     const [p] = await linhas<{ id: string }>(tx, sql`
@@ -462,8 +465,10 @@ export async function gerarCompras(tx: Exec, pedidoId: string, lojaId: string, a
     const [f] = forn ? await linhas<{ categoria: string; prazo: number | null }>(tx, sql`
       SELECT categoria, prazo_entrega_dias AS prazo FROM fornecedores WHERE id = ${forn} AND loja_id = ${lojaId}`) : [];
     const tipo = f?.categoria === 'COSTUREIRA' ? 'COSTURA' : f?.categoria === 'PERSIANA' ? 'FABRICA' : 'COMPRA';
-    const [n] = await linhas<{ n: string }>(tx, sql`SELECT nextval('ordem_compra_numero_seq')::text AS n`);
-    const numero = `OC-${hoje.slice(0, 4)}-${n!.n.padStart(4, '0')}`;
+    const numero = await proximoNumero(tx, lojaId, 'OC', async () => {
+      const [n] = await linhas<{ n: string }>(tx, sql`SELECT nextval('ordem_compra_numero_seq')::text AS n`);
+      return `OC-${hoje.slice(0, 4)}-${n!.n.padStart(4, '0')}`;
+    });
     const totais = itens.map((i) => dinheiro(d(i.quantidade).mul(d(i.custoUnitario))));
     const total = totais.reduce((s, x) => s.plus(x), d(0));
     // Prazo do fornecedor em dias úteis [suposição: o cadastro não diz se são corridos ou úteis].
