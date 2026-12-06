@@ -13,7 +13,8 @@ import {
   documentoPublico, ErroOrcamento, lerCabecalho, lerDocumento, liberar, mudarStatus, noEscopo, novaVersao,
   parametrosMargem, salvarDocumento, tetoDoOrcamento, TRANSICOES,
 } from '../orcamentos/servico.js';
-import { dinheiroBR, gerarPdf, montarProposta } from '../orcamentos/proposta.js';
+import { dinheiroBR, montarProposta } from '../orcamentos/proposta.js';
+import { gerarPdfDaLoja } from '../orcamentos/config-pdf.js';
 import { regraCartao, regraCartaoParcelas } from '../financeiro/servico.js';
 import { excluirOrcamento, exclusaoDoOrcamento } from '../orcamentos/exclusao.js';
 import { ordenarPorImportancia, passaNoFiltro, situacaoOrcamento, type FiltroSituacao } from '@sistema/motor-calculo';
@@ -248,7 +249,9 @@ export async function rotasOrcamentos(app: FastifyInstance) {
   async function enviarPdf(res: FastifyReply, id: string, detalhar: boolean, nomeArquivo: string) {
     const dados = await montarProposta(app.db, id, detalhar);
     if (!dados) return res.code(404).send({ erro: 'Orçamento não encontrado.' });
-    const pdf = await gerarPdf(dados);
+    // Empresa e layout escolhidos em "Configurar PDF" (padrão: o PDF de sempre).
+    const [o] = (await app.db.execute(sql`SELECT loja_id AS "lojaId" FROM orcamentos WHERE id = ${id}`)).rows as { lojaId: string }[];
+    const pdf = await gerarPdfDaLoja(app.db, o!.lojaId, dados);
     return res.header('content-type', 'application/pdf')
       .header('content-disposition', `inline; filename="${nomeArquivo}.pdf"`)
       .header('cache-control', 'no-store')
