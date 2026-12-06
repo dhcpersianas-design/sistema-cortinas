@@ -6,6 +6,7 @@ import { pode } from '../auth/permissoes.js';
 import { auditar, lerCabecalho, noEscopo, novaVersao } from '../orcamentos/servico.js';
 import { abrirAditivo, conferirSemAlteracao, lerPedido, STATUS_PEDIDO } from '../pedidos/servico.js';
 import { hojeLoja } from '../pedidos/dias-uteis.js';
+import { proximoNumero } from '../empresas/numeracao.js';
 
 /**
  * Agenda e medição técnica no local (especificação v1.1: seção 9 etapa 2, 12.5 e tabela 5.1).
@@ -305,8 +306,10 @@ export async function agendarMedicao(db: Banco, u: UsuarioSessao, e: EntradaAgen
     }
     const responsavel = await validarResponsavel(tx, u, e.responsavelId);
     const avisos = await avisosDeHorario(tx, u.lojaId, responsavel, e.dataAgendada, null);
-    const [n] = await linhas<{ n: string }>(tx, sql`SELECT nextval('medicao_numero_seq')::text AS n`);
-    const numero = `MED-${hojeLoja().slice(0, 4)}-${n!.n.padStart(4, '0')}`;
+    const numero = await proximoNumero(tx, u.lojaId, 'MED', async () => {
+      const [n] = await linhas<{ n: string }>(tx, sql`SELECT nextval('medicao_numero_seq')::text AS n`);
+      return `MED-${hojeLoja().slice(0, 4)}-${n!.n.padStart(4, '0')}`;
+    });
     const [m] = await linhas<{ id: string }>(tx, sql`
       INSERT INTO medicoes (id, loja_id, numero, cliente_id, orcamento_id, tecnico_id, status, data_agendada, duracao_horas, observacoes, criado_por_id)
       VALUES (COALESCE(${e.id ?? null}::uuid, gen_random_uuid()), ${u.lojaId}, ${numero}, ${e.clienteId}, ${orcamentoId}, ${responsavel}, 'AGENDADA', ${e.dataAgendada}::timestamptz,

@@ -30,6 +30,7 @@ export const lojas = pgTable('lojas', {
   corModo: text('cor_modo').notNull().default('PERSONALIZADA'),
   corFundo: text('cor_fundo').notNull().default('#ffffff'),
   corDestaque: text('cor_destaque').notNull().default('#374151'),
+  codigoNumeracao: text('codigo_numeracao'),
   logoAtualizadoEm: timestamp('logo_atualizado_em', { withTimezone: true }),
   criadaEm: timestamp('criada_em', { withTimezone: true }).notNull().defaultNow(),
   ativo: boolean('ativo').default(true),

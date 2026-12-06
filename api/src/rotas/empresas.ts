@@ -16,7 +16,10 @@ const identidade = z.object({
   site: textoOpcional(200),
   endereco: textoOpcional(250),
 });
+const codigoNumeracao = z.string().trim().regex(/^[0-9A-Za-z]{2,12}$/, 'O código da numeração tem de 2 a 12 letras ou números (ex.: 062006).');
 const corpoCriar = identidade.extend({
+  /** Código da numeração desta empresa (ORC-<código>.1, PED-<código>.1...). Vazio = gerado sozinho. */
+  codigoNumeracao: codigoNumeracao.nullish(),
   /** Empresa de onde o cadastro é copiado (vazio = a que está em uso). */
   copiarDe: idUuid.optional(),
 });
@@ -98,15 +101,26 @@ export async function rotasEmpresas(app: FastifyInstance) {
   app.post('/api/empresas', admin, async (req, res) => {
     const c = corpoCriar.safeParse(req.body);
     if (!c.success) return res.code(400).send({ erro: mensagemErro(c.error) });
-    const { copiarDe, ...v } = c.data;
+    const { copiarDe, codigoNumeracao: codigoInformado, ...v } = c.data;
     const origem = copiarDe ?? req.usuario!.lojaId;
     const [o] = (await app.db.execute(sql`SELECT id FROM lojas WHERE id = ${origem}`)).rows;
     if (!o) return res.code(400).send({ erro: 'Empresa de origem não encontrada.' });
     const [repetida] = (await app.db.execute(sql`SELECT id FROM lojas WHERE LOWER(nome) = LOWER(${v.nome}) OR (${v.cnpj}::text IS NOT NULL AND cnpj = ${v.cnpj})`)).rows;
     if (repetida) return res.code(409).send({ erro: 'Já existe uma empresa com este nome ou CNPJ.' });
+    let codigo = codigoInformado?.trim() || null;
+    if (codigo) {
+      const [uso] = (await app.db.execute(sql`SELECT id FROM lojas WHERE LOWER(codigo_numeracao) = LOWER(${codigo})`)).rows;
+      if (uso) return res.code(409).send({ erro: 'Já existe uma empresa com este código de numeração.' });
+    } else {
+      // Sem código informado: o primeiro número de 6 dígitos livre (000002, 000003...).
+      for (let i = 2; !codigo; i++) {
+        const cand = String(i).padStart(6, '0');
+        if (!(await app.db.execute(sql`SELECT 1 FROM lojas WHERE codigo_numeracao = ${cand}`)).rows.length) codigo = cand;
+      }
+    }
     const resultado = await app.db.transaction(async (tx) => {
-      const [nova] = (await tx.execute(sql`INSERT INTO lojas (nome, cnpj, telefone, email, instagram, site, endereco)
-        VALUES (${v.nome}, ${v.cnpj}, ${v.telefone}, ${v.email}, ${v.instagram}, ${v.site}, ${v.endereco}) RETURNING id`)).rows as { id: string }[];
+      const [nova] = (await tx.execute(sql`INSERT INTO lojas (nome, cnpj, telefone, email, instagram, site, endereco, codigo_numeracao)
+        VALUES (${v.nome}, ${v.cnpj}, ${v.telefone}, ${v.email}, ${v.instagram}, ${v.site}, ${v.endereco}, ${codigo}) RETURNING id`)).rows as { id: string }[];
       const resumo = await duplicarCadastro(tx, origem, nova!.id);
       // Selo do PDF com as letras da empresa nova (a cópia trouxe as da original).
       await tx.execute(sql`UPDATE config_pdf SET sigla = UPPER(LEFT(REGEXP_REPLACE(SPLIT_PART(TRIM(${v.nome}), ' ', 1), '[^A-Za-z0-9&]', '', 'g'), 6))

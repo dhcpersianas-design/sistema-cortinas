@@ -52,5 +52,7 @@
  *   0.0.30 Auditoria geral (pente fino): nome/logo da empresa salvos já atualizam topo, seletor e saudação; WhatsApp do cliente
  *          único por empresa (antes valia para as duas); cópias offline limpas ao sair e quando outra pessoa entra no
  *          aparelho; cabeçalhos de segurança; testes de isolamento entre empresas e de proteção das rotas.
+ *   0.0.31 Numeração separada por empresa: a 2ª empresa usa ORC-062006.1, ORC-062006.2... (pedido PED-, medição MED- e ordem de
+ *          compra OC- também, cada um começando em 1); código da numeração definido ao criar a empresa; a DHC mantém o formato de sempre.
  */
-export const VERSAO_SISTEMA = '0.0.30';
+export const VERSAO_SISTEMA = '0.0.31';
