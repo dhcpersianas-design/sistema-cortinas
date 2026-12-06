@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { exigir } from '../auth/plugin.js';
 import { COOKIE_SESSAO, trocarEmpresaDaSessao } from '../auth/sessao.js';
-import { mensagemErro, textoOpcional } from '../cadastros/campos.js';
+import { idUuid, mensagemErro, textoOpcional } from '../cadastros/campos.js';
 import { duplicarCadastro } from '../empresas/duplicar.js';
 import { dimensoesDaImagem, lerEmpresa, lerLogo, tipoDaImagem } from '../empresas/identidade.js';
 
@@ -18,7 +18,7 @@ const identidade = z.object({
 });
 const corpoCriar = identidade.extend({
   /** Empresa de onde o cadastro é copiado (vazio = a que está em uso). */
-  copiarDe: z.uuid().optional(),
+  copiarDe: idUuid.optional(),
 });
 const corpoLogo = z.object({ dados: z.string().min(20).max(2_800_000) });
 const LIMITE_LOGO = 2_000_000;
@@ -72,7 +72,7 @@ export async function rotasEmpresas(app: FastifyInstance) {
 
   /** Escolhe a empresa em uso nesta sessão (só o administrador). */
   app.post('/api/auth/empresa', admin, async (req, res) => {
-    const c = z.object({ lojaId: z.uuid() }).safeParse(req.body);
+    const c = z.object({ lojaId: idUuid }).safeParse(req.body);
     if (!c.success) return res.code(400).send({ erro: 'Escolha a empresa.' });
     const [l] = (await app.db.execute(sql`SELECT id FROM lojas WHERE id = ${c.data.lojaId} AND ativo`)).rows;
     if (!l) return res.code(404).send({ erro: 'Empresa não encontrada.' });

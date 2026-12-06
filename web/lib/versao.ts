@@ -41,5 +41,7 @@
  *          por empresa (criar copia o cadastro uma vez; depois nada reflete na outra); menu Empresas (dados, site, logo);
  *          seletor de empresa no topo (só administrador); vendedor preso à empresa escolhida em Equipe; saudação com o
  *          nome da empresa; logo da empresa no PDF; botão Site usa o site da empresa em uso.
+ *   0.0.26 Correção: o seletor de empresa dava "Escolha a empresa" ao escolher a empresa original (id fora do padrão do UUID
+ *          estrito); agora troca e volta normalmente.
  */
-export const VERSAO_SISTEMA = '0.0.25';
+export const VERSAO_SISTEMA = '0.0.26';

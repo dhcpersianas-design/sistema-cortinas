@@ -69,3 +69,6 @@ export function mensagemErro(e: z.ZodError): string {
 export function termoLike(t: string): string {
   return `%${t.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
+
+/** UUID de qualquer formato (o id da empresa original é 0000…0001, que o `z.uuid()` estrito recusa). */
+export const idUuid = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, 'Identificador inválido.');

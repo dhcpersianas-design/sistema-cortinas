@@ -165,3 +165,17 @@ describe('equipe e empresa do vendedor', () => {
     expect((await chamar(novo, 'POST', '/api/auth/empresa', { lojaId: LOJA })).statusCode).toBe(403);
   });
 });
+
+describe('voltar para a empresa original (id 0000…0001)', () => {
+  it('o administrador troca para a outra e volta; o vendedor volta para a original', async () => {
+    const c = await entrar(app, 'admin@loja.com');
+    expect((await chamar(c, 'POST', '/api/auth/empresa', { lojaId: lojaB })).statusCode).toBe(200);
+    const volta = await chamar(c, 'POST', '/api/auth/empresa', { lojaId: LOJA });
+    expect(volta.statusCode, volta.body).toBe(200);
+    expect((await chamar(c, 'GET', '/api/auth/eu')).json().empresa.id).toBe(LOJA);
+    const v = (await chamar(c, 'GET', '/api/usuarios')).json().usuarios.find((u: { email: string }) => u.email === 'vendedor@loja.com');
+    const r = await chamar(c, 'PATCH', `/api/usuarios/${v.id}`, { lojaId: LOJA });
+    expect(r.statusCode, r.body).toBe(200);
+    expect((await chamar(c, 'POST', '/api/empresas', { nome: 'Terceira', copiarDe: LOJA })).statusCode).toBe(201);
+  });
+});

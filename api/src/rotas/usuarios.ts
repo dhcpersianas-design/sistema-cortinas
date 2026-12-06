@@ -5,6 +5,7 @@ import { lojas, usuarios } from '../db/schema.js';
 import { gerarHashSenha, validarForcaSenha } from '../auth/senha.js';
 import { encerrarSessoesDoUsuario } from '../auth/sessao.js';
 import { exigir } from '../auth/plugin.js';
+import { idUuid } from '../cadastros/campos.js';
 
 const pct = z.string().regex(/^\d{1,3}([.,]\d{1,2})?$/, 'Percentual inválido').transform((v) => v.replace(',', '.'))
   .refine((v) => Number(v) <= 100, 'Máximo 100%');
@@ -18,7 +19,7 @@ const corpoCriar = z.object({
   descontoMaxPct: pct.default('10.00'),
   comissaoPadrao: pct.default('0.00'),
   /** Empresa do usuário (vendedor fica preso a ela). Vazio = a empresa em uso. */
-  lojaId: z.uuid().optional(),
+  lojaId: idUuid.optional(),
 });
 
 const corpoEditar = z.object({
@@ -28,7 +29,7 @@ const corpoEditar = z.object({
   descontoMaxPct: pct.optional(),
   comissaoPadrao: pct.optional(),
   ativo: z.boolean().optional(),
-  lojaId: z.uuid().optional(),
+  lojaId: idUuid.optional(),
   novaSenha: z.string().max(200).optional(),
 });
 
