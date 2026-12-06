@@ -1,5 +1,6 @@
 'use client';
 import { useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Building2, ImagePlus, Palette, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -117,6 +118,7 @@ export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: Empresa
   const [criada, setCriada] = useState<{ id: string; nome: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const arquivo = useRef<HTMLInputElement>(null);
+  const roteador = useRouter();
   const aviso = (tipo: 'ok' | 'erro', texto: string) => setMsg({ tipo, texto });
 
   async function salvar(e: React.FormEvent) {
@@ -124,7 +126,8 @@ export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: Empresa
     setMsg(null);
     try {
       const r = await api<{ empresa: EmpresaAtual }>('/api/empresa', { method: 'PUT', corpo: paraApi(dados) });
-      setEmpresa(r.empresa); aviso('ok', 'Dados da empresa salvos.');
+      setEmpresa(r.empresa); setDados(deEmpresa(r.empresa)); aviso('ok', 'Dados da empresa salvos.');
+      roteador.refresh(); // atualiza topo, seletor e saudação com o nome novo
     } catch (err) { aviso('erro', (err as Error).message); }
   }
 
@@ -139,6 +142,7 @@ export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: Empresa
         const base64 = String(leitor.result).split(',')[1] ?? '';
         const r = await api<{ empresa: EmpresaAtual }>('/api/empresa/logo', { method: 'PUT', corpo: { dados: base64 } });
         setEmpresa(r.empresa); aviso('ok', 'Logo salvo. Ele aparece no topo e na proposta em PDF desta empresa.');
+        roteador.refresh();
       } catch (err) { aviso('erro', (err as Error).message); }
     };
     leitor.readAsDataURL(f);
@@ -150,6 +154,7 @@ export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: Empresa
     try {
       const r = await api<{ empresa: EmpresaAtual }>('/api/empresa/logo', { method: 'DELETE' });
       setEmpresa(r.empresa); aviso('ok', 'Logo removido.');
+      roteador.refresh();
     } catch (err) { aviso('erro', (err as Error).message); }
   }
 
@@ -161,6 +166,7 @@ export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: Empresa
       setCriada({ id: r.id, nome: r.empresa.nome });
       aviso('ok', `Empresa "${r.empresa.nome}" criada com ${r.resumo['produtos']} produtos, ${r.resumo['categorias']} categorias, ${r.resumo['modelosCortina']} modelos de cortina e ${r.resumo['modelosPersiana']} de persiana. Daqui em diante ela é independente.`);
       setNova(vazio);
+      roteador.refresh(); // a empresa nova entra no seletor do topo
     } catch (err) { aviso('erro', (err as Error).message); }
     setOcupado(false);
   }
