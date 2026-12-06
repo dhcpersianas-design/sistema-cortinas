@@ -25,6 +25,7 @@ const MODULOS: Modulo[] = [
   { id: 'financeiro', titulo: 'Financeiro', descricao: 'Contas a receber e a pagar, taxas do cartão, DAS e limite do MEI', permissao: 'financeiro.gerenciar', href: '/financeiro', icone: 'financeiro' },
   { id: 'relatorios', titulo: 'Relatórios', descricao: 'DRE, faturamento, lucro por pedido, fluxo de caixa e mais (PDF e Excel)', permissao: 'relatorios.ver', href: '/relatorios', icone: 'relatorios' },
   { id: 'equipe', titulo: 'Equipe', descricao: 'Usuários, perfis e acesso a custos', permissao: 'usuarios.gerenciar', href: '/equipe', icone: 'equipe' },
+  { id: 'configurar-pdf', titulo: 'Configurar PDF', descricao: 'Layout, cores (degradê ou lisa) e empresa do PDF da proposta, com prévia', permissao: 'parametros.editar', href: '/configurar-pdf', icone: 'configurar-pdf' },
   { id: 'backups', titulo: 'Backups', descricao: 'Cópias de segurança do banco: baixar e conferir a cópia diária', permissao: 'backups.gerenciar', href: '/backups', icone: 'backups' },
 ];
 

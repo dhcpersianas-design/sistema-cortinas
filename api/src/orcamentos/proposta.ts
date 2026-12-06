@@ -62,7 +62,10 @@ export type DadosProposta = {
   vendedor: string;
   ambientes: { nome: string; itens: ItemProposta[]; subtotal: string }[];
   subtotal: string; desconto: string | null; acrescimo: string | null; total: string;
-  condicoesPagamento: string; prazoEntrega: string | null; garantia: string | null; observacoes: string | null;
+  condicoesPagamento: string;
+  /** As mesmas condições de pagamento, uma por linha (layouts novos do PDF, proposta-modelos.ts). */
+  linhasPagamento?: string[];
+  prazoEntrega: string | null; garantia: string | null; observacoes: string | null;
   avisoConferencia: boolean;
 };
 
@@ -219,6 +222,7 @@ export async function montarProposta(db: Banco, id: string, detalhar: boolean): 
     acrescimo: d(c.acrescimo).gt(0) ? dinheiroBR(c.acrescimo) : null,
     total: dinheiroBR(pix.toFixed(2)),
     condicoesPagamento: condicoes,
+    linhasPagamento: [...linhasPg, c.condicoesPagamentoTexto].filter((x): x is string => !!x),
     prazoEntrega: c.prazoEntregaDias != null
       ? `${c.prazoEntregaDias} dias úteis (sem contar sábado e domingo) após a confirmação do pedido e da medição.` : null,
     // Sem nenhum item com garantia (só cortinas): a proposta não fala em garantia.

@@ -1,0 +1,94 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type pg from 'pg';
+import type { FastifyInstance } from 'fastify';
+import { appTeste, bancoLimpo, criarUsuario, entrar } from './ajuda.js';
+import { gerarPdfConfigurado, previaProposta } from '../src/orcamentos/config-pdf.js';
+import { gerarPdf } from '../src/orcamentos/proposta.js';
+import { luminancia, misturar } from '../src/orcamentos/proposta-modelos.js';
+
+let pool: pg.Pool;
+let app: FastifyInstance;
+let admin: string;
+let vend: string;
+const URL = '/api/config-pdf';
+const cartoes = { sigla: 'dhc', layout: 'CARTOES', corPrincipal: '#3730a3', corDestaque: '#A21CAF', efeito: 'DEGRADE' };
+
+beforeAll(async () => {
+  pool = await bancoLimpo();
+  await criarUsuario(pool, { email: 'admin@loja.com', perfil: 'ADMIN' });
+  await criarUsuario(pool, { email: 'vendedor@loja.com', perfil: 'VENDEDOR' });
+  app = await appTeste();
+  admin = await entrar(app, 'admin@loja.com');
+  vend = await entrar(app, 'vendedor@loja.com');
+});
+afterAll(async () => { await app.close(); await pool.end(); });
+
+const ler = async () => (await app.inject({ method: 'GET', url: URL, headers: { cookie: admin } })).json();
+const salvar = (corpo: unknown, cookie = admin) => app.inject({ method: 'PUT', url: URL, headers: { cookie }, payload: corpo as object });
+
+describe('configurar PDF', () => {
+  it('nasce com o PDF de sempre (layout Atual) e o selo tirado do nome da loja', async () => {
+    const r = await ler();
+    expect(r.config).toMatchObject({ layout: 'ATUAL', efeito: 'LISO', sigla: 'MINHA' });
+    expect(r.loja.nome).toBe('Minha Loja');
+    expect(r.coresPadrao.CARTOES.corPrincipal).toBe('#3730A3');
+  });
+
+  it('só o administrador vê, muda e pede prévia', async () => {
+    expect((await app.inject({ method: 'GET', url: URL, headers: { cookie: vend } })).statusCode).toBe(403);
+    expect((await salvar(cartoes, vend)).statusCode).toBe(403);
+    expect((await app.inject({ method: 'POST', url: `${URL}/previa.pdf`, headers: { cookie: vend }, payload: cartoes })).statusCode).toBe(403);
+  });
+
+  it('salva layout, cores e selo (em maiúsculas) e efeito', async () => {
+    const r = await salvar(cartoes);
+    expect(r.statusCode).toBe(200);
+    expect(r.json().config).toEqual({ sigla: 'DHC', layout: 'CARTOES', corPrincipal: '#3730A3', corDestaque: '#A21CAF', efeito: 'DEGRADE' });
+  });
+
+  it('recusa cor inválida, layout desconhecido e selo grande', async () => {
+    expect((await salvar({ ...cartoes, corPrincipal: 'azul' })).statusCode).toBe(400);
+    expect((await salvar({ ...cartoes, layout: 'OUTRO' })).statusCode).toBe(400);
+    expect((await salvar({ ...cartoes, sigla: 'ABCDEFG' })).statusCode).toBe(400);
+  });
+
+  it('prévia em PDF com o que está na tela, sem salvar', async () => {
+    const r = await app.inject({ method: 'POST', url: `${URL}/previa.pdf`, headers: { cookie: admin }, payload: { ...cartoes, layout: 'EXECUTIVO' } });
+    expect(r.statusCode).toBe(200);
+    expect(r.headers['content-type']).toBe('application/pdf');
+    expect(r.rawPayload.subarray(0, 5).toString()).toBe('%PDF-');
+    expect((await ler()).config.layout).toBe('CARTOES');
+  });
+
+  it('volta ao layout Atual', async () => {
+    expect((await salvar({ ...cartoes, layout: 'ATUAL' })).json().config.layout).toBe('ATUAL');
+  });
+});
+
+describe('PDF da proposta com estilo', () => {
+  const dados = () => { const d = previaProposta(); d.loja = { nome: 'Loja Teste', cnpj: null, telefone: null, email: null, instagram: null }; return d; };
+  const cfg = { sigla: 'LT', corPrincipal: '#0E3B43', corDestaque: '#B8893B', efeito: 'LISO' as const };
+
+  it('layout Atual = o PDF de sempre', async () => {
+    const a = await gerarPdfConfigurado(dados(), { ...cfg, layout: 'ATUAL' });
+    const b = await gerarPdf(dados());
+    // Mesmo tamanho (o PDF tem data de criação, então não dá para comparar byte a byte).
+    expect(Math.abs(a.length - b.length)).toBeLessThan(40);
+  });
+
+  it('gera Executivo e Cartões, liso e degradê, com cor clara, componentes e observação', async () => {
+    for (const layout of ['EXECUTIVO', 'CARTOES'] as const) for (const efeito of ['LISO', 'DEGRADE'] as const) {
+      const d = dados();
+      d.ambientes[0]!.itens[0]!.componentes = [{ descricao: 'Trilho suíço', quantidade: '4 M' }];
+      d.observacoes = 'Observação de teste.';
+      const pdf = await gerarPdfConfigurado(d, { ...cfg, layout, efeito, corPrincipal: '#F2C94C', corDestaque: '#F2994A' });
+      expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+    }
+  });
+
+  it('cores: mistura e luminância', () => {
+    expect(misturar('#000000', '#FFFFFF', 0.5)).toBe('#808080');
+    expect(luminancia('#FFFFFF')).toBeCloseTo(1);
+    expect(luminancia('#000000')).toBe(0);
+  });
+});

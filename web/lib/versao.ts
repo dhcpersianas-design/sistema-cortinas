@@ -35,5 +35,7 @@
  *          achei mais barato, vou falar com cônjuge/sócio, prazo de entrega), no fim da lista.
  *   0.0.23 Botão flutuante "Site" (canto inferior esquerdo, todas as telas) abre o site da empresa em nova aba;
  *          endereço em lib/site-empresa.ts (provisório: rascunho.dhcpersianas.com.br).
+ *   0.0.24 Menu "Configurar PDF" (só administrador): layout do PDF da proposta (Atual, Executivo ou Cartões), cores
+ *          com seletor, degradê ou cor lisa, 2ª empresa (outro CNPJ e dados) e empresa que sai no PDF. Padrão: o de sempre.
  */
-export const VERSAO_SISTEMA = '0.0.23';
+export const VERSAO_SISTEMA = '0.0.24';

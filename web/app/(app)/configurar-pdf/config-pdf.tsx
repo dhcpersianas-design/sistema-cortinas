@@ -1,0 +1,205 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { Check, Eye, RotateCcw, Save } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Card, CardContent } from '@/components/ui/card';
+import { Mensagens } from '@/components/cadastro/campos';
+import { avisar } from '@/components/aviso-flutuante';
+import { api } from '@/lib/cliente';
+import { cn } from '@/lib/utils';
+
+/**
+ * CONFIGURAR PDF (Gabriel, 06/12/2026). Só o administrador.
+ * - Layout do PDF da proposta: Atual (o de sempre), Executivo ou Cartões.
+ * - Cores com seletor (principal e destaque) e a pergunta "degradê ou cor lisa?".
+ * Nada muda nos orçamentos até clicar em "Salvar configuração". "Ver prévia" mostra um PDF de exemplo.
+ * (A 2ª empresa independente, outro CNPJ e cadastros próprios, é entrega à parte.)
+ */
+
+type Layout = 'ATUAL' | 'EXECUTIVO' | 'CARTOES';
+type Efeito = 'LISO' | 'DEGRADE';
+type Config = { sigla: string; layout: Layout; corPrincipal: string; corDestaque: string; efeito: Efeito };
+type Loja = { nome: string; cnpj: string | null; telefone: string | null; email: string | null; instagram: string | null };
+type Resposta = { config: Config; loja: Loja; coresPadrao: Record<'EXECUTIVO' | 'CARTOES', { corPrincipal: string; corDestaque: string }> };
+
+const LAYOUTS: { id: Layout; nome: string; descricao: string }[] = [
+  { id: 'ATUAL', nome: 'Atual', descricao: 'O PDF de sempre, com a logo' },
+  { id: 'EXECUTIVO', nome: 'Executivo', descricao: 'Faixa colorida e itens em tabela' },
+  { id: 'CARTOES', nome: 'Cartões', descricao: 'Topo e total em cartões, item com desenho' },
+];
+
+/** Sugestões rápidas de cor (o seletor aceita qualquer cor). */
+const SUGESTOES = ['#0E3B43', '#1F2937', '#1E3A8A', '#3730A3', '#6D28D9', '#A21CAF', '#BE123C', '#C2410C', '#B8893B', '#4F5D3A', '#047857', '#0F766E'];
+
+export function ConfigPdf() {
+  const [r, setR] = useState<Resposta | null>(null);
+  const [cfg, setCfg] = useState<Config | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [mudou, setMudou] = useState(false);
+
+  const aplicar = (d: Resposta) => { setR(d); setCfg(d.config); setMudou(false); };
+  useEffect(() => { api<Resposta>('/api/config-pdf').then(aplicar).catch((e) => setErro((e as Error).message)); }, []);
+
+  if (!r || !cfg) return erro ? <Mensagens erro={erro} /> : <p className="text-sm text-muted-foreground">Carregando…</p>;
+
+  const mudar = (m: Partial<Config>) => { setCfg({ ...cfg, ...m }); setMudou(true); };
+
+  async function salvar() {
+    setSalvando(true); setErro(null);
+    try {
+      const d = await api<Resposta>('/api/config-pdf', { method: 'PUT', corpo: cfg });
+      aplicar(d);
+      avisar('Configuração do PDF salva.');
+    } catch (e) { setErro((e as Error).message); } finally { setSalvando(false); }
+  }
+
+  async function previa() {
+    setErro(null);
+    // Abre a aba já no clique (o iPhone bloqueia janela aberta depois de esperar a resposta).
+    const aba = window.open('', '_blank');
+    try {
+      const resp = await fetch('/api/config-pdf/previa.pdf', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(cfg),
+      });
+      if (!resp.ok) throw new Error(((await resp.json().catch(() => ({}))) as { erro?: string }).erro ?? `Erro ${resp.status}`);
+      const url = URL.createObjectURL(await resp.blob());
+      if (aba) aba.location.href = url; else window.open(url, '_blank');
+    } catch (e) { aba?.close(); setErro((e as Error).message); }
+  }
+
+  const trocarLayout = (layout: Layout) => {
+    if (layout === 'ATUAL') { mudar({ layout }); return; }
+    // Cores ainda no padrão do outro layout (ou nunca mexidas): passam para as cores do layout escolhido.
+    const padroes = Object.values(r.coresPadrao);
+    const noPadrao = padroes.some((c) => c.corPrincipal === cfg.corPrincipal && c.corDestaque === cfg.corDestaque);
+    mudar(noPadrao ? { layout, ...r.coresPadrao[layout] } : { layout });
+  };
+
+  const novos = cfg.layout !== 'ATUAL';
+  const padrao = cfg.layout === 'ATUAL' ? null : r.coresPadrao[cfg.layout];
+
+  return (
+    <div className="space-y-5 pb-24">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h1 className="text-xl font-semibold">Configurar PDF da proposta</h1>
+          <p className="text-sm text-muted-foreground">
+            {[r.loja.nome, r.loja.cnpj && `CNPJ ${r.loja.cnpj}`].filter(Boolean).join(' · ')}
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">Layout, cores e efeito do PDF do orçamento. Nada muda até você clicar em Salvar.</p>
+        </div>
+        <Button type="button" variant="outline" size="sm" onClick={previa}><Eye className="size-4" />Ver prévia</Button>
+      </div>
+      <Mensagens erro={erro} />
+
+      <Card>
+        <CardContent className="space-y-4 p-4">
+          <div className="space-y-2">
+            <Label>Layout</Label>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {LAYOUTS.map((l) => (
+                <button
+                  key={l.id} type="button" onClick={() => trocarLayout(l.id)} aria-pressed={cfg.layout === l.id}
+                  className={cn('overflow-hidden rounded-xl border text-left transition-all', cfg.layout === l.id ? 'border-primary ring-2 ring-primary' : 'hover:border-primary/40')}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`/config-pdf/${l.id.toLowerCase()}.jpg`} alt={`Layout ${l.nome}`} className="aspect-[4/3] w-full border-b object-cover object-top" />
+                  <span className="flex items-start gap-2 p-2">
+                    {cfg.layout === l.id && <Check className="mt-0.5 size-4 shrink-0 text-primary" />}
+                    <span><span className="block text-sm font-semibold">{l.nome}</span><span className="block text-xs text-muted-foreground">{l.descricao}</span></span>
+                  </span>
+                </button>
+              ))}
+            </div>
+            {!novos && <p className="text-xs text-muted-foreground">O layout Atual mantém as cores da logo. Para escolher cores, use Executivo ou Cartões.</p>}
+          </div>
+
+          {novos && (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <SeletorCor rotulo="Cor principal" dica="Topo, total e títulos" valor={cfg.corPrincipal} onMudar={(c) => mudar({ corPrincipal: c })} />
+                <SeletorCor rotulo="Cor de destaque" dica="Detalhes, selos e fim do degradê" valor={cfg.corDestaque} onMudar={(c) => mudar({ corDestaque: c })} />
+              </div>
+              {padrao && (padrao.corPrincipal !== cfg.corPrincipal || padrao.corDestaque !== cfg.corDestaque) && (
+                <Button type="button" variant="ghost" size="sm" onClick={() => mudar(padrao)}><RotateCcw className="size-4" />Voltar às cores do modelo</Button>
+              )}
+
+              <div className="space-y-2">
+                <Label>Quer efeito degradê ou cor lisa?</Label>
+                <div className="grid grid-cols-2 gap-3">
+                  {(['DEGRADE', 'LISO'] as const).map((ef) => (
+                    <button
+                      key={ef} type="button" onClick={() => mudar({ efeito: ef })} aria-pressed={cfg.efeito === ef}
+                      className={cn('rounded-xl border p-2 text-left transition-all', cfg.efeito === ef ? 'border-primary ring-2 ring-primary' : 'hover:border-primary/40')}
+                    >
+                      <span
+                        className="block h-10 rounded-lg"
+                        style={{ background: ef === 'DEGRADE' ? `linear-gradient(90deg, ${cfg.corPrincipal}, ${cfg.corDestaque})` : cfg.corPrincipal }}
+                      />
+                      <span className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold">
+                        {cfg.efeito === ef && <Check className="size-4 text-primary" />}{ef === 'DEGRADE' ? 'Degradê' : 'Cor lisa'}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">O degradê aparece só nos blocos coloridos (topo, total e marcadores), como no modelo Cartões.</p>
+              </div>
+
+              <div className="max-w-[12rem] space-y-1">
+                <Label>Selo (letras no topo)</Label>
+                <Input value={cfg.sigla} maxLength={6} onChange={(e) => mudar({ sigla: e.target.value.toUpperCase().replace(/[^A-Z0-9&]/g, '') })} placeholder="Ex.: DHC" />
+              </div>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 px-4 py-3 backdrop-blur">
+        <div className="mx-auto flex max-w-5xl items-center justify-end gap-3">
+          {mudou && <span className="text-sm text-muted-foreground">Alterações ainda não salvas</span>}
+          <Button type="button" onClick={salvar} disabled={salvando || !mudou}><Save className="size-4" />{salvando ? 'Salvando…' : 'Salvar configuração'}</Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SeletorCor({ rotulo, dica, valor, onMudar }: { rotulo: string; dica: string; valor: string; onMudar: (c: string) => void }) {
+  const [texto, setTexto] = useState(valor);
+  useEffect(() => { setTexto(valor); }, [valor]);
+  return (
+    <div className="space-y-2">
+      <div>
+        <Label>{rotulo}</Label>
+        <p className="text-xs text-muted-foreground">{dica}</p>
+      </div>
+      <div className="flex items-center gap-2">
+        <label className="relative size-11 shrink-0 cursor-pointer overflow-hidden rounded-lg border shadow-sm" style={{ background: valor }} title="Escolher cor">
+          <input type="color" value={valor.toLowerCase()} onChange={(e) => onMudar(e.target.value.toUpperCase())} className="absolute inset-0 size-full cursor-pointer opacity-0" aria-label={rotulo} />
+        </label>
+        <Input
+          value={texto} maxLength={7} className="w-28 font-mono uppercase"
+          onChange={(e) => {
+            const v = e.target.value.toUpperCase();
+            setTexto(v);
+            const h = v.startsWith('#') ? v : `#${v}`;
+            if (/^#[0-9A-F]{6}$/.test(h)) onMudar(h);
+          }}
+          onBlur={() => setTexto(valor)}
+        />
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {SUGESTOES.map((c) => (
+          <button
+            key={c} type="button" onClick={() => onMudar(c)} title={c} aria-label={`Cor ${c}`}
+            className={cn('size-7 rounded-full border-2 transition-transform hover:scale-110', valor === c ? 'border-foreground' : 'border-transparent')}
+            style={{ background: c }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}

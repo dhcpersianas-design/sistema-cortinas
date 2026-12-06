@@ -21,6 +21,7 @@ import { rotasRelatorios } from './rotas/relatorios.js';
 import { rotasMedicoes } from './rotas/medicoes.js';
 import { rotasPreferencias } from './rotas/preferencias.js';
 import { rotasMensagensRapidas } from './rotas/mensagens-rapidas.js';
+import { rotasConfigPdf } from './rotas/config-pdf.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -66,6 +67,7 @@ export async function criarApp(config: Config, opcoes: { log?: boolean } = {}): 
   await app.register(rotasMedicoes);
   await app.register(rotasPreferencias);
   await app.register(rotasMensagensRapidas);
+  await app.register(rotasConfigPdf);
   await app.register(rotasFinanceiro);
   await app.register(rotasRelatorios);
   await app.register(rotasBackups);
