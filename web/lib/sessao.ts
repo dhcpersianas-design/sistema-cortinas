@@ -2,6 +2,8 @@ import 'server-only';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
+import type { EmpresaAtual, EmpresaResumo } from '@/lib/sessao-tipos';
+
 const API_URL = process.env.API_URL ?? 'http://localhost:3333';
 
 export type Usuario = {
@@ -18,6 +20,12 @@ export async function apiServidor<T>(caminho: string): Promise<{ status: number;
     cache: 'no-store',
   });
   return { status: r.status, dados: r.ok ? ((await r.json()) as T) : null };
+}
+
+/** Empresa em uso e, para o administrador, todas as empresas (seletor do topo). */
+export async function empresaAtual(): Promise<{ empresa: EmpresaAtual | null; empresas: EmpresaResumo[] }> {
+  const { dados } = await apiServidor<{ empresa: EmpresaAtual | null; empresas: EmpresaResumo[] }>('/api/auth/eu');
+  return { empresa: dados?.empresa ?? null, empresas: dados?.empresas ?? [] };
 }
 
 export async function usuarioAtual(): Promise<Usuario | null> {

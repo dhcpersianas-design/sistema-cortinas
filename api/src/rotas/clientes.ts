@@ -103,7 +103,7 @@ export async function rotasClientes(app: FastifyInstance) {
     for (const c of checagens) {
       if (!c.valor) continue;
       const [outro] = await app.db.select({ id: clientes.id, vendedor: clientes.vendedorResponsavelId }).from(clientes)
-        .where(and(eq(c.coluna, c.valor), ignorarId ? sql`${clientes.id} <> ${ignorarId}` : undefined));
+        .where(and(eq(clientes.lojaId, req.usuario!.lojaId), eq(c.coluna, c.valor), ignorarId ? sql`${clientes.id} <> ${ignorarId}` : undefined));
       if (!outro) continue;
       const visivel = pode(req.usuario!, 'clientes.todos') || outro.vendedor === req.usuario!.id;
       return visivel

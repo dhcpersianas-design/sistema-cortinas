@@ -5,13 +5,15 @@
  */
 import {
   pgTable, pgEnum, uuid, varchar, text, boolean, timestamp, numeric, integer,
-  serial, jsonb, date, char, primaryKey,
+  serial, jsonb, date, char, primaryKey, customType,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
 export const perfilUsuario = pgEnum('perfil_usuario_enum', ['ADMIN', 'VENDEDOR']);
 export const unidadeMedida = pgEnum('unidade_medida_enum', ['M2', 'ML', 'UN', 'PC']);
 export type Perfil = (typeof perfilUsuario.enumValues)[number];
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 
 export const lojas = pgTable('lojas', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -20,6 +22,13 @@ export const lojas = pgTable('lojas', {
   telefone: varchar('telefone', { length: 20 }),
   email: varchar('email', { length: 120 }),
   instagram: varchar('instagram', { length: 60 }),
+  site: varchar('site', { length: 200 }),
+  endereco: varchar('endereco', { length: 250 }),
+  logoDados: bytea('logo_dados'),
+  logoTipo: varchar('logo_tipo', { length: 20 }),
+  logoOrigem: varchar('logo_origem', { length: 10 }),
+  logoAtualizadoEm: timestamp('logo_atualizado_em', { withTimezone: true }),
+  criadaEm: timestamp('criada_em', { withTimezone: true }).notNull().defaultNow(),
   ativo: boolean('ativo').default(true),
 });
 
@@ -54,11 +63,14 @@ export const sessoes = pgTable('sessoes', {
   criadoEm: timestamp('criado_em', { withTimezone: true }).notNull().defaultNow(),
   ultimoUsoEm: timestamp('ultimo_uso_em', { withTimezone: true }).notNull().defaultNow(),
   expiraEm: timestamp('expira_em', { withTimezone: true }).notNull(),
+  /** Empresa escolhida pelo administrador nesta sessão (null = a do cadastro dele). */
+  lojaAtivaId: uuid('loja_ativa_id'),
   ip: varchar('ip', { length: 64 }),
   userAgent: varchar('user_agent', { length: 300 }),
 });
 
 export const categoriasProduto = pgTable('categorias_produto', {
+  lojaId: uuid('loja_id').notNull(),
   id: serial('id').primaryKey(),
   nome: varchar('nome', { length: 80 }).notNull(),
   tipoGrupo: varchar('tipo_grupo', { length: 30 }).notNull(),
@@ -72,8 +84,9 @@ export const categoriasProduto = pgTable('categorias_produto', {
 });
 
 export const produtos = pgTable('produtos', {
+  lojaId: uuid('loja_id').notNull(),
   id: uuid('id').primaryKey().defaultRandom(),
-  sku: varchar('sku', { length: 30 }).notNull().unique(),
+  sku: varchar('sku', { length: 30 }).notNull(),
   categoriaId: integer('categoria_id').notNull(),
   fornecedorPadraoId: uuid('fornecedor_padrao_id'),
   nome: varchar('nome', { length: 160 }).notNull(),
@@ -114,7 +127,7 @@ export const clientes = pgTable('clientes', {
   lojaId: uuid('loja_id').notNull(),
   nomeCompleto: varchar('nome_completo', { length: 150 }).notNull(),
   tipoPessoa: tipoPessoa('tipo_pessoa').default('PF'),
-  cpfCnpj: varchar('cpf_cnpj', { length: 18 }).unique(),
+  cpfCnpj: varchar('cpf_cnpj', { length: 18 }),
   telefoneWhatsapp: varchar('telefone_whatsapp', { length: 20 }).notNull(),
   telefoneSecundario: varchar('telefone_secundario', { length: 20 }),
   email: varchar('email', { length: 150 }),
@@ -142,6 +155,7 @@ export const clientes = pgTable('clientes', {
 export const CATEGORIAS_FORNECEDOR = ['TECIDO', 'PERSIANA', 'FERRAGEM', 'MOTORIZACAO', 'COSTUREIRA', 'INSTALADOR', 'OUTRO'] as const;
 
 export const fornecedores = pgTable('fornecedores', {
+  lojaId: uuid('loja_id').notNull(),
   id: uuid('id').primaryKey().defaultRandom(),
   nomeFantasia: varchar('nome_fantasia', { length: 140 }).notNull(),
   razaoSocial: varchar('razao_social', { length: 160 }),

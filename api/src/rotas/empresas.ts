@@ -1,0 +1,108 @@
+import type { FastifyInstance } from 'fastify';
+import { sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { exigir } from '../auth/plugin.js';
+import { COOKIE_SESSAO, trocarEmpresaDaSessao } from '../auth/sessao.js';
+import { mensagemErro, textoOpcional } from '../cadastros/campos.js';
+import { duplicarCadastro } from '../empresas/duplicar.js';
+import { dimensoesDaImagem, lerEmpresa, lerLogo, tipoDaImagem } from '../empresas/identidade.js';
+
+const identidade = z.object({
+  nome: z.string().trim().min(2, 'Informe o nome da empresa.').max(120),
+  cnpj: textoOpcional(18),
+  telefone: textoOpcional(20),
+  email: textoOpcional(120),
+  instagram: textoOpcional(60),
+  site: textoOpcional(200),
+  endereco: textoOpcional(250),
+});
+const corpoCriar = identidade.extend({
+  /** Empresa de onde o cadastro é copiado (vazio = a que está em uso). */
+  copiarDe: z.uuid().optional(),
+});
+const corpoLogo = z.object({ dados: z.string().min(20).max(2_800_000) });
+const LIMITE_LOGO = 2_000_000;
+
+export async function rotasEmpresas(app: FastifyInstance) {
+  const admin = { preHandler: exigir('usuarios.gerenciar') };
+
+  /** Empresa em uso (qualquer usuário): nome, contatos, site e se tem logo. */
+  app.get('/api/empresa', { preHandler: exigir() }, async (req) => ({ empresa: await lerEmpresa(app.db, req.usuario!.lojaId) }));
+
+  app.put('/api/empresa', admin, async (req, res) => {
+    const c = identidade.safeParse(req.body);
+    if (!c.success) return res.code(400).send({ erro: mensagemErro(c.error) });
+    const v = c.data;
+    await app.db.execute(sql`UPDATE lojas SET nome = ${v.nome}, cnpj = ${v.cnpj}, telefone = ${v.telefone}, email = ${v.email},
+      instagram = ${v.instagram}, site = ${v.site}, endereco = ${v.endereco} WHERE id = ${req.usuario!.lojaId}`);
+    return { empresa: await lerEmpresa(app.db, req.usuario!.lojaId) };
+  });
+
+  /** Imagem do logo da empresa em uso (PNG ou JPEG). */
+  app.get('/api/empresa/logo', { preHandler: exigir() }, async (req, res) => {
+    const l = await lerLogo(app.db, req.usuario!.lojaId);
+    if (!l) return res.code(404).send({ erro: 'Esta empresa ainda não tem logo.' });
+    return res.header('content-type', l.tipo).header('cache-control', 'private, no-cache').send(l.dados);
+  });
+
+  app.put('/api/empresa/logo', { ...admin, bodyLimit: 3_500_000 }, async (req, res) => {
+    const c = corpoLogo.safeParse(req.body);
+    if (!c.success) return res.code(400).send({ erro: 'Escolha uma imagem PNG ou JPG de até 2 MB.' });
+    const bytes = Buffer.from(c.data.dados, 'base64');
+    if (bytes.length > LIMITE_LOGO) return res.code(400).send({ erro: 'A imagem passa de 2 MB. Use uma menor.' });
+    const tipo = tipoDaImagem(bytes);
+    if (!tipo) return res.code(400).send({ erro: 'Use uma imagem PNG ou JPG.' });
+    const dim = dimensoesDaImagem(bytes);
+    if (!dim || !dim.width || !dim.height) return res.code(400).send({ erro: 'Não consegui ler esta imagem. Tente outra.' });
+    await app.db.execute(sql`UPDATE lojas SET logo_dados = ${bytes}, logo_tipo = ${tipo}, logo_origem = 'ENVIADO', logo_atualizado_em = NOW() WHERE id = ${req.usuario!.lojaId}`);
+    return { empresa: await lerEmpresa(app.db, req.usuario!.lojaId) };
+  });
+
+  app.delete('/api/empresa/logo', admin, async (req) => {
+    await app.db.execute(sql`UPDATE lojas SET logo_dados = NULL, logo_tipo = NULL, logo_origem = NULL, logo_atualizado_em = NOW() WHERE id = ${req.usuario!.lojaId}`);
+    return { empresa: await lerEmpresa(app.db, req.usuario!.lojaId) };
+  });
+
+  /** Todas as empresas (só o administrador, para o seletor do topo). */
+  app.get('/api/empresas', admin, async (req) => {
+    const { rows } = await app.db.execute(sql`SELECT id, nome, cnpj, (logo_dados IS NOT NULL) AS "temLogo", (id = ${req.usuario!.lojaId}) AS "emUso"
+      FROM lojas WHERE ativo ORDER BY criada_em, id`);
+    return { empresas: rows };
+  });
+
+  /** Escolhe a empresa em uso nesta sessão (só o administrador). */
+  app.post('/api/auth/empresa', admin, async (req, res) => {
+    const c = z.object({ lojaId: z.uuid() }).safeParse(req.body);
+    if (!c.success) return res.code(400).send({ erro: 'Escolha a empresa.' });
+    const [l] = (await app.db.execute(sql`SELECT id FROM lojas WHERE id = ${c.data.lojaId} AND ativo`)).rows;
+    if (!l) return res.code(404).send({ erro: 'Empresa não encontrada.' });
+    await trocarEmpresaDaSessao(app.db, req.cookies[COOKIE_SESSAO]!, c.data.lojaId);
+    return { empresa: await lerEmpresa(app.db, c.data.lojaId) };
+  });
+
+  /**
+   * Cria a empresa nova (outro CNPJ) COPIANDO o cadastro da empresa em uso (ou de `copiarDe`): produtos, categorias
+   * e markup, preços de barra, modelos, fornecedores, mensagens rápidas, parâmetros, taxas e plano de contas.
+   * Depois disso as duas empresas são totalmente independentes. Não copia clientes, orçamentos, pedidos nem financeiro.
+   */
+  app.post('/api/empresas', admin, async (req, res) => {
+    const c = corpoCriar.safeParse(req.body);
+    if (!c.success) return res.code(400).send({ erro: mensagemErro(c.error) });
+    const { copiarDe, ...v } = c.data;
+    const origem = copiarDe ?? req.usuario!.lojaId;
+    const [o] = (await app.db.execute(sql`SELECT id FROM lojas WHERE id = ${origem}`)).rows;
+    if (!o) return res.code(400).send({ erro: 'Empresa de origem não encontrada.' });
+    const [repetida] = (await app.db.execute(sql`SELECT id FROM lojas WHERE LOWER(nome) = LOWER(${v.nome}) OR (${v.cnpj}::text IS NOT NULL AND cnpj = ${v.cnpj})`)).rows;
+    if (repetida) return res.code(409).send({ erro: 'Já existe uma empresa com este nome ou CNPJ.' });
+    const resultado = await app.db.transaction(async (tx) => {
+      const [nova] = (await tx.execute(sql`INSERT INTO lojas (nome, cnpj, telefone, email, instagram, site, endereco)
+        VALUES (${v.nome}, ${v.cnpj}, ${v.telefone}, ${v.email}, ${v.instagram}, ${v.site}, ${v.endereco}) RETURNING id`)).rows as { id: string }[];
+      const resumo = await duplicarCadastro(tx, origem, nova!.id);
+      // Selo do PDF com as letras da empresa nova (a cópia trouxe as da original).
+      await tx.execute(sql`UPDATE config_pdf SET sigla = UPPER(LEFT(REGEXP_REPLACE(SPLIT_PART(TRIM(${v.nome}), ' ', 1), '[^A-Za-z0-9&]', '', 'g'), 6))
+        WHERE loja_id = ${nova!.id}`);
+      return { id: nova!.id, resumo };
+    });
+    return res.code(201).send({ ...resultado, empresa: await lerEmpresa(app.db, resultado.id) });
+  });
+}

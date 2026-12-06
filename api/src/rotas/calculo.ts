@@ -16,7 +16,7 @@ import { semaforo } from '../catalogo/parametros.js';
  */
 export async function rotasCalculo(app: FastifyInstance) {
   async function responder(req: FastifyRequest, calcular: (c: Awaited<ReturnType<typeof carregarCatalogoDoBanco>>['catalogo']) => ResultadoCalculo) {
-    const { catalogo, avisos } = await carregarCatalogoDoBanco(app.db);
+    const { catalogo, avisos } = await carregarCatalogoDoBanco(app.db, req.usuario!.lojaId);
     const r = paraJSON(calcular(catalogo));
     const cor = await semaforo(app.db, req.usuario!.lojaId, r.margemBrutaPct);
     if (pode(req.usuario!, 'custos.ver')) return { ...r, semaforo: cor, avisosCatalogo: avisos };

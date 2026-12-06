@@ -2,9 +2,11 @@ import { criarApp } from './app.js';
 import { lerConfig } from './config.js';
 import { agendarBackupDiario } from './backup.js';
 import { agendarLimpezaOrcamentos } from './orcamentos/exclusao.js';
+import { semearLogoOriginal } from './empresas/identidade.js';
 
 const config = lerConfig();
 const app = await criarApp(config);
+await semearLogoOriginal(app.db).catch((e) => app.log.error(e));
 await app.listen({ port: config.porta, host: '0.0.0.0' });
 if (config.pastaBackups) {
   agendarBackupDiario({

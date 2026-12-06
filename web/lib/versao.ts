@@ -34,8 +34,12 @@
  *   0.0.22 Mensagens rápidas: 5 respostas para objeções do cliente, [CONT-1] a [CONT-5] (achei caro, vou pensar,
  *          achei mais barato, vou falar com cônjuge/sócio, prazo de entrega), no fim da lista.
  *   0.0.23 Botão flutuante "Site" (canto inferior esquerdo, todas as telas) abre o site da empresa em nova aba;
- *          endereço em lib/site-empresa.ts (provisório: rascunho.dhcpersianas.com.br).
+ *          endereço = o site cadastrado da empresa em uso.
  *   0.0.24 Menu "Configurar PDF" (só administrador): layout do PDF da proposta (Atual, Executivo ou Cartões), cores
  *          com seletor, degradê ou cor lisa, 2ª empresa (outro CNPJ e dados) e empresa que sai no PDF. Padrão: o de sempre.
+ *   0.0.25 2ª empresa totalmente independente (outro CNPJ): catálogo, preços, modelos, fornecedores, taxas e plano de contas
+ *          por empresa (criar copia o cadastro uma vez; depois nada reflete na outra); menu Empresas (dados, site, logo);
+ *          seletor de empresa no topo (só administrador); vendedor preso à empresa escolhida em Equipe; saudação com o
+ *          nome da empresa; logo da empresa no PDF; botão Site usa o site da empresa em uso.
  */
-export const VERSAO_SISTEMA = '0.0.24';
+export const VERSAO_SISTEMA = '0.0.25';

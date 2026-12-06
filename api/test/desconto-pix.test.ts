@@ -92,7 +92,7 @@ describe('desconto automático do PIX', () => {
       `À vista no PIX: ${brl(t.totalPix!)} (desconto de ${brl(t.descontoPix!)}). Cartão de débito à vista: R$ 4.762,00. `
       + 'Cartão de crédito em até 3x sem juros: R$ 4.762,00 (3x de R$ 1.587,34). Ou no cartão de crédito em até 12x de R$ 453,01',
     );
-    expect(JSON.stringify(p)).not.toMatch(/taxa|margem|12,40/i);
+    expect(JSON.stringify({ ...p, loja: { ...p.loja, logo: null } })).not.toMatch(/taxa|margem|12,40/i);
   });
 
   it('forma escolhida no cartão: o PDF continua com o TOTAL do PIX e oferece o PIX com desconto', async () => {

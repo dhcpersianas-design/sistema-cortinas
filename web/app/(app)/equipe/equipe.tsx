@@ -9,10 +9,10 @@ import { api } from '@/lib/cliente';
 
 export type Membro = {
   id: string; nome: string; email: string; perfil: 'ADMIN' | 'VENDEDOR'; podeVerCustos: boolean | null;
-  descontoMaxPct: string | null; ativo: boolean | null; ultimoLoginEm: string | null;
+  descontoMaxPct: string | null; ativo: boolean | null; ultimoLoginEm: string | null; lojaId: string; empresa: string;
 };
 
-export function Equipe({ inicial, meuId }: { inicial: Membro[]; meuId: string }) {
+export function Equipe({ inicial, meuId, empresas, empresaAtualId }: { inicial: Membro[]; meuId: string; empresas: { id: string; nome: string }[]; empresaAtualId: string }) {
   const [membros, setMembros] = useState(inicial);
   const [erro, setErro] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
@@ -27,11 +27,11 @@ export function Equipe({ inicial, meuId }: { inicial: Membro[]; meuId: string })
         method: 'POST',
         corpo: {
           nome: f.get('nome'), email: f.get('email'), senhaInicial: f.get('senhaInicial'),
-          perfil: f.get('perfil'), podeVerCustos: f.get('podeVerCustos') === 'on',
+          perfil: f.get('perfil'), lojaId: f.get('lojaId') || undefined, podeVerCustos: f.get('podeVerCustos') === 'on',
           descontoMaxPct: String(f.get('descontoMaxPct') || '10'),
         },
       });
-      setMembros((m) => [...m, usuario].sort((a, b) => a.nome.localeCompare(b.nome)));
+      setMembros((m) => [...m, usuario].sort((a, b) => a.empresa.localeCompare(b.empresa) || a.nome.localeCompare(b.nome)));
       setOk(`${usuario.nome} criado. Passe a senha inicial; o sistema pede a troca no primeiro acesso.`);
       form.reset();
     } catch (err) {
@@ -64,6 +64,19 @@ export function Equipe({ inicial, meuId }: { inicial: Membro[]; meuId: string })
                 <div className="truncate text-sm text-muted-foreground">{m.email}</div>
               </div>
               <Badge>{m.perfil === 'ADMIN' ? 'Administrador' : 'Vendedor'}</Badge>
+              {empresas.length > 1 && (
+                m.perfil === 'VENDEDOR' ? (
+                  <label className="flex items-center gap-2 text-sm">
+                    empresa
+                    <select
+                      value={m.lojaId} onChange={(e) => alterar(m.id, { lojaId: e.target.value })}
+                      className="h-9 rounded-md border border-input bg-card px-2 text-sm"
+                    >
+                      {empresas.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
+                    </select>
+                  </label>
+                ) : <Badge className="text-muted-foreground">todas as empresas</Badge>
+              )}
               {m.perfil === 'VENDEDOR' && (
                 <>
                   <Badge className="text-muted-foreground">desconto até {m.descontoMaxPct}%</Badge>
@@ -104,6 +117,14 @@ export function Equipe({ inicial, meuId }: { inicial: Membro[]; meuId: string })
               <Label htmlFor="descontoMaxPct">Desconto máximo (%)</Label>
               <Input id="descontoMaxPct" name="descontoMaxPct" inputMode="decimal" defaultValue="10" />
             </div>
+            {empresas.length > 1 && (
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="lojaId">Empresa do vendedor</Label>
+                <select id="lojaId" name="lojaId" defaultValue={empresaAtualId} className="h-11 rounded-md border border-input bg-card px-3 sm:h-10 sm:text-sm">
+                  {empresas.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
+                </select>
+              </div>
+            )}
             <label className="flex items-center gap-2 self-end pb-2 text-sm">
               <input type="checkbox" name="podeVerCustos" /> Pode ver custos de fábrica
             </label>

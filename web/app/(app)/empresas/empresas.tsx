@@ -1,0 +1,168 @@
+'use client';
+import { useRef, useState } from 'react';
+import { Building2, ImagePlus, Trash2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { api } from '@/lib/cliente';
+import { pendenciasNoAparelho } from '@/lib/empresa-offline';
+import { MarcaEmpresa } from '@/components/marca-empresa';
+import type { EmpresaAtual, EmpresaResumo } from '@/lib/sessao-tipos';
+
+/**
+ * Empresas (Gabriel, 06/12/2026). Cada empresa é totalmente independente: nome, CNPJ, contatos, site, logo,
+ * catálogo, preços, modelos, clientes, orçamentos e financeiro. Criar uma empresa nova COPIA o cadastro da
+ * empresa em uso (produtos, categorias e markup, preços de barra, modelos, fornecedores, mensagens rápidas,
+ * parâmetros, taxas do cartão e plano de contas) como cadastro rápido; depois disso nada mais é compartilhado.
+ */
+const CAMPOS = [
+  ['nome', 'Nome da empresa', 'text'], ['cnpj', 'CNPJ', 'text'], ['telefone', 'Telefone', 'tel'], ['email', 'E-mail', 'email'],
+  ['instagram', 'Instagram', 'text'], ['site', 'Site (endereço do botão "Site")', 'text'], ['endereco', 'Endereço', 'text'],
+] as const;
+type Campo = (typeof CAMPOS)[number][0];
+type Dados = Record<Campo, string>;
+const vazio: Dados = { nome: '', cnpj: '', telefone: '', email: '', instagram: '', site: '', endereco: '' };
+const deEmpresa = (e: EmpresaAtual): Dados => Object.fromEntries(CAMPOS.map(([k]) => [k, e[k] ?? ''])) as Dados;
+const paraApi = (d: Dados) => Object.fromEntries(CAMPOS.map(([k]) => [k, d[k].trim() || null]));
+
+function Formulario({ dados, mudar }: { dados: Dados; mudar: (k: Campo, v: string) => void }) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      {CAMPOS.map(([k, rotulo, tipo]) => (
+        <div key={k} className={`flex flex-col gap-2 ${k === 'endereco' || k === 'nome' ? 'sm:col-span-2' : ''}`}>
+          <Label htmlFor={`emp-${k}`}>{rotulo}</Label>
+          <Input id={`emp-${k}`} type={tipo} value={dados[k]} onChange={(e) => mudar(k, e.target.value)} required={k === 'nome'} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: EmpresaResumo[] }) {
+  const [empresa, setEmpresa] = useState(atual);
+  const [dados, setDados] = useState<Dados>(deEmpresa(atual));
+  const [msg, setMsg] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null);
+  const [nova, setNova] = useState<Dados>(vazio);
+  const [criada, setCriada] = useState<{ id: string; nome: string } | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const arquivo = useRef<HTMLInputElement>(null);
+  const aviso = (tipo: 'ok' | 'erro', texto: string) => setMsg({ tipo, texto });
+
+  async function salvar(e: React.FormEvent) {
+    e.preventDefault();
+    setMsg(null);
+    try {
+      const r = await api<{ empresa: EmpresaAtual }>('/api/empresa', { method: 'PUT', corpo: paraApi(dados) });
+      setEmpresa(r.empresa); aviso('ok', 'Dados da empresa salvos.');
+    } catch (err) { aviso('erro', (err as Error).message); }
+  }
+
+  function enviarLogo(f: File | undefined) {
+    if (!f) return;
+    setMsg(null);
+    if (!/^image\/(png|jpeg)$/.test(f.type)) return aviso('erro', 'Use uma imagem PNG ou JPG.');
+    if (f.size > 2_000_000) return aviso('erro', 'A imagem passa de 2 MB. Use uma menor.');
+    const leitor = new FileReader();
+    leitor.onload = async () => {
+      try {
+        const base64 = String(leitor.result).split(',')[1] ?? '';
+        const r = await api<{ empresa: EmpresaAtual }>('/api/empresa/logo', { method: 'PUT', corpo: { dados: base64 } });
+        setEmpresa(r.empresa); aviso('ok', 'Logo salvo. Ele aparece no topo e na proposta em PDF desta empresa.');
+      } catch (err) { aviso('erro', (err as Error).message); }
+    };
+    leitor.readAsDataURL(f);
+    if (arquivo.current) arquivo.current.value = '';
+  }
+
+  async function tirarLogo() {
+    setMsg(null);
+    try {
+      const r = await api<{ empresa: EmpresaAtual }>('/api/empresa/logo', { method: 'DELETE' });
+      setEmpresa(r.empresa); aviso('ok', 'Logo removido.');
+    } catch (err) { aviso('erro', (err as Error).message); }
+  }
+
+  async function criar(e: React.FormEvent) {
+    e.preventDefault();
+    setMsg(null); setOcupado(true);
+    try {
+      const r = await api<{ id: string; empresa: EmpresaAtual; resumo: Record<string, number> }>('/api/empresas', { method: 'POST', corpo: paraApi(nova) });
+      setCriada({ id: r.id, nome: r.empresa.nome });
+      aviso('ok', `Empresa "${r.empresa.nome}" criada com ${r.resumo['produtos']} produtos, ${r.resumo['categorias']} categorias, ${r.resumo['modelosCortina']} modelos de cortina e ${r.resumo['modelosPersiana']} de persiana. Daqui em diante ela é independente.`);
+      setNova(vazio);
+    } catch (err) { aviso('erro', (err as Error).message); }
+    setOcupado(false);
+  }
+
+  async function trocarPara(id: string) {
+    setMsg(null);
+    try {
+      const n = await pendenciasNoAparelho();
+      if (n > 0) throw new Error(`Há ${n} item(ns) feito(s) sem internet que ainda não foram enviados. Conecte-se e deixe enviar antes de trocar de empresa.`);
+      await api('/api/auth/empresa', { method: 'POST', corpo: { lojaId: id } });
+      window.location.assign('/');
+    } catch (err) { aviso('erro', (err as Error).message); }
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="flex items-center gap-2 text-xl font-semibold"><Building2 className="size-5" aria-hidden /> Empresas</h1>
+      {msg && <p role={msg.tipo === 'erro' ? 'alert' : 'status'} className={`text-sm ${msg.tipo === 'erro' ? 'text-destructive' : 'text-primary'}`}>{msg.texto}</p>}
+
+      <Card>
+        <CardHeader><CardTitle>Empresa em uso: {empresa.nome}</CardTitle></CardHeader>
+        <CardContent className="flex flex-col gap-5">
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex h-14 min-w-32 items-center rounded-lg border bg-muted/40 px-3"><MarcaEmpresa empresa={empresa} /></div>
+            <input ref={arquivo} type="file" accept="image/png,image/jpeg" className="hidden" onChange={(e) => enviarLogo(e.target.files?.[0])} />
+            <Button type="button" variant="outline" onClick={() => arquivo.current?.click()}><ImagePlus className="mr-2 size-4" aria-hidden /> {empresa.temLogo ? 'Trocar logo' : 'Enviar logo'}</Button>
+            {empresa.temLogo && <Button type="button" variant="ghost" onClick={tirarLogo}><Trash2 className="mr-2 size-4" aria-hidden /> Remover logo</Button>}
+            <p className="text-xs text-muted-foreground">PNG ou JPG, até 2 MB. Fundo transparente fica melhor. O logo é só desta empresa.</p>
+          </div>
+          <form onSubmit={salvar} className="flex flex-col gap-4">
+            <Formulario dados={dados} mudar={(k, v) => setDados((d) => ({ ...d, [k]: v }))} />
+            <div><Button type="submit">Salvar dados da empresa</Button></div>
+          </form>
+        </CardContent>
+      </Card>
+
+      {todas.length > 1 && (
+        <Card>
+          <CardHeader><CardTitle>Trocar de empresa</CardTitle></CardHeader>
+          <CardContent className="flex flex-col gap-2">
+            {todas.map((t) => (
+              <div key={t.id} className="flex items-center justify-between gap-3 text-sm">
+                <span className="font-medium">{t.nome}{t.id === empresa.id && <span className="ml-2 text-muted-foreground">(em uso)</span>}</span>
+                {t.id !== empresa.id && <Button size="sm" variant="outline" onClick={() => trocarPara(t.id)}>Usar esta empresa</Button>}
+              </div>
+            ))}
+            <p className="text-xs text-muted-foreground">Também dá para trocar pelo seletor no topo da tela.</p>
+          </CardContent>
+        </Card>
+      )}
+
+      <Card>
+        <CardHeader><CardTitle>Criar empresa nova</CardTitle></CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <p className="text-sm text-muted-foreground">
+            Copia o cadastro de <strong>{empresa.nome}</strong> (produtos, categorias e markup, preços de barra, modelos de cortina e persiana,
+            fornecedores, mensagens rápidas, parâmetros, taxas do cartão e plano de contas) só para você não começar do zero. Depois da cópia as
+            duas empresas são totalmente separadas: mudar preço, nome de produto ou qualquer cadastro em uma <strong>não</strong> muda a outra.
+            Clientes, orçamentos, pedidos, agenda e financeiro não são copiados (o financeiro começa zerado).
+          </p>
+          <form onSubmit={criar} className="flex flex-col gap-4">
+            <Formulario dados={nova} mudar={(k, v) => setNova((d) => ({ ...d, [k]: v }))} />
+            <div><Button type="submit" disabled={ocupado}>{ocupado ? 'Criando e copiando…' : 'Criar empresa e copiar o cadastro'}</Button></div>
+          </form>
+          {criada && (
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/40 p-3 text-sm">
+              <span>Para cadastrar vendedores, logo e ajustes de {criada.nome}, passe a usar a empresa nova.</span>
+              <Button size="sm" onClick={() => trocarPara(criada.id)}>Usar {criada.nome} agora</Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

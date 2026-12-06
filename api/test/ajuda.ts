@@ -31,6 +31,8 @@ export async function bancoLimpo(): Promise<pg.Pool> {
   await pool.query('UPDATE precos_barra_trilho SET venda = venda_v1 WHERE venda_v1 IS NOT NULL');
   await pool.query("DELETE FROM parametros_sistema WHERE chave = 'MARKUP_PADRAO_PCT' AND vigente_desde > '2026-01-01'");
   await pool.query(readFileSync(ARQUIVO_EXEMPLO, 'utf-8'));
+  // Como em produção: a empresa original ganha o logo do sistema na primeira subida.
+  await pool.query("UPDATE lojas SET logo_dados = $1, logo_tipo = 'image/png', logo_origem = 'SISTEMA', logo_atualizado_em = NOW() WHERE logo_dados IS NULL", [readFileSync(new URL('../assets/logo-dhc.png', import.meta.url))]);
   return pool;
 }
 

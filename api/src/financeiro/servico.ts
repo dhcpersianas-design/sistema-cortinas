@@ -67,8 +67,8 @@ export function ratear(total: Decimal, n: number): Decimal[] {
   return partes;
 }
 
-async function contaId(db: Exec, codigo: string): Promise<number> {
-  const [c] = await linhas<{ id: number }>(db, sql`SELECT id FROM plano_contas WHERE codigo = ${codigo}`);
+async function contaId(db: Exec, lojaId: string, codigo: string): Promise<number> {
+  const [c] = await linhas<{ id: number }>(db, sql`SELECT id FROM plano_contas WHERE codigo = ${codigo} AND loja_id = ${lojaId}`);
   if (!c) throw new ErroFinanceiro(`Conta ${codigo} não existe no plano de contas.`, 500);
   return c.id;
 }
@@ -100,19 +100,19 @@ export async function regraCartao(db: Exec, lojaId: string, tabelaComercial = 2)
 export async function regraCartaoParcelas(db: Exec, lojaId: string) {
   const regra = await regraCartao(db, lojaId);
   const taxas: Record<string, string> = {};
-  for (let n = 1; n <= 12; n++) taxas[String(n)] = (await taxaDe(db, n === 1 ? 'CREDITO_AVISTA' : 'CREDITO_PARCELADO', n, 'VISA_MASTER')).pct.toFixed(4);
+  for (let n = 1; n <= 12; n++) taxas[String(n)] = (await taxaDe(db, lojaId, n === 1 ? 'CREDITO_AVISTA' : 'CREDITO_PARCELADO', n, 'VISA_MASTER')).pct.toFixed(4);
   const antiga = await regraCartao(db, lojaId, 1);
   return { semJuros: regra.semJuros, semJurosAntiga: antiga.semJuros, repassa: regra.ligado, taxas };
 }
 export type Bandeira = (typeof BANDEIRAS)[number];
 
-export async function taxaDe(db: Exec, forma: string | null, parcelas = 1, bandeira: string | null = 'VISA_MASTER'): Promise<Taxa> {
+export async function taxaDe(db: Exec, lojaId: string, forma: string | null, parcelas = 1, bandeira: string | null = 'VISA_MASTER'): Promise<Taxa> {
   if (!forma) return { pct: d(0), antecipPct: d(0), diasRepasse: 0, cadastrada: false };
   const n = forma === 'CREDITO_PARCELADO' ? Math.max(2, parcelas) : 1;
   const b = FORMAS_CARTAO.includes(forma) ? (bandeira === 'ELO_AMEX' ? 'ELO_AMEX' : 'VISA_MASTER') : 'TODAS';
   const [t] = await linhas<{ mdr: string; antecip: string; dias: number }>(db, sql`
     SELECT taxa_mdr_pct::text AS mdr, taxa_antecip_pct::text AS antecip, dias_repasse AS dias
-      FROM taxas_pagamento WHERE forma_pagamento = ${forma}::forma_pagamento_enum AND parcelas = ${n} AND bandeira = ${b}`);
+      FROM taxas_pagamento WHERE loja_id = ${lojaId} AND forma_pagamento = ${forma}::forma_pagamento_enum AND parcelas = ${n} AND bandeira = ${b}`);
   if (!t) return { pct: d(0), antecipPct: d(0), diasRepasse: FORMAS_CARTAO.includes(forma) ? 30 : 0, cadastrada: false };
   return { pct: d(t.mdr).plus(d(t.antecip)), antecipPct: d(t.antecip), diasRepasse: t.dias, cadastrada: true };
 }
@@ -135,7 +135,7 @@ export function valorComRepasse(liquido: Decimal, taxaPct: Decimal): Decimal {
 /** Simulação para a tela: quanto passar na maquininha e o valor de cada parcela. */
 export async function simularCartao(db: Exec, lojaId: string, valor: Decimal, forma: string, parcelas: number, bandeira: string | null, tabelaComercial = 2) {
   const n = forma === 'CREDITO_PARCELADO' ? Math.max(2, parcelas) : 1;
-  const t = await taxaDe(db, forma, n, bandeira);
+  const t = await taxaDe(db, lojaId, forma, n, bandeira);
   const repasse = (await regraCartao(db, lojaId, tabelaComercial)).repassa(forma, n);
   const cobrado = repasse ? valorComRepasse(valor, t.pct) : dinheiro(valor);
   return {
@@ -197,7 +197,7 @@ export async function contaPadrao(db: Exec, lojaId: string, forma: string | null
 
 export async function inserirLancamento(db: Exec, l: NovoLanc): Promise<string> {
   const taxa = l.taxa ?? d(0);
-  const pc = await contaId(db, l.planoConta);
+  const pc = await contaId(db, l.lojaId, l.planoConta);
   if (l.status === 'LIQUIDADO' && !l.contaFinanceiraId) l.contaFinanceiraId = await contaPadrao(db, l.lojaId, l.forma ?? null);
   const [r] = await linhas<{ id: string }>(db, sql`
     INSERT INTO lancamentos_financeiros (loja_id, tipo, origem, pedido_id, cliente_id, fornecedor_id, vendedor_id, ordem_compra_id,
@@ -229,7 +229,7 @@ export async function criarPlanoRecebimento(db: Exec, pedidoId: string, usuarioI
   const pct = cartao ? d(100) : d((await parametro(db as Banco, p.lojaId, 'SINAL_PADRAO_PCT')) ?? 50);
   // Taxa prevista: zero quando a taxa do cartão é repassada ao cliente (a loja recebe o valor cheio).
   const repassa = (await regraCartao(db, p.lojaId, p.tabelaComercial)).repassa(p.forma, p.parcelas);
-  const taxa = repassa ? await taxaDe(db, null) : await taxaDe(db, p.forma, p.parcelas);
+  const taxa = repassa ? await taxaDe(db, p.lojaId, null) : await taxaDe(db, p.lojaId, p.forma, p.parcelas);
   const sinal = dinheiro(total.mul(pct).div(100));
   const saldo = total.minus(sinal);
   if (sinal.gt(0)) {
@@ -259,9 +259,9 @@ async function cobrancasAbertas(db: Exec, pedidoId: string, primeiro?: string): 
 /** Muda o valor de uma cobrança em aberto (recalcula a taxa prevista). Zero = apaga. */
 async function mudarValorCobranca(db: Exec, id: string, novo: Decimal) {
   if (novo.lte(0)) { await db.execute(sql`DELETE FROM lancamentos_financeiros WHERE id = ${id}`); return; }
-  const [l] = await linhas<{ forma: string | null; parcelas: number }>(db, sql`
-    SELECT forma_pagamento AS forma, total_parcelas AS parcelas FROM lancamentos_financeiros WHERE id = ${id}`);
-  const t = valorTaxa(novo, await taxaDe(db, l!.forma, l!.parcelas));
+  const [l] = await linhas<{ forma: string | null; parcelas: number; lojaId: string }>(db, sql`
+    SELECT forma_pagamento AS forma, total_parcelas AS parcelas, loja_id AS "lojaId" FROM lancamentos_financeiros WHERE id = ${id}`);
+  const t = valorTaxa(novo, await taxaDe(db, l!.lojaId, l!.forma, l!.parcelas));
   await db.execute(sql`UPDATE lancamentos_financeiros SET valor_bruto = ${novo.toFixed(2)}, taxa_transacao = ${t.toFixed(2)},
     valor_liquido = ${novo.minus(t).toFixed(2)}, atualizado_em = NOW() WHERE id = ${id}`);
 }
@@ -306,7 +306,7 @@ export async function receberDoCliente(db: Exec, pedidoId: string, e: EntradaRec
   if (FORMAS_CARTAO.includes(e.forma)) {
     const n = e.forma === 'CREDITO_PARCELADO' ? Math.max(2, e.parcelas ?? 2) : 1;
     const bandeira = e.bandeira ?? 'VISA_MASTER';
-    const t = await taxaDe(db, e.forma, n, bandeira);
+    const t = await taxaDe(db, p.lojaId, e.forma, n, bandeira);
     // Taxa repassada ao cliente: passa na maquininha o valor com a taxa embutida (cobrado); a dívida
     // do cliente baixa pelo valor sem taxa. A diferença (acrescimo_cliente) é receita do pedido.
     cobrado = (await regraCartao(db, p.lojaId, p.tabelaComercial)).repassa(e.forma, n) ? valorComRepasse(valor, t.pct) : valor;
@@ -325,7 +325,7 @@ export async function receberDoCliente(db: Exec, pedidoId: string, e: EntradaRec
       });
     }
   } else {
-    const t = await taxaDe(db, e.forma, 1);
+    const t = await taxaDe(db, p.lojaId, e.forma, 1);
     await inserirLancamento(db, {
       ...base, origem: 'RECEBIDO', grupo, descricao: `Pedido ${p.numero} - ${rotulo} (${NOME_FORMA[e.forma] ?? e.forma})`,
       valor, taxa: valorTaxa(valor, t), vencimento: e.data, status: 'LIQUIDADO', liquidacao: e.data,

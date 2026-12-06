@@ -39,4 +39,4 @@ INSERT INTO produtos (sku, categoria_id, nome, unidade_medida, custo_unitario, p
   ('MOT-005', 8, 'Controle Remoto RF 6 Canais',    'PC',  85.00,  210.00, '{"canais": 6, "escopo": "AMBIENTE_OU_ORCAMENTO"}'),
   ('MOT-006', 8, 'Controle Remoto RF 16 Canais',   'PC', 120.00,  290.00, '{"canais": 16, "escopo": "AMBIENTE_OU_ORCAMENTO"}')
   -- 9. Serviços de instalação: vêm da migração 0021 (tabela real, INS-...).
-ON CONFLICT (sku) DO NOTHING;
+ON CONFLICT (loja_id, sku) DO NOTHING;

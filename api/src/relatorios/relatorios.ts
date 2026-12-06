@@ -56,7 +56,7 @@ async function dre(db: Banco, lojaId: string, f: Filtros): Promise<Relatorio> {
       FROM lancamentos_financeiros l JOIN plano_contas pc ON pc.id = l.plano_conta_id
      WHERE l.loja_id = ${lojaId} AND ${filtro}`);
   const plano = await linhas<{ codigo: string; nome: string; grupo: string }>(db, sql`
-    SELECT codigo, nome, grupo_dre AS grupo FROM plano_contas ORDER BY codigo`);
+    SELECT codigo, nome, grupo_dre AS grupo FROM plano_contas WHERE loja_id = ${lojaId} ORDER BY codigo`);
   const v = new Map<string, Decimal>(plano.map((p) => [p.codigo, Z()]));
   const add = (codigo: string, x: Decimal) => v.set(codigo, (v.get(codigo) ?? Z()).plus(x));
 

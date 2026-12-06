@@ -8,10 +8,10 @@ import { gerarPdfComEstilo, type EfeitoPdf, type LayoutPdf } from './proposta-mo
  * Nome, CNPJ e contatos vêm do cadastro da loja; aqui ficam só layout, cores, efeito e selo.
  */
 export type ConfigPdf = { sigla: string; layout: LayoutPdf; corPrincipal: string; corDestaque: string; efeito: EfeitoPdf };
-export type LojaPdf = { nome: string; cnpj: string | null; telefone: string | null; email: string | null; instagram: string | null };
+export type LojaPdf = { nome: string; cnpj: string | null; telefone: string | null; email: string | null; instagram: string | null; logo?: Buffer | null };
 
 export async function lerConfigPdf(db: Banco, lojaId: string): Promise<{ config: ConfigPdf; loja: LojaPdf }> {
-  const [loja] = (await db.execute(sql`SELECT nome, cnpj, telefone, email, instagram FROM lojas WHERE id = ${lojaId}`)).rows as LojaPdf[];
+  const [loja] = (await db.execute(sql`SELECT nome, cnpj, telefone, email, instagram, logo_dados AS logo FROM lojas WHERE id = ${lojaId}`)).rows as LojaPdf[];
   const ler = async () => (await db.execute(sql`SELECT sigla, layout, cor_principal AS "corPrincipal", cor_destaque AS "corDestaque", efeito
     FROM config_pdf WHERE loja_id = ${lojaId}`)).rows as ConfigPdf[];
   let [c] = await ler();
@@ -24,7 +24,7 @@ export async function lerConfigPdf(db: Banco, lojaId: string): Promise<{ config:
   }
   return {
     config: c!,
-    loja: { nome: loja?.nome ?? 'Loja', cnpj: loja?.cnpj || null, telefone: loja?.telefone || null, email: loja?.email || null, instagram: loja?.instagram || null },
+    loja: { nome: loja?.nome ?? 'Loja', cnpj: loja?.cnpj || null, telefone: loja?.telefone || null, email: loja?.email || null, instagram: loja?.instagram || null, logo: loja?.logo ? Buffer.from(loja.logo) : null },
   };
 }
 

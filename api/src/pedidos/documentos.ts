@@ -161,7 +161,7 @@ async function base(db: Banco, pedidoId: string) {
   const doc = (await lerDocumento(db, p.orcamentoId))!;
   const [loja] = (await db.execute(sql`SELECT nome FROM lojas WHERE id = ${p.lojaId}`)).rows as { nome: string }[];
   // Categoria de cada SKU (para separar serviço de instalação e mão de obra).
-  const cats = (await db.execute(sql`SELECT sku, categoria_id AS categoria FROM produtos`)).rows as { sku: string; categoria: number }[];
+  const cats = (await db.execute(sql`SELECT sku, categoria_id AS categoria FROM produtos WHERE loja_id = ${p.lojaId}`)).rows as { sku: string; categoria: number }[];
   const categoria = new Map(cats.map((c) => [c.sku, Number(c.categoria)]));
   return { p, itens: doc.itens, observacoesCliente: doc.c.observacoesCliente, loja: loja?.nome ?? 'Loja', categoria };
 }

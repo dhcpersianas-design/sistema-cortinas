@@ -55,11 +55,11 @@ export async function rotasModelosCortina(app: FastifyInstance) {
   const editar = { preHandler: exigir('catalogo.editar') };
 
   /** Todo SKU do modelo precisa existir no Catálogo (ativo ou não). */
-  async function skusFaltando(m: z.infer<typeof corpoModelo>): Promise<string[]> {
+  async function skusFaltando(lojaId: string, m: z.infer<typeof corpoModelo>): Promise<string[]> {
     const todos = [m.tecidoSku, m.secundarioSku, m.trilhoSku, m.trilhoSecundarioSku, m.maoObraSku, m.instalacaoSku, ...m.acessorios.map((a) => a.sku)]
       .filter((x): x is string => Boolean(x));
     const unicos = [...new Set(todos)];
-    const { rows } = await app.db.execute(sql`SELECT sku FROM produtos WHERE sku IN (${sql.join(unicos.map((s) => sql`${s}`), sql`, `)})`);
+    const { rows } = await app.db.execute(sql`SELECT sku FROM produtos WHERE loja_id = ${lojaId} AND sku IN (${sql.join(unicos.map((s) => sql`${s}`), sql`, `)})`);
     const achados = new Set((rows as { sku: string }[]).map((r) => r.sku));
     return unicos.filter((s) => !achados.has(s));
   }
@@ -78,11 +78,11 @@ export async function rotasModelosCortina(app: FastifyInstance) {
    * Wave usa o trilho WAVE (botão) no tecido principal; prega e franzido, o STANDER (franzida).
    * Com tecido secundário (forro) entra um 2º trilho, sempre STANDER (o forro é franzido).
    */
-  async function trilhoMotorizadoErrado(m: z.infer<typeof corpoModelo>): Promise<string | null> {
+  async function trilhoMotorizadoErrado(lojaId: string, m: z.infer<typeof corpoModelo>): Promise<string | null> {
     const tipoDe = async (skuTrilho: string | null) => {
       if (!skuTrilho) return null;
       const { rows } = await app.db.execute(sql`SELECT metadata_tecnica->>'modelo' AS modelo FROM produtos
-        WHERE sku = ${skuTrilho} AND metadata_tecnica->>'trilho_motorizado' = 'true'`);
+        WHERE loja_id = ${lojaId} AND sku = ${skuTrilho} AND metadata_tecnica->>'trilho_motorizado' = 'true'`);
       return (rows[0] as { modelo: string | null } | undefined)?.modelo ?? null;
     };
     const tipo = await tipoDe(m.trilhoSku);
@@ -104,7 +104,7 @@ export async function rotasModelosCortina(app: FastifyInstance) {
 
   app.get('/api/catalogo/modelos-cortina', { preHandler: exigir('catalogo.ver') }, async (req) => {
     const todos = (req.query as { inativos?: string }).inativos === '1' && pode(req.usuario!, 'catalogo.editar');
-    const { rows } = await app.db.execute(todos ? sql`${SELECT} ORDER BY nome` : sql`${SELECT} WHERE ativo ORDER BY nome`);
+    const { rows } = await app.db.execute(todos ? sql`${SELECT} WHERE loja_id = ${req.usuario!.lojaId} ORDER BY nome` : sql`${SELECT} WHERE loja_id = ${req.usuario!.lojaId} AND ativo ORDER BY nome`);
     return { modelos: rows as Linha[] };
   });
 
@@ -114,14 +114,14 @@ export async function rotasModelosCortina(app: FastifyInstance) {
     const m = c.data;
     const erro = validar(m);
     if (erro) return res.code(400).send({ erro });
-    const faltam = await skusFaltando(m);
+    const faltam = await skusFaltando(req.usuario!.lojaId, m);
     if (faltam.length) return res.code(400).send({ erro: `Não achei no Catálogo: ${faltam.join(', ')}.` });
-    const erroMotor = await trilhoMotorizadoErrado(m);
+    const erroMotor = await trilhoMotorizadoErrado(req.usuario!.lojaId, m);
     if (erroMotor) return res.code(400).send({ erro: erroMotor });
     const { rows } = await app.db.execute(sql`INSERT INTO modelos_cortina (nome, titulo, confeccao, tecido_sku, tecido_fator, secundario_sku, secundario_fator,
-        trilho_sku, trilho_secundario_sku, acessorios, mao_obra_sku, instalacao_sku, ativo)
+        trilho_sku, trilho_secundario_sku, acessorios, mao_obra_sku, instalacao_sku, ativo, loja_id)
       VALUES (${m.nome}, ${m.titulo}, ${m.confeccao}, ${m.tecidoSku}, ${m.tecidoFator}, ${m.secundarioSku}, ${m.secundarioFator},
-        ${m.trilhoSku}, ${m.trilhoSecundarioSku}, ${JSON.stringify(m.acessorios)}::jsonb, ${m.maoObraSku}, ${m.instalacaoSku}, ${m.ativo})
+        ${m.trilhoSku}, ${m.trilhoSecundarioSku}, ${JSON.stringify(m.acessorios)}::jsonb, ${m.maoObraSku}, ${m.instalacaoSku}, ${m.ativo}, ${req.usuario!.lojaId})
       RETURNING id`);
     return res.code(201).send({ id: (rows[0] as { id: string }).id });
   });
@@ -133,22 +133,22 @@ export async function rotasModelosCortina(app: FastifyInstance) {
     const m = c.data;
     const erro = validar(m);
     if (erro) return res.code(400).send({ erro });
-    const faltam = await skusFaltando(m);
+    const faltam = await skusFaltando(req.usuario!.lojaId, m);
     if (faltam.length) return res.code(400).send({ erro: `Não achei no Catálogo: ${faltam.join(', ')}.` });
-    const erroMotor = await trilhoMotorizadoErrado(m);
+    const erroMotor = await trilhoMotorizadoErrado(req.usuario!.lojaId, m);
     if (erroMotor) return res.code(400).send({ erro: erroMotor });
     const { rows } = await app.db.execute(sql`UPDATE modelos_cortina SET nome = ${m.nome}, titulo = ${m.titulo}, confeccao = ${m.confeccao},
         tecido_sku = ${m.tecidoSku}, tecido_fator = ${m.tecidoFator}, secundario_sku = ${m.secundarioSku}, secundario_fator = ${m.secundarioFator},
         trilho_sku = ${m.trilhoSku}, trilho_secundario_sku = ${m.trilhoSecundarioSku}, acessorios = ${JSON.stringify(m.acessorios)}::jsonb, mao_obra_sku = ${m.maoObraSku},
         instalacao_sku = ${m.instalacaoSku}, ativo = ${m.ativo}, atualizado_em = NOW()
-      WHERE id = ${req.params.id} RETURNING id`);
+      WHERE id = ${req.params.id} AND loja_id = ${req.usuario!.lojaId} RETURNING id`);
     if (rows.length === 0) return res.code(404).send({ erro: 'Modelo não encontrado.' });
     return { id: req.params.id };
   });
 
   app.delete<{ Params: { id: string } }>('/api/catalogo/modelos-cortina/:id', editar, async (req, res) => {
     if (!z.uuid().safeParse(req.params.id).success) return res.code(404).send({ erro: 'Modelo não encontrado.' });
-    const { rows } = await app.db.execute(sql`DELETE FROM modelos_cortina WHERE id = ${req.params.id} RETURNING id`);
+    const { rows } = await app.db.execute(sql`DELETE FROM modelos_cortina WHERE id = ${req.params.id} AND loja_id = ${req.usuario!.lojaId} RETURNING id`);
     if (rows.length === 0) return res.code(404).send({ erro: 'Modelo não encontrado.' });
     return { ok: true };
   });
