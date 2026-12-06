@@ -49,5 +49,8 @@
  *          escuro; empresa nova nasce branco e cinza escuro; DHC mantém o visual areia/laranja.
  *   0.0.29 Celular: barra do topo cabe na tela (seletor de empresa ocupa o lugar da logo, Voltar/Início só com ícone em telas
  *          estreitas), Equipe sem rolagem lateral, botões e cores com área de toque de 40 px. Nenhuma regra mudou.
+ *   0.0.30 Auditoria geral (pente fino): nome/logo da empresa salvos já atualizam topo, seletor e saudação; WhatsApp do cliente
+ *          único por empresa (antes valia para as duas); cópias offline limpas ao sair e quando outra pessoa entra no
+ *          aparelho; cabeçalhos de segurança; testes de isolamento entre empresas e de proteção das rotas.
  */
-export const VERSAO_SISTEMA = '0.0.29';
+export const VERSAO_SISTEMA = '0.0.30';

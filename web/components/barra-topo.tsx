@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ArrowLeft, House, LogOut } from 'lucide-react';
+import { limparAoSair } from '@/lib/empresa-offline';
 import { MarcaEmpresa } from '@/components/marca-empresa';
 import { SeletorEmpresa } from '@/components/seletor-empresa';
 import type { EmpresaAtual, EmpresaResumo } from '@/lib/sessao-tipos';
@@ -77,6 +78,7 @@ function MenuUsuario({ nome, perfil }: Props) {
 
   async function sair() {
     await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    await limparAoSair().catch(() => {});
     router.replace('/login');
     router.refresh();
   }

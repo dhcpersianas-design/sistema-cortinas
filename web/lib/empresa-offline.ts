@@ -16,23 +16,41 @@ export async function pendenciasNoAparelho(): Promise<number> {
   return n.reduce((a, b) => a + b, 0);
 }
 
-/** Guarda a empresa do aparelho; se mudou (troca de empresa ou de login), limpa as cópias da outra. */
-export async function ajustarParaEmpresa(lojaId: string): Promise<boolean> {
-  const antes = await ler<string>('meta', 'empresaId');
-  if (antes === lojaId) return false;
-  if (antes !== undefined) {
-    await substituirTudo('clientes', []);
-    await substituirTudo('instalacoes', []);
-    await substituirTudo('medicoes', []);
-    // Orçamentos ainda não enviados ficam (são trabalho do vendedor); o resto é cópia da outra empresa.
-    for (const o of await todos<{ id: string; pendente?: boolean }>('orcamentos')) if (!o.pendente) await apagar('orcamentos', o.id);
-    const recusados = await ler<string[]>('meta', 'recusados');
-    await substituirTudo('meta', []);
-    if (recusados) await gravar('meta', recusados, 'recusados');
-    if (typeof caches !== 'undefined') {
-      for (const k of await caches.keys()) if (k.startsWith('dados-')) await caches.delete(k);
-    }
+/** Descarta as cópias (clientes, catálogo, agenda...) deste aparelho. O que foi feito sem internet e não enviou fica. */
+async function descartarCopias(): Promise<void> {
+  await substituirTudo('clientes', []);
+  await substituirTudo('instalacoes', []);
+  await substituirTudo('medicoes', []);
+  // Orçamentos ainda não enviados ficam (são trabalho do vendedor); o resto é cópia.
+  for (const o of await todos<{ id: string; pendente?: boolean }>('orcamentos')) if (!o.pendente) await apagar('orcamentos', o.id);
+  const recusados = await ler<string[]>('meta', 'recusados');
+  await substituirTudo('meta', []);
+  if (recusados) await gravar('meta', recusados, 'recusados');
+  if (typeof caches !== 'undefined') {
+    for (const k of await caches.keys()) if (k.startsWith('dados-')) await caches.delete(k);
   }
+}
+
+/**
+ * Guarda a empresa e o usuário do aparelho; se mudou (troca de empresa, ou outra pessoa entrou neste aparelho),
+ * limpa as cópias da outra empresa/pessoa, para ninguém ver clientes, preços e custos que não são seus.
+ */
+export async function ajustarParaEmpresa(lojaId: string, usuarioId?: string): Promise<boolean> {
+  const antes = await ler<string>('meta', 'empresaId');
+  const usuarioAntes = await ler<string>('meta', 'usuarioId');
+  const mudou = antes !== lojaId || (usuarioId !== undefined && usuarioAntes !== undefined && usuarioAntes !== usuarioId);
+  if (!mudou) {
+    if (usuarioId !== undefined && usuarioAntes === undefined) await gravar('meta', usuarioId, 'usuarioId');
+    return false;
+  }
+  if (antes !== undefined) await descartarCopias();
   await gravar('meta', lojaId, 'empresaId');
+  if (usuarioId !== undefined) await gravar('meta', usuarioId, 'usuarioId');
   return antes !== undefined;
+}
+
+/** Ao sair: apaga as cópias deste aparelho, se não houver nada feito sem internet esperando envio. */
+export async function limparAoSair(): Promise<void> {
+  if ((await pendenciasNoAparelho()) > 0) return;
+  await descartarCopias();
 }
