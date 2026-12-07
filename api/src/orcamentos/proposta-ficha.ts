@@ -63,8 +63,7 @@ export function gerarFicha(p: DadosProposta, e: EstiloPdf): Promise<Buffer> {
     try {
       const img = dimensoesDaImagem(p.loja.logo);
       if (!img || !img.width || !img.height) throw new Error('logo ilegível');
-      const esc = Math.min((LOGO - 8) / img.width, (LOGO - 8) / img.height);
-      doc.save().rect(MR - LOGO, 36, LOGO, LOGO).lineWidth(0.7).strokeColor(FIO).stroke().restore();
+      const esc = Math.min(LOGO / img.width, LOGO / img.height);
       doc.image(p.loja.logo, MR - LOGO + (LOGO - img.width * esc) / 2, 36 + (LOGO - img.height * esc) / 2, { width: img.width * esc });
       logoOk = true;
     } catch { /* imagem inválida: usa o selo */ }
