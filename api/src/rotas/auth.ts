@@ -10,8 +10,15 @@ import type { UsuarioSessao } from '../auth/sessao.js';
 import { sql } from 'drizzle-orm';
 import type { Banco } from '../db/conexao.js';
 import { lerEmpresa } from '../empresas/identidade.js';
+import { limparLogAcessos, tipoDeIdentificador } from '../auth/login.js';
+import { acessosLog } from '../db/schema.js';
 
-const corpoLogin = z.object({ email: z.string().trim().toLowerCase().email(), senha: z.string().min(1).max(200) });
+// Entra com o login (nome@) ou, para o administrador antigo, com o e-mail.
+const corpoLogin = z.object({
+  usuario: z.string().trim().min(1).max(150).optional(),
+  email: z.string().trim().min(1).max(150).optional(),
+  senha: z.string().min(1).max(200),
+}).refine((c) => c.usuario || c.email);
 const corpoTrocaSenha = z.object({ senhaAtual: z.string().min(1).max(200), novaSenha: z.string().max(200) });
 
 export function usuarioPublico(u: UsuarioSessao) {
@@ -41,16 +48,22 @@ export async function rotasAuth(app: FastifyInstance) {
     config: { rateLimit: { max: app.config.limiteLoginPorMinuto, timeWindow: '1 minute' } },
   }, async (req, res) => {
     const corpo = corpoLogin.safeParse(req.body);
-    if (!corpo.success) return res.code(400).send({ erro: 'Informe e-mail e senha.' });
-    const [u] = await app.db.select().from(usuarios).where(eq(usuarios.email, corpo.data.email));
+    if (!corpo.success) return res.code(400).send({ erro: 'Informe o login e a senha.' });
+    const id = tipoDeIdentificador((corpo.data.usuario ?? corpo.data.email)!);
+    const [u] = await app.db.select().from(usuarios).where('login' in id ? eq(usuarios.login, id.login) : eq(usuarios.email, id.email));
     // Confere sempre (mesmo sem usuário) para não revelar quais e-mails existem.
     const ok = await conferirSenha(corpo.data.senha, u?.senhaHash ?? HASH_FALSO);
-    if (!u || !ok || !u.ativo) return res.code(401).send({ erro: 'E-mail ou senha incorretos.' });
+    if (!u || !ok || !u.ativo) return res.code(401).send({ erro: 'Login ou senha incorretos.' });
 
     const { token, expiraEm } = await criarSessao(app.db, u.id, app.config.sessaoDias, {
       ip: req.ip, userAgent: req.headers['user-agent'],
     });
-    await app.db.update(usuarios).set({ ultimoLoginEm: new Date() }).where(eq(usuarios.id, u.id));
+    await app.db.update(usuarios).set({ ultimoLoginEm: new Date(), ultimoAcessoEm: new Date() }).where(eq(usuarios.id, u.id));
+    await app.db.insert(acessosLog).values({
+      usuarioId: u.id, nome: u.nome, login: u.login ?? u.email, lojaId: u.lojaId,
+      ip: req.ip?.slice(0, 64), userAgent: req.headers['user-agent']?.slice(0, 300),
+    });
+    await limparLogAcessos(app.db);
     res.setCookie(COOKIE_SESSAO, token, opcoesCookie(expiraEm));
     const sessao = { ...u, lojaOrigemId: u.lojaId };
     return { usuario: usuarioPublico(sessao), ...(await contextoEmpresa(app.db, sessao)) };
@@ -62,6 +75,9 @@ export async function rotasAuth(app: FastifyInstance) {
     res.clearCookie(COOKIE_SESSAO, { path: '/' });
     return { ok: true };
   });
+
+  // Sinal de presença (o app chama a cada poucos minutos enquanto está aberto).
+  app.post('/api/auth/ping', { preHandler: exigir() }, async () => ({ ok: true }));
 
   app.get('/api/auth/eu', { preHandler: exigir() }, async (req) => ({ usuario: usuarioPublico(req.usuario!), ...(await contextoEmpresa(app.db, req.usuario!)) }));
 

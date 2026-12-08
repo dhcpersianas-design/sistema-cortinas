@@ -37,7 +37,7 @@ describe('login', () => {
     ]) {
       const r = await app.inject({ method: 'POST', url: '/api/auth/login', payload });
       expect(r.statusCode).toBe(401);
-      expect(r.json().erro).toBe('E-mail ou senha incorretos.');
+      expect(r.json().erro).toBe('Login ou senha incorretos.');
     }
   });
 
@@ -98,24 +98,25 @@ describe('gestão de equipe (ADMIN)', () => {
     const admin = await entrar(app, 'admin@loja.com');
     const r = await app.inject({
       method: 'POST', url: '/api/usuarios', headers: { cookie: admin },
-      payload: { nome: 'Ana Campo', email: 'ana@loja.com', senhaInicial: 'Inicial123', descontoMaxPct: '7,5' },
+      payload: { nome: 'Ana Campo', email: 'ana@loja.com', cargo: 'Vendedora', descontoMaxPct: '7,5' },
     });
     expect(r.statusCode).toBe(201);
-    expect(r.json().usuario).toMatchObject({ perfil: 'VENDEDOR', podeVerCustos: false, descontoMaxPct: '7.50', deveTrocarSenha: true });
+    expect(r.json().usuario).toMatchObject({ perfil: 'VENDEDOR', podeVerCustos: false, descontoMaxPct: '7.50', deveTrocarSenha: true, login: 'anacampo@', cargo: 'Vendedora' });
+    expect(r.json().usuario.email).toBeUndefined();
 
-    const ana = await entrar(app, 'ana@loja.com', 'Inicial123');
+    const ana = await entrar(app, 'anacampo@', '@123');
     expect((await app.inject({ method: 'GET', url: '/api/auth/eu', headers: { cookie: ana } })).json().usuario.deveTrocarSenha).toBe(true);
-    const t = await app.inject({ method: 'POST', url: '/api/auth/trocar-senha', headers: { cookie: ana }, payload: { senhaAtual: 'Inicial123', novaSenha: 'NovaSenha9' } });
+    const t = await app.inject({ method: 'POST', url: '/api/auth/trocar-senha', headers: { cookie: ana }, payload: { senhaAtual: '@123', novaSenha: 'NovaSenha9' } });
     expect(t.statusCode).toBe(200);
     expect((await app.inject({ method: 'GET', url: '/api/auth/eu', headers: { cookie: ana } })).json().usuario.deveTrocarSenha).toBe(false);
-    await entrar(app, 'ana@loja.com', 'NovaSenha9');
+    await entrar(app, 'anacampo@', 'NovaSenha9');
   });
 
-  it('recusa senha fraca e e-mail repetido', async () => {
+  it('recusa e-mail repetido e e-mail inválido', async () => {
     const admin = await entrar(app, 'admin@loja.com');
-    const fraca = await app.inject({ method: 'POST', url: '/api/usuarios', headers: { cookie: admin }, payload: { nome: 'X Y', email: 'x@loja.com', senhaInicial: '123' } });
-    expect(fraca.statusCode).toBe(400);
-    const rep = await app.inject({ method: 'POST', url: '/api/usuarios', headers: { cookie: admin }, payload: { nome: 'X Y', email: 'vendedor@loja.com', senhaInicial: 'Valida123' } });
+    const ruim = await app.inject({ method: 'POST', url: '/api/usuarios', headers: { cookie: admin }, payload: { nome: 'X Y', email: 'x' } });
+    expect(ruim.statusCode).toBe(400);
+    const rep = await app.inject({ method: 'POST', url: '/api/usuarios', headers: { cookie: admin }, payload: { nome: 'X Y', email: 'vendedor@loja.com' } });
     expect(rep.statusCode).toBe(409);
   });
 

@@ -35,7 +35,7 @@ export async function lerSessao(db: Banco, token: string, dias: number): Promise
     .select({
       id: usuarios.id, lojaOrigemId: usuarios.lojaId, lojaAtivaId: sessoes.lojaAtivaId, nome: usuarios.nome, email: usuarios.email,
       perfil: usuarios.perfil, podeVerCustos: usuarios.podeVerCustos, descontoMaxPct: usuarios.descontoMaxPct,
-      deveTrocarSenha: usuarios.deveTrocarSenha, ultimoUsoEm: sessoes.ultimoUsoEm,
+      deveTrocarSenha: usuarios.deveTrocarSenha, ultimoUsoEm: sessoes.ultimoUsoEm, ultimoAcessoEm: usuarios.ultimoAcessoEm,
     })
     .from(sessoes)
     .innerJoin(usuarios, eq(usuarios.id, sessoes.usuarioId))
@@ -47,7 +47,11 @@ export async function lerSessao(db: Banco, token: string, dias: number): Promise
       .set({ ultimoUsoEm: new Date(), expiraEm: new Date(Date.now() + dias * 86_400_000) })
       .where(eq(sessoes.id, id));
   }
-  const { ultimoUsoEm: _, lojaAtivaId, ...resto } = linha;
+  // Presença online: marca o uso no máximo 1x por minuto.
+  if (!linha.ultimoAcessoEm || Date.now() - linha.ultimoAcessoEm.getTime() > 60_000) {
+    await db.update(usuarios).set({ ultimoAcessoEm: new Date() }).where(eq(usuarios.id, linha.id));
+  }
+  const { ultimoUsoEm: _, ultimoAcessoEm: __, lojaAtivaId, ...resto } = linha;
   // Só o administrador troca de empresa; o vendedor fica sempre na empresa do cadastro dele.
   let lojaId = resto.lojaOrigemId;
   if (resto.perfil === 'ADMIN' && lojaAtivaId && lojaAtivaId !== lojaId) {
@@ -58,6 +62,9 @@ export async function lerSessao(db: Banco, token: string, dias: number): Promise
 }
 
 export async function encerrarSessao(db: Banco, token: string): Promise<void> {
+  // Sair do sistema = offline na hora (se não houver outra sessão aberta, o sinal de uso é apagado).
+  const [s] = await db.select({ usuarioId: sessoes.usuarioId }).from(sessoes).where(eq(sessoes.id, hashToken(token)));
+  if (s) await db.update(usuarios).set({ ultimoAcessoEm: null }).where(eq(usuarios.id, s.usuarioId));
   await db.delete(sessoes).where(eq(sessoes.id, hashToken(token)));
 }
 

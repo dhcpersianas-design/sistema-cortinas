@@ -49,9 +49,9 @@ export async function tirarTabelasFornecedores(pool: pg.Pool) {
 
 export async function criarUsuario(pool: pg.Pool, u: { email: string; perfil: 'ADMIN' | 'VENDEDOR'; podeVerCustos?: boolean; ativo?: boolean }) {
   const { rows } = await pool.query<{ id: string }>(
-    `INSERT INTO usuarios (loja_id, nome, email, senha_hash, perfil, pode_ver_custos, ativo)
-     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-    [LOJA, u.email.split('@')[0], u.email, await gerarHashSenha(SENHA), u.perfil, u.podeVerCustos ?? false, u.ativo ?? true],
+    `INSERT INTO usuarios (loja_id, nome, email, senha_hash, perfil, pode_ver_custos, ativo, login)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+    [LOJA, u.email.split('@')[0], u.email, await gerarHashSenha(SENHA), u.perfil, u.podeVerCustos ?? false, u.ativo ?? true, `${u.email.split('@')[0]}@`],
   );
   return rows[0]!.id;
 }

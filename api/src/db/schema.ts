@@ -65,6 +65,13 @@ export const usuarios = pgTable('usuarios', {
   deveTrocarSenha: boolean('deve_trocar_senha').notNull().default(false),
   ultimoLoginEm: timestamp('ultimo_login_em', { withTimezone: true }),
   preferenciasMenu: jsonb('preferencias_menu'),
+  /** Login automático (nome sem acento + @). Vazio em usuário excluído (libera o login para novo cadastro). */
+  login: varchar('login', { length: 80 }),
+  cargo: varchar('cargo', { length: 80 }),
+  /** Exclusão lógica: some da equipe e não entra mais, mas o histórico continua com o nome. */
+  excluidoEm: timestamp('excluido_em', { withTimezone: true }),
+  /** Último sinal de uso (presença online). */
+  ultimoAcessoEm: timestamp('ultimo_acesso_em', { withTimezone: true }),
 });
 
 export const sessoes = pgTable('sessoes', {
@@ -75,6 +82,17 @@ export const sessoes = pgTable('sessoes', {
   expiraEm: timestamp('expira_em', { withTimezone: true }).notNull(),
   /** Empresa escolhida pelo administrador nesta sessão (null = a do cadastro dele). */
   lojaAtivaId: uuid('loja_ativa_id'),
+  ip: varchar('ip', { length: 64 }),
+  userAgent: varchar('user_agent', { length: 300 }),
+});
+
+export const acessosLog = pgTable('acessos_log', {
+  id: serial('id').primaryKey(),
+  usuarioId: uuid('usuario_id').notNull(),
+  nome: varchar('nome', { length: 120 }).notNull(),
+  login: varchar('login', { length: 150 }),
+  lojaId: uuid('loja_id').notNull(),
+  em: timestamp('em', { withTimezone: true }).notNull().defaultNow(),
   ip: varchar('ip', { length: 64 }),
   userAgent: varchar('user_agent', { length: 300 }),
 });
