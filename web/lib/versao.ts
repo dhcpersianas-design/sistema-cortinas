@@ -60,5 +60,7 @@
  *   0.0.34 Serviços terceirizados: número do pedido automático por empresa (0001, 0002...), sempre o último + 1; não se digita mais.
  *   0.0.35 Tabela de instalação (botão ao lado de Novo serviço): cadastro Produto | Valor Unidade por empresa, só administrador;
  *          no serviço, escolher o produto sugere valor x quantidade no total a receber (editável). Independente do motor.
+ *   0.0.36 Serviços terceirizados: botão "Gerar relatório" (PDF ou Excel) do período, linha por linha, com colunas à escolha
+ *          (padrão Cliente | Pedido | Produto | Total a receber) e total no fim.
  */
-export const VERSAO_SISTEMA = '0.0.35';
+export const VERSAO_SISTEMA = '0.0.36';

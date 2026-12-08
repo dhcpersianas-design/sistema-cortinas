@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Pencil, Plus, Table2, Trash2 } from 'lucide-react';
+import { FileText, Pencil, Plus, Table2, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -38,6 +38,10 @@ function numeroBR(v: string): number {
   const s = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t;
   return /^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
 }
+const COLS_REL = [
+  { id: 'data', nome: 'Data' }, { id: 'cliente', nome: 'Cliente' }, { id: 'pedido', nome: 'Pedido' }, { id: 'endereco', nome: 'Endereço' },
+  { id: 'numero', nome: 'Número' }, { id: 'produto', nome: 'Produto' }, { id: 'quantidade', nome: 'Quantidade' }, { id: 'total', nome: 'Total a receber' },
+];
 const vazio = (): Form => ({ dataServico: hojeISO(), cliente: '', endereco: '', numero: '', produto: '', quantidade: '1', totalReceber: '' });
 
 export function ServicosTerceirizados() {
@@ -48,6 +52,8 @@ export function ServicosTerceirizados() {
   const [form, setForm] = useState<Form | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [excluir, setExcluir] = useState<string | null>(null);
+  const [relAberto, setRelAberto] = useState(false);
+  const [colsRel, setColsRel] = useState<string[]>(['cliente', 'pedido', 'produto', 'total']);
   const [tabela, setTabela] = useState<Tab[]>([]);
   useEffect(() => { api<{ itens: Tab[] }>('/api/tabela-instalacao').then((r) => setTabela(r.itens)).catch(() => {}); }, []);
 
@@ -71,6 +77,21 @@ export function ServicosTerceirizados() {
       setForm(null);
       await carregar();
     } catch (e) { setErro((e as Error).message); } finally { setSalvando(false); }
+  }
+
+  /** Abre o relatório (PDF ou XLSX) do período da tela, só com as colunas marcadas. */
+  async function gerarRelatorio(formato: 'pdf' | 'xlsx') {
+    if (!colsRel.length) { setErro('Marque pelo menos uma coluna do relatório.'); return; }
+    setErro(null);
+    const aba = formato === 'pdf' ? window.open('', '_blank') : null; // iPhone: abre a aba já no clique
+    try {
+      const ordem = COLS_REL.filter((c) => colsRel.includes(c.id)).map((c) => c.id).join(',');
+      const resp = await fetch(`/api/servicos-terceirizados/relatorio?de=${de}&ate=${ate}&colunas=${ordem}&formato=${formato}`, { credentials: 'same-origin' });
+      if (!resp.ok) throw new Error(((await resp.json().catch(() => ({}))) as { erro?: string }).erro ?? `Erro ${resp.status}`);
+      const url = URL.createObjectURL(await resp.blob());
+      if (formato === 'pdf') { if (aba) aba.location.href = url; else window.open(url, '_blank'); }
+      else { const a = document.createElement('a'); a.href = url; a.download = `a-receber-${de}-a-${ate}.xlsx`; a.click(); }
+    } catch (e) { aba?.close(); setErro((e as Error).message); }
   }
 
   async function apagar(id: string) {
@@ -137,6 +158,29 @@ export function ServicosTerceirizados() {
           <div className="flex flex-wrap items-end gap-3">
             <div className="space-y-1"><Label htmlFor="st-de">Data inicial</Label><Input id="st-de" type="date" value={de} onChange={(e) => setDe(e.target.value)} /></div>
             <div className="space-y-1"><Label htmlFor="st-ate">Data final</Label><Input id="st-ate" type="date" value={ate} onChange={(e) => setAte(e.target.value)} /></div>
+          </div>
+
+          <div className="space-y-2">
+            <Button variant="outline" onClick={() => setRelAberto((v) => !v)}><FileText className="size-4" /> Gerar relatório</Button>
+            {relAberto && (
+              <div className="space-y-3 rounded-lg border p-3">
+                <p className="text-sm text-muted-foreground">Período: {dataBR(de)} a {dataBR(ate)}. Marque as colunas que saem no relatório:</p>
+                <div className="flex flex-wrap gap-x-4 gap-y-2">
+                  {COLS_REL.map((c) => (
+                    <label key={c.id} className="flex min-h-10 items-center gap-2 text-sm">
+                      <input type="checkbox" className="size-4" checked={colsRel.includes(c.id)}
+                        onChange={(e) => setColsRel((l) => (e.target.checked ? [...l, c.id] : l.filter((x) => x !== c.id)))} />
+                      {c.nome}
+                    </label>
+                  ))}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button onClick={() => gerarRelatorio('pdf')}>Abrir PDF</Button>
+                  <Button variant="outline" onClick={() => gerarRelatorio('xlsx')}>Baixar Excel</Button>
+                  <Button variant="ghost" onClick={() => setColsRel(['cliente', 'pedido', 'produto', 'total'])}>Voltar ao padrão</Button>
+                </div>
+              </div>
+            )}
           </div>
 
           {lista && lista.servicos.length === 0 && <p className="text-sm text-muted-foreground">Nenhum serviço neste período.</p>}
