@@ -76,5 +76,6 @@
  *   0.0.42 PDF: QR Codes do PIX organizados no espaço ao lado do total (layout Atual; nos demais ficam num bloco compacto),
  *          link do cartão vira o botão "Pagar no cartão em até 4x" (sem URL longa); o link só sai se o cliente tiver CPF e
  *          endereço completo no cadastro, e o checkout da InfinitePay já abre com nome, e-mail, telefone e endereço preenchidos.
+ *   0.0.43 PDF: QR Code PIX e "PIX copia e cola" removidos de todos os layouts (desconto PIX, link e botão do cartão seguem).
  */
-export const VERSAO_SISTEMA = '0.0.42';
+export const VERSAO_SISTEMA = '0.0.43';
