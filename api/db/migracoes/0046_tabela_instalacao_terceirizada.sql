@@ -1,4 +1,4 @@
--- 0045 - Tabela de instalação (serviços terceirizados): Produto | Valor Unidade, por empresa (Gabriel, 08/12/2026).
+-- 0046 - Tabela de instalação (serviços terceirizados): Produto | Valor Unidade, por empresa (Gabriel, 08/12/2026).
 -- Independente do motor, do catálogo e da tabela INS.
 CREATE TABLE IF NOT EXISTS tabela_instalacao_terceirizada (
   id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
