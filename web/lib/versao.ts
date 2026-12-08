@@ -66,6 +66,7 @@
  *          editável, e nunca vai no PDF. Orçamentos existentes não mudam.
  *   0.0.38 Link de pagamento (InfinitePay): tabela de taxas do link em Financeiro > Configurar; até 4x sem juros (a loja paga a
  *          taxa do link), 5x a 12x com a taxa do link embutida; "Oferecer link" no orçamento põe o bloco no PDF; Negociação mostra
- *          a margem do link; ao receber do cliente escolhe Maquininha ou Link.
+ *          a margem do link; ao receber do cliente escolhe Maquininha ou Link. Cartão e link caem integrais em 1 dia útil
+ *          (um lançamento só, líquido da taxa), não mais parcela a parcela a cada 30 dias.
  */
 export const VERSAO_SISTEMA = '0.0.38';
