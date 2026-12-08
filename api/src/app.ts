@@ -22,6 +22,7 @@ import { rotasMedicoes } from './rotas/medicoes.js';
 import { rotasPreferencias } from './rotas/preferencias.js';
 import { rotasMensagensRapidas } from './rotas/mensagens-rapidas.js';
 import { rotasServicosTerceirizados } from './rotas/servicos-terceirizados.js';
+import { rotasTabelaInstalacaoTerceirizada } from './rotas/tabela-instalacao-terceirizada.js';
 import { rotasConfigPdf } from './rotas/config-pdf.js';
 import { rotasEmpresas } from './rotas/empresas.js';
 
@@ -71,6 +72,7 @@ export async function criarApp(config: Config, opcoes: { log?: boolean } = {}): 
   await app.register(rotasPreferencias);
   await app.register(rotasMensagensRapidas);
   await app.register(rotasServicosTerceirizados);
+  await app.register(rotasTabelaInstalacaoTerceirizada);
   await app.register(rotasConfigPdf);
   await app.register(rotasFinanceiro);
   await app.register(rotasRelatorios);

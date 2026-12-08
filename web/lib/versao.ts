@@ -58,5 +58,7 @@
  *   0.0.33 Menu Serviços terceirizados (só administrador): cadastro de instalações feitas para outra empresa (cliente, pedido,
  *          endereço, número, produto, quantidade, total a receber) e relatório "A receber" por período com total. Módulo à parte.
  *   0.0.34 Serviços terceirizados: número do pedido automático por empresa (0001, 0002...), sempre o último + 1; não se digita mais.
+ *   0.0.35 Tabela de instalação (botão ao lado de Novo serviço): cadastro Produto | Valor Unidade por empresa, só administrador;
+ *          no serviço, escolher o produto sugere valor x quantidade no total a receber (editável). Independente do motor.
  */
-export const VERSAO_SISTEMA = '0.0.34';
+export const VERSAO_SISTEMA = '0.0.35';
