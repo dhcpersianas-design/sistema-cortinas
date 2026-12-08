@@ -425,12 +425,12 @@ export function descontoPixEfetivo(automatico: Numerico, informado: Numerico): D
 
 /**
  * Desconto do PIX da tabela comercial nova (Gabriel, 04/12/2026): 5% padrão, aplicado no envio do
- * orçamento; 7% (empata com a taxa do cartão) e 8% (teto máximo, preserva a margem estudada) só para
- * RENEGOCIAÇÃO. Incide apenas em produtos e confecção: a instalação (SKU INS-) fica integral.
+ * orçamento; 7% (empata com a taxa do cartão) é o teto de RENEGOCIAÇÃO que o vendedor libera sozinho;
+ * acima de 7% só com a senha do administrador (Gabriel, 08/12/2026). Incide apenas em produtos e confecção: a instalação (SKU INS-) fica integral.
  */
 export const PIX_DESCONTO_PADRAO_PCT = '5';
 export const PIX_DESCONTO_RENEGOCIACAO_PCT = '7';
-export const PIX_DESCONTO_TETO_PCT = '8';
+export const PIX_DESCONTO_TETO_PCT = '7';
 
 /** Serviço de instalação (INS-001...): fica fora do desconto do PIX. */
 export function ehSkuInstalacao(sku: string | null | undefined): boolean {
@@ -445,17 +445,19 @@ export function baseDescontoPix(itens: { vendaTotal: Numerico; componentes?: { s
   }, ZERO);
 }
 
-export interface DescontoPixFixo { padrao: Decimal; teto: Decimal; efetivo: Decimal }
+export interface DescontoPixFixo { padrao: Decimal; teto: Decimal; efetivo: Decimal; /** efetivo em % da base (2 casas) */ pctBase: Decimal }
 /**
- * Desconto do PIX fixo: o padrão (5% da base) vale sempre; o vendedor pode subir (7% ou 8%) e o
- * valor nunca passa do teto (8% da base). `digitado` = R$ já calculado sobre a base.
+ * Desconto do PIX fixo: o padrão (5% da base) vale sempre; o vendedor pode subir até o teto (7% da base)
+ * sozinho; acima do teto vale o digitado, mas exige a senha do administrador (ver checarLiberacao).
+ * Nunca passa da própria base. `digitado` = R$ já calculado sobre a base.
  */
 export function descontoPixFixo(base: Numerico, digitado: Numerico, padraoPct: Numerico = PIX_DESCONTO_PADRAO_PCT, tetoPct: Numerico = PIX_DESCONTO_TETO_PCT): DescontoPixFixo {
   const b = d(base);
   const padrao = dinheiro(b.mul(d(padraoPct)).div(100));
   const teto = dinheiro(b.mul(d(tetoPct)).div(100));
-  const efetivo = Decimal.min(Decimal.max(padrao, d(digitado || 0)), teto);
-  return { padrao, teto, efetivo: dinheiro(efetivo) };
+  const efetivo = dinheiro(Decimal.min(Decimal.max(padrao, d(digitado || 0)), b));
+  const pctBase = b.gt(0) ? efetivo.div(b).mul(100).toDecimalPlaces(2, 1) : ZERO;
+  return { padrao, teto, efetivo, pctBase };
 }
 
 export interface TetoDesconto {
@@ -508,8 +510,11 @@ export interface ChecagemLiberacao {
  * Trava de desconto (11.1 item 3): precisa da senha do ADMIN quando a margem fica
  * vermelha ou o desconto passa do limite do vendedor (`desconto_max_pct`).
  */
-export function checarLiberacao(t: Pick<TotaisOrcamento, 'semaforo' | 'descontoPct' | 'margemLiquidaPct'>, descontoMaxPct: Numerico | null): ChecagemLiberacao {
+export function checarLiberacao(t: Pick<TotaisOrcamento, 'semaforo' | 'descontoPct' | 'margemLiquidaPct'>, descontoMaxPct: Numerico | null, pix?: { pctBase: Numerico; tetoPct: Numerico } | null): ChecagemLiberacao {
   const motivos: string[] = [];
+  if (pix && d(pix.pctBase).gt(d(pix.tetoPct))) {
+    motivos.push(`Desconto no PIX de ${d(pix.pctBase).toFixed(2).replace('.', ',')}% acima do teto de renegociação (${d(pix.tetoPct).toFixed(0)}%).`);
+  }
   if (t.semaforo === 'VERMELHO') motivos.push(`Margem vermelha (${t.margemLiquidaPct.toFixed(2).replace('.', ',')}%).`);
   if (descontoMaxPct != null && t.descontoPct.gt(d(descontoMaxPct))) {
     motivos.push(`Desconto de ${t.descontoPct.toFixed(2).replace('.', ',')}% acima do limite do vendedor (${d(descontoMaxPct).toFixed(2).replace('.', ',')}%).`);
