@@ -89,17 +89,12 @@ describe('bloco no orçamento', () => {
     expect(rows[0].d).not.toBeNull();
     expect((await montarProposta(app.db, id, false))!.pagamentoQr).toBeUndefined();
     await pool.query("UPDATE lojas SET pagamento_pdf_desde = NOW() - interval '1 day' WHERE id = $1", [LOJA]);
-    expect((await montarProposta(app.db, id, false))!.pagamentoQr).toBeDefined();
+    expect((await montarProposta(app.db, id, false))!.pagamentoQr?.pix).toBeUndefined();
   });
-  it('com a chave: 2 QRs (integral e sinal de 50% do valor PIX), sem taxa/margem', async () => {
+  it('PDF não leva QR PIX nem copia e cola, mesmo com a chave cadastrada', async () => {
     const p = (await montarProposta(app.db, id, false))!;
-    const op = p.pagamentoQr!.pix!.opcoes;
-    expect(op.map((o) => o.rotulo)).toEqual(['Valor integral', 'Sinal de 50%']);
-    expect(op[0]!.valor).toBe(p.total);
-    const num = (s: string) => Number(s.replace(/[^\d,]/g, '').replace(',', '.'));
-    expect(num(op[1]!.valor)).toBeCloseTo(num(op[0]!.valor) / 2, 2);
-    expect(op[0]!.brcode).toContain(`5407${num(op[0]!.valor).toFixed(2)}`);
-    expect(JSON.stringify(p.pagamentoQr)).not.toMatch(/taxa|margem/i);
+    expect(p.pagamentoQr?.pix).toBeUndefined();
+    expect(JSON.stringify(p.pagamentoQr ?? {})).not.toMatch(/brcode|taxa|margem/i);
     const pdf = await gerarPdfConfigurado(p, { layout: 'ATUAL', corPrincipal: '#000000', corDestaque: '#000000', efeito: 'LISO', sigla: 'X' });
     expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
   });
@@ -125,9 +120,8 @@ describe('bloco no orçamento', () => {
     expect(chamadas).toBe(2);
     await pool.query('UPDATE orcamentos SET link_cartao_url = NULL WHERE id = $1', [id]);
     const f = await montarPagamentoQr(app.db, o, d(1100), d(1000), 4, { criarLink: (async () => null) as never });
-    expect(f!.cartao).toBeUndefined();
-    expect(f!.pix).toBeDefined();
+    expect(f).toBeUndefined();
     const sem = await montarPagamentoQr(app.db, { ...o, oferecerLink: false }, d(1100), d(1000), 4, { criarLink });
-    expect(sem!.cartao).toBeUndefined();
+    expect(sem).toBeUndefined();
   });
 });
