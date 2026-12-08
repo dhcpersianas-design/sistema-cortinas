@@ -8,7 +8,7 @@ let app: FastifyInstance;
 let admin: string;
 let vend: string;
 const URL = '/api/servicos-terceirizados';
-const base = { dataServico: '2026-12-10', cliente: 'Maria', pedido: 'P-1', endereco: 'Rua A', numero: '10', produto: 'Rolo', quantidade: 2, totalReceber: 150.5 };
+const base = { dataServico: '2026-12-10', cliente: 'Maria', endereco: 'Rua A', numero: '10', produto: 'Rolo', quantidade: 2, totalReceber: 150.5 };
 type Lista = { servicos: { id: string; dataServico: string }[]; total: string; pecas: number };
 
 beforeAll(async () => {
@@ -48,6 +48,15 @@ describe('serviços terceirizados', () => {
     expect(r.total).toBe('250.00');
     expect(r.pecas).toBe(5);
     expect((await listar('2026-12-02', '2026-12-14')).total).toBe('0');
+  });
+
+  it('numera o pedido automaticamente (0001, 0002...) sem repetir, mesmo em paralelo', async () => {
+    const ped = async () => (await listar('2026-12-01', '2027-01-31')).servicos.map((s) => (s as unknown as { pedido: string }).pedido);
+    expect(await ped()).toEqual(['0001', '0002', '0003']);
+    await Promise.all([1, 2, 3, 4].map(() => req(admin, 'POST', URL, { ...base, dataServico: '2026-12-20' })));
+    const todos = await ped();
+    expect(new Set(todos).size).toBe(7);
+    expect(todos).toContain('0007');
   });
 
   it('edita e exclui', async () => {

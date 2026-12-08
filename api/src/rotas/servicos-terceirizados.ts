@@ -15,7 +15,6 @@ const data = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida.').refine((
 const corpo = z.object({
   dataServico: data,
   cliente: texto('o cliente', 120),
-  pedido: texto('o pedido', 60),
   endereco: texto('o endereço', 200),
   numero: texto('o número', 20),
   produto: texto('o produto', 120),
@@ -49,9 +48,15 @@ export async function rotasServicosTerceirizados(app: FastifyInstance) {
     const c = corpo.safeParse(req.body);
     if (!c.success) return res.code(400).send({ erro: mensagemErro(c.error) });
     const d = c.data;
-    const { rows } = await app.db.execute(sql`INSERT INTO servicos_terceirizados
-      (loja_id, data_servico, cliente, pedido, endereco, numero, produto, quantidade, total_receber)
-      VALUES (${req.usuario!.lojaId}, ${d.dataServico}::date, ${d.cliente}, ${d.pedido}, ${d.endereco}, ${d.numero}, ${d.produto}, ${d.quantidade}, ${d.totalReceber})
+    // Pedido automático: o contador da empresa sobe +1 e o serviço nasce no mesmo comando (atômico; o UPSERT trava a linha,
+    // então dois cadastros ao mesmo tempo nunca repetem o número).
+    const { rows } = await app.db.execute(sql`WITH n AS (
+        INSERT INTO servicos_terceirizados_contador (loja_id, ultimo) VALUES (${req.usuario!.lojaId}, 1)
+        ON CONFLICT (loja_id) DO UPDATE SET ultimo = servicos_terceirizados_contador.ultimo + 1 RETURNING ultimo)
+      INSERT INTO servicos_terceirizados
+      (loja_id, data_servico, cliente, numero_pedido, pedido, endereco, numero, produto, quantidade, total_receber)
+      SELECT ${req.usuario!.lojaId}, ${d.dataServico}::date, ${d.cliente}, n.ultimo, lpad(n.ultimo::text, 4, '0'), ${d.endereco}, ${d.numero}, ${d.produto}, ${d.quantidade}, ${d.totalReceber}
+      FROM n
       RETURNING ${COLUNAS}`);
     return res.code(201).send({ servico: rows[0] });
   });
@@ -62,7 +67,7 @@ export async function rotasServicosTerceirizados(app: FastifyInstance) {
     if (!c.success) return res.code(400).send({ erro: mensagemErro(c.error) });
     const d = c.data;
     const { rows } = await app.db.execute(sql`UPDATE servicos_terceirizados SET data_servico = ${d.dataServico}::date, cliente = ${d.cliente},
-      pedido = ${d.pedido}, endereco = ${d.endereco}, numero = ${d.numero}, produto = ${d.produto}, quantidade = ${d.quantidade},
+      endereco = ${d.endereco}, numero = ${d.numero}, produto = ${d.produto}, quantidade = ${d.quantidade},
       total_receber = ${d.totalReceber}, atualizado_em = NOW()
       WHERE id = ${req.params.id} AND loja_id = ${req.usuario!.lojaId} RETURNING ${COLUNAS}`);
     if (!rows.length) return res.code(404).send({ erro: 'Serviço não encontrado.' });
