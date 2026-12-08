@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { d } from '@sistema/motor-calculo';
 import { parametro } from '../catalogo/parametros.js';
 import type { Banco } from '../db/conexao.js';
-import { criarLinkInfinitePay } from './infinitepay.js';
+import { criarLinkInfinitePay, telefoneApi, type Comprador } from './infinitepay.js';
 import { gerarBrCode } from './pix-brcode.js';
 import type { PagamentoQr } from './proposta-pagamento.js';
 
@@ -37,7 +37,13 @@ export async function montarPagamentoQr(db: Banco, o: { id: string; lojaId: stri
     } catch { /* chave ou valor inválidos: o bloco do PIX não sai */ }
   }
 
-  if (o.oferecerLink && l.tag) {
+  // Segurança (Gabriel, 08/12/2026): o link do cartão só sai com CPF e endereço completo do cliente no cadastro.
+  // A InfinitePay não tem campo de CPF; nome, e-mail, telefone e endereço seguem pré-preenchidos no checkout.
+  const [cli] = (await db.execute(sql`SELECT c.nome_completo AS nome, c.cpf_cnpj AS cpf, c.email, c.telefone_whatsapp AS tel, c.cep, c.logradouro AS rua, c.numero,
+      c.complemento, c.bairro, c.cidade, c.uf FROM clientes c JOIN orcamentos q ON q.cliente_id = c.id WHERE q.id = ${o.id}`)).rows as
+    { nome: string; cpf: string | null; email: string | null; tel: string | null; cep: string | null; rua: string | null; numero: string | null; complemento: string | null; bairro: string | null; cidade: string | null; uf: string | null }[];
+  const cadastroOk = !!cli && (cli.cpf ?? '').replace(/\D/g, '').length >= 11 && !!(cli.cep && cli.rua && cli.numero && cli.bairro && cli.cidade && cli.uf);
+  if (o.oferecerLink && l.tag && cadastroOk) {
     const valor = cheio.toDecimalPlaces(2, 4).toFixed(2);
     const [cache] = (await db.execute(sql`SELECT link_cartao_url AS url, link_cartao_valor::text AS valor, link_cartao_tag AS tag FROM orcamentos WHERE id = ${o.id}`)).rows as
       { url: string | null; valor: string | null; tag: string | null }[];
@@ -46,6 +52,10 @@ export async function montarPagamentoQr(db: Banco, o: { id: string; lojaId: stri
       url = await (deps.criarLink ?? criarLinkInfinitePay)({
         tag: l.tag, valorCentavos: Math.round(Number(valor) * 100), descricao: `Orçamento ${o.codigo}${o.versao > 1 ? ` v${o.versao}` : ''} - ${l.nome}`,
         nsu: `${o.codigo}-v${o.versao}-${Date.now().toString(36)}`,
+        comprador: {
+          nome: cli!.nome, email: cli!.email ?? undefined, telefone: telefoneApi(cli!.tel),
+          endereco: { cep: cli!.cep!, street: cli!.rua!, number: cli!.numero!, neighborhood: cli!.bairro!, city: cli!.cidade!, state: cli!.uf!, complement: cli!.complemento ?? undefined },
+        } satisfies Comprador,
       });
       if (url) await db.execute(sql`UPDATE orcamentos SET link_cartao_url = ${url}, link_cartao_valor = ${valor}, link_cartao_tag = ${l.tag} WHERE id = ${o.id}`);
     }

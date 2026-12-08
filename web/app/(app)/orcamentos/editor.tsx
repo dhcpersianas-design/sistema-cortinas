@@ -515,7 +515,7 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
               <Area nome="observacoesInternas" rotulo="Observações internas (não vão no PDF)" valor={doc.condicoes.observacoesInternas} />
               <label className="flex items-center gap-2 text-sm sm:col-span-2">
                 <input type="checkbox" name="oferecerLink" defaultChecked={!!doc.condicoes.oferecerLink} />
-                Oferecer também pagamento por link de pagamento no PDF (mesmas parcelas sem juros; acima disso a taxa do link vai embutida)
+                Oferecer também pagamento por link de pagamento no PDF (mesmas parcelas sem juros; acima disso a taxa do link vai embutida). Exige CPF e endereço completo no cadastro do cliente; sem eles o botão do cartão não sai no PDF.
               </label>
               <label className="flex items-center gap-2 text-sm sm:col-span-2">
                 <input type="checkbox" name="medidasConferidas" defaultChecked={doc.condicoes.medidasConferidas} />
