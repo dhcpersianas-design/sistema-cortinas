@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -8,14 +8,34 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { api } from '@/lib/cliente';
 
 export type Membro = {
-  id: string; nome: string; email: string; perfil: 'ADMIN' | 'VENDEDOR'; podeVerCustos: boolean | null;
-  descontoMaxPct: string | null; ativo: boolean | null; ultimoLoginEm: string | null; lojaId: string; empresa: string;
+  id: string; nome: string; login: string | null; cargo: string | null; perfil: 'ADMIN' | 'VENDEDOR'; podeVerCustos: boolean | null;
+  descontoMaxPct: string | null; ativo: boolean | null; ultimoLoginEm: string | null; lojaId: string; empresa: string; online: boolean;
 };
+type Acesso = { id: number; nome: string; login: string | null; em: string; empresa: string | null };
+
+const fmt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' });
+
+/** Verde piscando = online, vermelho fixo = offline. */
+function Bolinha({ online }: { online: boolean }) {
+  return (
+    <span role="img" aria-label={online ? 'online' : 'offline'} title={online ? 'Online' : 'Offline'}
+      className={`inline-block size-3 shrink-0 rounded-full ${online ? 'animate-pulse bg-green-500' : 'bg-red-500'}`} />
+  );
+}
 
 export function Equipe({ inicial, meuId, empresas, empresaAtualId }: { inicial: Membro[]; meuId: string; empresas: { id: string; nome: string }[]; empresaAtualId: string }) {
   const [membros, setMembros] = useState(inicial);
   const [erro, setErro] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
+  const [acessos, setAcessos] = useState<Acesso[] | null>(null);
+
+  // Atualiza quem está online a cada 30 segundos.
+  useEffect(() => {
+    const t = setInterval(() => {
+      api<{ usuarios: Membro[] }>('/api/usuarios').then((d) => setMembros(d.usuarios)).catch(() => {});
+    }, 30_000);
+    return () => clearInterval(t);
+  }, []);
 
   async function criar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -26,13 +46,13 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId }: { inicial: 
       const { usuario } = await api<{ usuario: Membro }>('/api/usuarios', {
         method: 'POST',
         corpo: {
-          nome: f.get('nome'), email: f.get('email'), senhaInicial: f.get('senhaInicial'),
+          nome: f.get('nome'), email: f.get('email'), cargo: String(f.get('cargo') || '') || undefined,
           perfil: f.get('perfil'), lojaId: f.get('lojaId') || undefined, podeVerCustos: f.get('podeVerCustos') === 'on',
           descontoMaxPct: String(f.get('descontoMaxPct') || '10'),
         },
       });
       setMembros((m) => [...m, usuario].sort((a, b) => a.empresa.localeCompare(b.empresa) || a.nome.localeCompare(b.nome)));
-      setOk(`${usuario.nome} criado. Passe a senha inicial; o sistema pede a troca no primeiro acesso.`);
+      setOk(`${usuario.nome} cadastrado. Login: ${usuario.login} · senha inicial: @123 (o sistema pede a troca no primeiro acesso).`);
       form.reset();
     } catch (err) {
       setErro((err as Error).message);
@@ -49,6 +69,39 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId }: { inicial: 
     }
   }
 
+  async function redefinir(m: Membro) {
+    if (!confirm(`Voltar a senha de ${m.nome} para @123? Ele será desconectado e terá que trocar a senha ao entrar.`)) return;
+    setErro(null); setOk(null);
+    try {
+      await api(`/api/usuarios/${m.id}/redefinir-senha`, { method: 'POST', corpo: {} });
+      setOk(`Senha de ${m.nome} redefinida para @123. Ele troca no próximo acesso.`);
+      setMembros((l) => l.map((x) => (x.id === m.id ? { ...x, online: false } : x)));
+    } catch (err) {
+      setErro((err as Error).message);
+    }
+  }
+
+  async function excluir(m: Membro) {
+    if (!confirm(`Excluir ${m.nome} da equipe? Ele deixa de entrar no sistema, mas os orçamentos dele continuam. Você pode cadastrá-lo de novo depois.`)) return;
+    setErro(null); setOk(null);
+    try {
+      await api(`/api/usuarios/${m.id}`, { method: 'DELETE' });
+      setMembros((l) => l.filter((x) => x.id !== m.id));
+      setOk(`${m.nome} excluído. O login e o e-mail ficaram livres para um novo cadastro.`);
+    } catch (err) {
+      setErro((err as Error).message);
+    }
+  }
+
+  async function verAcessos() {
+    setErro(null);
+    try {
+      setAcessos((await api<{ acessos: Acesso[] }>('/api/usuarios/acessos')).acessos);
+    } catch (err) {
+      setErro((err as Error).message);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-xl font-semibold">Equipe</h1>
@@ -59,24 +112,15 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId }: { inicial: 
         {membros.map((m) => (
           <Card key={m.id} className={m.ativo ? '' : 'opacity-60'}>
             <CardContent className="flex flex-wrap items-center gap-3 pt-5">
+              <Bolinha online={m.online} />
               <div className="min-w-0 flex-1">
                 <div className="font-medium">{m.nome} {!m.ativo && <span className="text-sm text-muted-foreground">(inativo)</span>}</div>
-                <div className="truncate text-sm text-muted-foreground">{m.email}</div>
+                <div className="truncate text-sm text-muted-foreground">
+                  Login: {m.login ?? '—'}{m.cargo ? ` · ${m.cargo}` : ''}{m.perfil === 'VENDEDOR' ? ` · ${m.empresa}` : ''}
+                </div>
               </div>
               <Badge>{m.perfil === 'ADMIN' ? 'Administrador' : 'Vendedor'}</Badge>
-              {empresas.length > 1 && (
-                m.perfil === 'VENDEDOR' ? (
-                  <label className="flex w-full min-w-0 items-center gap-2 text-sm sm:w-auto">
-                    empresa
-                    <select
-                      value={m.lojaId} onChange={(e) => alterar(m.id, { lojaId: e.target.value })}
-                      className="h-10 min-w-0 flex-1 rounded-md border border-input bg-card px-2 text-sm sm:flex-none"
-                    >
-                      {empresas.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
-                    </select>
-                  </label>
-                ) : <Badge className="text-muted-foreground">todas as empresas</Badge>
-              )}
+              {m.perfil === 'ADMIN' && empresas.length > 1 && <Badge className="text-muted-foreground">todas as empresas</Badge>}
               {m.perfil === 'VENDEDOR' && (
                 <>
                   <Badge className="text-muted-foreground">desconto até {m.descontoMaxPct}%</Badge>
@@ -87,9 +131,11 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId }: { inicial: 
                 </>
               )}
               {m.id !== meuId && (
-                <Button variant="outline" size="sm" onClick={() => alterar(m.id, { ativo: !m.ativo })}>
-                  {m.ativo ? 'Desativar' : 'Reativar'}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" size="sm" onClick={() => redefinir(m)}>Redefinir senha</Button>
+                  <Button variant="outline" size="sm" onClick={() => alterar(m.id, { ativo: !m.ativo })}>{m.ativo ? 'Desativar' : 'Reativar'}</Button>
+                  <Button variant="outline" size="sm" className="text-destructive" onClick={() => excluir(m)}>Excluir</Button>
+                </div>
               )}
             </CardContent>
           </Card>
@@ -101,10 +147,10 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId }: { inicial: 
         <CardContent>
           <form onSubmit={criar} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2"><Label htmlFor="nome">Nome</Label><Input id="nome" name="nome" required /></div>
-            <div className="flex flex-col gap-2"><Label htmlFor="email">E-mail</Label><Input id="email" name="email" type="email" required /></div>
+            <div className="flex flex-col gap-2"><Label htmlFor="cargo">Cargo na empresa</Label><Input id="cargo" name="cargo" maxLength={80} placeholder="Ex.: vendedor, instalador" /></div>
             <div className="flex flex-col gap-2">
-              <Label htmlFor="senhaInicial">Senha inicial</Label>
-              <Input id="senhaInicial" name="senhaInicial" type="text" minLength={8} required placeholder="8+ caracteres, letras e números" />
+              <Label htmlFor="email">E-mail (só para o cadastro, não aparece para ninguém)</Label>
+              <Input id="email" name="email" type="email" required />
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="perfil">Perfil</Label>
@@ -119,7 +165,7 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId }: { inicial: 
             </div>
             {empresas.length > 1 && (
               <div className="flex flex-col gap-2">
-                <Label htmlFor="lojaId">Empresa do vendedor</Label>
+                <Label htmlFor="lojaId">Empresa (fixa depois de cadastrar)</Label>
                 <select id="lojaId" name="lojaId" defaultValue={empresaAtualId} className="h-11 w-full min-w-0 rounded-md border border-input bg-card px-3 sm:h-10 sm:text-sm">
                   {empresas.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
                 </select>
@@ -128,8 +174,31 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId }: { inicial: 
             <label className="flex items-center gap-2 self-end pb-2 text-sm">
               <input type="checkbox" name="podeVerCustos" /> Pode ver custos de fábrica
             </label>
-            <div className="sm:col-span-2"><Button type="submit">Criar usuário</Button></div>
+            <p className="text-sm text-muted-foreground sm:col-span-2">
+              O login é criado sozinho a partir do nome (ex.: Maria Silva vira <b>mariasilva@</b>) e a senha inicial é <b>@123</b>. A troca é obrigatória no primeiro acesso.
+            </p>
+            <div className="sm:col-span-2"><Button type="submit">Cadastrar usuário</Button></div>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>Acessos dos últimos 14 dias</CardTitle></CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <div><Button variant="outline" size="sm" onClick={verAcessos}>{acessos ? 'Atualizar' : 'Ver acessos'}</Button></div>
+          {acessos && (acessos.length === 0
+            ? <p className="text-sm text-muted-foreground">Nenhum acesso no período.</p>
+            : (
+              <ul className="flex max-h-96 flex-col divide-y overflow-y-auto text-sm">
+                {acessos.map((a) => (
+                  <li key={a.id} className="flex flex-wrap justify-between gap-2 py-2">
+                    <span><b>{a.nome}</b> <span className="text-muted-foreground">{a.login}{a.empresa ? ` · ${a.empresa}` : ''}</span></span>
+                    <span className="tabular-nums">{fmt.format(new Date(a.em))}</span>
+                  </li>
+                ))}
+              </ul>
+            ))}
+          <p className="text-xs text-muted-foreground">Registros com mais de 14 dias são apagados automaticamente.</p>
         </CardContent>
       </Card>
     </div>

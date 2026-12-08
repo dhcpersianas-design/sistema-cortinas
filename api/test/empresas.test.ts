@@ -151,14 +151,18 @@ describe('independência entre as empresas', () => {
 });
 
 describe('equipe e empresa do vendedor', () => {
-  it('o administrador escolhe a empresa do vendedor; ele passa a ver só a nova', async () => {
-    const eq = (await chamar(admin, 'GET', '/api/usuarios')).json().usuarios as { id: string; email: string; empresa: string }[];
-    const v = eq.find((u) => u.email === 'vendedor@loja.com')!;
+  it('o vendedor fica fixo na empresa do cadastro: não troca por PATCH nem por seletor', async () => {
+    const eq = (await chamar(admin, 'GET', '/api/usuarios')).json().usuarios as { id: string; login: string; empresa: string }[];
+    const v = eq.find((u) => u.login === 'vendedor@')!;
     expect(v.empresa).toBe('Minha Loja');
-    const r = await chamar(admin, 'PATCH', `/api/usuarios/${v.id}`, { lojaId: lojaB });
-    expect(r.statusCode, r.body).toBe(200);
-    expect((await chamar(vend, 'GET', '/api/auth/eu')).statusCode).toBe(401); // sessão antiga encerrada
-    const novo = await entrar(app, 'vendedor@loja.com');
+    expect((await chamar(admin, 'PATCH', `/api/usuarios/${v.id}`, { lojaId: lojaB })).statusCode).toBe(400);
+    expect((await chamar(vend, 'POST', '/api/auth/empresa', { lojaId: lojaB })).statusCode).toBe(403);
+  });
+
+  it('vendedor cadastrado na empresa B enxerga só a B', async () => {
+    const r = await chamar(admin, 'POST', '/api/usuarios', { nome: 'Bia Loja B', email: 'bia@b.com', lojaId: lojaB });
+    expect(r.statusCode, r.body).toBe(201);
+    const novo = await entrar(app, 'bialojab@', '@123');
     expect((await chamar(novo, 'GET', '/api/auth/eu')).json().empresa.id).toBe(lojaB);
     const prod = (await chamar(novo, 'GET', '/api/catalogo/produtos')).json().produtos as { sku: string }[];
     expect(prod.some((p) => p.sku === 'ZZZ-900')).toBe(true);
@@ -173,9 +177,6 @@ describe('voltar para a empresa original (id 0000…0001)', () => {
     const volta = await chamar(c, 'POST', '/api/auth/empresa', { lojaId: LOJA });
     expect(volta.statusCode, volta.body).toBe(200);
     expect((await chamar(c, 'GET', '/api/auth/eu')).json().empresa.id).toBe(LOJA);
-    const v = (await chamar(c, 'GET', '/api/usuarios')).json().usuarios.find((u: { email: string }) => u.email === 'vendedor@loja.com');
-    const r = await chamar(c, 'PATCH', `/api/usuarios/${v.id}`, { lojaId: LOJA });
-    expect(r.statusCode, r.body).toBe(200);
     expect((await chamar(c, 'POST', '/api/empresas', { nome: 'Terceira', copiarDe: LOJA })).statusCode).toBe(201);
   });
 });

@@ -17,7 +17,7 @@ export function FormLogin() {
     setErro(null);
     setEnviando(true);
     try {
-      await api('/api/auth/login', { method: 'POST', corpo: { email: f.get('email'), senha: f.get('senha') } });
+      await api('/api/auth/login', { method: 'POST', corpo: { usuario: f.get('usuario'), senha: f.get('senha') } });
       router.replace('/');
       router.refresh();
     } catch (err) {
@@ -29,8 +29,8 @@ export function FormLogin() {
   return (
     <form onSubmit={enviar} className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <Label htmlFor="email">E-mail</Label>
-        <Input id="email" name="email" type="email" autoComplete="username" inputMode="email" required />
+        <Label htmlFor="usuario">Login</Label>
+        <Input id="usuario" name="usuario" type="text" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder="nome@" required />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="senha">Senha</Label>

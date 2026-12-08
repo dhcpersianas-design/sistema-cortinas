@@ -79,5 +79,8 @@
  *   0.0.43 PDF: QR Code PIX e "PIX copia e cola" removidos de todos os layouts (desconto PIX, link e botão do cartão seguem).
  *   0.0.44 PDF: formas de pagamento resumidas, uma opção por linha (PIX, débito, crédito, link).
  *   0.0.45 chave "Mostrar medidas no PDF" em Condições do orçamento (padrão desligada nos novos; antigos mantêm; aprovado sempre mostra).
+ *   0.0.47 Equipe: excluir membro (pode cadastrar de novo), empresa fixa no cadastro, cadastro com e-mail (interno), nome e cargo;
+ *          login automático nome@ e senha inicial @123 com troca obrigatória; administrador redefine a senha (não vê senhas);
+ *          bolinha online (verde piscando) / offline (vermelho); log de acessos de 14 dias com data e hora.
  */
-export const VERSAO_SISTEMA = '0.0.45';
+export const VERSAO_SISTEMA = '0.0.47';
