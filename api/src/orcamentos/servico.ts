@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
 import {
-  ALERTAS_COR_BLOQUEIAM, alertasCores, baseDescontoPix, calcularItem, descontoPixFixo, PIX_DESCONTO_PADRAO_PCT, PIX_DESCONTO_RENEGOCIACAO_PCT, PIX_DESCONTO_TETO_PCT, checarLiberacao, d, descontoPixAutomatico, descontoPixEfetivo, descontoValeNaForma, precificarInstalacoes, descricaoComercial, garantiaDoItem, ErroEntrada, LIMITES_SEMAFORO_PADRAO, ratearDesconto, tetoDesconto, totalizarOrcamento,
+  ALERTAS_COR_BLOQUEIAM, alertasCores, baseDescontoPix, ehSkuInstalacao, calcularItem, descontoPixFixo, PIX_DESCONTO_PADRAO_PCT, PIX_DESCONTO_RENEGOCIACAO_PCT, PIX_DESCONTO_TETO_PCT, checarLiberacao, d, descontoPixAutomatico, descontoPixEfetivo, descontoValeNaForma, precificarInstalacoes, descricaoComercial, garantiaDoItem, ErroEntrada, LIMITES_SEMAFORO_PADRAO, ratearDesconto, tetoDesconto, totalizarOrcamento,
   type Ajuste, type Catalogo, type Decimal, type EntradaItem,
 } from '@sistema/motor-calculo';
 import type { Banco } from '../db/conexao.js';
@@ -524,7 +524,25 @@ export async function recalcularTotais(tx: Exec, orcamentoId: string) {
   const pix = await descontoPixDe(tx, c, itens);
   const desconto = descontoValeNaForma(c.formaPagamento) ? pix.efetivo.toFixed(2) : '0';
   const t = totalizarOrcamento(itens, { descontoTipo: 'VALOR', descontoValor: desconto, acrescimo: c.acrescimo }, p);
-  const rateio = ratearDesconto(itens.map((i) => ({ id: i.id, vendaTotal: i.vendaTotal, componentes: i.componentes })), t.descontoValor);
+  // Tabela nova (08/12/2026): a instalação (INS-) é isenta do desconto, então o rateio só considera produtos e confecção.
+  const semInstalacao = c.tabelaComercial !== 1;
+  const rateioBruto = ratearDesconto(itens.map((i) => {
+    if (!semInstalacao) return { id: i.id, vendaTotal: i.vendaTotal, componentes: i.componentes };
+    const comps = i.componentes.map((x) => (ehSkuInstalacao(x.sku) ? { ...x, precoTotal: '0' } : x));
+    const venda = i.componentes.length ? comps.reduce((a, x) => a.plus(d(x.precoTotal)), d(0)).toFixed(2) : i.vendaTotal;
+    return { id: i.id, vendaTotal: venda, componentes: comps };
+  }), t.descontoValor);
+  const rateio = rateioBruto.map((r) => {
+    if (!semInstalacao) return r;
+    const orig = itens.find((i) => i.id === r.id)!;
+    return {
+      ...r, vendaLiquida: d(orig.vendaTotal).minus(r.descontoRateado),
+      componentes: r.componentes.map((x) => {
+        const o = orig.componentes.find((y) => y.id === x.id);
+        return o && ehSkuInstalacao(o.sku) ? { ...x, precoTotalLiquido: d(o.precoTotal) } : x;
+      }),
+    };
+  });
   for (const r of rateio) {
     await tx.execute(sql`UPDATE orcamento_itens_compostos SET desconto_rateado = ${r.descontoRateado.toFixed(2)},
       venda_liquida_item = ${r.vendaLiquida.toFixed(2)} WHERE id = ${r.id}`);
@@ -618,7 +636,8 @@ export async function salvarDocumento(db: Banco, u: UsuarioSessao, id: string, e
     // Itens: snapshot mantido para o que não mudou; o resto passa pelo motor.
     const baseItens = new Map((base?.itens ?? []).map((i) => [i.id, i]));
     let catalogo: Catalogo | null = null;
-    const tabelaAntiga = (base?.c.tabelaComercial ?? 2) === 1;
+    const [tab] = await linhas<{ t: number }>(tx, sql`SELECT tabela_comercial AS t FROM orcamentos WHERE id = ${alvo}`);
+    const tabelaAntiga = (tab?.t ?? 2) === 1;
     const cat = async () => (catalogo ??= (await carregarCatalogoDoBanco(tx as unknown as Banco, u.lojaId, { tabelaAntiga })).catalogo);
     await tx.execute(sql`DELETE FROM orcamento_itens_compostos WHERE orcamento_id = ${alvo}`);
     let recalculados = 0;
@@ -664,8 +683,8 @@ export async function salvarDocumento(db: Banco, u: UsuarioSessao, id: string, e
         precoUnitario: f(c.precoUnitario, 4), precoTotal: f(c.precoTotal, 2), origem: c.origem,
       })) });
     }
-    // Instalação (Gabriel, 28/11/2026): a peça com a instalação mais cara paga cheio; as demais, o custo.
-    const precificados = paraGravar.length ? precificarInstalacoes(paraGravar, await cat()) : paraGravar;
+    // Instalação: tabela nova = R$ 35 fixo por peça (08/12/2026); tabela antiga = mais cara cheia, demais pela metade.
+    const precificados = paraGravar.length ? precificarInstalacoes(paraGravar, await cat(), { tabelaAntiga }) : paraGravar;
     for (const g of precificados) {
       const vendaTotal = g.componentes.reduce((t, c) => t.plus(d(c.precoTotal)), d(0)).toFixed(2);
       await inserirItem(tx, alvo, g.itemId, { ...g.dados, vendaTotal }, g.componentes);

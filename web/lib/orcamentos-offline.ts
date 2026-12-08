@@ -227,8 +227,8 @@ export function calcularLocal(o: Orcamento, catalogo: Catalogo, verCusto: boolea
       })),
     };
   });
-  // Instalação: a mais cara do orçamento cheia, as outras peças pela metade da venda (igual ao servidor).
-  const itens = precificarInstalacoes(calculados, catalogo).map((i) => ({
+  // Instalação: R$ 35 fixo por peça na tabela nova; tabela antiga mantém a regra da metade (igual ao servidor).
+  const itens = precificarInstalacoes(calculados, catalogo, { tabelaAntiga: o.tabelaComercial === 1 }).map((i) => ({
     ...i, vendaTotal: i.componentes.reduce((s, c) => s.plus(d(c.precoTotal)), d(0)).toFixed(2),
   }));
   // Desconto do PIX (Gabriel, 01/12/2026): o servidor aplica sozinho o máximo com margem saudável. Sem
