@@ -331,7 +331,7 @@ export function EditorProduto({ id, inicial }: { id: string | null; inicial?: { 
               </div>
               {ehInstalacao && (
                 <span className="text-xs text-muted-foreground">
-                  Instalação não usa markup: custo 0 (você instala). No orçamento, a instalação mais cara cobra esta venda cheia e as outras peças cobram a metade.
+                  Instalação não usa markup: custo 0 (você instala). Nos orçamentos novos a instalação é fixa (até 2 peças R$ 110,00 no total; 3 ou mais, R$ 35,00 por peça) (este valor vale só para orçamentos antigos).
                 </span>
               )}
               {markup && (

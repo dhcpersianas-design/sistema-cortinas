@@ -32,7 +32,7 @@ export function textoServico(servicos: Servico[], sku: string | null | undefined
  * Em cada linha de persiana o Gabriel escolhe o serviço da instalação manual e da motorizada.
  * Em branco = igual à linha de cima. O produto pode ter exceção própria (no cadastro do produto).
  * Cortina: pelo tipo (prega/franzida, wave, trilho motorizado), exceção no modelo pronto.
- * No orçamento: a instalação mais cara é cobrada cheia e as demais peças, pela metade da venda. Custo sempre 0.
+ * No orçamento novo: fixa (até 2 peças R$ 110 no total; 3+ R$ 35 por peça, 08/12/2026). Orçamentos antigos: mais cara cheia, demais pela metade. Custo sempre 0.
  */
 export function RegrasInstalacao() {
   const [dados, setDados] = useState<Dados | null>(null);
@@ -67,9 +67,9 @@ export function RegrasInstalacao() {
         <CardHeader>
           <CardTitle>1. Como a instalação é cobrada</CardTitle>
           <CardDescription>
-            O orçamento soma a instalação sozinho, 1 por peça. No orçamento inteiro (todos os ambientes, persianas e cortinas
-            juntas), <strong>a peça com a instalação mais cara paga o valor cheio</strong> e <strong>todas as outras peças pagam a
-            metade do preço de venda</strong> da instalação delas. Ex.: persiana R$ 65 + cortina R$ 80 = R$ 80 + R$ 32,50 = R$ 112,50.
+            O orçamento soma a instalação sozinho, 1 por peça. Nos orçamentos novos a instalação é fixa e igual para cortina ou persiana, manual ou motorizada:
+            <strong>até 2 peças = R$ 110,00 no total; a partir de 3 peças = R$ 35,00 por peça</strong>, e <strong>não entra no desconto do PIX</strong>. Orçamentos antigos mantêm a
+            regra anterior (a mais cara cheia, as outras pela metade). Os valores do serviço abaixo servem só para esses orçamentos antigos.
             Você mesmo instala, então a instalação tem <strong>custo 0</strong> e não usa markup (edite o serviço para mudar a venda).
             Abaixo, os serviços usados quando nenhuma regra diz outra coisa.
           </CardDescription>
