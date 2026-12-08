@@ -81,6 +81,34 @@ function ObsInternasPadrao({ empresa, aoSalvar, aviso }: { empresa: EmpresaAtual
   );
 }
 
+function PagamentoPdf({ empresa, aoSalvar, aviso }: { empresa: EmpresaAtual; aoSalvar: (e: EmpresaAtual) => void; aviso: (t: 'ok' | 'erro', s: string) => void }) {
+  const [chave, setChave] = useState(empresa.pixChave ?? '');
+  const [nome, setNome] = useState(empresa.pixNome ?? '');
+  const [cidade, setCidade] = useState(empresa.pixCidade ?? '');
+  const [tag, setTag] = useState(empresa.infinitepayTag ?? '');
+  async function salvar() {
+    try {
+      const r = await api<{ empresa: EmpresaAtual }>('/api/empresa/pagamento', { method: 'PUT', corpo: { pixChave: chave, pixNome: nome, pixCidade: cidade, infinitepayTag: tag } });
+      aoSalvar(r.empresa); aviso('ok', 'Dados de pagamento salvos. Valem para os PDFs novos desta empresa.');
+    } catch (err) { aviso('erro', (err as Error).message); }
+  }
+  return (
+    <Card>
+      <CardHeader><CardTitle>Pagamento no PDF da proposta (PIX e cartão)</CardTitle></CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <p className="text-sm text-muted-foreground">Com a chave PIX preenchida, o PDF mostra o QR Code do valor integral e do sinal. Com a InfiniteTag e a chave &quot;Oferecer link&quot; ligada no orçamento, mostra o link do cartão com o valor do orçamento. Sem preencher, o PDF sai como antes.</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="flex flex-col gap-1.5"><Label>Chave PIX</Label><Input value={chave} onChange={(e) => setChave(e.target.value)} maxLength={140} placeholder="CNPJ, e-mail, telefone ou chave aleatória" /></div>
+          <div className="flex flex-col gap-1.5"><Label>InfiniteTag (InfinitePay, sem o $)</Label><Input value={tag} onChange={(e) => setTag(e.target.value)} maxLength={60} /></div>
+          <div className="flex flex-col gap-1.5"><Label>Nome do recebedor (até 25 letras)</Label><Input value={nome} onChange={(e) => setNome(e.target.value)} maxLength={25} placeholder="Como está no banco" /></div>
+          <div className="flex flex-col gap-1.5"><Label>Cidade do recebedor (até 15 letras)</Label><Input value={cidade} onChange={(e) => setCidade(e.target.value)} maxLength={15} /></div>
+        </div>
+        <div><Button type="button" onClick={salvar}>Salvar dados de pagamento</Button></div>
+      </CardContent>
+    </Card>
+  );
+}
+
 function CoresSistema({ empresa, aoSalvar, aviso }: { empresa: EmpresaAtual; aoSalvar: (e: EmpresaAtual) => void; aviso: (t: 'ok' | 'erro', s: string) => void }) {
   const [modo, setModo] = useState<CorModo>(empresa.corModo);
   const [fundo, setFundo] = useState(empresa.corFundo);
@@ -227,6 +255,7 @@ export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: Empresa
       </Card>
 
       <ObsInternasPadrao key={`obs-${empresa.id}`} empresa={empresa} aoSalvar={setEmpresa} aviso={aviso} />
+      <PagamentoPdf key={`pg-${empresa.id}`} empresa={empresa} aoSalvar={setEmpresa} aviso={aviso} />
 
       <CoresSistema key={empresa.id} empresa={empresa} aoSalvar={setEmpresa} aviso={aviso} />
 

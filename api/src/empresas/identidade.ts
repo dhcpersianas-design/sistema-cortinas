@@ -14,12 +14,15 @@ export type Empresa = {
   codigoNumeracao: string | null;
   /** Texto que já vem nas Observações internas de todo orçamento novo (nunca vai para o PDF). */
   obsInternasPadrao: string | null;
+  /** Recebimento do bloco "Pague com PIX" do PDF (por empresa; nunca no código). */
+  pixChave: string | null; pixNome: string | null; pixCidade: string | null; infinitepayTag: string | null;
 };
 
 export async function lerEmpresa(db: Pick<Banco, 'execute'>, lojaId: string): Promise<Empresa | null> {
   const { rows } = await db.execute(sql`SELECT id, nome, cnpj, telefone, email, instagram, site, endereco,
     (logo_dados IS NOT NULL) AS "temLogo", logo_atualizado_em::text AS "logoVersao", logo_origem AS "logoOrigem",
-    cor_modo AS "corModo", cor_fundo AS "corFundo", cor_destaque AS "corDestaque", codigo_numeracao AS "codigoNumeracao", obs_internas_padrao AS "obsInternasPadrao" FROM lojas WHERE id = ${lojaId}`);
+    cor_modo AS "corModo", cor_fundo AS "corFundo", cor_destaque AS "corDestaque", codigo_numeracao AS "codigoNumeracao", obs_internas_padrao AS "obsInternasPadrao",
+    pix_chave AS "pixChave", pix_nome AS "pixNome", pix_cidade AS "pixCidade", infinitepay_tag AS "infinitepayTag" FROM lojas WHERE id = ${lojaId}`);
   return (rows[0] as Empresa | undefined) ?? null;
 }
 
