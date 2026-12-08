@@ -115,7 +115,7 @@ describe('cartão: até 4x sem juros (novo) e 3x (antigo)', () => {
     const t = (await ler(id)).totais;
     expect(t.total).toBe(t.valorCheio); // 4x: valor cheio
     const p = (await montarProposta(app.db, id, false))!;
-    expect(p.condicoesPagamento).toMatch(/em 4x de .* sem juros/);
+    expect(p.condicoesPagamento).toMatch(/Crédito: 4x sem juros de /);
     const id5 = randomUUID();
     await req(ana, 'PUT', `/api/orcamentos/${id5}`, documento({ condicoes: { formaPagamento: 'CREDITO_PARCELADO', parcelas: 5 } }));
     const p5 = (await montarProposta(app.db, id5, false))!;

@@ -374,8 +374,8 @@ describe('proposta em PDF', () => {
     const id2 = randomUUID();
     await req(ana, 'PUT', `/api/orcamentos/${id2}`, documento(clienteAna, {}));
     const p = (await montarProposta(app.db, id2, false))!;
-    expect(p.condicoesPagamento).toContain('Cartão de débito à vista: R$ ');
-    expect(p.condicoesPagamento).toContain('Cartão de crédito em até 3x sem juros: R$ ');
+    expect(p.condicoesPagamento).toContain('Débito à vista: R$ ');
+    expect(p.condicoesPagamento).toContain('Crédito: até 3x sem juros de R$ ');
     expect(p.condicoesPagamento).not.toContain('débito ou crédito');
   });
 
@@ -391,7 +391,7 @@ describe('proposta em PDF', () => {
     expect(p.ambientes[0]!.itens[0]!.componentes).toBeUndefined();
     expect(p.total).toBe('R$ 4.762,00');
     // A opção do PIX aparece sempre (Gabriel, 01/12/2026).
-    expect(p.condicoesPagamento).toBe('Cartão de crédito parcelado em 3x de R$ 1.587,34 sem juros. Ou à vista no PIX: R$ 4.762,00');
+    expect(p.condicoesPagamento).toBe('Crédito: 3x sem juros de R$ 1.587,34\nPIX à vista: R$ 4.762,00');
     expect(p.avisoConferencia).toBe(true);
     expect(p.rascunho).toBe(true);
     expect(p.garantia).toBe('Contra defeitos de fabricação e instalação, no prazo indicado para cada item abaixo.');
