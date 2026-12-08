@@ -283,7 +283,7 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
         acrescimo: s('acrescimo').replace(',', '.') || '0', formaPagamento: s('formaPagamento') || null, parcelas: n('parcelas') ?? 1,
         validadeAte: s('validadeAte') || null, prazoEntregaDias: n('prazoEntregaDias'), garantiaTexto: s('garantiaTexto') || null,
         condicoesPagamentoTexto: s('condicoesPagamentoTexto') || null, observacoesCliente: s('observacoesCliente') || null,
-        observacoesInternas: s('observacoesInternas') || null, medidasConferidas: f.get('medidasConferidas') === 'on',
+        observacoesInternas: s('observacoesInternas') || null, medidasConferidas: f.get('medidasConferidas') === 'on', oferecerLink: f.get('oferecerLink') === 'on',
       },
     }, { mensagem: 'Condições salvas.' });
   }
@@ -513,6 +513,10 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
               <Campo nome="garantiaTexto" rotulo="Garantia" valor={doc.condicoes.garantiaTexto} largo dica="Em branco: prazo por item (persianas 12 meses; rolo, double vision e painel 2 anos; motor 5 anos). Cortina não tem garantia." />
               <Area nome="observacoesCliente" rotulo="Observações para o cliente (vão no PDF)" valor={doc.condicoes.observacoesCliente} />
               <Area nome="observacoesInternas" rotulo="Observações internas (não vão no PDF)" valor={doc.condicoes.observacoesInternas} />
+              <label className="flex items-center gap-2 text-sm sm:col-span-2">
+                <input type="checkbox" name="oferecerLink" defaultChecked={!!doc.condicoes.oferecerLink} />
+                Oferecer também pagamento por link de pagamento no PDF (mesmas parcelas sem juros; acima disso a taxa do link vai embutida)
+              </label>
               <label className="flex items-center gap-2 text-sm sm:col-span-2">
                 <input type="checkbox" name="medidasConferidas" defaultChecked={doc.condicoes.medidasConferidas} />
                 Medidas conferidas no local (tira o aviso &quot;sujeitos a conferência técnica&quot; do PDF)
@@ -786,6 +790,17 @@ function TetoNegociacao({ teto, desatualizado }: { teto: NonNullable<Orcamento['
               ? `: margem ${pct(teto.cartaoSemJuros.margemPct)}.`
               : `: margem ${teto.cartaoSemJuros.semaforo === 'VERDE' ? 'verde' : teto.cartaoSemJuros.semaforo === 'AMARELO' ? 'amarela' : 'vermelha'}.`}
             {' '}De {teto.cartaoSemJuros.parcelas + 1}x a 12x a taxa vai embutida no valor.
+          </p>
+        )}
+        {teto.linkSemJuros && (
+          <p className="text-xs">
+            Link de pagamento (até {teto.linkSemJuros.parcelas}x sem juros): {moeda(teto.linkSemJuros.valor)}, sem desconto. A loja paga a taxa do link
+            {teto.linkSemJuros.taxaPct != null ? ` (${pct(teto.linkSemJuros.taxaPct)} na maior parcela)` : ''}
+            {teto.linkSemJuros.margemPct != null
+              ? `: margem ${pct(teto.linkSemJuros.margemPct)}.`
+              : `: margem ${teto.linkSemJuros.semaforo === 'VERDE' ? 'verde' : teto.linkSemJuros.semaforo === 'AMARELO' ? 'amarela' : 'vermelha'}.`}
+            {' '}De {teto.linkSemJuros.parcelas + 1}x a 12x a taxa do link vai embutida no valor e a margem não muda.
+            {teto.oferecerLink ? ' O link está no PDF.' : ' O link não está no PDF (ligue em Condições).'}
           </p>
         )}
         <p className="text-xs text-muted-foreground">

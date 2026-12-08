@@ -363,6 +363,8 @@ export interface RegraCartao {
   repassa: boolean;
   /** Taxa total (MDR + antecipação, %) por número de parcelas: 1 = crédito à vista. */
   taxas: Record<string, string>;
+  /** Mesma tabela para o link de pagamento (InfinitePay, todas as bandeiras). */
+  taxasLink?: Record<string, string>;
 }
 export interface OpcaoParcela { parcelas: number; semJuros: boolean; valorParcela: string; total: string }
 
