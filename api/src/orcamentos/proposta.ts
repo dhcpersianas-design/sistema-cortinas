@@ -166,7 +166,7 @@ export async function montarProposta(db: Banco, id: string, detalhar: boolean): 
     const g = grupos.get(i.ambiente) ?? { nome: i.ambiente, itens: [], subtotal: '0' };
     g.itens.push({
       ...descreverItem(i),
-      ...(c.mostrarMedidasPdf === false ? { medidas: '' } : {}),
+      ...(c.mostrarMedidasPdf === false && c.status !== 'APROVADO' ? { medidas: '' } : {}),
       valor: dinheiroBR(i.vendaTotal),
       garantia: await garantia(i),
       ...(detalhar ? { componentes: i.componentes.map((x) => ({ descricao: x.descricao, quantidade: `${qtd(x.quantidade, x.unidade)} ${x.unidade}` })) } : {}),

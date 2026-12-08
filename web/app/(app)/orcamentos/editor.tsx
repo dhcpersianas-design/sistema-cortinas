@@ -519,7 +519,7 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
               </label>
               <label className="flex items-center gap-2 text-sm sm:col-span-2">
                 <input type="checkbox" name="mostrarMedidasPdf" defaultChecked={doc.condicoes.mostrarMedidasPdf !== false} />
-                Mostrar medidas (largura × altura) no PDF do cliente. Desligado, a medida some da linha de cada item (cálculo e ficha de produção não mudam).
+                Mostrar medidas (largura × altura) no PDF do cliente. Desligado (padrão nos novos), a medida some da linha de cada item. Quando o cliente fecha (aprovado), a cópia do pedido sempre mostra as medidas. Cálculo e ficha de produção não mudam.
               </label>
               <label className="flex items-center gap-2 text-sm sm:col-span-2">
                 <input type="checkbox" name="medidasConferidas" defaultChecked={doc.condicoes.medidasConferidas} />

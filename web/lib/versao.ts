@@ -77,6 +77,6 @@
  *          link do cartão vira o botão "Pagar no cartão em até 4x" (sem URL longa); o link só sai se o cliente tiver CPF e
  *          endereço completo no cadastro, e o checkout da InfinitePay já abre com nome, e-mail, telefone e endereço preenchidos.
  *   0.0.43 PDF: QR Code PIX e "PIX copia e cola" removidos de todos os layouts (desconto PIX, link e botão do cartão seguem).
- *   0.0.44 chave "Mostrar medidas no PDF" em Condições do orçamento (padrão ligada; desligada tira L × A do PDF do cliente).
+ *   0.0.45 chave "Mostrar medidas no PDF" em Condições do orçamento (padrão desligada nos novos; antigos mantêm; aprovado sempre mostra).
  */
-export const VERSAO_SISTEMA = '0.0.44';
+export const VERSAO_SISTEMA = '0.0.45';
