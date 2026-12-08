@@ -23,6 +23,7 @@ const MODULOS: Modulo[] = [
   { id: 'modelos-persiana', titulo: 'Modelos de persiana', descricao: 'Persianas prontas: produto, comando, cores, bandô e itens obrigatórios para puxar no orçamento', permissao: 'catalogo.editar', href: '/catalogo/modelos-persiana', icone: 'modelosPersiana' },
   { id: 'fornecedores', titulo: 'Fornecedores', descricao: 'Fábricas, ateliês e instaladores terceirizados', permissao: 'fornecedores.ver', href: '/fornecedores', icone: 'fornecedores' },
   { id: 'financeiro', titulo: 'Financeiro', descricao: 'Contas a receber e a pagar, taxas do cartão, DAS e limite do MEI', permissao: 'financeiro.gerenciar', href: '/financeiro', icone: 'financeiro' },
+  { id: 'servicos-terceirizados', titulo: 'Serviços terceirizados', descricao: 'Instalações feitas para outra empresa: cadastro e relatório do que tem a receber por período', permissao: 'financeiro.gerenciar', href: '/servicos-terceirizados', icone: 'servicos-terceirizados' },
   { id: 'relatorios', titulo: 'Relatórios', descricao: 'DRE, faturamento, lucro por pedido, fluxo de caixa e mais (PDF e Excel)', permissao: 'relatorios.ver', href: '/relatorios', icone: 'relatorios' },
   { id: 'equipe', titulo: 'Equipe', descricao: 'Usuários, perfis e acesso a custos', permissao: 'usuarios.gerenciar', href: '/equipe', icone: 'equipe' },
   { id: 'empresas', titulo: 'Empresas', descricao: 'Dados, logo e site de cada empresa; criar uma empresa nova copiando o cadastro da atual', permissao: 'usuarios.gerenciar', href: '/empresas', icone: 'empresas' },

@@ -17,7 +17,7 @@ const SO_ADMIN = [
   'PUT /api/empresa/logo', 'DELETE /api/empresa/logo', 'GET /api/empresas', 'POST /api/auth/empresa',
   'GET /api/admin/backups', 'POST /api/admin/backups', 'GET /api/config-pdf', 'PUT /api/config-pdf',
   'GET /api/financeiro/resumo', 'GET /api/financeiro/config', 'PUT /api/financeiro/taxas', 'PUT /api/financeiro/parametros',
-  'GET /api/relatorios', 'GET /api/compras',
+  'GET /api/relatorios', 'GET /api/compras', 'GET /api/servicos-terceirizados',
 ];
 
 beforeAll(async () => {

@@ -55,5 +55,7 @@
  *   0.0.31 Numeração separada por empresa: a 2ª empresa usa ORC-062006.1, ORC-062006.2... (pedido PED-, medição MED- e ordem de
  *          compra OC- também, cada um começando em 1); código da numeração definido ao criar a empresa; a DHC mantém o formato de sempre.
  *   0.0.32 PDF "Ficha técnica": removida a moldura cinza em volta da logo; a área serve só para a logo. Outros layouts não mudam.
+ *   0.0.33 Menu Serviços terceirizados (só administrador): cadastro de instalações feitas para outra empresa (cliente, pedido,
+ *          endereço, número, produto, quantidade, total a receber) e relatório "A receber" por período com total. Módulo à parte.
  */
-export const VERSAO_SISTEMA = '0.0.32';
+export const VERSAO_SISTEMA = '0.0.33';

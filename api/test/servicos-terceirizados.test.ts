@@ -1,0 +1,60 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type pg from 'pg';
+import type { FastifyInstance } from 'fastify';
+import { appTeste, bancoLimpo, criarUsuario, entrar } from './ajuda.js';
+
+let pool: pg.Pool;
+let app: FastifyInstance;
+let admin: string;
+let vend: string;
+const URL = '/api/servicos-terceirizados';
+const base = { dataServico: '2026-12-10', cliente: 'Maria', pedido: 'P-1', endereco: 'Rua A', numero: '10', produto: 'Rolo', quantidade: 2, totalReceber: 150.5 };
+type Lista = { servicos: { id: string; dataServico: string }[]; total: string; pecas: number };
+
+beforeAll(async () => {
+  pool = await bancoLimpo();
+  await criarUsuario(pool, { email: 'admin@loja.com', perfil: 'ADMIN', podeVerCustos: true });
+  await criarUsuario(pool, { email: 'vendedor@loja.com', perfil: 'VENDEDOR' });
+  app = await appTeste();
+  admin = await entrar(app, 'admin@loja.com');
+  vend = await entrar(app, 'vendedor@loja.com');
+});
+afterAll(async () => { await app.close(); await pool.end(); });
+
+const req = (cookie: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: unknown) =>
+  app.inject({ method, url, headers: { cookie }, payload: payload as object });
+const listar = async (de: string, ate: string) => (await req(admin, 'GET', `${URL}?de=${de}&ate=${ate}`)).json() as Lista;
+
+describe('serviços terceirizados', () => {
+  it('exige login e recusa vendedor', async () => {
+    expect((await app.inject({ method: 'GET', url: `${URL}?de=2026-12-01&ate=2026-12-31` })).statusCode).toBe(401);
+    expect((await req(vend, 'GET', `${URL}?de=2026-12-01&ate=2026-12-31`)).statusCode).toBe(403);
+    expect((await req(vend, 'POST', URL, base)).statusCode).toBe(403);
+  });
+
+  it('valida campos', async () => {
+    expect((await req(admin, 'POST', URL, { ...base, cliente: ' ' })).statusCode).toBe(400);
+    expect((await req(admin, 'POST', URL, { ...base, quantidade: 0 })).statusCode).toBe(400);
+    expect((await req(admin, 'POST', URL, { ...base, totalReceber: -1 })).statusCode).toBe(400);
+    expect((await req(admin, 'GET', `${URL}?de=2026-12-31&ate=2026-12-01`)).statusCode).toBe(400);
+  });
+
+  it('cadastra, filtra por período (inclusive nas pontas) e soma', async () => {
+    await req(admin, 'POST', URL, { ...base, dataServico: '2026-12-01' });
+    await req(admin, 'POST', URL, { ...base, dataServico: '2026-12-15', totalReceber: 99.5, quantidade: 3 });
+    await req(admin, 'POST', URL, { ...base, dataServico: '2027-01-02', totalReceber: 1000 });
+    const r = await listar('2026-12-01', '2026-12-15');
+    expect(r.servicos.map((s) => s.dataServico)).toEqual(['2026-12-01', '2026-12-15']);
+    expect(r.total).toBe('250.00');
+    expect(r.pecas).toBe(5);
+    expect((await listar('2026-12-02', '2026-12-14')).total).toBe('0');
+  });
+
+  it('edita e exclui', async () => {
+    const id = (await listar('2026-12-01', '2026-12-01')).servicos[0]!.id;
+    expect((await req(admin, 'PUT', `${URL}/${id}`, { ...base, dataServico: '2026-12-01', totalReceber: 200 })).statusCode).toBe(200);
+    expect((await listar('2026-12-01', '2026-12-01')).total).toBe('200.00');
+    expect((await req(admin, 'DELETE', `${URL}/${id}`)).statusCode).toBe(200);
+    expect((await req(admin, 'DELETE', `${URL}/${id}`)).statusCode).toBe(404);
+  });
+});
