@@ -326,7 +326,7 @@ export async function confirmarAditivo(db: Banco, u: UsuarioSessao, pedidoId: st
     if (lib.pendente) {
       if (u.perfil !== 'ADMIN') throw new ErroPedido('Precisa da senha do administrador para confirmar o aditivo.', 409, { exigeLiberacao: true, orcamentoId: c.id, motivos: lib.motivos });
       await tx.execute(sql`UPDATE orcamentos SET liberado_por_id = ${u.id}, liberado_em = NOW(),
-        liberado_margem_pct = margem_prevista_pct, liberado_desconto_pct = desconto_percentual WHERE id = ${c.id}`);
+        liberado_margem_pct = margem_prevista_pct, liberado_desconto_pct = desconto_percentual, liberado_pix_pct_base = desconto_pix_pct_base WHERE id = ${c.id}`);
     }
 
     const diferenca = d(c.total).minus(d(p.valorTotal));

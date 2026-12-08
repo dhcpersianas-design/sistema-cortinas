@@ -64,5 +64,7 @@
  *          (padrão Cliente | Pedido | Produto | Total a receber) e total no fim.
  *   0.0.37 Observações internas padrão por empresa (Empresas, só administrador): o texto já vem preenchido nos orçamentos novos,
  *          editável, e nunca vai no PDF. Orçamentos existentes não mudam.
+ *   0.0.39 Desconto no PIX: 5% padrão, até 7% o vendedor libera (renegociação) e acima de 7% só com a senha do administrador.
+ *          Só orçamentos novos; os antigos não mudam.
  */
-export const VERSAO_SISTEMA = '0.0.37';
+export const VERSAO_SISTEMA = '0.0.39';

@@ -88,7 +88,7 @@ type Cabecalho = {
   prazoEntregaDias: number | null; garantiaTexto: string | null; condicoesPagamentoTexto: string | null;
   observacoesCliente: string | null; observacoesInternas: string | null; medidasConferidas: boolean;
   liberadoPorId: string | null; liberadoPorNome: string | null; liberadoEm: string | null;
-  liberadoMargemPct: string | null; liberadoDescontoPct: string | null; descontoMaxPct: string | null;
+  liberadoMargemPct: string | null; liberadoDescontoPct: string | null; descontoPixPctBase: string | null; liberadoPixPctBase: string | null; descontoMaxPct: string | null;
   ultimaOperacaoId: string | null; versaoMaisNovaId: string; versaoMaisNova: number;
   /** Rascunho aberto como aditivo de um pedido (vira pedido ao confirmar no pedido). */
   aditivoPedidoId: string | null;
@@ -118,6 +118,7 @@ const SELECT_CABECALHO = sql`
          o.medidas_conferidas AS "medidasConferidas",
          o.liberado_por_id AS "liberadoPorId", lib.nome AS "liberadoPorNome", o.liberado_em AS "liberadoEm",
          o.liberado_margem_pct AS "liberadoMargemPct", o.liberado_desconto_pct AS "liberadoDescontoPct",
+         o.desconto_pix_pct_base AS "descontoPixPctBase", o.liberado_pix_pct_base AS "liberadoPixPctBase",
          u.desconto_max_pct AS "descontoMaxPct", o.ultima_operacao_id AS "ultimaOperacaoId",
          ult.id AS "versaoMaisNovaId", ult.versao AS "versaoMaisNova",
          o.aditivo_pedido_id AS "aditivoPedidoId", ped.id AS "pedidoId", ped.numero_pedido AS "pedidoNumero"
@@ -174,13 +175,17 @@ export function noEscopo(u: UsuarioSessao, c: { lojaId: string; vendedorId: stri
   return c.lojaId === u.lojaId && (pode(u, 'orcamentos.todos') || c.vendedorId === u.id);
 }
 
+const TETO_SEM_LIBERACAO = PIX_DESCONTO_TETO_PCT;
 export function situacaoLiberacao(c: Cabecalho) {
   const t = { semaforo: (c.semaforo ?? 'VERDE') as 'VERDE' | 'AMARELO' | 'VERMELHO', descontoPct: d(c.descontoPct), margemLiquidaPct: d(c.margemLiquidaPct) };
   // Sem itens (subtotal zero) não há margem para liberar (orçamento recém-aberto).
-  const ch = d(c.subtotal ?? 0).isZero() ? { exige: false, motivos: [] } : checarLiberacao(t, c.descontoMaxPct);
+  // Tabela nova: PIX acima do teto (7% da base) só com a senha do administrador (Gabriel, 08/12/2026).
+  const pix = c.tabelaComercial !== 1 && c.descontoPixPctBase != null ? { pctBase: c.descontoPixPctBase, tetoPct: PIX_DESCONTO_TETO_PCT } : null;
+  const ch = d(c.subtotal ?? 0).isZero() ? { exige: false, motivos: [] } : checarLiberacao(t, c.descontoMaxPct, pix);
   const liberado = Boolean(c.liberadoEm)
     && t.margemLiquidaPct.gte(d(c.liberadoMargemPct ?? '999'))
-    && t.descontoPct.lte(d(c.liberadoDescontoPct ?? '-1'));
+    && t.descontoPct.lte(d(c.liberadoDescontoPct ?? '-1'))
+    && d(c.descontoPixPctBase ?? 0).lte(d(c.liberadoPixPctBase ?? TETO_SEM_LIBERACAO));
   return { exige: ch.exige, motivos: ch.motivos, liberado, pendente: ch.exige && !liberado };
 }
 
@@ -269,20 +274,20 @@ export async function tetoDoOrcamento(db: Exec, doc: NonNullable<Awaited<ReturnT
   const soPix = descontoValeNaForma(c.formaPagamento);
   // Desconto do PIX (automático ou o digitado, o maior): vale no PIX, mesmo que a forma escolhida agora seja outra.
   const pix = await descontoPixDe(db, c, itens);
-  // Tabela nova: o teto é o desconto máximo de renegociação (8% de produtos e confecção), não a margem.
+  // Tabela nova: o teto é o desconto máximo de renegociação (7% de produtos e confecção), sem senha; acima, só com a senha do adm.
   const fixo = pix.teto != null;
   const maximo = fixo ? pix.teto! : vendedorValor && vendedorValor.lt(saudavel.valor) ? vendedorValor : saudavel.valor;
   const atual = pix.efetivo;
   const pctDe = (v: Decimal) => (subtotal.gt(0) ? v.div(subtotal).mul(100).toDecimalPlaces(2, 1).toFixed(2) : '0.00');
   return {
     maximo: { valor: maximo.toFixed(2), pct: pctDe(maximo), pelo: fixo ? 'REGRA_PIX' : vendedorValor && vendedorValor.lt(saudavel.valor) ? 'VENDEDOR' : 'MARGEM' },
-    /** Tabela nova: 5% padrão, 7% e 8% só para renegociação, sobre produtos e confecção (instalação integral). */
+    /** Tabela nova: 5% padrão, 7% teto de renegociação (acima, senha do adm), sobre produtos e confecção (instalação integral). */
     pix: fixo ? { baseValor: pix.base.toFixed(2), padraoPct: PIX_DESCONTO_PADRAO_PCT, renegociacaoPct: PIX_DESCONTO_RENEGOCIACAO_PCT, tetoPct: PIX_DESCONTO_TETO_PCT, padraoValor: pix.automatico.toFixed(2), tetoValor: pix.teto!.toFixed(2) } : null,
     saudavel: { valor: saudavel.valor.toFixed(2), pct: saudavel.pct.toFixed(2), margemPct: d(p.limites.verdeMinPct).toFixed(0) },
     minimo: { valor: minimo.valor.toFixed(2), pct: minimo.pct.toFixed(2), margemPct: d(p.limites.amareloMinPct).toFixed(0) },
     vendedorPct: vendedorPct?.toFixed(2) ?? null,
     // Acima deste desconto precisa da senha do administrador (margem vermelha ou limite do vendedor).
-    senhaAcima: (() => { const v = vendedorValor && vendedorValor.lt(minimo.valor) ? vendedorValor : minimo.valor; return { valor: v.toFixed(2), pct: pctDe(v) }; })(),
+    senhaAcima: (() => { if (fixo) return { valor: maximo.toFixed(2), pct: pctDe(maximo) }; const v = vendedorValor && vendedorValor.lt(minimo.valor) ? vendedorValor : minimo.valor; return { valor: v.toFixed(2), pct: pctDe(v) }; })(),
     descontoAtual: atual.toFixed(2),
     /** Desconto automático do PIX (o máximo saudável, já aplicado sem o vendedor digitar). */
     descontoAutomatico: pix.automatico.toFixed(2),
@@ -412,14 +417,14 @@ export async function criarVersao(tx: Tx, origem: Cabecalho, u: UsuarioSessao, c
       titulo, criado_por_id, validade_ate, desconto_tipo, desconto_informado, desconto_valor, desconto_percentual, acrescimo_outros,
       forma_pagamento_prevista, parcelas, prazo_entrega_dias, garantia_texto, condicoes_pagamento_texto,
       observacoes_cliente, observacoes_internas, medidas_conferidas,
-      liberado_por_id, liberado_em, liberado_margem_pct, liberado_desconto_pct, aditivo_pedido_id, tabela_comercial)
+      liberado_por_id, liberado_em, liberado_margem_pct, liberado_desconto_pct, liberado_pix_pct_base, aditivo_pedido_id, tabela_comercial)
     SELECT ${id}, loja_id, codigo_sequencial,
            (SELECT MAX(versao) + 1 FROM orcamentos WHERE grupo_id = ${origem.grupoId}), ${origem.id}, grupo_id, cliente_id, vendedor_id,
            'RASCUNHO', titulo, ${u.id}, NULL, desconto_tipo, desconto_informado, desconto_valor, desconto_percentual, acrescimo_outros,
            forma_pagamento_prevista, parcelas, prazo_entrega_dias, garantia_texto, condicoes_pagamento_texto,
            observacoes_cliente, observacoes_internas, medidas_conferidas,
            -- A liberação do ADMIN segue valendo enquanto margem e desconto não piorarem.
-           liberado_por_id, liberado_em, liberado_margem_pct, liberado_desconto_pct,
+           liberado_por_id, liberado_em, liberado_margem_pct, liberado_desconto_pct, liberado_pix_pct_base,
            -- Conflito dentro de um aditivo continua sendo o aditivo do mesmo pedido.
            CASE WHEN status = 'RASCUNHO' THEN aditivo_pedido_id END,
            -- Nova versão continua na tabela comercial do orçamento (Gabriel, 04/12/2026).
@@ -481,14 +486,14 @@ function descontoDigitado(c: Pick<Cabecalho, 'descontoTipo' | 'descontoInformado
  * vale o digitado. Calculado com os parâmetros do PIX (sem taxa de cartão).
  */
 export async function descontoPixDe(db: Exec, c: Cabecalho, itens: { vendaTotal: string; custoTotal: string; componentes?: { sku: string; precoTotal: string }[] }[]) {
-  // Tabela comercial nova (04/12/2026): 5% fixo (7% e 8% na renegociação) só sobre produtos e confecção.
+  // Tabela comercial nova (04/12/2026): 5% fixo (até 7% na renegociação; acima, senha do adm) só sobre produtos e confecção.
   if (c.tabelaComercial !== 1) {
     const base = baseDescontoPix(itens);
     const par = async (k: string, padrao: string) => (await parametro(db as Banco, c.lojaId, k)) ?? padrao;
     const dig = d(c.descontoInformado || 0);
     const digitado = c.descontoTipo === 'PERCENTUAL' ? base.mul(dig).div(100).toDecimalPlaces(2) : dig;
     const f = descontoPixFixo(base, digitado, await par('PIX_DESCONTO_PADRAO_PCT', PIX_DESCONTO_PADRAO_PCT), await par('PIX_DESCONTO_TETO_PCT', PIX_DESCONTO_TETO_PCT));
-    return { automatico: f.padrao, digitado, efetivo: f.efetivo, teto: f.teto, base };
+    return { automatico: f.padrao, digitado, efetivo: f.efetivo, teto: f.teto, base, pctBase: f.pctBase as Decimal | null };
   }
   const p = await parametrosMargem(db, c.lojaId, c.vendedorId, 'PIX', 1);
   const base = itens.map((i) => ({ vendaTotal: i.vendaTotal, custoTotal: i.custoTotal }));
@@ -498,7 +503,7 @@ export async function descontoPixDe(db: Exec, c: Cabecalho, itens: { vendaTotal:
   const digitado = descontoDigitado(c, subtotal);
   const efetivo0 = descontoPixEfetivo(automatico, digitado);
   const efetivo = efetivo0.gt(subtotal) ? subtotal : efetivo0;
-  return { automatico, digitado, efetivo, teto: null as Decimal | null, base: subtotal };
+  return { automatico, digitado, efetivo, teto: null as Decimal | null, base: subtotal, pctBase: null as Decimal | null };
 }
 
 export async function recalcularTotais(tx: Exec, orcamentoId: string) {
@@ -521,7 +526,7 @@ export async function recalcularTotais(tx: Exec, orcamentoId: string) {
     }
   }
   await tx.execute(sql`UPDATE orcamentos SET
-      subtotal_venda = ${t.subtotal.toFixed(2)}, desconto_valor = ${t.descontoValor.toFixed(2)}, desconto_pix_valor = ${pix.efetivo.toFixed(2)}, desconto_percentual = ${t.descontoPct.toFixed(2)},
+      subtotal_venda = ${t.subtotal.toFixed(2)}, desconto_valor = ${t.descontoValor.toFixed(2)}, desconto_pix_valor = ${pix.efetivo.toFixed(2)}, desconto_pix_pct_base = ${pix.pctBase != null ? pix.pctBase.toFixed(2) : null}, desconto_percentual = ${t.descontoPct.toFixed(2)},
       valor_total_venda = ${t.total.toFixed(2)}, custo_total_previsto = ${t.custoTotal.toFixed(2)},
       lucro_bruto_previsto = ${t.lucroBruto.toFixed(2)}, margem_bruta_pct = ${t.margemBrutaPct.toFixed(2)},
       taxa_financeira_pct = ${d(p.taxaPagamentoPct).toFixed(2)}, taxa_pagamento_valor = ${t.taxaPagamento.toFixed(2)},
@@ -752,7 +757,7 @@ export async function mudarStatus(db: Banco, u: UsuarioSessao, id: string, statu
 
 async function registrarLiberacao(tx: Exec, c: Cabecalho, adminId: string, quemPediu: string) {
   await tx.execute(sql`UPDATE orcamentos SET liberado_por_id = ${adminId}, liberado_em = NOW(),
-    liberado_margem_pct = margem_prevista_pct, liberado_desconto_pct = desconto_percentual WHERE id = ${c.id}`);
+    liberado_margem_pct = margem_prevista_pct, liberado_desconto_pct = desconto_percentual, liberado_pix_pct_base = desconto_pix_pct_base WHERE id = ${c.id}`);
   await auditar(tx, c.id, quemPediu, [{
     acao: 'LIBERACAO_MARGEM',
     descricao: `Liberado pelo administrador: margem ${d(c.margemLiquidaPct).toFixed(2)}%, desconto ${d(c.descontoPct).toFixed(2)}%.`,

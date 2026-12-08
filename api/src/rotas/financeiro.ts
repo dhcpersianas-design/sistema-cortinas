@@ -45,7 +45,7 @@ export const PARAMETROS_EDITAVEIS: Record<string, { rotulo: string; dica: string
   PARCELAS_SEM_JUROS: { rotulo: 'Cartão sem juros até quantas parcelas', dica: 'Padrão 4x (orçamentos novos; os antigos seguem em 3x). Até aqui no crédito (e no débito, que é só à vista) o cliente paga o valor cheio e a loja paga a taxa. O desconto vale só no PIX.', min: 1, max: 12 },
   PIX_DESCONTO_PADRAO_PCT: { rotulo: 'Desconto padrão à vista no PIX (%)', dica: 'Padrão 5%. Só em produtos e confecção; a instalação fica integral. Orçamentos novos.', min: 0, max: 100 },
   PIX_DESCONTO_RENEGOCIACAO_PCT: { rotulo: 'Desconto de renegociação no PIX (%)', dica: 'Padrão 7% (empata com a taxa do cartão). Só para renegociar.', min: 0, max: 100 },
-  PIX_DESCONTO_TETO_PCT: { rotulo: 'Desconto máximo no PIX (%)', dica: 'Padrão 8%: teto para manter a margem estudada. O vendedor não passa disso.', min: 0, max: 100 },
+  PIX_DESCONTO_TETO_PCT: { rotulo: 'Teto do desconto no PIX sem senha (%)', dica: 'Padrão 7%. Acima disso o vendedor só passa com a senha do administrador.', min: 0, max: 100 },
   POS_VENDA_DIAS: { rotulo: 'Pós-venda: ligar quantos dias depois da instalação', dica: 'Padrão 7 dias.', min: 1, max: 90 },
 };
 
