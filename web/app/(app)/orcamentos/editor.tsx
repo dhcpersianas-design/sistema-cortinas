@@ -283,7 +283,7 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
         acrescimo: s('acrescimo').replace(',', '.') || '0', formaPagamento: s('formaPagamento') || null, parcelas: n('parcelas') ?? 1,
         validadeAte: s('validadeAte') || null, prazoEntregaDias: n('prazoEntregaDias'), garantiaTexto: s('garantiaTexto') || null,
         condicoesPagamentoTexto: s('condicoesPagamentoTexto') || null, observacoesCliente: s('observacoesCliente') || null,
-        observacoesInternas: s('observacoesInternas') || null, medidasConferidas: f.get('medidasConferidas') === 'on', oferecerLink: f.get('oferecerLink') === 'on',
+        observacoesInternas: s('observacoesInternas') || null, medidasConferidas: f.get('medidasConferidas') === 'on', oferecerLink: f.get('oferecerLink') === 'on', mostrarMedidasPdf: f.get('mostrarMedidasPdf') === 'on',
       },
     }, { mensagem: 'Condições salvas.' });
   }
@@ -516,6 +516,10 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
               <label className="flex items-center gap-2 text-sm sm:col-span-2">
                 <input type="checkbox" name="oferecerLink" defaultChecked={!!doc.condicoes.oferecerLink} />
                 Oferecer também pagamento por link de pagamento no PDF (mesmas parcelas sem juros; acima disso a taxa do link vai embutida). Exige CPF e endereço completo no cadastro do cliente; sem eles o botão do cartão não sai no PDF.
+              </label>
+              <label className="flex items-center gap-2 text-sm sm:col-span-2">
+                <input type="checkbox" name="mostrarMedidasPdf" defaultChecked={doc.condicoes.mostrarMedidasPdf !== false} />
+                Mostrar medidas (largura × altura) no PDF do cliente. Desligado (padrão nos novos), a medida some da linha de cada item. Quando o cliente fecha (aprovado), a cópia do pedido sempre mostra as medidas. Cálculo e ficha de produção não mudam.
               </label>
               <label className="flex items-center gap-2 text-sm sm:col-span-2">
                 <input type="checkbox" name="medidasConferidas" defaultChecked={doc.condicoes.medidasConferidas} />

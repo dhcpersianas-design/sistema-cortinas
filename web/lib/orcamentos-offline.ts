@@ -36,6 +36,8 @@ export type Condicoes = {
   observacoesCliente: string | null; observacoesInternas: string | null; medidasConferidas: boolean;
   /** Oferece também o pagamento por link de pagamento no PDF. */
   oferecerLink?: boolean;
+  /** Mostra as medidas (L × A) no PDF do cliente; ausente = sim (orçamento antigo); orçamento novo nasce desligado. Aprovado sempre mostra. */
+  mostrarMedidasPdf?: boolean;
 };
 export type Totais = {
   subtotal: string; descontoValor: string; descontoPct: string; acrescimo: string; total: string; semaforo: string;
@@ -98,7 +100,7 @@ export async function chamar<T>(caminho: string, method = 'GET', corpo?: unknown
 export const CONDICOES_PADRAO: Condicoes = {
   descontoTipo: 'PERCENTUAL', descontoValor: '0', acrescimo: '0', formaPagamento: null, parcelas: 1, validadeAte: null,
   prazoEntregaDias: null, garantiaTexto: null, condicoesPagamentoTexto: null, observacoesCliente: null, observacoesInternas: null,
-  medidasConferidas: false,
+  medidasConferidas: false, mostrarMedidasPdf: false,
 };
 
 // ------------------------------------------------------------------ catálogo e cálculo no aparelho

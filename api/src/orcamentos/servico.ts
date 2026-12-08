@@ -86,7 +86,7 @@ type Cabecalho = {
   taxaPct: string; taxaValor: string; impostoValor: string; comissaoPct: string; comissaoValor: string; lucroLiquido: string;
   semaforo: string | null; formaPagamento: string | null; parcelas: number | null;
   prazoEntregaDias: number | null; garantiaTexto: string | null; condicoesPagamentoTexto: string | null;
-  observacoesCliente: string | null; observacoesInternas: string | null; medidasConferidas: boolean; oferecerLink: boolean;
+  observacoesCliente: string | null; observacoesInternas: string | null; medidasConferidas: boolean; oferecerLink: boolean; mostrarMedidasPdf: boolean;
   liberadoPorId: string | null; liberadoPorNome: string | null; liberadoEm: string | null;
   liberadoMargemPct: string | null; liberadoDescontoPct: string | null; descontoPixPctBase: string | null; liberadoPixPctBase: string | null; descontoMaxPct: string | null;
   ultimaOperacaoId: string | null; versaoMaisNovaId: string; versaoMaisNova: number;
@@ -115,7 +115,7 @@ const SELECT_CABECALHO = sql`
          o.prazo_entrega_dias AS "prazoEntregaDias", o.garantia_texto AS "garantiaTexto",
          o.condicoes_pagamento_texto AS "condicoesPagamentoTexto",
          o.observacoes_cliente AS "observacoesCliente", o.observacoes_internas AS "observacoesInternas",
-         o.medidas_conferidas AS "medidasConferidas", o.oferecer_link AS "oferecerLink",
+         o.medidas_conferidas AS "medidasConferidas", o.oferecer_link AS "oferecerLink", o.mostrar_medidas_pdf AS "mostrarMedidasPdf",
          o.liberado_por_id AS "liberadoPorId", lib.nome AS "liberadoPorNome", o.liberado_em AS "liberadoEm",
          o.liberado_margem_pct AS "liberadoMargemPct", o.liberado_desconto_pct AS "liberadoDescontoPct",
          o.desconto_pix_pct_base AS "descontoPixPctBase", o.liberado_pix_pct_base AS "liberadoPixPctBase",
@@ -222,7 +222,7 @@ export function documentoPublico(u: UsuarioSessao, doc: NonNullable<Awaited<Retu
       descontoTipo: c.descontoTipo, descontoValor: c.descontoInformado, acrescimo: c.acrescimo,
       formaPagamento: c.formaPagamento, parcelas: c.parcelas ?? 1, validadeAte: c.validadeAte,
       prazoEntregaDias: c.prazoEntregaDias, garantiaTexto: c.garantiaTexto, condicoesPagamentoTexto: c.condicoesPagamentoTexto,
-      observacoesCliente: c.observacoesCliente, observacoesInternas: c.observacoesInternas, medidasConferidas: c.medidasConferidas, oferecerLink: c.oferecerLink,
+      observacoesCliente: c.observacoesCliente, observacoesInternas: c.observacoesInternas, medidasConferidas: c.medidasConferidas, oferecerLink: c.oferecerLink, mostrarMedidasPdf: c.mostrarMedidasPdf,
     },
     itens: itens.map(({ hash: _h, componentes, ...i }) => ({
       ...semCusto(i, ['custoTotal']),
@@ -344,7 +344,7 @@ const ROTULOS_CONDICOES: Record<string, string> = {
   descontoTipo: 'tipo de desconto', descontoValor: 'desconto', acrescimo: 'acréscimo', formaPagamento: 'forma de pagamento',
   parcelas: 'parcelas', validadeAte: 'validade', prazoEntregaDias: 'prazo de entrega', garantiaTexto: 'garantia',
   condicoesPagamentoTexto: 'condições de pagamento', observacoesCliente: 'observações ao cliente',
-  observacoesInternas: 'observações internas', medidasConferidas: 'medidas conferidas', oferecerLink: 'link de pagamento no PDF',
+  observacoesInternas: 'observações internas', medidasConferidas: 'medidas conferidas', oferecerLink: 'link de pagamento no PDF', mostrarMedidasPdf: 'medidas no PDF',
 };
 
 function diferencas(base: Awaited<ReturnType<typeof lerDocumento>> | null, novo: DocumentoEntrada): RegistroAuditoria[] {
@@ -357,7 +357,7 @@ function diferencas(base: Awaited<ReturnType<typeof lerDocumento>> | null, novo:
     formaPagamento: base.c.formaPagamento ?? null, parcelas: base.c.parcelas ?? 1, validadeAte: base.c.validadeAte ?? null,
     prazoEntregaDias: base.c.prazoEntregaDias ?? null, garantiaTexto: base.c.garantiaTexto ?? null,
     condicoesPagamentoTexto: base.c.condicoesPagamentoTexto ?? null, observacoesCliente: base.c.observacoesCliente ?? null,
-    observacoesInternas: base.c.observacoesInternas ?? null, medidasConferidas: base.c.medidasConferidas, oferecerLink: base.c.oferecerLink,
+    observacoesInternas: base.c.observacoesInternas ?? null, medidasConferidas: base.c.medidasConferidas, oferecerLink: base.c.oferecerLink, mostrarMedidasPdf: base.c.mostrarMedidasPdf,
   };
   const depois: Record<string, unknown> = {
     ...novo.condicoes, descontoValor: d(novo.condicoes.descontoValor).toFixed(2), acrescimo: d(novo.condicoes.acrescimo).toFixed(2),
@@ -425,13 +425,13 @@ export async function criarVersao(tx: Tx, origem: Cabecalho, u: UsuarioSessao, c
     INSERT INTO orcamentos (id, loja_id, codigo_sequencial, versao, orcamento_origem_id, grupo_id, cliente_id, vendedor_id, status,
       titulo, criado_por_id, validade_ate, desconto_tipo, desconto_informado, desconto_valor, desconto_percentual, acrescimo_outros,
       forma_pagamento_prevista, parcelas, prazo_entrega_dias, garantia_texto, condicoes_pagamento_texto,
-      observacoes_cliente, observacoes_internas, medidas_conferidas, oferecer_link,
+      observacoes_cliente, observacoes_internas, medidas_conferidas, oferecer_link, mostrar_medidas_pdf,
       liberado_por_id, liberado_em, liberado_margem_pct, liberado_desconto_pct, liberado_pix_pct_base, aditivo_pedido_id, tabela_comercial)
     SELECT ${id}, loja_id, codigo_sequencial,
            (SELECT MAX(versao) + 1 FROM orcamentos WHERE grupo_id = ${origem.grupoId}), ${origem.id}, grupo_id, cliente_id, vendedor_id,
            'RASCUNHO', titulo, ${u.id}, NULL, desconto_tipo, desconto_informado, desconto_valor, desconto_percentual, acrescimo_outros,
            forma_pagamento_prevista, parcelas, prazo_entrega_dias, garantia_texto, condicoes_pagamento_texto,
-           observacoes_cliente, observacoes_internas, medidas_conferidas, oferecer_link,
+           observacoes_cliente, observacoes_internas, medidas_conferidas, oferecer_link, mostrar_medidas_pdf,
            -- A liberação do ADMIN segue valendo enquanto margem e desconto não piorarem.
            liberado_por_id, liberado_em, liberado_margem_pct, liberado_desconto_pct, liberado_pix_pct_base,
            -- Conflito dentro de um aditivo continua sendo o aditivo do mesmo pedido.
@@ -611,7 +611,7 @@ export async function salvarDocumento(db: Banco, u: UsuarioSessao, id: string, e
         validade_ate = COALESCE(${k.validadeAte ?? null}::date, validade_ate), prazo_entrega_dias = CASE WHEN ${k.prazoEntregaDias === undefined} THEN prazo_entrega_dias ELSE ${k.prazoEntregaDias ?? null}::int END,
         garantia_texto = ${k.garantiaTexto ?? null}, condicoes_pagamento_texto = ${k.condicoesPagamentoTexto ?? null},
         observacoes_cliente = ${k.observacoesCliente ?? null}, observacoes_internas = ${k.observacoesInternas ?? null},
-        medidas_conferidas = ${k.medidasConferidas}, oferecer_link = ${k.oferecerLink}, ultima_operacao_id = ${e.idOperacao ?? null},
+        medidas_conferidas = ${k.medidasConferidas}, oferecer_link = ${k.oferecerLink}, mostrar_medidas_pdf = ${k.mostrarMedidasPdf}, ultima_operacao_id = ${e.idOperacao ?? null},
         atualizado_em = date_trunc('milliseconds', clock_timestamp())
       WHERE id = ${alvo}`);
 
