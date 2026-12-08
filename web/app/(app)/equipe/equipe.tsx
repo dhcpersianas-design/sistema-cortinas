@@ -6,9 +6,10 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { api } from '@/lib/cliente';
+import { NOMES_PERFIL, type Perfil } from '@/lib/perfis';
 
 export type Membro = {
-  id: string; nome: string; login: string | null; cargo: string | null; perfil: 'ADMIN' | 'VENDEDOR'; podeVerCustos: boolean | null;
+  id: string; nome: string; login: string | null; cargo: string | null; perfil: Perfil; podeVerCustos: boolean | null;
   descontoMaxPct: string | null; ativo: boolean | null; ultimoLoginEm: string | null; lojaId: string; empresa: string; online: boolean;
 };
 type Acesso = { id: number; nome: string; login: string | null; em: string; empresa: string | null };
@@ -119,7 +120,14 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId }: { inicial: 
                   Login: {m.login ?? '—'}{m.cargo ? ` · ${m.cargo}` : ''}{m.perfil === 'VENDEDOR' ? ` · ${m.empresa}` : ''}
                 </div>
               </div>
-              <Badge>{m.perfil === 'ADMIN' ? 'Administrador' : 'Vendedor'}</Badge>
+              {m.id === meuId
+                ? <Badge>{NOMES_PERFIL[m.perfil]}</Badge>
+                : (
+                  <select aria-label={`Perfil de ${m.nome}`} value={m.perfil} onChange={(e) => alterar(m.id, { perfil: e.target.value as Perfil })}
+                    className="h-10 min-w-0 rounded-md border border-input bg-card px-2 text-sm">
+                    {(Object.keys(NOMES_PERFIL) as Perfil[]).map((k) => <option key={k} value={k}>{NOMES_PERFIL[k]}</option>)}
+                  </select>
+                )}
               {m.perfil === 'ADMIN' && empresas.length > 1 && <Badge className="text-muted-foreground">todas as empresas</Badge>}
               {m.perfil === 'VENDEDOR' && (
                 <>
@@ -147,7 +155,7 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId }: { inicial: 
         <CardContent>
           <form onSubmit={criar} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2"><Label htmlFor="nome">Nome</Label><Input id="nome" name="nome" required /></div>
-            <div className="flex flex-col gap-2"><Label htmlFor="cargo">Cargo na empresa</Label><Input id="cargo" name="cargo" maxLength={80} placeholder="Ex.: vendedor, instalador" /></div>
+            <div className="flex flex-col gap-2"><Label htmlFor="cargo">Cargo (opcional, só texto; quem manda no acesso é o Perfil)</Label><Input id="cargo" name="cargo" maxLength={80} placeholder="Ex.: estagiária" /></div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="email">E-mail (só para o cadastro, não aparece para ninguém)</Label>
               <Input id="email" name="email" type="email" required />
@@ -155,8 +163,7 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId }: { inicial: 
             <div className="flex flex-col gap-2">
               <Label htmlFor="perfil">Perfil</Label>
               <select id="perfil" name="perfil" defaultValue="VENDEDOR" className="h-11 w-full min-w-0 rounded-md border border-input bg-card px-3 sm:h-10 sm:text-sm">
-                <option value="VENDEDOR">Vendedor em campo</option>
-                <option value="ADMIN">Administrador (acesso total)</option>
+                {(Object.keys(NOMES_PERFIL) as Perfil[]).map((k) => <option key={k} value={k}>{NOMES_PERFIL[k]}</option>)}
               </select>
             </div>
             <div className="flex flex-col gap-2">

@@ -3,11 +3,12 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 import type { EmpresaAtual, EmpresaResumo } from '@/lib/sessao-tipos';
+import type { Perfil } from '@/lib/perfis';
 
 const API_URL = process.env.API_URL ?? 'http://localhost:3333';
 
 export type Usuario = {
-  id: string; nome: string; email: string; perfil: 'ADMIN' | 'VENDEDOR';
+  id: string; nome: string; email: string; perfil: Perfil;
   podeVerCustos: boolean; descontoMaxPct: string | null; deveTrocarSenha: boolean; permissoes: string[];
 };
 
@@ -37,6 +38,6 @@ export async function usuarioAtual(): Promise<Usuario | null> {
 export async function exigirUsuario(permissao?: string): Promise<Usuario> {
   const u = await usuarioAtual();
   if (!u) redirect('/login');
-  if (permissao && !u.permissoes.includes(permissao)) redirect('/');
+  if (permissao && !u.permissoes.includes(permissao)) redirect('/acesso-negado');
   return u;
 }

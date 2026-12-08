@@ -10,8 +10,9 @@ import type { EmpresaAtual, EmpresaResumo } from '@/lib/sessao-tipos';
 import { BotaoTema, SeletorTema } from '@/components/tema';
 import { api } from '@/lib/cliente';
 import { cn } from '@/lib/utils';
+import { NOMES_PERFIL, type Perfil } from '@/lib/perfis';
 
-type Props = { nome: string; perfil: 'ADMIN' | 'VENDEDOR' };
+type Props = { nome: string; perfil: Perfil };
 type PropsTopo = Props & { empresa: EmpresaAtual; empresas: EmpresaResumo[] };
 
 /**
@@ -102,7 +103,7 @@ function MenuUsuario({ nome, perfil }: Props) {
         <div role="menu" className="entrar absolute right-0 top-full z-40 mt-2 w-72 rounded-xl border bg-card p-3 text-card-foreground shadow-marca">
           <div className="mb-3 px-1">
             <p className="truncate font-semibold">{nome}</p>
-            <p className="text-xs text-muted-foreground">{perfil === 'ADMIN' ? 'Administrador' : 'Vendedor'}</p>
+            <p className="text-xs text-muted-foreground">{NOMES_PERFIL[perfil]}</p>
           </div>
           <p className="mb-1.5 px-1 text-xs font-medium text-muted-foreground">Tema</p>
           <SeletorTema />

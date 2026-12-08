@@ -6,6 +6,7 @@ import { gerarHashSenha } from '../auth/senha.js';
 import { encerrarSessoesDoUsuario } from '../auth/sessao.js';
 import { exigir } from '../auth/plugin.js';
 import { idUuid } from '../cadastros/campos.js';
+import { PERFIS } from '../auth/permissoes.js';
 import { LOG_DIAS, ONLINE_MINUTOS, SENHA_PADRAO, limparLogAcessos, proximoLogin } from '../auth/login.js';
 
 const pct = z.string().regex(/^\d{1,3}([.,]\d{1,2})?$/, 'Percentual inválido').transform((v) => v.replace(',', '.'))
@@ -15,7 +16,7 @@ const corpoCriar = z.object({
   nome: z.string().trim().min(2).max(120),
   email: z.string().trim().toLowerCase().email().max(150),
   cargo: z.string().trim().max(80).optional(),
-  perfil: z.enum(['ADMIN', 'VENDEDOR']).default('VENDEDOR'),
+  perfil: z.enum(PERFIS).default('VENDEDOR'),
   podeVerCustos: z.boolean().default(false),
   descontoMaxPct: pct.default('10.00'),
   comissaoPadrao: pct.default('0.00'),
@@ -25,7 +26,7 @@ const corpoCriar = z.object({
 
 const corpoEditar = z.object({
   nome: z.string().trim().min(2).max(120).optional(),
-  perfil: z.enum(['ADMIN', 'VENDEDOR']).optional(),
+  perfil: z.enum(PERFIS).optional(),
   podeVerCustos: z.boolean().optional(),
   descontoMaxPct: pct.optional(),
   comissaoPadrao: pct.optional(),
@@ -89,7 +90,7 @@ export async function rotasUsuarios(app: FastifyInstance) {
     if (!alvo) return res.code(404).send({ erro: 'Usuário não encontrado.' });
 
     const proprio = alvo.id === req.usuario!.id;
-    if (proprio && (corpo.data.ativo === false || corpo.data.perfil === 'VENDEDOR')) {
+    if (proprio && (corpo.data.ativo === false || (corpo.data.perfil && corpo.data.perfil !== 'ADMIN'))) {
       return res.code(400).send({ erro: 'Você não pode desativar nem rebaixar o próprio acesso.' });
     }
     const mudancas: Partial<typeof usuarios.$inferInsert> = { ...corpo.data };

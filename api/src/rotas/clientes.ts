@@ -210,7 +210,7 @@ export async function rotasClientes(app: FastifyInstance) {
 
     let responsavel = u.id;
     if (vendedorResponsavelId && vendedorResponsavelId !== u.id) {
-      if (!pode(u, 'clientes.todos')) return res.code(403).send({ erro: 'Só o administrador escolhe outro vendedor responsável.' });
+      if (!pode(u, 'clientes.transferir')) return res.code(403).send({ erro: 'Só o administrador escolhe outro vendedor responsável.' });
       if (!(await vendedorValido(u.lojaId, vendedorResponsavelId))) return res.code(400).send({ erro: 'Vendedor responsável inválido.' });
       responsavel = vendedorResponsavelId;
     }
@@ -241,7 +241,7 @@ export async function rotasClientes(app: FastifyInstance) {
 
     const { atualizadoEmBase, documento, vendedorResponsavelId, ativo, ...campos } = corpo.data;
     if ((vendedorResponsavelId !== undefined && vendedorResponsavelId !== atual.vendedorResponsavelId) || ativo !== undefined) {
-      if (!pode(u, 'clientes.todos')) return res.code(403).send({ erro: 'Só o administrador transfere ou inativa clientes.' });
+      if (!pode(u, 'clientes.transferir')) return res.code(403).send({ erro: 'Só o administrador transfere ou inativa clientes.' });
     }
     if (vendedorResponsavelId && !(await vendedorValido(u.lojaId, vendedorResponsavelId))) {
       return res.code(400).send({ erro: 'Vendedor responsável inválido.' });

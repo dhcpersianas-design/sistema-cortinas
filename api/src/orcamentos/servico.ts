@@ -735,6 +735,7 @@ export async function novaVersao(db: Banco, u: UsuarioSessao, id: string, atuali
 export async function mudarStatus(db: Banco, u: UsuarioSessao, id: string, status: string, motivoPerda?: string) {
   const c = await lerCabecalho(db, id);
   if (!c || !noEscopo(u, c)) throw new ErroOrcamento('Orçamento não encontrado.', 404);
+  if (!pode(u, 'orcamentos.enviar')) throw new ErroOrcamento('Acesso não autorizado para o seu perfil: este perfil só salva rascunho.', 403);
   if (c.versaoMaisNovaId !== c.id) throw new ErroOrcamento(`Use a versão mais nova (v${c.versaoMaisNova}).`, 409);
   if (ehRascunhoAditivo(c)) throw new ErroOrcamento(`Este rascunho é um aditivo do pedido ${c.pedidoNumero ?? ''}: confirme ou descarte no pedido.`, 409);
   if (!(TRANSICOES[c.status] ?? []).includes(status)) throw new ErroOrcamento(`Não é possível passar de ${c.status} para ${status}.`, 409);

@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gt, lt, sql } from 'drizzle-orm';
 import type { Banco } from '../db/conexao.js';
-import { lojas, sessoes, usuarios } from '../db/schema.js';
+import { lojas, sessoes, usuarios, type Perfil } from '../db/schema.js';
 
 export const COOKIE_SESSAO = 'sessao';
 
@@ -24,7 +24,7 @@ export async function criarSessao(
 export type UsuarioSessao = {
   /** `lojaId` = empresa EM USO nesta sessão; `lojaOrigemId` = a do cadastro do usuário (o administrador pode trocar de empresa). */
   id: string; lojaId: string; lojaOrigemId: string; nome: string; email: string;
-  perfil: 'ADMIN' | 'VENDEDOR'; podeVerCustos: boolean | null; descontoMaxPct: string | null;
+  perfil: Perfil; podeVerCustos: boolean | null; descontoMaxPct: string | null;
   deveTrocarSenha: boolean;
 };
 

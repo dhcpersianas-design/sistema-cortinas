@@ -1,17 +1,21 @@
 import type { Perfil } from '../db/schema.js';
 
 /**
- * Permissões do sistema. Só existem 2 perfis (decisão do Gabriel, 27/11/2026):
- *  - ADMIN: acesso total (inclui o que a especificação dava a FINANCEIRO e INSTALADOR).
- *  - VENDEDOR: vendedor em campo. Clientes (só os dele), orçamentos e pedidos próprios, medição
- *    no local e cálculo. Custo de fábrica só com a flag `pode_ver_custos`.
- * Matriz completa e motivos em docs/decisoes.md.
+ * Permissões do sistema. Perfis (decisão do Gabriel, 08/12/2026), um por pessoa:
+ *  - ADMIN (Presidente): acesso total.
+ *  - GERENTE (Gerente Geral): só leitura em todas as áreas; qualquer gravação é recusada em auth/plugin.ts.
+ *  - VENDEDOR (mostrado como "Vendas"): orçamentos, clientes, mensagens rápidas e o acompanhamento das próprias vendas
+ *    (agenda/medição, pedidos, instalações, pós-venda: só os dele). Sem Catálogo no menu (o orçamento escolhe produtos normalmente).
+ *  - FINANCEIRO: contas a pagar/receber, relatórios e DRE; sem produtos, preços ou usuários.
+ *  - AUXILIAR: clientes, orçamentos (só rascunho, sem enviar), pedidos e agenda; sem financeiro.
+ *  - AGENDA: agenda, clientes e pedidos; cria, move e conclui visitas/instalações; sem financeiro nem valores de orçamento.
+ * Custo de fábrica só com a flag `pode_ver_custos` (Vendas). Matriz em docs/decisoes.md.
  */
 export const PERMISSOES = [
-  'clientes.ver', 'clientes.editar', 'clientes.todos',
-  'orcamentos.proprios', 'orcamentos.todos',
+  'clientes.ver', 'clientes.editar', 'clientes.todos', 'clientes.transferir',
+  'orcamentos.proprios', 'orcamentos.todos', 'orcamentos.enviar',
   'medicoes.proprias', 'medicoes.todas',
-  'pedidos.proprios', 'pedidos.todos',
+  'pedidos.proprios', 'pedidos.todos', 'pedidos.cancelar',
   'calculo.usar',
   'catalogo.ver', 'catalogo.editar', 'catalogo.excluir', 'precos.editar',
   'custos.ver',
@@ -23,11 +27,35 @@ export const PERMISSOES = [
 ] as const;
 export type Permissao = (typeof PERMISSOES)[number];
 
-const VENDEDOR_BASE: readonly Permissao[] = [
-  'clientes.ver', 'clientes.editar',
-  'orcamentos.proprios', 'medicoes.proprias', 'pedidos.proprios',
-  'calculo.usar', 'catalogo.ver',
-];
+export const PERFIS = ['ADMIN', 'GERENTE', 'VENDEDOR', 'FINANCEIRO', 'AUXILIAR', 'AGENDA'] as const;
+
+export const NOMES_PERFIL: Record<Perfil, string> = {
+  ADMIN: 'Administrador (Presidente)', GERENTE: 'Gerente Geral', VENDEDOR: 'Vendas',
+  FINANCEIRO: 'Financeiro', AUXILIAR: 'Auxiliar Administrativo', AGENDA: 'Responsável pela Agenda',
+};
+
+const POR_PERFIL: Record<Exclude<Perfil, 'ADMIN'>, readonly Permissao[]> = {
+  VENDEDOR: [
+    'clientes.ver', 'clientes.editar', 'orcamentos.proprios', 'orcamentos.enviar', 'medicoes.proprias', 'pedidos.proprios',
+    'calculo.usar', 'catalogo.ver',
+  ],
+  GERENTE: [
+    'clientes.ver', 'clientes.todos', 'orcamentos.proprios', 'orcamentos.todos', 'medicoes.proprias', 'medicoes.todas',
+    'pedidos.proprios', 'pedidos.todos', 'calculo.usar', 'catalogo.ver', 'catalogo.editar', 'fornecedores.ver',
+    'compras.gerenciar', 'producao.gerenciar', 'instalacao.gerenciar', 'financeiro.gerenciar', 'relatorios.ver',
+  ],
+  FINANCEIRO: [
+    'financeiro.gerenciar', 'relatorios.ver', 'pedidos.proprios', 'pedidos.todos', 'fornecedores.ver',
+  ],
+  AUXILIAR: [
+    'clientes.ver', 'clientes.editar', 'clientes.todos', 'orcamentos.proprios', 'orcamentos.todos',
+    'pedidos.proprios', 'pedidos.todos', 'medicoes.proprias', 'medicoes.todas', 'calculo.usar', 'catalogo.ver',
+  ],
+  AGENDA: [
+    'medicoes.proprias', 'medicoes.todas', 'clientes.ver', 'clientes.todos', 'pedidos.proprios', 'pedidos.todos',
+    'orcamentos.todos', 'instalacao.gerenciar',
+  ],
+};
 
 export interface SujeitoPermissao {
   perfil: Perfil;
@@ -36,8 +64,8 @@ export interface SujeitoPermissao {
 
 export function permissoesDe(u: SujeitoPermissao): Set<Permissao> {
   if (u.perfil === 'ADMIN') return new Set(PERMISSOES);
-  const p = new Set<Permissao>(VENDEDOR_BASE);
-  if (u.podeVerCustos) p.add('custos.ver');
+  const p = new Set<Permissao>(POR_PERFIL[u.perfil]);
+  if (u.perfil === 'VENDEDOR' && u.podeVerCustos) p.add('custos.ver');
   return p;
 }
 

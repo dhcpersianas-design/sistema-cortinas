@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { TriangleAlert } from 'lucide-react';
 import { apiServidor, empresaAtual, exigirUsuario } from '@/lib/sessao';
+import { DESCRICAO_PERFIL } from '@/lib/perfis';
 import { VERSAO_SISTEMA } from '@/lib/versao';
 import { MenuInicial, type ModuloMenu, type PreferenciasMenu } from './menu-inicial';
 
@@ -18,7 +19,7 @@ const MODULOS: Modulo[] = [
   { id: 'compras', titulo: 'Compras e produção', descricao: 'Ordens por fornecedor, ficha de corte e pedido de fábrica', permissao: 'compras.gerenciar', href: '/compras', icone: 'compras' },
   { id: 'instalacoes', titulo: 'Instalações', descricao: 'Agenda, OS e aceite do cliente na obra (funciona offline)', permissao: 'pedidos.proprios', href: '/instalacoes', icone: 'instalacoes' },
   { id: 'pos-venda', titulo: 'Pós-venda', descricao: 'Ligar para o cliente depois da instalação e anotar a avaliação', permissao: 'pedidos.proprios', href: '/pos-venda', icone: 'pos-venda' },
-  { id: 'catalogo', titulo: 'Catálogo', descricao: 'Produtos, preços e tabela de barras do trilho', permissao: 'catalogo.ver', href: '/catalogo', icone: 'catalogo' },
+  { id: 'catalogo', titulo: 'Catálogo', descricao: 'Produtos, preços e tabela de barras do trilho', permissao: 'catalogo.editar', href: '/catalogo', icone: 'catalogo' },
   { id: 'modelos', titulo: 'Modelos de cortina', descricao: 'Cortinas prontas: tecidos, trilho, acessórios e mão de obra para puxar no orçamento', permissao: 'catalogo.editar', href: '/catalogo/modelos', icone: 'modelos' },
   { id: 'modelos-persiana', titulo: 'Modelos de persiana', descricao: 'Persianas prontas: produto, comando, cores, bandô e itens obrigatórios para puxar no orçamento', permissao: 'catalogo.editar', href: '/catalogo/modelos-persiana', icone: 'modelosPersiana' },
   { id: 'fornecedores', titulo: 'Fornecedores', descricao: 'Fábricas, ateliês e instaladores terceirizados', permissao: 'fornecedores.ver', href: '/fornecedores', icone: 'fornecedores' },
@@ -54,7 +55,7 @@ export default async function Painel() {
           {saudacao()}, <span className="texto-marca">{empresa?.nome ?? u.nome.split(' ')[0]}</span>
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {u.perfil === 'ADMIN' ? 'Acesso total.' : u.podeVerCustos ? 'Vendedor com acesso a custos.' : 'Vendedor: você vê preço de venda e o semáforo de margem.'}
+          {u.perfil === 'VENDEDOR' && u.podeVerCustos ? 'Vendas com acesso a custos.' : DESCRICAO_PERFIL[u.perfil]}
         </p>
         <p className="mt-0.5 text-[11px] text-muted-foreground/70">Ver. {VERSAO_SISTEMA}</p>
       </section>
