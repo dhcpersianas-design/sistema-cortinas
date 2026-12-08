@@ -1,3 +1,4 @@
+import { alturaBloco, desenharBloco, temBloco } from './proposta-pagamento.js';
 import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
 import { dimensoesDaImagem } from '../empresas/identidade.js';
@@ -153,6 +154,11 @@ export function gerarFicha(p: DadosProposta, e: EstiloPdf): Promise<Buffer> {
   t('TOTAL', MR - 200, y + 12, 'MM', 7, sobreFraco, { characterSpacing: 1.4, width: 186, align: 'right' });
   t(p.total, MR - 200, y + 24, 'MM', caber('MM', 20, p.total, 180), sobre, { width: 186, align: 'right' });
   y += 80;
+  if (temBloco(p.pagamentoQr)) {
+    const eb = { fontes: { n: 'I', b: 'IB', m: 'M' }, txt, sec: CZ, acento: txt, linha: FIO };
+    garantir(alturaBloco(doc, p.pagamentoQr!, MR - ML, eb) + 10);
+    y = desenharBloco(doc, p.pagamentoQr!, ML, y, MR - ML, eb) + 16;
+  }
 
   // ---------- pagamento em grade 2 colunas
   const pag = p.linhasPagamento?.length ? p.linhasPagamento : [p.condicoesPagamento].filter(Boolean);

@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { alturaBloco, desenharBloco, temBloco, type PagamentoQr } from './proposta-pagamento.js';
 import PDFDocument from 'pdfkit';
 import { sql } from 'drizzle-orm';
 import { dimensoesDaImagem } from '../empresas/identidade.js';
@@ -8,6 +9,7 @@ import type { Banco } from '../db/conexao.js';
 import { formatarTelefone } from '../cadastros/validacao.js';
 import { lerDocumento, valoresPix, type ItemCompleto } from './servico.js';
 import { regraCartao, simularCartao } from '../financeiro/servico.js';
+import { montarPagamentoQr } from './pagamento-qr.js';
 
 /**
  * Proposta comercial do cliente (especificação v1.1, seção 12.3 item 1), com a identidade
@@ -56,6 +58,8 @@ export type ItemProposta = {
 };
 
 export type DadosProposta = {
+  /** Bloco "Pague com PIX / no cartão" abaixo do total; ausente = a empresa não configurou (PDF sai como antes). */
+  pagamentoQr?: PagamentoQr;
   /** `logo` = imagem (PNG/JPEG) enviada no cadastro da empresa; sem ela a proposta sai só com o nome. */
   loja: { nome: string; cnpj: string | null; telefone: string | null; email: string | null; instagram: string | null; logo?: Buffer | null };
   codigo: string; versao: number; data: string; validadeAte: string; titulo: string | null; rascunho: boolean;
@@ -218,12 +222,14 @@ export async function montarProposta(db: Banco, id: string, detalhar: boolean): 
       : `Ou por link de pagamento, crédito à vista: ${dinheiroBR(cheio.toFixed(2))}`);
     linhasPg.push(`Link de pagamento em até ${await parcelaLink(12)}`);
   }
+  const pagamentoQr = await montarPagamentoQr(db, { id: c.id, lojaId: c.lojaId, codigo: c.codigo, versao: c.versao, oferecerLink: !!c.oferecerLink }, cheio, pix, regra.semJuros);
   const condicoes = [...linhasPg, c.condicoesPagamentoTexto].filter(Boolean).join('. ') || 'A combinar.';
   return {
     loja: {
       nome: loja?.nome ?? 'Loja', cnpj: loja?.cnpj || null, telefone: loja?.telefone || null,
       email: loja?.email || null, instagram: loja?.instagram || null, logo: loja?.logo ? Buffer.from(loja.logo) : null,
     },
+    pagamentoQr,
     codigo: c.codigo, versao: c.versao, data: dataBR(c.enviadoEm ?? c.atualizadoEm), validadeAte: dataBR(c.validadeAte),
     titulo: c.titulo, rascunho: c.status === 'RASCUNHO',
     cliente: { nome: c.clienteNome, telefone: formatarTelefone(c.clienteTelefone), endereco: cli?.endereco ?? '' },
@@ -506,6 +512,13 @@ export function gerarPdf(p: DadosProposta, opcoes: { comprimir?: boolean } = {})
     fonte('N', 8.5, CORES.secundario).text('à vista no PIX', xTot + 14, yT + 17, { width: 100 });
     fonte('B', 16, CORES.destaque).text(p.total, xTot + lTot - 14 - 150, yT, { width: 150, align: 'right' });
     doc.y = yTot + hTot + 22;
+
+    // ---------------- pague com PIX / cartão (QR Code)
+    if (temBloco(p.pagamentoQr)) {
+      const eb = { fontes: { n: 'N', b: 'B', m: 'M' }, txt: CORES.texto, sec: CORES.secundario, acento: CORES.destaque, linha: CORES.linha };
+      quebra(alturaBloco(doc, p.pagamentoQr!, largura, eb) + 10);
+      doc.y = desenharBloco(doc, p.pagamentoQr!, x0, doc.y, largura, eb) + 18;
+    }
 
     // ---------------- condições
     const bloco = (titulo: string, texto: string) => {

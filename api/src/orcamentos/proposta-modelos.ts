@@ -1,3 +1,4 @@
+import { alturaBloco, desenharBloco, temBloco } from './proposta-pagamento.js';
 import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
 import { gerarFicha } from './proposta-ficha.js';
@@ -294,6 +295,11 @@ function gerarExecutivo(p: DadosProposta, e: EstiloPdf): Promise<Buffer> {
     F('N', 9, C.txt); doc.text(l, M + 14, yp, { width: wPag - 14, lineGap: 1 }); yp = doc.y + 5;
   }
   y = Math.max(yp, y + hTot) + 24;
+  if (temBloco(p.pagamentoQr)) {
+    const eb = { fontes: { n: 'N', b: 'B', m: 'M' }, txt: C.txt, sec: C.sec, acento: C.priTxt, linha: C.linha };
+    quebra(alturaBloco(doc, p.pagamentoQr!, L, eb) + 10);
+    y = desenharBloco(doc, p.pagamentoQr!, M, y, L, eb) + 24;
+  }
 
   // ---------- condições em 2 colunas
   const blocos: [string, string][] = [];
@@ -483,6 +489,11 @@ function gerarCartoes(p: DadosProposta, e: EstiloPdf): Promise<Buffer> {
   F('B', 7.5, sobreFraco); T('TOTAL À VISTA NO PIX', xR + 16, yt, { characterSpacing: 1.5 });
   F('B', caber('B', 22, p.total, wR - 32), C.sobre); T(p.total, xR + 16, yt + 16);
   y += hR + 16;
+  if (temBloco(p.pagamentoQr)) {
+    const eb = { fontes: { n: 'N', b: 'B', m: 'M' }, txt: C.txt, sec: C.sec, acento: C.desTxt, linha: C.borda };
+    quebra(alturaBloco(doc, p.pagamentoQr!, L, eb) + 10);
+    y = desenharBloco(doc, p.pagamentoQr!, M, y, L, eb) + 16;
+  }
 
   // ---------- condições em cartões
   const conds: [string, string, string][] = [];

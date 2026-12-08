@@ -27,6 +27,12 @@ const hex = z.string().trim().toLowerCase().regex(/^#[0-9a-f]{6}$/, 'Cor inváli
 const corpoCor = z.object({ modo: z.enum(['DHC', 'PERSONALIZADA']), fundo: hex, destaque: hex });
 const corpoLogo = z.object({ dados: z.string().min(20).max(2_800_000) });
 const corpoObs = z.object({ texto: z.string().max(2000, 'O texto passa de 2000 letras.').transform((t) => t.trim() || null) });
+const corpoPagamento = z.object({
+  pixChave: textoOpcional(140),
+  pixNome: textoOpcional(25),
+  pixCidade: textoOpcional(15),
+  infinitepayTag: textoOpcional(60).transform((t) => (t ? t.replace(/^\$/, '') : t)),
+});
 const LIMITE_LOGO = 2_000_000;
 
 export async function rotasEmpresas(app: FastifyInstance) {
@@ -48,6 +54,16 @@ export async function rotasEmpresas(app: FastifyInstance) {
     const c = corpoObs.safeParse(req.body);
     if (!c.success) return res.code(400).send({ erro: mensagemErro(c.error) });
     await app.db.execute(sql`UPDATE lojas SET obs_internas_padrao = ${c.data.texto} WHERE id = ${req.usuario!.lojaId}`);
+    return { empresa: await lerEmpresa(app.db, req.usuario!.lojaId) };
+  });
+
+  /** Chave PIX, recebedor e InfiniteTag do bloco de pagamento do PDF (só o administrador). */
+  app.put('/api/empresa/pagamento', admin, async (req, res) => {
+    const c = corpoPagamento.safeParse(req.body);
+    if (!c.success) return res.code(400).send({ erro: mensagemErro(c.error) });
+    const v = c.data;
+    await app.db.execute(sql`UPDATE lojas SET pix_chave = ${v.pixChave}, pix_nome = ${v.pixNome}, pix_cidade = ${v.pixCidade}, infinitepay_tag = ${v.infinitepayTag},
+      pagamento_pdf_desde = CASE WHEN ${!!(v.pixChave || v.infinitepayTag)} THEN COALESCE(pagamento_pdf_desde, NOW()) ELSE pagamento_pdf_desde END WHERE id = ${req.usuario!.lojaId}`);
     return { empresa: await lerEmpresa(app.db, req.usuario!.lojaId) };
   });
 
