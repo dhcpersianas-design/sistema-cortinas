@@ -105,7 +105,7 @@ describe('bloco no orçamento', () => {
     const criarLink = (async (e: { valorCentavos: number; comprador?: typeof comprador }) => { chamadas++; enviado = e.valorCentavos; comprador = e.comprador; return 'https://c.io/abc'; }) as never;
     // Sem CPF e endereço completo no cadastro o link do cartão não sai (Gabriel, 08/12/2026).
     const semCad = await montarPagamentoQr(app.db, o, d(1050), d(1000), 4, { criarLink });
-    expect(semCad!.cartao).toBeUndefined();
+    expect(semCad).toBeUndefined();
     expect(chamadas).toBe(0);
     await pool.query(`UPDATE clientes SET cpf_cnpj = '123.456.789-09', cep = '80000-000', logradouro = 'Rua A', numero = '10', bairro = 'Centro', cidade = 'Curitiba', uf = 'PR'
       WHERE id = (SELECT cliente_id FROM orcamentos WHERE id = $1)`, [id]);
