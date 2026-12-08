@@ -201,3 +201,16 @@ describe('cor do sistema por empresa', () => {
     expect((await chamar(vend, 'GET', '/api/empresa')).json().empresa).toMatchObject({ corFundo: '#f7faf7' });
   });
 });
+
+describe('observações internas padrão', () => {
+  it('só o administrador grava; vendedor lê; vazio limpa', async () => {
+    const r1 = await chamar(vend, 'PUT', '/api/empresa/obs-internas', { texto: 'x' });
+    expect(r1.statusCode).toBe(403);
+    const r2 = await chamar(admin, 'PUT', '/api/empresa/obs-internas', { texto: '  Texto de teste\nlinha 2  ' });
+    expect(r2.statusCode).toBe(200);
+    const ler = await chamar(vend, 'GET', '/api/empresa');
+    expect(ler.json().empresa.obsInternasPadrao).toBe('Texto de teste\nlinha 2');
+    const r3 = await chamar(admin, 'PUT', '/api/empresa/obs-internas', { texto: '   ' });
+    expect(r3.json().empresa.obsInternasPadrao).toBeNull();
+  });
+});

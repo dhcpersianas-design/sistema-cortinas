@@ -60,6 +60,27 @@ function Previa({ modo, fundo, destaque }: { modo: CorModo; fundo: string; desta
   );
 }
 
+function ObsInternasPadrao({ empresa, aoSalvar, aviso }: { empresa: EmpresaAtual; aoSalvar: (e: EmpresaAtual) => void; aviso: (t: 'ok' | 'erro', s: string) => void }) {
+  const [texto, setTexto] = useState(empresa.obsInternasPadrao ?? '');
+  async function salvar() {
+    try {
+      const r = await api<{ empresa: EmpresaAtual }>('/api/empresa/obs-internas', { method: 'PUT', corpo: { texto } });
+      aoSalvar(r.empresa); aviso('ok', 'Texto salvo. Já vem nas Observações internas dos orçamentos novos (os que já existem não mudam).');
+    } catch (err) { aviso('erro', (err as Error).message); }
+  }
+  return (
+    <Card>
+      <CardHeader><CardTitle>Observações internas padrão dos orçamentos</CardTitle></CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        <p className="text-sm text-muted-foreground">Ex.: dados bancários para copiar e colar. Este texto já vem preenchido em todo orçamento novo desta empresa, dá para editar em cada orçamento e <strong>nunca vai no PDF</strong>, no link nem no WhatsApp. Orçamentos que já existem não mudam.</p>
+        <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={8} maxLength={2000}
+          className="w-full rounded-md border bg-background px-3 py-2 text-sm" aria-label="Observações internas padrão" />
+        <div><Button type="button" onClick={salvar}>Salvar texto padrão</Button></div>
+      </CardContent>
+    </Card>
+  );
+}
+
 function CoresSistema({ empresa, aoSalvar, aviso }: { empresa: EmpresaAtual; aoSalvar: (e: EmpresaAtual) => void; aviso: (t: 'ok' | 'erro', s: string) => void }) {
   const [modo, setModo] = useState<CorModo>(empresa.corModo);
   const [fundo, setFundo] = useState(empresa.corFundo);
@@ -204,6 +225,8 @@ export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: Empresa
           </form>
         </CardContent>
       </Card>
+
+      <ObsInternasPadrao key={`obs-${empresa.id}`} empresa={empresa} aoSalvar={setEmpresa} aviso={aviso} />
 
       <CoresSistema key={empresa.id} empresa={empresa} aoSalvar={setEmpresa} aviso={aviso} />
 

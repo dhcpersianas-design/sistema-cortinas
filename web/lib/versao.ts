@@ -62,5 +62,7 @@
  *          no serviço, escolher o produto sugere valor x quantidade no total a receber (editável). Independente do motor.
  *   0.0.36 Serviços terceirizados: botão "Gerar relatório" (PDF ou Excel) do período, linha por linha, com colunas à escolha
  *          (padrão Cliente | Pedido | Produto | Total a receber) e total no fim.
+ *   0.0.37 Observações internas padrão por empresa (Empresas, só administrador): o texto já vem preenchido nos orçamentos novos,
+ *          editável, e nunca vai no PDF. Orçamentos existentes não mudam.
  */
-export const VERSAO_SISTEMA = '0.0.36';
+export const VERSAO_SISTEMA = '0.0.37';

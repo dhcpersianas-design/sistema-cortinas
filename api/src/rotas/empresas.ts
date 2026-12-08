@@ -26,6 +26,7 @@ const corpoCriar = identidade.extend({
 const hex = z.string().trim().toLowerCase().regex(/^#[0-9a-f]{6}$/, 'Cor inválida.');
 const corpoCor = z.object({ modo: z.enum(['DHC', 'PERSONALIZADA']), fundo: hex, destaque: hex });
 const corpoLogo = z.object({ dados: z.string().min(20).max(2_800_000) });
+const corpoObs = z.object({ texto: z.string().max(2000, 'O texto passa de 2000 letras.').transform((t) => t.trim() || null) });
 const LIMITE_LOGO = 2_000_000;
 
 export async function rotasEmpresas(app: FastifyInstance) {
@@ -39,6 +40,14 @@ export async function rotasEmpresas(app: FastifyInstance) {
     const c = corpoCor.safeParse(req.body);
     if (!c.success) return res.code(400).send({ erro: mensagemErro(c.error) });
     await app.db.execute(sql`UPDATE lojas SET cor_modo = ${c.data.modo}, cor_fundo = ${c.data.fundo}, cor_destaque = ${c.data.destaque} WHERE id = ${req.usuario!.lojaId}`);
+    return { empresa: await lerEmpresa(app.db, req.usuario!.lojaId) };
+  });
+
+  /** Texto padrão das Observações internas dos orçamentos novos desta empresa (só o administrador). */
+  app.put('/api/empresa/obs-internas', admin, async (req, res) => {
+    const c = corpoObs.safeParse(req.body);
+    if (!c.success) return res.code(400).send({ erro: mensagemErro(c.error) });
+    await app.db.execute(sql`UPDATE lojas SET obs_internas_padrao = ${c.data.texto} WHERE id = ${req.usuario!.lojaId}`);
     return { empresa: await lerEmpresa(app.db, req.usuario!.lojaId) };
   });
 
