@@ -79,5 +79,6 @@
  *   0.0.43 PDF: QR Code PIX e "PIX copia e cola" removidos de todos os layouts (desconto PIX, link e botão do cartão seguem).
  *   0.0.44 PDF: formas de pagamento resumidas, uma opção por linha (PIX, débito, crédito, link).
  *   0.0.45 chave "Mostrar medidas no PDF" em Condições do orçamento (padrão desligada nos novos; antigos mantêm; aprovado sempre mostra).
+ *   0.0.46 instalação: taxa fixa nos orçamentos novos (até 2 peças R$ 110 no total; 3+ peças R$ 35 por peça) (fora do desconto do PIX); antigos mantêm a regra da metade.
  */
-export const VERSAO_SISTEMA = '0.0.45';
+export const VERSAO_SISTEMA = '0.0.46';

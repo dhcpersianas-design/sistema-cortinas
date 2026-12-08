@@ -84,6 +84,21 @@ describe('orçamento novo: PIX 5%, 7% e 8%', () => {
   });
 });
 
+describe('instalação fixa (Gabriel, 08/12/2026)', () => {
+  const inst = (o: { itens: { componentes: { sku: string; precoTotal: string }[] }[] }, n = 0) => o.itens[n]!.componentes.find((c) => c.sku.startsWith('INS-'))!.precoTotal;
+  it('até 2 peças: R$ 110 no total; 3 peças: R$ 35 cada; fora do desconto do PIX', async () => {
+    const um = randomUUID();
+    expect((await req(ana, 'PUT', `/api/orcamentos/${um}`, documento())).statusCode).toBe(200);
+    expect(inst(await ler(um))).toBe('110.00');
+    const tres = randomUUID();
+    const itens = [1, 2, 3].map((n) => ({ id: randomUUID(), ambiente: `Sala ${n}`, tipo: 'CORTINA', entrada: cortina, ajustes: [] }));
+    expect((await req(ana, 'PUT', `/api/orcamentos/${tres}`, documento({ itens }))).statusCode).toBe(200);
+    const o = await ler(tres);
+    expect([inst(o, 0), inst(o, 1), inst(o, 2)]).toEqual(['35.00', '35.00', '35.00']);
+    expect(o.totais.descontoPix).toBe((baseDesconto(o) * 0.05).toFixed(2));
+  });
+});
+
 describe('orçamento antigo continua na tabela antiga', () => {
   it('preço, PIX automático e versão nova seguem as regras de antes', async () => {
     const o = await ler(antigo);

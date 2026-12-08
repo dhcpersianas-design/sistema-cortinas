@@ -78,6 +78,15 @@ export function marcarInstalacaoPeca(p: Produto): Produto {
   return { ...p, metadata: { ...(p.metadata ?? {}), instalacao_peca: true } };
 }
 
+/**
+ * Instalação da tabela comercial nova (Gabriel, 08/12/2026), qualquer modelo (cortina ou persiana, manual ou motorizada):
+ * orçamento com até 2 peças = taxa fixa de R$ 110,00 NO TOTAL; a partir de 3 peças = R$ 35,00 POR PEÇA.
+ */
+export const INSTALACAO_TAXA_PECA = '35.00';
+export const INSTALACAO_TAXA_PEQUENO = '110.00';
+/** Até este número de peças vale a taxa fixa total (INSTALACAO_TAXA_PEQUENO). */
+export const INSTALACAO_PECAS_PEQUENO = 2;
+
 export interface ComponenteInstalacao {
   sku: string;
   quantidade: Numerico;
@@ -99,7 +108,10 @@ const PREFIXO_LOG = /^Instalação: [^·]*· /;
  * Mexe só no `precoTotal` (e no texto) dos componentes de instalação: o `precoUnitario` continua
  * o cheio, então rodar de novo dá o mesmo resultado. Devolve os itens com os componentes novos.
  */
-export function precificarInstalacoes<C extends ComponenteInstalacao, I extends { componentes: C[] }>(itens: I[], catalogo: Catalogo): I[] {
+export function precificarInstalacoes<C extends ComponenteInstalacao, I extends { componentes: C[] }>(itens: I[], catalogo: Catalogo, opcoes: { tabelaAntiga?: boolean; taxaPeca?: Numerico; taxaPequeno?: Numerico; pecasPequeno?: number } = {}): I[] {
+  // Tabela nova (Gabriel, 08/12/2026): taxa fixa por peça, sem "a mais cara cheia / outras pela metade".
+  // Só orçamentos novos; os da tabela antiga seguem a regra de 28/11/2026 abaixo.
+  const fixa = opcoes.tabelaAntiga ? null : d(opcoes.taxaPeca ?? INSTALACAO_TAXA_PECA);
   const info = (sku: string) => { try { return catalogo.obter(sku); } catch { return undefined; } };
   type Ref = { i: number; j: number; q: Decimal; cheio: Decimal; reduzido: Decimal };
   const refs: Ref[] = [];
@@ -112,6 +124,29 @@ export function precificarInstalacoes<C extends ComponenteInstalacao, I extends 
     refs.push({ i, j, q, cheio, reduzido: dinheiro(cheio.div(2)) });
   }));
   if (refs.length === 0) return itens;
+  if (fixa) {
+    const fixos = new Map<string, Decimal>();
+    const pecas = refs.reduce((t, r) => t.plus(r.q), ZERO);
+    const pequeno = pecas.lte(opcoes.pecasPequeno ?? INSTALACAO_PECAS_PEQUENO);
+    const totalPequeno = d(opcoes.taxaPequeno ?? INSTALACAO_TAXA_PEQUENO);
+    let resto = totalPequeno;
+    refs.forEach((r, n) => {
+      // Até 2 peças: R$ 110 no total, repartido pela quantidade (a sobra de centavos vai na última linha).
+      const v = !pequeno ? dinheiro(fixa.mul(r.q)) : n === refs.length - 1 ? resto : dinheiro(totalPequeno.mul(r.q).div(pecas));
+      resto = resto.minus(v);
+      fixos.set(`${r.i}:${r.j}`, v);
+    });
+    return itens.map((it, i) => ({
+      ...it,
+      componentes: it.componentes.map((c, j) => {
+        const total = fixos.get(`${i}:${j}`);
+        if (!total) return c;
+        const base = String(c.formulaLog ?? '').replace(PREFIXO_LOG, '');
+        const precoTotal = typeof c.precoTotal === 'string' ? total.toFixed(2) : total;
+        return { ...c, precoTotal, formulaLog: `Instalação: ${pequeno ? `taxa fixa de R$ ${totalPequeno.toFixed(2).replace('.', ',')} (até ${opcoes.pecasPequeno ?? INSTALACAO_PECAS_PEQUENO} peças)` : `R$ ${fixa.toFixed(2).replace('.', ',')} por peça`} · ${base}`.slice(0, 255) };
+      }),
+    }));
+  }
   // A peça mais cara (empate: a primeira na ordem do orçamento) é a única cobrada cheia.
   const maisCara = refs.reduce((a, b) => (b.cheio.gt(a.cheio) ? b : a));
   const mudou = new Map<string, { total: Decimal; texto: string }>();
