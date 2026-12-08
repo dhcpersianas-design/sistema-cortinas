@@ -4,5 +4,6 @@ export type EmpresaAtual = {
   site: string | null; endereco: string | null; temLogo: boolean; logoVersao: string | null; logoOrigem: 'SISTEMA' | 'ENVIADO' | null;
   corModo: 'DHC' | 'PERSONALIZADA'; corFundo: string; corDestaque: string;
   codigoNumeracao?: string | null;
+  obsInternasPadrao?: string | null;
 };
 export type EmpresaResumo = { id: string; nome: string };

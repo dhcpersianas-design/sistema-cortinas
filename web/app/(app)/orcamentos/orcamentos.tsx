@@ -16,6 +16,27 @@ import { EditorOrcamento } from './editor';
 import { corSemaforo, moeda, STATUS } from './formato';
 import { Bolinha, Legenda } from './situacao';
 
+/**
+ * Texto padrão das Observações internas da empresa (Gabriel, 08/12/2026). Guarda uma cópia no aparelho
+ * para o orçamento novo também vir preenchido sem internet.
+ */
+async function obsInternasPadrao(): Promise<string | null> {
+  const chave = 'obsInternasPadrao';
+  try {
+    const r = await fetch('/api/empresa', { credentials: 'same-origin' });
+    if (r.ok) {
+      const t = ((await r.json()) as { empresa?: { id: string; obsInternasPadrao?: string | null } }).empresa;
+      const v = t?.obsInternasPadrao ?? null;
+      try { localStorage.setItem(chave, JSON.stringify({ id: t?.id, v })); } catch { /* sem espaço: segue */ }
+      return v;
+    }
+  } catch { /* sem internet: usa a cópia do aparelho */ }
+  try {
+    const c = JSON.parse(localStorage.getItem(chave) ?? 'null') as { v?: string | null } | null;
+    return c?.v ?? null;
+  } catch { return null; }
+}
+
 const dataCurta = (v?: string | null) => {
   if (!v) return null;
   const [a, m, d] = v.slice(0, 10).split('-');
@@ -97,12 +118,13 @@ export function Orcamentos({ admin, verCusto }: { admin: boolean; verCusto: bool
    * Escolheu o cliente: abre o orçamento novo SEM gravar (Gabriel, 01/12/2026). Ele só é gravado (e
    * aparece na lista) quando o vendedor salva o primeiro item ou dado; voltar antes disso não deixa nada.
    */
-  function criar(c: Cliente) {
+  async function criar(c: Cliente) {
     setErro(null);
+    const obsInternas = await obsInternasPadrao();
     const id = crypto.randomUUID();
     guardarNovo({
       id, status: 'RASCUNHO', titulo: null, clienteId: c.id, clienteNome: c.nomeCompleto,
-      atualizadoEm: null, editavel: true, condicoes: CONDICOES_PADRAO, itens: [],
+      atualizadoEm: null, editavel: true, condicoes: { ...CONDICOES_PADRAO, observacoesInternas: obsInternas }, itens: [],
     });
     setNovo(false);
     irPara(id);
