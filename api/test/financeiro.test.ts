@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import type { FastifyInstance } from 'fastify';
 import { appTeste, bancoLimpo, criarUsuario, entrar } from './ajuda.js';
-import { hojeLoja } from '../src/pedidos/dias-uteis.js';
+import { hojeLoja, somarDiasUteis } from '../src/pedidos/dias-uteis.js';
 import { ratear, somarDias } from '../src/financeiro/servico.js';
 import { d } from '@sistema/motor-calculo';
 
@@ -161,22 +161,22 @@ describe('contas a receber e a pagar do pedido', () => {
     expect(saldo.vencimento).toBe(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date(quando)));
   });
 
-  it('receber o saldo no crédito 3x gera 3 repasses com a taxa; desfazer volta a cobrar', async () => {
+  it('receber o saldo no crédito 3x gera 1 repasse integral em 1 dia útil, com a taxa; desfazer volta a cobrar', async () => {
     const r = await req(admin, 'POST', `/api/pedidos/${pedido.id}/receber`, { valor: '1762.00', forma: 'CREDITO_PARCELADO', parcelas: 3, data: hoje });
     expect(r.statusCode, r.body).toBe(200);
     // Até 3x é sem juros: o cliente passa o valor cheio (1.762) e a loja paga a taxa.
     expect(r.json().cobrado).toBe('1762.00');
     let { lanc, p } = await fin(pedido.id);
     const cartao = lanc.filter((l) => l.cartao);
-    expect(cartao.map((l) => l.valor)).toEqual(['587.34', '587.33', '587.33']);
+    expect(cartao.map((l) => l.valor)).toEqual(['1762.00']);
     expect(cartao.reduce((s, l) => s.plus(d(l.taxa)), d(0)).toFixed(2)).toBe('79.29'); // 4,5% de 1.762
     expect(cartao.reduce((s, l) => s.plus(d(l.liquido)), d(0)).toFixed(2)).toBe('1682.71');
-    expect(cartao.map((l) => l.vencimento)).toEqual([somarDias(hoje, 30), somarDias(hoje, 60), somarDias(hoje, 90)]);
+    expect(cartao.map((l) => l.vencimento)).toEqual([somarDiasUteis(hoje, 1)]);
     expect(p.saldo).toBe('0.00');
     // Valor maior que o saldo: recusado
     expect((await req(admin, 'POST', `/api/pedidos/${pedido.id}/receber`, { valor: '1', forma: 'PIX', data: hoje })).statusCode).toBe(409);
     // Desfazer o recebimento do cartão
-    const des = await req(admin, 'POST', `/api/financeiro/lancamentos/${cartao[1]!.id}/desfazer`, {});
+    const des = await req(admin, 'POST', `/api/financeiro/lancamentos/${cartao[0]!.id}/desfazer`, {});
     expect(des.statusCode, des.body).toBe(200);
     ({ lanc, p } = await fin(pedido.id));
     expect(lanc.filter((l) => l.cartao)).toEqual([]);
@@ -196,9 +196,9 @@ describe('contas a receber e a pagar do pedido', () => {
     expect(deb).toMatchObject({ repasse: false, taxaPct: '1.37', cobrado: '1000.00', liquido: '986.30' });
     const pix = (await req(ana, 'GET', '/api/financeiro/simular-cartao?valor=1000&forma=PIX')).json();
     expect(pix.cobrado).toBe('1000.00');
-    // Só a tabela Visa/Master existe
+    // Maquininha Visa/Master e (desde 08/12/2026) link de pagamento; nada de Elo/Amex
     const cfg = (await req(admin, 'GET', '/api/financeiro/config')).json();
-    expect(new Set(cfg.taxas.map((t: { bandeira: string }) => t.bandeira))).toEqual(new Set(['TODAS', 'VISA_MASTER']));
+    expect(new Set(cfg.taxas.map((t: { bandeira: string }) => t.bandeira))).toEqual(new Set(['TODAS', 'VISA_MASTER', 'LINK']));
   });
 
   it('lucro real = venda - custo real - taxas - comissão', async () => {

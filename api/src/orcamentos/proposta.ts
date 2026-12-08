@@ -181,6 +181,11 @@ export async function montarProposta(db: Banco, id: string, detalhar: boolean): 
     const sim = await simularCartao(db, c.lojaId, cheio, n > 1 ? 'CREDITO_PARCELADO' : 'CREDITO_AVISTA', n, 'VISA_MASTER', c.tabelaComercial);
     return `${n}x de ${dinheiroBR(sim.valorParcela)}`;
   };
+  // Link de pagamento (Gabriel, 08/12/2026): mesmas parcelas sem juros; acima disso a taxa do link vai embutida. Só o valor final.
+  const parcelaLink = async (n: number) => {
+    const sim = await simularCartao(db, c.lojaId, cheio, n > 1 ? 'CREDITO_PARCELADO' : 'CREDITO_AVISTA', n, 'LINK', c.tabelaComercial);
+    return `${n}x de ${dinheiroBR(sim.valorParcela)}`;
+  };
   const linhasPg: string[] = [];
   if (cheio.gt(0)) {
     const fp = c.formaPagamento;
@@ -205,6 +210,13 @@ export async function montarProposta(db: Banco, id: string, detalhar: boolean): 
         : `Cartão de crédito à vista: ${dinheiroBR(cheio.toFixed(2))}`);
       linhasPg.push(`Ou no cartão de crédito em até ${await parcelaTxt(12)}`);
     }
+  }
+  if (cheio.gt(0) && c.oferecerLink) {
+    const sj = regra.semJuros;
+    linhasPg.push(sj >= 2
+      ? `Ou por link de pagamento, crédito em até ${sj}x sem juros: ${dinheiroBR(cheio.toFixed(2))} (${sj}x de ${dinheiroBR(cheio.div(sj).toDecimalPlaces(2, 0).toFixed(2))})`
+      : `Ou por link de pagamento, crédito à vista: ${dinheiroBR(cheio.toFixed(2))}`);
+    linhasPg.push(`Link de pagamento em até ${await parcelaLink(12)}`);
   }
   const condicoes = [...linhasPg, c.condicoesPagamentoTexto].filter(Boolean).join('. ') || 'A combinar.';
   return {
