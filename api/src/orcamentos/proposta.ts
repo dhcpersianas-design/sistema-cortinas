@@ -191,6 +191,10 @@ export async function montarProposta(db: Banco, id: string, detalhar: boolean): 
     const sim = await simularCartao(db, c.lojaId, cheio, n > 1 ? 'CREDITO_PARCELADO' : 'CREDITO_AVISTA', n, 'LINK', c.tabelaComercial);
     return `${n}x de ${dinheiroBR(sim.valorParcela)}`;
   };
+  // Uma opção por linha, resumida (Gabriel, 08/12/2026). Valores e regras iguais aos de antes.
+  const R = (v: { toFixed: (n: number) => string }) => dinheiroBR(v.toFixed(2));
+  const parcSj = (sj: number) => `${sj}x sem juros de ${dinheiroBR(cheio.div(sj).toDecimalPlaces(2, 0).toFixed(2))}`;
+  const pixTxt = `PIX à vista: ${R(pix)}${descontoPix.gt(0) ? ` (desconto de ${R(descontoPix)})` : ''}`;
   const linhasPg: string[] = [];
   if (cheio.gt(0)) {
     const fp = c.formaPagamento;
@@ -199,32 +203,26 @@ export async function montarProposta(db: Banco, id: string, detalhar: boolean): 
       // Forma já combinada com o cliente: ela primeiro, e o PIX como alternativa.
       if (fp === 'CREDITO_PARCELADO' && (c.parcelas ?? 1) > 1) {
         const n = c.parcelas!;
-        linhasPg.push(`${forma} em ${await parcelaTxt(n)}${n <= sj ? ' sem juros' : ''}`);
+        linhasPg.push(`Crédito: ${n <= sj ? parcSj(n) : await parcelaTxt(n)}`);
       } else if (fp === 'CREDITO_AVISTA') {
-        linhasPg.push(`${forma}: 1x de ${dinheiroBR(cheio.toFixed(2))}`);
+        linhasPg.push(`Crédito à vista: ${R(cheio)}`);
       } else {
-        linhasPg.push(`${forma}: ${dinheiroBR(cheio.toFixed(2))}`);
+        linhasPg.push(`${forma}: ${R(cheio)}`);
       }
-      linhasPg.push(`Ou à vista no PIX: ${dinheiroBR(pix.toFixed(2))}${descontoPix.gt(0) ? ` (desconto de ${dinheiroBR(descontoPix.toFixed(2))})` : ''}`);
+      linhasPg.push(pixTxt);
     } else {
-      linhasPg.push(`À vista no PIX: ${dinheiroBR(pix.toFixed(2))}${descontoPix.gt(0) ? ` (desconto de ${dinheiroBR(descontoPix.toFixed(2))})` : ''}`);
-      // Débito não parcela: linha própria, à vista. As parcelas valem só para o crédito.
-      linhasPg.push(`Cartão de débito à vista: ${dinheiroBR(cheio.toFixed(2))}`);
-      linhasPg.push(sj >= 2
-        ? `Cartão de crédito em até ${sj}x sem juros: ${dinheiroBR(cheio.toFixed(2))} (${sj}x de ${dinheiroBR(cheio.div(sj).toDecimalPlaces(2, 0).toFixed(2))})`
-        : `Cartão de crédito à vista: ${dinheiroBR(cheio.toFixed(2))}`);
-      linhasPg.push(`Ou no cartão de crédito em até ${await parcelaTxt(12)}`);
+      linhasPg.push(pixTxt);
+      linhasPg.push(`Débito à vista: ${R(cheio)}`);
+      linhasPg.push(sj >= 2 ? `Crédito: até ${parcSj(sj)}` : `Crédito à vista: ${R(cheio)}`);
+      linhasPg.push(`Crédito: ${await parcelaTxt(12)}`);
     }
   }
   if (cheio.gt(0) && c.oferecerLink) {
     const sj = regra.semJuros;
-    linhasPg.push(sj >= 2
-      ? `Ou por link de pagamento, crédito em até ${sj}x sem juros: ${dinheiroBR(cheio.toFixed(2))} (${sj}x de ${dinheiroBR(cheio.div(sj).toDecimalPlaces(2, 0).toFixed(2))})`
-      : `Ou por link de pagamento, crédito à vista: ${dinheiroBR(cheio.toFixed(2))}`);
-    linhasPg.push(`Link de pagamento em até ${await parcelaLink(12)}`);
+    linhasPg.push(`Link de pagamento: ${sj >= 2 ? `até ${parcSj(sj)} ou ` : ''}${await parcelaLink(12)}`);
   }
   const pagamentoQr = await montarPagamentoQr(db, { id: c.id, lojaId: c.lojaId, codigo: c.codigo, versao: c.versao, oferecerLink: !!c.oferecerLink }, cheio, pix, regra.semJuros);
-  const condicoes = [...linhasPg, c.condicoesPagamentoTexto].filter(Boolean).join('. ') || 'A combinar.';
+  const condicoes = [...linhasPg, c.condicoesPagamentoTexto].filter(Boolean).join('\n') || 'A combinar.';
   return {
     loja: {
       nome: loja?.nome ?? 'Loja', cnpj: loja?.cnpj || null, telefone: loja?.telefone || null,

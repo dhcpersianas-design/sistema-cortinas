@@ -67,8 +67,7 @@ describe('orçamento com link', () => {
     const com = randomUUID();
     expect((await req(ana, 'PUT', `/api/orcamentos/${com}`, documento({ oferecerLink: true }))).statusCode).toBe(200);
     const p = (await montarProposta(app.db, com, false))!;
-    expect(p.condicoesPagamento).toMatch(/link de pagamento, crédito em até 4x sem juros/i);
-    expect(p.condicoesPagamento).toMatch(/Link de pagamento em até 12x de/);
+    expect(p.condicoesPagamento).toMatch(/Link de pagamento: até 4x sem juros de .* ou 12x de /);
     expect(JSON.stringify(p)).not.toMatch(/taxa|margem/i);
     const o = (await req(ana, 'GET', `/api/orcamentos/${com}`)).json().orcamento;
     expect(o.condicoes.oferecerLink).toBe(true);

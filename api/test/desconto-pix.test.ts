@@ -88,10 +88,10 @@ describe('desconto automático do PIX', () => {
     expect(p.subtotal).toBe('R$ 4.762,00');
     expect(p.desconto).toBe(`- ${brl(t.descontoPix!)}`);
     // 12x: 4762 / (1 - 12,40%) = 5436,07; 12x de 453,01 (parcela para cima)
-    expect(p.condicoesPagamento).toBe(
-      `À vista no PIX: ${brl(t.totalPix!)} (desconto de ${brl(t.descontoPix!)}). Cartão de débito à vista: R$ 4.762,00. `
-      + 'Cartão de crédito em até 3x sem juros: R$ 4.762,00 (3x de R$ 1.587,34). Ou no cartão de crédito em até 12x de R$ 453,01',
-    );
+    expect(p.condicoesPagamento).toBe([
+      `PIX à vista: ${brl(t.totalPix!)} (desconto de ${brl(t.descontoPix!)})`, 'Débito à vista: R$ 4.762,00',
+      'Crédito: até 3x sem juros de R$ 1.587,34', 'Crédito: 12x de R$ 453,01',
+    ].join('\n'));
     expect(JSON.stringify({ ...p, loja: { ...p.loja, logo: null } })).not.toMatch(/taxa|margem|12,40/i);
   });
 
@@ -102,7 +102,7 @@ describe('desconto automático do PIX', () => {
     expect(t2.total).toBe('4762.00'); // no cartão o cliente paga o cheio (a taxa da 12x vai embutida na parcela)
     const p = (await montarProposta(app.db, id2, false))!;
     expect(p.total).toBe(brl(t2.totalPix));
-    expect(p.condicoesPagamento).toBe(`Cartão de crédito parcelado em 12x de R$ 453,01. Ou à vista no PIX: ${brl(t2.totalPix)} (desconto de ${brl(t2.descontoPix)})`);
+    expect(p.condicoesPagamento).toBe(`Crédito: 12x de R$ 453,01\nPIX à vista: ${brl(t2.totalPix)} (desconto de ${brl(t2.descontoPix)})`);
   });
 
   it('desconto digitado maior que o automático vale (com a senha); menor fica o automático', async () => {
