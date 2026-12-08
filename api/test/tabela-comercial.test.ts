@@ -64,18 +64,22 @@ describe('orçamento novo: PIX 5%, 7% e 8%', () => {
     const instalacao = o.itens.flatMap((i: { componentes: { sku: string; precoTotal: string }[] }) => i.componentes).filter((c: { sku: string }) => c.sku.startsWith('INS-'));
     expect(instalacao.length).toBeGreaterThan(0); // a cortina leva a instalação: ela fica sem desconto
     expect(o.totais.descontoPix).toBe((baseDesconto(o) * 0.05).toFixed(2));
-    expect(o.teto.pix).toMatchObject({ padraoPct: '5', renegociacaoPct: '7', tetoPct: '8' });
+    expect(o.teto.pix).toMatchObject({ padraoPct: '5', renegociacaoPct: '7', tetoPct: '7' });
     expect(o.teto.maximo.pelo).toBe('REGRA_PIX');
   });
-  it('vendedor sobe para 7% e 8% (renegociação); acima de 8% fica no teto', async () => {
+  it('vendedor sobe até 7% (renegociação); acima de 7% vale, mas exige senha do adm', async () => {
     const com = async (pct: string) => {
       await req(ana, 'PUT', `/api/orcamentos/${id}`, { ...documento(), itens: (await ler(id)).itens.map((i: Record<string, unknown>) => ({ id: i.id, ambiente: i.ambiente, tipo: i.tipo, entrada: i.entrada, ajustes: i.ajustes })), condicoes: { descontoTipo: 'PERCENTUAL', descontoValor: pct } });
       return ler(id);
     };
     const sub = baseDesconto(await ler(id));
     expect((await com('7')).totais.descontoPix).toBe((sub * 0.07).toFixed(2));
-    expect((await com('8')).totais.descontoPix).toBe((sub * 0.08).toFixed(2));
-    expect((await com('15')).totais.descontoPix).toBe((sub * 0.08).toFixed(2));
+    expect((await com('7')).liberacao.exige).toBe(false);
+    const o8 = await com('8');
+    expect(o8.totais.descontoPix).toBe((sub * 0.08).toFixed(2));
+    expect(o8.liberacao.exige).toBe(true);
+    expect(o8.liberacao.pendente).toBe(true);
+    expect(o8.liberacao.motivos.join(' ')).toMatch(/acima do teto/);
     expect((await com('2')).totais.descontoPix).toBe((sub * 0.05).toFixed(2)); // menor que o padrão: fica 5%
   });
 });

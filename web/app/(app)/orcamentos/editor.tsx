@@ -481,13 +481,9 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="descontoValor">Desconto à vista no PIX</Label>
                   <input type="hidden" name="descontoTipo" value="PERCENTUAL" />
-                  <select id="descontoValor" name="descontoValor" className={classeSelect}
-                    defaultValue={Number(doc.condicoes.descontoValor) >= Number(doc.teto?.pix?.tetoPct ?? 8) ? '8' : Number(doc.condicoes.descontoValor) >= Number(doc.teto?.pix?.renegociacaoPct ?? 7) ? '7' : '0'}>
-                    <option value="0">{doc.teto?.pix?.padraoPct ?? 5}% (padrão)</option>
-                    <option value="7">{doc.teto?.pix?.renegociacaoPct ?? 7}% (só renegociação)</option>
-                    <option value="8">{doc.teto?.pix?.tetoPct ?? 8}% (teto, só renegociação)</option>
-                  </select>
-                  <span className="text-xs text-muted-foreground">O padrão entra sozinho, só em produtos e confecção (instalação integral). Use 7% ou 8% apenas para renegociar.</span>
+                  <Input id="descontoValor" name="descontoValor" inputMode="decimal" placeholder={`${doc.teto?.pix?.padraoPct ?? 5} (padrão)`}
+                    defaultValue={Number(doc.condicoes.descontoValor) > 0 ? doc.condicoes.descontoValor.replace('.', ',') : ''} />
+                  <span className="text-xs text-muted-foreground">Em %. Vazio = {doc.teto?.pix?.padraoPct ?? 5}% (padrão; só em produtos e confecção, instalação integral). Até {doc.teto?.pix?.tetoPct ?? 7}% é renegociação e você libera; acima de {doc.teto?.pix?.tetoPct ?? 7}% precisa da senha do administrador.</span>
                 </div>
               ) : (
               <div className="flex flex-col gap-1.5">
@@ -766,7 +762,7 @@ function TetoNegociacao({ teto, desatualizado }: { teto: NonNullable<Orcamento['
           <div className="text-lg font-semibold">{moeda(teto.maximo.valor)} <span className="text-sm font-normal">({pct(teto.maximo.pct)})</span></div>
           <div className="text-xs text-muted-foreground">
             {teto.maximo.pelo === 'REGRA_PIX'
-              ? `É o teto de renegociação (${teto.pix?.tetoPct ?? 8}% de produtos e confecção; a instalação não tem desconto). O padrão é ${teto.pix?.padraoPct ?? 5}%.`
+              ? `É o teto de renegociação (${teto.pix?.tetoPct ?? 7}% de produtos e confecção; a instalação não tem desconto). Acima disso, só com a senha do administrador. O padrão é ${teto.pix?.padraoPct ?? 5}%.`
               : teto.maximo.pelo === 'VENDEDOR'
               ? `É o seu limite de desconto (${pct(teto.vendedorPct ?? undefined)}).`
               : `Mantém a margem saudável (${teto.saudavel.margemPct}% ou mais).`}

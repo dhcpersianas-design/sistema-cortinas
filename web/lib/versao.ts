@@ -68,8 +68,10 @@
  *          taxa do link), 5x a 12x com a taxa do link embutida; "Oferecer link" no orçamento põe o bloco no PDF; Negociação mostra
  *          a margem do link; ao receber do cliente escolhe Maquininha ou Link. Cartão e link caem integrais em 1 dia útil
  *          (um lançamento só, líquido da taxa), não mais parcela a parcela a cada 30 dias.
- *   0.0.39 Bloco "Pague com PIX" no PDF novo da proposta (abaixo do total, em todos os layouts): QR Code do valor integral e do
+ *   0.0.40 Desconto no PIX: 5% padrão, até 7% o vendedor libera (renegociação) e acima de 7% só com a senha do administrador.
+ *          Só orçamentos novos; os antigos não mudam.
+ *   0.0.41 Bloco "Pague com PIX" no PDF novo da proposta (abaixo do total, em todos os layouts): QR Code do valor integral e do
  *          sinal de 50%, gerados no sistema com a chave PIX da empresa (Empresas > Pagamento no PDF); com "Oferecer link" ligado,
  *          "Pague no cartão em até 4x" com link InfinitePay do valor do orçamento. Baixa continua manual. PDFs antigos não mudam.
  */
-export const VERSAO_SISTEMA = '0.0.39';
+export const VERSAO_SISTEMA = '0.0.41';

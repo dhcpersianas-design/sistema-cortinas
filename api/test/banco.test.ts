@@ -38,7 +38,7 @@ describe('migrações e seed da especificação', () => {
       PARCELAS_SEM_JUROS_ANTIGA: '3.0000',
       PIX_DESCONTO_PADRAO_PCT: '5.0000',
       PIX_DESCONTO_RENEGOCIACAO_PCT: '7.0000',
-      PIX_DESCONTO_TETO_PCT: '8.0000',
+      PIX_DESCONTO_TETO_PCT: '7.0000',
       SINAL_PADRAO_PCT: '50.0000',
       VALIDADE_ORCAMENTO_DIAS: '15.0000',
     });
