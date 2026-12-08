@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { alturaBloco, desenharBloco, temBloco, type PagamentoQr } from './proposta-pagamento.js';
+import { alturaBloco, alturaQrs, desenharBloco, desenharQrs, temBloco, type PagamentoQr } from './proposta-pagamento.js';
 import PDFDocument from 'pdfkit';
 import { sql } from 'drizzle-orm';
 import { dimensoesDaImagem } from '../empresas/identidade.js';
@@ -495,8 +495,13 @@ export function gerarPdf(p: DadosProposta, opcoes: { comprimir?: boolean } = {})
     if (p.acrescimo) linhasTot.push(['Acréscimo', p.acrescimo]);
     const lTot = 260;
     const hTot = 20 + linhasTot.length * 16 + 36;
-    quebra(hTot + 10);
+    const ebQr = { fontes: { n: 'N', b: 'B', m: 'M' }, txt: CORES.texto, sec: CORES.secundario, acento: CORES.destaque, linha: CORES.linha };
+    // Os QR Codes do PIX ocupam o espaço à esquerda do quadro do total (Gabriel, 08/12/2026).
+    const wQr = largura - lTot - 24;
+    const hQr = p.pagamentoQr?.pix && wQr >= 120 ? alturaQrs(p.pagamentoQr, wQr) : 0;
+    quebra(Math.max(hTot, hQr) + 10);
     const yTot = doc.y;
+    if (hQr) desenharQrs(doc, p.pagamentoQr!, x0, yTot, wQr, ebQr);
     const xTot = x0 + largura - lTot;
     doc.save().roundedRect(xTot, yTot, lTot, hTot, 6).fill(CORES.painel).restore();
     doc.y = yTot + 12;
@@ -511,13 +516,13 @@ export function gerarPdf(p: DadosProposta, opcoes: { comprimir?: boolean } = {})
     fonte('B', 11, CORES.texto).text('TOTAL', xTot + 14, yT + 3, { width: 100, characterSpacing: 0.8 });
     fonte('N', 8.5, CORES.secundario).text('à vista no PIX', xTot + 14, yT + 17, { width: 100 });
     fonte('B', 16, CORES.destaque).text(p.total, xTot + lTot - 14 - 150, yT, { width: 150, align: 'right' });
-    doc.y = yTot + hTot + 22;
+    doc.y = yTot + Math.max(hTot, hQr) + 22;
 
-    // ---------------- pague com PIX / cartão (QR Code)
+    // ---------------- copia e cola e botão do cartão (os QR Codes já estão ao lado do total)
     if (temBloco(p.pagamentoQr)) {
-      const eb = { fontes: { n: 'N', b: 'B', m: 'M' }, txt: CORES.texto, sec: CORES.secundario, acento: CORES.destaque, linha: CORES.linha };
-      quebra(alturaBloco(doc, p.pagamentoQr!, largura, eb) + 10);
-      doc.y = desenharBloco(doc, p.pagamentoQr!, x0, doc.y, largura, eb) + 18;
+      const eb = ebQr;
+      quebra(alturaBloco(doc, p.pagamentoQr!, largura, eb, !!hQr) + 10);
+      doc.y = desenharBloco(doc, p.pagamentoQr!, x0, doc.y, largura, eb, !!hQr) + 18;
     }
 
     // ---------------- condições

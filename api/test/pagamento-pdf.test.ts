@@ -4,7 +4,7 @@ import type pg from 'pg';
 import type { FastifyInstance } from 'fastify';
 import { appTeste, bancoLimpo, criarUsuario, entrar, LOJA } from './ajuda.js';
 import { crc16, gerarBrCode, matrizQr } from '../src/orcamentos/pix-brcode.js';
-import { urlDaResposta, criarLinkInfinitePay } from '../src/orcamentos/infinitepay.js';
+import { urlDaResposta, criarLinkInfinitePay, telefoneApi, corpoComprador } from '../src/orcamentos/infinitepay.js';
 import { montarProposta } from '../src/orcamentos/proposta.js';
 import { montarPagamentoQr } from '../src/orcamentos/pagamento-qr.js';
 import { gerarPdfConfigurado } from '../src/orcamentos/config-pdf.js';
@@ -45,6 +45,15 @@ describe('InfinitePay', () => {
     expect(await criarLinkInfinitePay({ tag: 'a', valorCentavos: 100, descricao: 'x', nsu: 'n' }, (async () => ({ ok: false })) as never)).toBeNull();
     expect(await criarLinkInfinitePay({ tag: 'a', valorCentavos: 100, descricao: 'x', nsu: 'n' }, (async () => { throw new Error('rede'); }) as never)).toBeNull();
     expect(await criarLinkInfinitePay({ tag: '', valorCentavos: 100, descricao: 'x', nsu: 'n' })).toBeNull();
+  });
+});
+
+describe('comprador no checkout', () => {
+  it('envia customer e address só com o que existe; telefone no formato +55', async () => {
+    expect(telefoneApi('(41) 99999-8888')).toBe('+5541999998888');
+    expect(telefoneApi('123')).toBeUndefined();
+    expect(corpoComprador({ nome: 'Ana', email: '', endereco: { cep: '80000-000', street: 'Rua A' } })).toEqual({ customer: { name: 'Ana' }, address: { cep: '80000000', street: 'Rua A' } });
+    expect(corpoComprador()).toEqual({});
   });
 });
 
@@ -97,11 +106,19 @@ describe('bloco no orçamento', () => {
   it('link do cartão: valor cheio, guardado no orçamento e reaproveitado; falha da API = sem cartão', async () => {
     const cab = (await pool.query('SELECT codigo_sequencial AS codigo, versao FROM orcamentos WHERE id = $1', [id])).rows[0];
     const o = { id, lojaId: LOJA, codigo: cab.codigo, versao: cab.versao, oferecerLink: true };
-    let chamadas = 0; let enviado = 0;
-    const criarLink = (async (e: { valorCentavos: number }) => { chamadas++; enviado = e.valorCentavos; return 'https://c.io/abc'; }) as never;
+    let chamadas = 0; let enviado = 0; let comprador: { nome?: string; telefone?: string; endereco?: { cep?: string } } | undefined;
+    const criarLink = (async (e: { valorCentavos: number; comprador?: typeof comprador }) => { chamadas++; enviado = e.valorCentavos; comprador = e.comprador; return 'https://c.io/abc'; }) as never;
+    // Sem CPF e endereço completo no cadastro o link do cartão não sai (Gabriel, 08/12/2026).
+    const semCad = await montarPagamentoQr(app.db, o, d(1050), d(1000), 4, { criarLink });
+    expect(semCad!.cartao).toBeUndefined();
+    expect(chamadas).toBe(0);
+    await pool.query(`UPDATE clientes SET cpf_cnpj = '123.456.789-09', cep = '80000-000', logradouro = 'Rua A', numero = '10', bairro = 'Centro', cidade = 'Curitiba', uf = 'PR'
+      WHERE id = (SELECT cliente_id FROM orcamentos WHERE id = $1)`, [id]);
     const a = await montarPagamentoQr(app.db, o, d(1050), d(1000), 4, { criarLink });
     expect(a!.cartao).toMatchObject({ url: 'https://c.io/abc', parcelas: 4, valor: 'R$ 1.050,00' });
     expect(enviado).toBe(105000);
+    expect(comprador!.nome).toBeTruthy();
+    expect(comprador!.endereco!.cep).toBe('80000-000');
     await montarPagamentoQr(app.db, o, d(1050), d(1000), 4, { criarLink });
     expect(chamadas).toBe(1);
     await montarPagamentoQr(app.db, o, d(1100), d(1000), 4, { criarLink });

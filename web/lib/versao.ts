@@ -73,5 +73,8 @@
  *   0.0.41 Bloco "Pague com PIX" no PDF novo da proposta (abaixo do total, em todos os layouts): QR Code do valor integral e do
  *          sinal de 50%, gerados no sistema com a chave PIX da empresa (Empresas > Pagamento no PDF); com "Oferecer link" ligado,
  *          "Pague no cartão em até 4x" com link InfinitePay do valor do orçamento. Baixa continua manual. PDFs antigos não mudam.
+ *   0.0.42 PDF: QR Codes do PIX organizados no espaço ao lado do total (layout Atual; nos demais ficam num bloco compacto),
+ *          link do cartão vira o botão "Pagar no cartão em até 4x" (sem URL longa); o link só sai se o cliente tiver CPF e
+ *          endereço completo no cadastro, e o checkout da InfinitePay já abre com nome, e-mail, telefone e endereço preenchidos.
  */
-export const VERSAO_SISTEMA = '0.0.41';
+export const VERSAO_SISTEMA = '0.0.42';
