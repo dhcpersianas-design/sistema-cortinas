@@ -36,6 +36,8 @@ export type Condicoes = {
   observacoesCliente: string | null; observacoesInternas: string | null; medidasConferidas: boolean;
   /** Oferece também o pagamento por link de pagamento no PDF. */
   oferecerLink?: boolean;
+  /** Mostra as medidas (L × A) no PDF do cliente; ausente = sim. */
+  mostrarMedidasPdf?: boolean;
 };
 export type Totais = {
   subtotal: string; descontoValor: string; descontoPct: string; acrescimo: string; total: string; semaforo: string;

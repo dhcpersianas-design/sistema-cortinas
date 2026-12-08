@@ -162,6 +162,7 @@ export const condicoes = z.object({
   observacoesInternas: textoCurto(4000).nullish(),
   medidasConferidas: z.boolean().default(false),
   oferecerLink: z.boolean().default(false),
+  mostrarMedidasPdf: z.boolean().default(true),
 }).transform((c) => ({
   ...c,
   // Parcelas só existem no crédito parcelado (2x a 12x). PIX, débito e crédito à vista: 1x.
