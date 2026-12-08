@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import Link from 'next/link';
+import { Pencil, Plus, Table2, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -20,6 +21,7 @@ type Servico = {
   id: string; dataServico: string; cliente: string; pedido: string; endereco: string; numero: string;
   produto: string; quantidade: number; totalReceber: string;
 };
+type Tab = { id: string; produto: string; valorUnidade: string };
 type Lista = { servicos: Servico[]; total: string; pecas: number };
 type Form = {
   id?: string; dataServico: string; cliente: string; pedido?: string; endereco: string; numero: string;
@@ -46,6 +48,8 @@ export function ServicosTerceirizados() {
   const [form, setForm] = useState<Form | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [excluir, setExcluir] = useState<string | null>(null);
+  const [tabela, setTabela] = useState<Tab[]>([]);
+  useEffect(() => { api<{ itens: Tab[] }>('/api/tabela-instalacao').then((r) => setTabela(r.itens)).catch(() => {}); }, []);
 
   const carregar = useCallback(async () => {
     setErro(null);
@@ -74,10 +78,19 @@ export function ServicosTerceirizados() {
     try { await api(`/api/servicos-terceirizados/${id}`, { method: 'DELETE' }); avisar('Serviço excluído.'); setExcluir(null); await carregar(); } catch (e) { setErro((e as Error).message); }
   }
 
-  const campo = (rotulo: string, chave: keyof Form, extra: { type?: string; inputMode?: 'numeric' | 'decimal'; placeholder?: string } = {}) => (
+  /** Sugestão (sempre editável): produto da tabela de instalação x quantidade -> total a receber. */
+  function sugerir(f: Form): Form {
+    const t = tabela.find((x) => x.produto.toLowerCase() === f.produto.trim().toLowerCase());
+    const q = Number(f.quantidade);
+    if (!t || !Number.isInteger(q) || q < 1) return f;
+    return { ...f, totalReceber: (Math.round(Number(t.valorUnidade) * 100) * q / 100).toFixed(2).replace('.', ',') };
+  }
+
+  const campo = (rotulo: string, chave: keyof Form, extra: { type?: string; inputMode?: 'numeric' | 'decimal'; placeholder?: string; list?: string } = {}) => (
     <div className="space-y-1">
       <Label htmlFor={`st-${chave}`}>{rotulo}</Label>
-      <Input id={`st-${chave}`} value={form?.[chave] ?? ''} onChange={(e) => setForm((f) => (f ? { ...f, [chave]: e.target.value } : f))} {...extra} />
+      <Input id={`st-${chave}`} value={form?.[chave] ?? ''} onChange={(e) => setForm((f) => { if (!f) return f; const n = { ...f, [chave]: e.target.value }; return chave === 'produto' || chave === 'quantidade' ? sugerir(n) : n; })} {...extra} />
+      {chave === 'produto' && <datalist id="st-produtos">{tabela.map((t) => <option key={t.id} value={t.produto} />)}</datalist>}
     </div>
   );
 
@@ -88,7 +101,10 @@ export function ServicosTerceirizados() {
           <h1 className="text-2xl font-bold tracking-tight">Serviços terceirizados</h1>
           <p className="text-sm text-muted-foreground">Instalações de persianas feitas para outra empresa.</p>
         </div>
-        <Button onClick={() => { setErro(null); setForm(vazio()); }}><Plus className="size-4" /> Novo serviço</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => { setErro(null); setForm(vazio()); }}><Plus className="size-4" /> Novo serviço</Button>
+          <Link href="/servicos-terceirizados/tabela"><Button variant="outline"><Table2 className="size-4" /> Tabela de instalação</Button></Link>
+        </div>
       </div>
 
       <Mensagens erro={erro} />
@@ -103,7 +119,7 @@ export function ServicosTerceirizados() {
               <div className="space-y-1"><Label>Pedido</Label><div className="flex h-9 items-center rounded-md border bg-muted px-3 text-sm text-muted-foreground">{form.id ? form.pedido : 'Automático ao salvar'}</div></div>
               {campo('Endereço', 'endereco')}
               {campo('Número', 'numero')}
-              {campo('Produto', 'produto')}
+              {campo('Produto', 'produto', { list: 'st-produtos' })}
               {campo('Quantidade', 'quantidade', { type: 'number', inputMode: 'numeric' })}
               {campo('Total a receber (R$)', 'totalReceber', { inputMode: 'decimal', placeholder: '0,00' })}
             </div>
