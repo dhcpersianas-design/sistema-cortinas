@@ -109,11 +109,11 @@ export function desenharBloco(doc: Doc, p: PagamentoQr, x: number, y: number, w:
   if (p.cartao) {
     if (p.pix) { doc.save().moveTo(xi, yy).lineTo(xi + wi, yy).lineWidth(0.5).strokeColor(e.linha).stroke().restore(); yy += 8; }
     // Botão clicável (sem mostrar a URL longa): a anotação de link cobre o botão inteiro.
-    const wb = Math.min(230, wi);
+    const wb = Math.min(290, wi);
     doc.save().roundedRect(xi, yy, wb, BOTAO, 6).fill(e.acento).restore();
-    doc.font(e.fontes.b).fontSize(10).fillColor(sobreFundo(e.acento)).text(`Pagar no cartão em até ${p.cartao.parcelas}x`, xi, yy + 10, { width: wb, align: 'center', lineBreak: false });
+    doc.font(e.fontes.b).fontSize(9.5).fillColor(sobreFundo(e.acento)).text(p.cartao.parcelas >= 2 ? `Pagar no cartão: até ${p.cartao.parcelas}x sem juros ou em até 12x` : 'Pagar no cartão: à vista ou em até 12x', xi, yy + 10, { width: wb, align: 'center', lineBreak: false });
     doc.link(xi, yy, wb, BOTAO, p.cartao.url);
-    doc.font(e.fontes.n).fontSize(8).fillColor(e.sec).text(`${p.cartao.valor} em até ${p.cartao.parcelas}x sem juros. Toque no botão para abrir o pagamento seguro.`, xi + wb + 10, yy + 5, { width: Math.max(wi - wb - 10, 60) });
+    doc.font(e.fontes.n).fontSize(8).fillColor(e.sec).text(`Valor ${p.cartao.valor}. Toque no botão para abrir o pagamento seguro.`, xi + wb + 10, yy + 5, { width: Math.max(wi - wb - 10, 60) });
   }
   return y + h;
 }
