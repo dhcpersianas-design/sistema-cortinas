@@ -1,4 +1,4 @@
--- 0049 - Bloco "Pague com PIX / no cartão" no PDF da proposta (Gabriel, 08/12/2026).
+-- 0050 - Bloco "Pague com PIX / no cartão" no PDF da proposta (Gabriel, 08/12/2026).
 -- Chave PIX, recebedor e InfiniteTag ficam POR EMPRESA (tela Empresas). Nada disso vai no código: o repositório é público.
 ALTER TABLE lojas ADD COLUMN IF NOT EXISTS pix_chave text;
 ALTER TABLE lojas ADD COLUMN IF NOT EXISTS pix_nome text;
