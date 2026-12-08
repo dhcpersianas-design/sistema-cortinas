@@ -196,9 +196,9 @@ describe('contas a receber e a pagar do pedido', () => {
     expect(deb).toMatchObject({ repasse: false, taxaPct: '1.37', cobrado: '1000.00', liquido: '986.30' });
     const pix = (await req(ana, 'GET', '/api/financeiro/simular-cartao?valor=1000&forma=PIX')).json();
     expect(pix.cobrado).toBe('1000.00');
-    // Só a tabela Visa/Master existe
+    // Maquininha Visa/Master e (desde 08/12/2026) link de pagamento; nada de Elo/Amex
     const cfg = (await req(admin, 'GET', '/api/financeiro/config')).json();
-    expect(new Set(cfg.taxas.map((t: { bandeira: string }) => t.bandeira))).toEqual(new Set(['TODAS', 'VISA_MASTER']));
+    expect(new Set(cfg.taxas.map((t: { bandeira: string }) => t.bandeira))).toEqual(new Set(['TODAS', 'VISA_MASTER', 'LINK']));
   });
 
   it('lucro real = venda - custo real - taxas - comissão', async () => {

@@ -46,21 +46,21 @@ type Simulacao = { repasse: boolean; cobrado: string; parcelas: number; valorPar
  * Taxas: só a tabela Visa/Mastercard, para qualquer bandeira (Gabriel, 27/11/2026).
  * `valor` é o quanto abate da dívida do cliente; o cliente paga `cobrado` no cartão.
  */
-export function CamposCartao({ forma, valor, parcelas, setParcelas }: {
-  forma: string; valor: string; parcelas: number; setParcelas: (n: number) => void;
+export function CamposCartao({ forma, valor, parcelas, setParcelas, canal = 'VISA_MASTER' }: {
+  forma: string; valor: string; parcelas: number; setParcelas: (n: number) => void; canal?: string;
 }) {
   const [sim, setSim] = useState<Simulacao | null>(null);
   const cartao = FORMAS_CARTAO_WEB.includes(forma);
   const v = Number(valor.replace(/\./g, '').replace(',', '.'));
   useEffect(() => {
     if (!cartao || !(v > 0)) { setSim(null); return; }
-    const q = new URLSearchParams({ valor: v.toFixed(2), forma, parcelas: String(parcelas) });
+    const q = new URLSearchParams({ valor: v.toFixed(2), forma, parcelas: String(parcelas), bandeira: forma === 'DEBITO' ? 'VISA_MASTER' : canal });
     let vivo = true;
     const t = setTimeout(() => {
       api<Simulacao>(`/api/financeiro/simular-cartao?${q}`).then((r) => { if (vivo) setSim(r); }).catch(() => { if (vivo) setSim(null); });
     }, 250);
     return () => { vivo = false; clearTimeout(t); };
-  }, [cartao, v, forma, parcelas]);
+  }, [cartao, v, forma, parcelas, canal]);
   if (!cartao) return null;
   return (
     <>
@@ -73,10 +73,10 @@ export function CamposCartao({ forma, valor, parcelas, setParcelas }: {
       )}
       {sim && (
         <p className="rounded-md border border-orange-500/30 bg-orange-500/10 px-2 py-1.5 text-sm sm:col-span-full">
-          Passe na maquininha: <strong>{moeda(sim.cobrado)}</strong>
+          Passe {canal === 'LINK' && forma !== 'DEBITO' ? 'no link de pagamento' : 'na maquininha'}: <strong>{moeda(sim.cobrado)}</strong>
           {sim.parcelas > 1 ? <> ({sim.parcelas}x de <strong>{moeda(sim.valorParcela)}</strong>)</> : null}
           {sim.repasse && Number(sim.cobrado) > v
-            ? <span className="block text-xs text-muted-foreground">Parcelado acima do &quot;sem juros&quot;: já com a taxa da maquininha embutida, a loja recebe {moeda(v.toFixed(2))}. Para o cliente, informe só o valor final.</span>
+            ? <span className="block text-xs text-muted-foreground">Parcelado acima do &quot;sem juros&quot;: já com a taxa {canal === 'LINK' && forma !== 'DEBITO' ? 'do link' : 'da maquininha'} embutida, a loja recebe {moeda(v.toFixed(2))}. Para o cliente, informe só o valor final.</span>
             : forma !== 'PIX' ? <span className="block text-xs text-muted-foreground">Sem juros: valor cheio do orçamento (sem o desconto do PIX); a taxa fica por conta da loja.</span> : null}
         </p>
       )}
@@ -92,6 +92,7 @@ export function FormReceber({ pedidoId, lancamentoId, valorPadrao, formaPadrao, 
   const [forma, setForma] = useState(formaPadrao && formaPadrao !== 'MISTO' ? formaPadrao : 'PIX');
   const [valor, setValor] = useState(valorPadrao.replace('.', ','));
   const [parcelas, setParcelas] = useState(3);
+  const [canal, setCanal] = useState('VISA_MASTER');
   const [ocupado, setOcupado] = useState(false);
   const cartao = FORMAS_CARTAO_WEB.includes(forma);
   return (
@@ -104,7 +105,7 @@ export function FormReceber({ pedidoId, lancamentoId, valorPadrao, formaPadrao, 
           method: 'POST',
           corpo: {
             valor, forma, parcelas: forma === 'CREDITO_PARCELADO' ? parcelas : undefined,
-            data: f.get('data'), lancamentoId,
+            data: f.get('data'), lancamentoId, bandeira: forma === 'CREDITO_AVISTA' || forma === 'CREDITO_PARCELADO' ? canal : undefined,
           },
         });
         onFeito(`Recebimento registrado. O cliente ainda deve ${moeda(r.emAbertoDepois)}.`);
@@ -117,7 +118,15 @@ export function FormReceber({ pedidoId, lancamentoId, valorPadrao, formaPadrao, 
           {FORMAS_RECEB.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
         </select>
       </label>
-      <CamposCartao forma={forma} valor={valor} parcelas={parcelas} setParcelas={setParcelas} />
+      {(forma === 'CREDITO_AVISTA' || forma === 'CREDITO_PARCELADO') && (
+        <label className="flex flex-col gap-1">Cobrado por
+          <select className={classeSelect} value={canal} onChange={(e) => setCanal(e.target.value)}>
+            <option value="VISA_MASTER">Maquininha</option>
+            <option value="LINK">Link de pagamento</option>
+          </select>
+        </label>
+      )}
+      <CamposCartao forma={forma} valor={valor} parcelas={parcelas} setParcelas={setParcelas} canal={canal} />
       <label className="flex flex-col gap-1">Data<Input type="date" name="data" required defaultValue={hojeISO()} /></label>
       <div className="flex items-end gap-2">
         <Button disabled={ocupado}>Receber</Button>

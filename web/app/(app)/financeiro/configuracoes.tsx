@@ -41,7 +41,7 @@ export function Configuracoes() {
 
 type P = { c: Config; onFeito: (m: string) => void; onErro: (e: unknown) => void };
 
-const GRUPOS_TAXA: [string, string][] = [['TODAS', 'PIX, dinheiro e boleto'], ['VISA_MASTER', 'Cartão (tabela Visa/Mastercard, vale para todas as bandeiras)']];
+const GRUPOS_TAXA: [string, string][] = [['TODAS', 'PIX, dinheiro e boleto'], ['VISA_MASTER', 'Cartão (tabela Visa/Mastercard, vale para todas as bandeiras)'], ['LINK', 'Link de pagamento InfinitePay (todas as bandeiras)']];
 
 function Taxas({ c, onFeito, onErro }: P) {
   const repasse = Number(c.parametros.find((p) => p.chave === 'REPASSAR_TAXA_CARTAO')?.valor ?? 0) > 0;

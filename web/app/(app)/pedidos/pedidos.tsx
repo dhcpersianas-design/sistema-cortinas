@@ -422,12 +422,13 @@ function FormSinal({ p, ocupado, onSinal }: { p: Pedido; ocupado: boolean; onSin
   const [forma, setForma] = useState(p.formaPagamento && p.formaPagamento !== 'MISTO' ? p.formaPagamento : 'PIX');
   const [valor, setValor] = useState((Number(p.valorTotal) / 2).toFixed(2).replace('.', ','));
   const [parcelas, setParcelas] = useState(3);
+  const [canal, setCanal] = useState('VISA_MASTER');
   return (
     <form className="space-y-2" onSubmit={(e) => {
       e.preventDefault();
       const f = new FormData(e.currentTarget);
       onSinal(semSinal ? { semSinal: true, motivo: f.get('motivo') || null }
-        : { valor, forma, recebidoEm: f.get('data'), ...(forma === 'CREDITO_PARCELADO' ? { parcelas } : {}) });
+        : { valor, forma, recebidoEm: f.get('data'), ...(forma === 'CREDITO_PARCELADO' ? { parcelas } : {}), ...(forma === 'CREDITO_AVISTA' || forma === 'CREDITO_PARCELADO' ? { bandeira: canal } : {}) });
     }}>
       <p>Confirme o sinal para liberar as compras. As ordens por fornecedor são geradas na hora.</p>
       <label className="flex items-center gap-2"><input type="checkbox" checked={semSinal} onChange={(e) => setSemSinal(e.target.checked)} /> Liberar sem sinal (decisão do administrador)</label>
@@ -441,7 +442,15 @@ function FormSinal({ p, ocupado, onSinal }: { p: Pedido; ocupado: boolean; onSin
               {FORMAS_RECEB.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
             </select>
           </label>
-          <CamposCartao forma={forma} valor={valor} parcelas={parcelas} setParcelas={setParcelas} />
+          {(forma === 'CREDITO_AVISTA' || forma === 'CREDITO_PARCELADO') && (
+            <label className="flex flex-col gap-1">Cobrado por
+              <select className={classeSelect} value={canal} onChange={(e) => setCanal(e.target.value)}>
+                <option value="VISA_MASTER">Maquininha</option>
+                <option value="LINK">Link de pagamento</option>
+              </select>
+            </label>
+          )}
+          <CamposCartao forma={forma} valor={valor} parcelas={parcelas} setParcelas={setParcelas} canal={canal} />
           <label className="flex flex-col gap-1">Recebido em<Input type="date" name="data" required defaultValue={hojeISO()} /></label>
         </div>
       )}

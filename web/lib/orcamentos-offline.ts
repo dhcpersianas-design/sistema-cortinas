@@ -34,6 +34,8 @@ export type Condicoes = {
   formaPagamento: string | null; parcelas: number; validadeAte: string | null;
   prazoEntregaDias: number | null; garantiaTexto: string | null; condicoesPagamentoTexto: string | null;
   observacoesCliente: string | null; observacoesInternas: string | null; medidasConferidas: boolean;
+  /** Oferece também o pagamento por link de pagamento no PDF. */
+  oferecerLink?: boolean;
 };
 export type Totais = {
   subtotal: string; descontoValor: string; descontoPct: string; acrescimo: string; total: string; semaforo: string;
@@ -55,6 +57,10 @@ export type TetoDesconto = {
   descontoIgnorado?: boolean;
   /** Cartão/débito sem juros: valor cheio, a loja paga a taxa (margem só com ver custos). */
   cartaoSemJuros?: { parcelas: number; valor: string; margemPct?: string; semaforo: string };
+  /** Link de pagamento sem juros: a loja paga a taxa do link (maior que a da maquininha). */
+  linkSemJuros?: { parcelas: number; valor: string; taxaPct?: string; margemPct?: string; semaforo: string };
+  /** O PDF já oferece o link de pagamento. */
+  oferecerLink?: boolean;
 };
 export type Orcamento = {
   id: string; grupoId?: string; codigo?: string; versao?: number; origemId?: string | null; status: string; titulo: string | null;

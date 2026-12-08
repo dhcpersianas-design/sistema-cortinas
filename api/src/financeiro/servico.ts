@@ -77,7 +77,7 @@ export type Taxa = { pct: Decimal; antecipPct: Decimal; diasRepasse: number; cad
 
 /** Taxa da forma de pagamento (MDR + antecipação) e prazo de repasse. Sem cadastro = 0%. */
 // Gabriel (27/11/2026): vale só a tabela Visa/Mastercard para qualquer bandeira.
-export const BANDEIRAS = ['VISA_MASTER'] as const;
+export const BANDEIRAS = ['VISA_MASTER', 'LINK'] as const;
 /**
  * Regra do cartão (Gabriel, 27/11/2026): débito, crédito à vista e parcelado até PARCELAS_SEM_JUROS (3x)
  * ficam "sem juros": o cliente paga o valor cheio e a loja paga a taxa. Acima disso (4x a 12x) a taxa
@@ -101,15 +101,18 @@ export async function regraCartaoParcelas(db: Exec, lojaId: string) {
   const regra = await regraCartao(db, lojaId);
   const taxas: Record<string, string> = {};
   for (let n = 1; n <= 12; n++) taxas[String(n)] = (await taxaDe(db, lojaId, n === 1 ? 'CREDITO_AVISTA' : 'CREDITO_PARCELADO', n, 'VISA_MASTER')).pct.toFixed(4);
+  const taxasLink: Record<string, string> = {};
+  for (let n = 1; n <= 12; n++) taxasLink[String(n)] = (await taxaDe(db, lojaId, n === 1 ? 'CREDITO_AVISTA' : 'CREDITO_PARCELADO', n, 'LINK')).pct.toFixed(4);
   const antiga = await regraCartao(db, lojaId, 1);
-  return { semJuros: regra.semJuros, semJurosAntiga: antiga.semJuros, repassa: regra.ligado, taxas };
+  return { semJuros: regra.semJuros, semJurosAntiga: antiga.semJuros, repassa: regra.ligado, taxas, taxasLink };
 }
 export type Bandeira = (typeof BANDEIRAS)[number];
 
 export async function taxaDe(db: Exec, lojaId: string, forma: string | null, parcelas = 1, bandeira: string | null = 'VISA_MASTER'): Promise<Taxa> {
   if (!forma) return { pct: d(0), antecipPct: d(0), diasRepasse: 0, cadastrada: false };
   const n = forma === 'CREDITO_PARCELADO' ? Math.max(2, parcelas) : 1;
-  const b = FORMAS_CARTAO.includes(forma) ? (bandeira === 'ELO_AMEX' ? 'ELO_AMEX' : 'VISA_MASTER') : 'TODAS';
+  // LINK = tabela do link de pagamento (crédito; débito não existe no link e usa a maquininha).
+  const b = FORMAS_CARTAO.includes(forma) ? (bandeira === 'LINK' && forma !== 'DEBITO' ? 'LINK' : 'VISA_MASTER') : 'TODAS';
   const [t] = await linhas<{ mdr: string; antecip: string; dias: number }>(db, sql`
     SELECT taxa_mdr_pct::text AS mdr, taxa_antecip_pct::text AS antecip, dias_repasse AS dias
       FROM taxas_pagamento WHERE loja_id = ${lojaId} AND forma_pagamento = ${forma}::forma_pagamento_enum AND parcelas = ${n} AND bandeira = ${b}`);

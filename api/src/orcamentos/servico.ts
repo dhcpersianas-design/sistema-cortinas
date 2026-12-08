@@ -44,7 +44,7 @@ async function linhas<T>(db: Exec, q: SQL): Promise<T[]> {
 
 // ------------------------------------------------------------------ parâmetros de margem
 
-export async function parametrosMargem(db: Exec, lojaId: string, vendedorId: string, forma: string | null, parcelas: number, tabelaComercial = 2) {
+export async function parametrosMargem(db: Exec, lojaId: string, vendedorId: string, forma: string | null, parcelas: number, tabelaComercial = 2, canal: 'VISA_MASTER' | 'LINK' = 'VISA_MASTER') {
   const p = (k: string) => parametro(db as Banco, lojaId, k);
   const [v] = await linhas<{ comissao: string | null; descontoMax: string | null }>(db,
     sql`SELECT comissao_padrao AS comissao, desconto_max_pct AS "descontoMax" FROM usuarios WHERE id = ${vendedorId}`);
@@ -55,7 +55,7 @@ export async function parametrosMargem(db: Exec, lojaId: string, vendedorId: str
   if (forma && !repasse) {
     const [t] = await linhas<{ taxa: string }>(db, sql`
       SELECT (taxa_mdr_pct + taxa_antecip_pct)::text AS taxa FROM taxas_pagamento
-       WHERE loja_id = ${lojaId} AND forma_pagamento = ${forma} AND parcelas = ${parcelas} AND bandeira IN ('TODAS', 'VISA_MASTER')`);
+       WHERE loja_id = ${lojaId} AND forma_pagamento = ${forma} AND parcelas = ${parcelas} AND bandeira IN ('TODAS', ${forma === 'DEBITO' ? 'VISA_MASTER' : canal})`);
     taxaPct = t?.taxa ?? '0';
   }
   return {
@@ -86,7 +86,7 @@ type Cabecalho = {
   taxaPct: string; taxaValor: string; impostoValor: string; comissaoPct: string; comissaoValor: string; lucroLiquido: string;
   semaforo: string | null; formaPagamento: string | null; parcelas: number | null;
   prazoEntregaDias: number | null; garantiaTexto: string | null; condicoesPagamentoTexto: string | null;
-  observacoesCliente: string | null; observacoesInternas: string | null; medidasConferidas: boolean;
+  observacoesCliente: string | null; observacoesInternas: string | null; medidasConferidas: boolean; oferecerLink: boolean;
   liberadoPorId: string | null; liberadoPorNome: string | null; liberadoEm: string | null;
   liberadoMargemPct: string | null; liberadoDescontoPct: string | null; descontoMaxPct: string | null;
   ultimaOperacaoId: string | null; versaoMaisNovaId: string; versaoMaisNova: number;
@@ -115,7 +115,7 @@ const SELECT_CABECALHO = sql`
          o.prazo_entrega_dias AS "prazoEntregaDias", o.garantia_texto AS "garantiaTexto",
          o.condicoes_pagamento_texto AS "condicoesPagamentoTexto",
          o.observacoes_cliente AS "observacoesCliente", o.observacoes_internas AS "observacoesInternas",
-         o.medidas_conferidas AS "medidasConferidas",
+         o.medidas_conferidas AS "medidasConferidas", o.oferecer_link AS "oferecerLink",
          o.liberado_por_id AS "liberadoPorId", lib.nome AS "liberadoPorNome", o.liberado_em AS "liberadoEm",
          o.liberado_margem_pct AS "liberadoMargemPct", o.liberado_desconto_pct AS "liberadoDescontoPct",
          u.desconto_max_pct AS "descontoMaxPct", o.ultima_operacao_id AS "ultimaOperacaoId",
@@ -217,7 +217,7 @@ export function documentoPublico(u: UsuarioSessao, doc: NonNullable<Awaited<Retu
       descontoTipo: c.descontoTipo, descontoValor: c.descontoInformado, acrescimo: c.acrescimo,
       formaPagamento: c.formaPagamento, parcelas: c.parcelas ?? 1, validadeAte: c.validadeAte,
       prazoEntregaDias: c.prazoEntregaDias, garantiaTexto: c.garantiaTexto, condicoesPagamentoTexto: c.condicoesPagamentoTexto,
-      observacoesCliente: c.observacoesCliente, observacoesInternas: c.observacoesInternas, medidasConferidas: c.medidasConferidas,
+      observacoesCliente: c.observacoesCliente, observacoesInternas: c.observacoesInternas, medidasConferidas: c.medidasConferidas, oferecerLink: c.oferecerLink,
     },
     itens: itens.map(({ hash: _h, componentes, ...i }) => ({
       ...semCusto(i, ['custoTotal']),
@@ -261,6 +261,9 @@ export async function tetoDoOrcamento(db: Exec, doc: NonNullable<Awaited<ReturnT
   const regra = await regraCartao(db, c.lojaId, c.tabelaComercial);
   const pCartao = await parametrosMargem(db, c.lojaId, c.vendedorId, regra.semJuros >= 2 ? 'CREDITO_PARCELADO' : 'CREDITO_AVISTA', regra.semJuros, c.tabelaComercial);
   const tCartao = totalizarOrcamento(base, { descontoTipo: 'VALOR', descontoValor: '0', acrescimo: c.acrescimo }, pCartao);
+  // Link de pagamento (Gabriel, 08/12/2026): mesmas parcelas sem juros, mas a taxa do link é maior e a loja assume.
+  const pLink = await parametrosMargem(db, c.lojaId, c.vendedorId, regra.semJuros >= 2 ? 'CREDITO_PARCELADO' : 'CREDITO_AVISTA', regra.semJuros, c.tabelaComercial, 'LINK');
+  const tLink = totalizarOrcamento(base, { descontoTipo: 'VALOR', descontoValor: '0', acrescimo: c.acrescimo }, pLink);
   const saudavel = tetoDesconto(base, c.acrescimo, p, p.limites.verdeMinPct);
   const minimo = tetoDesconto(base, c.acrescimo, p, p.limites.amareloMinPct);
   const subtotal = d(c.subtotal);
@@ -299,6 +302,12 @@ export async function tetoDoOrcamento(db: Exec, doc: NonNullable<Awaited<ReturnT
       parcelas: regra.semJuros, valor: tCartao.total.toFixed(2),
       margemPct: tCartao.margemLiquidaPct.toFixed(2), semaforo: tCartao.semaforo,
     },
+    /** Link de pagamento até N x sem juros: valor cheio, a loja paga a taxa (maior) do link. Acima disso a taxa vai embutida. */
+    linkSemJuros: {
+      parcelas: regra.semJuros, valor: tLink.total.toFixed(2), taxaPct: d(pLink.taxaPagamentoPct).toFixed(2),
+      margemPct: tLink.margemLiquidaPct.toFixed(2), semaforo: tLink.semaforo,
+    },
+    oferecerLink: c.oferecerLink,
   };
 }
 export type TetoDoOrcamento = Awaited<ReturnType<typeof tetoDoOrcamento>>;
@@ -330,7 +339,7 @@ const ROTULOS_CONDICOES: Record<string, string> = {
   descontoTipo: 'tipo de desconto', descontoValor: 'desconto', acrescimo: 'acréscimo', formaPagamento: 'forma de pagamento',
   parcelas: 'parcelas', validadeAte: 'validade', prazoEntregaDias: 'prazo de entrega', garantiaTexto: 'garantia',
   condicoesPagamentoTexto: 'condições de pagamento', observacoesCliente: 'observações ao cliente',
-  observacoesInternas: 'observações internas', medidasConferidas: 'medidas conferidas',
+  observacoesInternas: 'observações internas', medidasConferidas: 'medidas conferidas', oferecerLink: 'link de pagamento no PDF',
 };
 
 function diferencas(base: Awaited<ReturnType<typeof lerDocumento>> | null, novo: DocumentoEntrada): RegistroAuditoria[] {
@@ -343,7 +352,7 @@ function diferencas(base: Awaited<ReturnType<typeof lerDocumento>> | null, novo:
     formaPagamento: base.c.formaPagamento ?? null, parcelas: base.c.parcelas ?? 1, validadeAte: base.c.validadeAte ?? null,
     prazoEntregaDias: base.c.prazoEntregaDias ?? null, garantiaTexto: base.c.garantiaTexto ?? null,
     condicoesPagamentoTexto: base.c.condicoesPagamentoTexto ?? null, observacoesCliente: base.c.observacoesCliente ?? null,
-    observacoesInternas: base.c.observacoesInternas ?? null, medidasConferidas: base.c.medidasConferidas,
+    observacoesInternas: base.c.observacoesInternas ?? null, medidasConferidas: base.c.medidasConferidas, oferecerLink: base.c.oferecerLink,
   };
   const depois: Record<string, unknown> = {
     ...novo.condicoes, descontoValor: d(novo.condicoes.descontoValor).toFixed(2), acrescimo: d(novo.condicoes.acrescimo).toFixed(2),
@@ -411,13 +420,13 @@ export async function criarVersao(tx: Tx, origem: Cabecalho, u: UsuarioSessao, c
     INSERT INTO orcamentos (id, loja_id, codigo_sequencial, versao, orcamento_origem_id, grupo_id, cliente_id, vendedor_id, status,
       titulo, criado_por_id, validade_ate, desconto_tipo, desconto_informado, desconto_valor, desconto_percentual, acrescimo_outros,
       forma_pagamento_prevista, parcelas, prazo_entrega_dias, garantia_texto, condicoes_pagamento_texto,
-      observacoes_cliente, observacoes_internas, medidas_conferidas,
+      observacoes_cliente, observacoes_internas, medidas_conferidas, oferecer_link,
       liberado_por_id, liberado_em, liberado_margem_pct, liberado_desconto_pct, aditivo_pedido_id, tabela_comercial)
     SELECT ${id}, loja_id, codigo_sequencial,
            (SELECT MAX(versao) + 1 FROM orcamentos WHERE grupo_id = ${origem.grupoId}), ${origem.id}, grupo_id, cliente_id, vendedor_id,
            'RASCUNHO', titulo, ${u.id}, NULL, desconto_tipo, desconto_informado, desconto_valor, desconto_percentual, acrescimo_outros,
            forma_pagamento_prevista, parcelas, prazo_entrega_dias, garantia_texto, condicoes_pagamento_texto,
-           observacoes_cliente, observacoes_internas, medidas_conferidas,
+           observacoes_cliente, observacoes_internas, medidas_conferidas, oferecer_link,
            -- A liberação do ADMIN segue valendo enquanto margem e desconto não piorarem.
            liberado_por_id, liberado_em, liberado_margem_pct, liberado_desconto_pct,
            -- Conflito dentro de um aditivo continua sendo o aditivo do mesmo pedido.
@@ -597,7 +606,7 @@ export async function salvarDocumento(db: Banco, u: UsuarioSessao, id: string, e
         validade_ate = COALESCE(${k.validadeAte ?? null}::date, validade_ate), prazo_entrega_dias = CASE WHEN ${k.prazoEntregaDias === undefined} THEN prazo_entrega_dias ELSE ${k.prazoEntregaDias ?? null}::int END,
         garantia_texto = ${k.garantiaTexto ?? null}, condicoes_pagamento_texto = ${k.condicoesPagamentoTexto ?? null},
         observacoes_cliente = ${k.observacoesCliente ?? null}, observacoes_internas = ${k.observacoesInternas ?? null},
-        medidas_conferidas = ${k.medidasConferidas}, ultima_operacao_id = ${e.idOperacao ?? null},
+        medidas_conferidas = ${k.medidasConferidas}, oferecer_link = ${k.oferecerLink}, ultima_operacao_id = ${e.idOperacao ?? null},
         atualizado_em = date_trunc('milliseconds', clock_timestamp())
       WHERE id = ${alvo}`);
 

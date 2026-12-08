@@ -64,5 +64,8 @@
  *          (padrão Cliente | Pedido | Produto | Total a receber) e total no fim.
  *   0.0.37 Observações internas padrão por empresa (Empresas, só administrador): o texto já vem preenchido nos orçamentos novos,
  *          editável, e nunca vai no PDF. Orçamentos existentes não mudam.
+ *   0.0.38 Link de pagamento (InfinitePay): tabela de taxas do link em Financeiro > Configurar; até 4x sem juros (a loja paga a
+ *          taxa do link), 5x a 12x com a taxa do link embutida; "Oferecer link" no orçamento põe o bloco no PDF; Negociação mostra
+ *          a margem do link; ao receber do cliente escolhe Maquininha ou Link.
  */
-export const VERSAO_SISTEMA = '0.0.37';
+export const VERSAO_SISTEMA = '0.0.38';

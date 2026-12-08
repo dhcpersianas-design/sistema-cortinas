@@ -352,7 +352,7 @@ export async function rotasFinanceiro(app: FastifyInstance) {
     const { rows: taxas } = await app.db.execute(sql`
       SELECT id, forma_pagamento AS forma, parcelas, bandeira, taxa_mdr_pct AS mdr, taxa_antecip_pct AS antecipacao, dias_repasse AS "diasRepasse"
         FROM taxas_pagamento WHERE loja_id = ${lojaId}
-       ORDER BY array_position(ARRAY['TODAS','VISA_MASTER','ELO_AMEX']::text[], bandeira::text),
+       ORDER BY array_position(ARRAY['TODAS','VISA_MASTER','LINK','ELO_AMEX']::text[], bandeira::text),
                 array_position(ARRAY['PIX','DINHEIRO','BOLETO','DEBITO','CREDITO_AVISTA','CREDITO_PARCELADO']::text[], forma_pagamento::text), parcelas`);
     const { rows: recorrentes } = await app.db.execute(sql`
       SELECT r.id, r.descricao, r.plano_conta_id AS "planoContaId", pc.codigo AS "contaCodigo", pc.nome AS "contaNome",
