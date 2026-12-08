@@ -57,5 +57,6 @@
  *   0.0.32 PDF "Ficha técnica": removida a moldura cinza em volta da logo; a área serve só para a logo. Outros layouts não mudam.
  *   0.0.33 Menu Serviços terceirizados (só administrador): cadastro de instalações feitas para outra empresa (cliente, pedido,
  *          endereço, número, produto, quantidade, total a receber) e relatório "A receber" por período com total. Módulo à parte.
+ *   0.0.34 Serviços terceirizados: número do pedido automático por empresa (0001, 0002...), sempre o último + 1; não se digita mais.
  */
-export const VERSAO_SISTEMA = '0.0.33';
+export const VERSAO_SISTEMA = '0.0.34';

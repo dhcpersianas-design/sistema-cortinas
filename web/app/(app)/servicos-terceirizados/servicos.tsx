@@ -22,7 +22,7 @@ type Servico = {
 };
 type Lista = { servicos: Servico[]; total: string; pecas: number };
 type Form = {
-  id?: string; dataServico: string; cliente: string; pedido: string; endereco: string; numero: string;
+  id?: string; dataServico: string; cliente: string; pedido?: string; endereco: string; numero: string;
   produto: string; quantidade: string; totalReceber: string;
 };
 
@@ -36,7 +36,7 @@ function numeroBR(v: string): number {
   const s = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t;
   return /^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
 }
-const vazio = (): Form => ({ dataServico: hojeISO(), cliente: '', pedido: '', endereco: '', numero: '', produto: '', quantidade: '1', totalReceber: '' });
+const vazio = (): Form => ({ dataServico: hojeISO(), cliente: '', endereco: '', numero: '', produto: '', quantidade: '1', totalReceber: '' });
 
 export function ServicosTerceirizados() {
   const [de, setDe] = useState(primeiroDiaMes());
@@ -60,7 +60,7 @@ export function ServicosTerceirizados() {
     if (!Number.isFinite(totalReceber)) { setErro('Informe o total a receber (ex.: 150,00).'); return; }
     setSalvando(true); setErro(null);
     try {
-      const corpo = { dataServico: form.dataServico, cliente: form.cliente, pedido: form.pedido, endereco: form.endereco, numero: form.numero, produto: form.produto, quantidade, totalReceber };
+      const corpo = { dataServico: form.dataServico, cliente: form.cliente, endereco: form.endereco, numero: form.numero, produto: form.produto, quantidade, totalReceber };
       if (form.id) await api(`/api/servicos-terceirizados/${form.id}`, { method: 'PUT', corpo });
       else await api('/api/servicos-terceirizados', { method: 'POST', corpo });
       avisar('Serviço salvo.');
@@ -100,7 +100,7 @@ export function ServicosTerceirizados() {
             <div className="grid gap-3 sm:grid-cols-2">
               {campo('Data do serviço', 'dataServico', { type: 'date' })}
               {campo('Cliente', 'cliente')}
-              {campo('Pedido', 'pedido')}
+              <div className="space-y-1"><Label>Pedido</Label><div className="flex h-9 items-center rounded-md border bg-muted px-3 text-sm text-muted-foreground">{form.id ? form.pedido : 'Automático ao salvar'}</div></div>
               {campo('Endereço', 'endereco')}
               {campo('Número', 'numero')}
               {campo('Produto', 'produto')}
