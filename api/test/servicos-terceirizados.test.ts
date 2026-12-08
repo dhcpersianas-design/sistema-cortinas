@@ -66,4 +66,15 @@ describe('serviços terceirizados', () => {
     expect((await req(admin, 'DELETE', `${URL}/${id}`)).statusCode).toBe(200);
     expect((await req(admin, 'DELETE', `${URL}/${id}`)).statusCode).toBe(404);
   });
+
+  it('relatório A receber em PDF/XLSX com colunas escolhidas', async () => {
+    await req(admin, 'POST', URL, base);
+    const q = `${URL}/relatorio?de=2026-12-01&ate=2026-12-31`;
+    const pdf = await req(admin, 'GET', q);
+    expect(pdf.statusCode).toBe(200);
+    expect(pdf.headers['content-type']).toBe('application/pdf');
+    expect((await req(admin, 'GET', `${q}&formato=xlsx&colunas=cliente,total`)).statusCode).toBe(200);
+    expect((await req(admin, 'GET', `${q}&colunas=xyz`)).statusCode).toBe(400);
+    expect((await req(vend, 'GET', q)).statusCode).toBe(403);
+  });
 });
