@@ -2,9 +2,10 @@
 -- Só a empresa padrão (DHC). Nomes passam a ser EXATAMENTE os da tabela (com código do tecido). Valores = CUSTO;
 -- venda = custo x (1 + markup efetivo da categoria, hoje 110%). Orçamentos existentes não mudam (tabela comercial 1 usa
 -- preco_venda_v1 / venda_v1, que NÃO são tocados). Nada é apagado: PÇ FECHADA, varões não suíços e acessórios deles são inativados.
--- Largura do rolo dos tecidos novos sem largura na tabela (LINHO TELA, BLACKOUT DECORADO 80%, LINHO BORDADO) fica EM ABERTO.
+-- O gatilho da 0018 acrescenta " - X,XX MT" ao nome do tecido (regra do Gabriel 28/11, mantida em 09/12); por isso 3331 e LINHO BORA BORA 3,30
+-- entram sem a medida no nome (ela vem da largura). Largura do rolo dos tecidos novos sem largura na tabela (LINHO TELA, BLACKOUT DECORADO 80%, LINHO BORDADO) fica EM ABERTO.
 
-CREATE FUNCTION pg_temp.markup_efetivo(cat INT) RETURNS NUMERIC LANGUAGE sql STABLE AS $$
+CREATE OR REPLACE FUNCTION pg_temp.markup_efetivo(cat INT) RETURNS NUMERIC LANGUAGE sql STABLE AS $$
   WITH RECURSIVE sobe AS (
     SELECT id, pai_id, markup_pct, 0 AS nivel FROM categorias_produto WHERE id = cat
     UNION ALL
@@ -14,6 +15,7 @@ CREATE FUNCTION pg_temp.markup_efetivo(cat INT) RETURNS NUMERIC LANGUAGE sql STA
 $$;
 
 -- 1. Renomear (e atualizar custo/venda quando mudou) os produtos que continuam na tabela.
+DROP TABLE IF EXISTS cor_atualiza;
 CREATE TEMP TABLE cor_atualiza (sku TEXT PRIMARY KEY, nome TEXT NOT NULL, custo NUMERIC(12,4) NOT NULL);
 INSERT INTO cor_atualiza (sku, nome, custo) VALUES
   ('CORTEC-0001', '209 GAZE DE LINHO 236GR', 39.9),
@@ -36,7 +38,7 @@ INSERT INTO cor_atualiza (sku, nome, custo) VALUES
   ('CORTEC-0019', '2946 FLAME SUPER 200GR', 44.35),
   ('CORTEC-0020', '2947 FLAME ESPECIAL 150GR', 43.25),
   ('CORTEC-0023', '3118 FLAME ESPECIAL 95GR', 27.45),
-  ('CORTEC-0024', '3331 FLAME ESPECIAL 95GR - 3,30', 31.7),
+  ('CORTEC-0024', '3331 FLAME ESPECIAL 95GR', 31.7),
   ('CORTEC-0025', '3157 LINEN LOOK DETROIT 200GR', 37.31),
   ('CORTEC-0022', '3117 LINEN LOOK MIAMI 280GR', 44.35),
   ('CORTEC-0026', '3192 TELA CREMONA', 37.25),
@@ -190,16 +192,16 @@ DO $$
 DECLARE r RECORD; prox INT; base RECORD; custo_ NUMERIC; sku_ TEXT;
 BEGIN
   FOR r IN SELECT * FROM (VALUES
-    ('LINHO BORA BORA 3.30MT', 'CRU', 31.5, '{"eh_forro": false, "cores": ["CRU"], "largura_rolo": 3.3}'::jsonb, 'CORTEC'),
+    ('LINHO BORA BORA', 'CRU', 31.5, '{"eh_forro": false, "cores": ["CRU"], "largura_rolo": 3.3}'::jsonb, 'CORTEC'),
     ('LINHO MOREA', 'BRANCO/MARFIM/BEGE', 40.9, '{"eh_forro": false, "cores": ["BRANCO", "MARFIM", "BEGE"], "largura_rolo": 3.0}'::jsonb, 'CORTEC'),
-    ('LINHO TELA', NULL, 26.9, '{"eh_forro": false, "cores": []}'::jsonb, 'CORTEC'),
+    ('LINHO TELA', NULL, 26.9, '{"eh_forro": false, "cores": [], "largura_a_confirmar": true}'::jsonb, 'CORTEC'),
     ('MEDITERRÂNEO', 'BRANCO/CRU/TRIGO', 29.3, '{"eh_forro": false, "cores": ["BRANCO", "CRU", "TRIGO"], "largura_rolo": 3.0}'::jsonb, 'CORTEC'),
     ('3327 FLAME SUPER - 3,30MT', '01/02/09/22', 48.95, '{"eh_forro": false, "cores": ["01", "02", "09", "22"], "largura_rolo": 3.3, "codigo_fornecedor": "3327"}'::jsonb, 'CORTEC'),
     ('TELA RÚSTICA', 'OFF', 37.25, '{"eh_forro": false, "cores": ["OFF"], "largura_rolo": 3.0}'::jsonb, 'CORTEC'),
     ('BLACKOUT DUPLA FACE ROCCA 100%', 'CINZA/BEGE', 30.9, '{"eh_forro": true, "cores": ["CINZA", "BEGE"], "largura_rolo": 2.8}'::jsonb, 'CORTEC'),
-    ('BLACKOUT DECORADO 80%', 'KHAKI', 42.0, '{"eh_forro": true, "cores": ["KHAKI"]}'::jsonb, 'CORTEC'),
+    ('BLACKOUT DECORADO 80%', 'KHAKI', 42.0, '{"eh_forro": true, "cores": ["KHAKI"], "largura_a_confirmar": true}'::jsonb, 'CORTEC'),
     ('FORRO TERGAL VERÃO', 'BRANCO/CRU/CINZA', 29.8, '{"eh_forro": true, "cores": ["BRANCO", "CRU", "CINZA"], "largura_rolo": 3.0}'::jsonb, 'CORTEC'),
-    ('LINHO BORDADO', 'BRANCO', 40.85, '{"eh_forro": false, "cores": ["BRANCO"]}'::jsonb, 'CORTEC'),
+    ('LINHO BORDADO', 'BRANCO', 40.85, '{"eh_forro": false, "cores": ["BRANCO"], "largura_a_confirmar": true}'::jsonb, 'CORTEC'),
     ('1645 VOIL SUPER', 'BRANCA / MARFIM', 17.63, '{"eh_forro": false, "cores": ["BRANCA", "MARFIM"], "largura_rolo": 3.0, "codigo_fornecedor": "1645"}'::jsonb, 'CORTEC'),
     ('1858 VOIL FANTASIA', 'BRANCA / MARFIM', 15.84, '{"eh_forro": false, "cores": ["BRANCA", "MARFIM"], "largura_rolo": 3.0, "codigo_fornecedor": "1858"}'::jsonb, 'CORTEC'),
     ('1615 CARRARA', 'BRANCA / MARFIM', 17.95, '{"eh_forro": false, "cores": ["BRANCA", "MARFIM"], "largura_rolo": 3.0, "codigo_fornecedor": "1615"}'::jsonb, 'CORTEC'),
@@ -219,3 +221,5 @@ BEGIN
             ROUND(r.custo * (1 + pg_temp.markup_efetivo(CASE WHEN r.pref = 'CORACE' THEN 3 ELSE base.categoria_id END) / 100), 2), r.meta, TRUE);
   END LOOP;
 END $$;
+
+DROP TABLE IF EXISTS cor_atualiza;

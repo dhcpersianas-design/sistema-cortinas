@@ -127,5 +127,8 @@
  *   0.0.61 Modelos de cortina: cards enxutos (só título [ ], nome em negrito e etiquetas coloridas: Wave, Prega macho, Franzido, Com forro,
  *          Motorizada, Trilho duplo, Inativo). Tecidos, trilho, acessórios e mão de obra saíram do card (seguem na edição).
  *   0.0.62 Manual de Treinamento do Robô Orçamentista (PDF, v1.1) disponível no card Equipe (botão no topo; Administrador e Gerente Geral).
+ *   0.0.63 Tabela da Casa do Cortineiro de 23/09/26: nomes exatamente como na tabela (com código do tecido), custo e venda (markup da
+ *          categoria) atualizados, 16 produtos novos, PÇ FECHADA, varões não suíços e acessórios/suportes deles inativados.
+ *          Largura do rolo a confirmar em LINHO TELA, BLACKOUT DECORADO 80% e LINHO BORDADO. Orçamentos existentes não mudam.
  */
-export const VERSAO_SISTEMA = '0.0.62';
+export const VERSAO_SISTEMA = '0.0.63';
