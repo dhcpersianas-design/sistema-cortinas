@@ -126,5 +126,6 @@
  *   0.0.60 Cortina montada do zero não avisa mais DES-001/002/003, FIX-001/002 ausentes: só vale o que está no Catálogo.
  *   0.0.61 Modelos de cortina: cards enxutos (só título [ ], nome em negrito e etiquetas coloridas: Wave, Prega macho, Franzido, Com forro,
  *          Motorizada, Trilho duplo, Inativo). Tecidos, trilho, acessórios e mão de obra saíram do card (seguem na edição).
+ *   0.0.62 Manual de Treinamento do Robô Orçamentista (PDF, v1.1) disponível no card Equipe (botão no topo; Administrador e Gerente Geral).
  */
-export const VERSAO_SISTEMA = '0.0.61';
+export const VERSAO_SISTEMA = '0.0.62';

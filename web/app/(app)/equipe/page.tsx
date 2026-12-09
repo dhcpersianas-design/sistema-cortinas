@@ -4,6 +4,7 @@ import { Equipe, type Membro } from './equipe';
 export default async function PaginaEquipe() {
   const eu = await exigirUsuario('usuarios.gerenciar');
   const { dados } = await apiServidor<{ usuarios: Membro[] }>('/api/usuarios');
+  const { dados: manual } = await apiServidor<{ versao: string; sistema: string }>('/api/manual-robo/info');
   const { empresa, empresas } = await empresaAtual();
-  return <Equipe souAdmin={eu.permissoes.includes('gerente.permissoes')} inicial={dados?.usuarios ?? []} meuId={eu.id} empresas={empresas} empresaAtualId={empresa?.id ?? ''} />;
+  return <Equipe souAdmin={eu.permissoes.includes('gerente.permissoes')} inicial={dados?.usuarios ?? []} meuId={eu.id} empresas={empresas} empresaAtualId={empresa?.id ?? ''} manual={manual ?? null} />;
 }
