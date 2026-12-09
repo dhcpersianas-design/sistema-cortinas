@@ -93,6 +93,9 @@
  *          posta) por perfil, conversas diretas com foto/iniciais, mensagem com nome em negrito e hora:minuto, menção @nome,
  *          resposta em thread, foto de medição/instalação, não lidas, "marcar como resolvida", busca por palavra/canal/data,
  *          bloqueio de "senha:", tempo real com "digitando". Só com internet. Log registra o envio sem o conteúdo.
+ *   0.0.51 Chat interno (entrega 2): botão "Painéis" (só Administrador, no computador) abre várias conversas lado a lado, ao vivo e
+ *          sem atualizar a página; escolhe quantas ver (1 a 4), fixa as principais com o alfinete e fecha quando quiser; a escolha
+ *          fica lembrada neste aparelho. Só canais e conversas do próprio Administrador (conversas diretas de outros continuam privadas).
  *   0.0.52 Setor Social Mídia: perfil novo "Social Mídia" (só os cards do setor, sem clientes, orçamentos, preços e financeiro),
  *          calendário de postagens (Instagram, Facebook, status do WhatsApp: data, horário, legenda e status até "Publicado"),
  *          banco de conteúdo (fotos, vídeos e .zip por produto e ambiente, guardados no disco do servidor), pacotes para o
