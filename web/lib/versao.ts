@@ -130,5 +130,7 @@
  *   0.0.63 Tabela da Casa do Cortineiro de 23/09/26: nomes exatamente como na tabela (com código do tecido), custo e venda (markup da
  *          categoria) atualizados, 16 produtos novos, PÇ FECHADA, varões não suíços e acessórios/suportes deles inativados.
  *          Largura do rolo a confirmar em LINHO TELA, BLACKOUT DECORADO 80% e LINHO BORDADO. Orçamentos existentes não mudam.
+ *   0.0.64 Migração 0065: mantém só a conta gabriel@ (ADMIN); as demais são excluídas (histórico preservado) e as sessões derrubadas;
+ *          gabriellypazello@ é apagada de vez quando não tem vínculo. Sem gabriel@ ADMIN ativo, a migração não exclui ninguém.
  */
-export const VERSAO_SISTEMA = '0.0.63';
+export const VERSAO_SISTEMA = '0.0.64';
