@@ -179,3 +179,47 @@ describe('chat interno: tempo real (SSE)', () => {
     await Promise.all([adm.ler, fin.ler]);
   });
 });
+
+describe('chat interno: apagar, fixar e ocultar', () => {
+  it('cada pessoa apaga só as suas mensagens; o texto some de verdade', async () => {
+    const m = (await enviar('ven', 'vendas', 'texto que vai sumir')).json().mensagem;
+    expect((await ch('aux', 'DELETE', `/api/chat/mensagens/${m.id}`)).statusCode).toBe(403); // de outra pessoa
+    expect((await ch('fin', 'DELETE', `/api/chat/mensagens/${m.id}`)).statusCode).toBe(404); // sem acesso ao canal
+    const r = await ch('ven', 'DELETE', `/api/chat/mensagens/${m.id}`);
+    expect(r.statusCode).toBe(200);
+    expect(r.json().mensagem.apagada.por).toBeTruthy();
+    expect(r.json().mensagem.texto).toBe('');
+    const { rows } = await pool.query('SELECT texto FROM chat_mensagens WHERE id = $1', [m.id]);
+    expect(rows[0].texto).toBe('');
+    expect((await ch('ven', 'GET', '/api/chat/busca?q=sumir')).json().mensagens).toHaveLength(0);
+  });
+  it('o Administrador apaga qualquer mensagem do canal, mas não de conversa direta alheia', async () => {
+    const m = (await enviar('aux', 'vendas', 'mensagem da auxiliar')).json().mensagem;
+    expect((await ch('adm', 'DELETE', `/api/chat/mensagens/${m.id}`)).statusCode).toBe(200);
+    const d = (await enviar('ven', `d:${id.aux}`, 'só entre os dois')).json().mensagem;
+    expect((await ch('adm', 'DELETE', `/api/chat/mensagens/${d.id}`)).statusCode).toBe(404);
+  });
+  it('apagar registra no log sem o conteúdo', async () => {
+    const m = (await enviar('ven', 'geral', 'segredo do log')).json().mensagem;
+    await ch('ven', 'DELETE', `/api/chat/mensagens/${m.id}`);
+    const { rows } = await pool.query("SELECT acao, detalhes FROM auditoria_log WHERE tipo = 'CHAT' AND acao LIKE '%apagada%'");
+    expect(rows.length).toBeGreaterThan(0);
+    expect(JSON.stringify(rows)).not.toContain('segredo do log');
+  });
+  it('fixar sobe a conversa só para quem fixou; ocultar some até chegar mensagem nova', async () => {
+    const lista = async (k: string) => (await ch(k, 'GET', '/api/chat/conversas')).json() as { canais: any[]; pessoas: any[] }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect((await ch('ven', 'POST', '/api/chat/conversas/preferencia', { conversa: 'agenda', fixada: true })).statusCode).toBe(200);
+    expect((await lista('ven')).canais.find((x) => x.id === 'agenda').fixadaEm).toBeTruthy();
+    expect((await lista('aux')).canais.find((x) => x.id === 'agenda').fixadaEm).toBeNull();
+    expect((await ch('fin', 'POST', '/api/chat/conversas/preferencia', { conversa: 'agenda', fixada: true })).statusCode).toBe(403);
+    await enviar('ven', 'geral', 'ultima do geral');
+    await ch('aux', 'POST', '/api/chat/conversas/preferencia', { conversa: 'geral', oculta: true });
+    expect((await lista('aux')).canais.find((x) => x.id === 'geral').oculta).toBe(true);
+    expect((await lista('ven')).canais.find((x) => x.id === 'geral').oculta).toBe(false);
+    await enviar('ven', 'geral', 'mensagem nova');
+    expect((await lista('aux')).canais.find((x) => x.id === 'geral').oculta).toBe(false);
+    // pessoa sem conversa também pode ser ocultada
+    await ch('aux', 'POST', '/api/chat/conversas/preferencia', { conversa: `d:${id.age}`, oculta: true });
+    expect((await lista('aux')).pessoas.find((x) => x.usuarioId === id.age).oculta).toBe(true);
+  });
+});

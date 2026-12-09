@@ -2,11 +2,12 @@ import type { Perfil } from '../db/schema.js';
 
 /**
  * Canais fixos do chat interno (Gabriel, 08/12/2026). Quem vê cada canal depende do perfil.
- * Administrador e Gerente Geral veem todos. Em "Avisos da Administração" só o Administrador posta.
+ * Administrador e Gerente Geral veem todos e postam em todos, inclusive Avisos (09/12/2026). Os cargos antigos (VENDEDOR, FINANCEIRO,
+ * AUXILIAR, AGENDA, SOCIAL) estão aposentados e inativos; ficam nas listas só para o histórico e os testes antigos.
  */
 export const CANAIS = [
   { id: 'geral', nome: 'Geral', descricao: 'Conversa de toda a equipe', perfis: null },
-  { id: 'avisos', nome: 'Avisos da Administração', descricao: 'Só o Administrador posta', perfis: null },
+  { id: 'avisos', nome: 'Avisos da Administração', descricao: 'Só Administrador e Gerente postam', perfis: null },
   { id: 'vendas', nome: 'Vendas', descricao: 'Orçamentos e clientes', perfis: ['ADMIN', 'GERENTE', 'VENDEDOR', 'AUXILIAR'] },
   { id: 'financeiro', nome: 'Financeiro', descricao: 'Contas, recebimentos e relatórios', perfis: ['ADMIN', 'GERENTE', 'FINANCEIRO'] },
   { id: 'agenda', nome: 'Agenda - Visitas e Instalações', descricao: 'Medições e instalações', perfis: ['ADMIN', 'GERENTE', 'AGENDA', 'VENDEDOR', 'AUXILIAR'] },

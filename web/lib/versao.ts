@@ -112,9 +112,13 @@
  *   0.0.56 Situações da lista de orçamentos com ícones 3D animados no lugar das bolinhas: aviãozinho (não enviado), relógio
  *          (aguardando retorno; o duplo clique para "quente" continua nele), caixa de encomenda com selo de etapa (pedido fechado) e
  *          selo X (não fechou). Mesmas cores e ordem; legenda atualizada; animação parada para quem pede menos movimento.
- *   0.0.57 Só dois cargos: Administrador (Presidente) e Gerente Geral. O Gerente Geral pode TUDO (preços, catálogo, Equipe, Empresas, Backups,
+ *   0.0.57 Chat: balão flutuante no canto inferior direito em qualquer tela (janelinha no computador, folha que sobe no celular)
+ *          com contador de não lidas, lista e conversa ao vivo; apagar mensagem (cada um apaga as suas, o Administrador qualquer uma;
+ *          o texto some de verdade); fixar conversa no topo e ocultar para mim (só para quem pediu, volta com mensagem nova);
+ *          balões de mensagem, resposta citando, emojis e dia separado. O log registra "mensagem apagada" sem o conteúdo.
+ *   0.0.58 Só dois cargos: Administrador (Presidente) e Gerente Geral. O Gerente Geral pode TUDO (preços, catálogo, Equipe, Empresas, Backups,
  *          Configurar PDF, margem, exclusão, Publicado, Avisos do chat), com UMA restrição: não envia nada pelo WhatsApp (botões e links
  *          de WhatsApp somem). A conta do Presidente só ele mesmo altera. Vendas, Financeiro, Auxiliar, Agenda e Social ficam aposentados:
  *          quem tinha esses cargos foi inativado (nada apagado) e o Presidente reativa como Gerente Geral na Equipe.
  */
-export const VERSAO_SISTEMA = '0.0.57';
+export const VERSAO_SISTEMA = '0.0.58';

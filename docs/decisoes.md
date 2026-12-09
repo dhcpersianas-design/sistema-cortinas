@@ -5,7 +5,7 @@ Todas as suposições foram confirmadas pelo Gabriel em 27/11/2026.
 
 ## 1. Só 2 perfis de acesso (decisão do Gabriel, 27/11/2026)
 
-**Atualização 09/12/2026 (Ver. 0.0.57): SÓ DOIS CARGOS.** Administrador (Presidente) e Gerente Geral. Gerente: faz tudo o operacional (orçamentos, pedidos, clientes, agenda, financeiro, compras, Social Mídia sem publicar, serviços terceirizados, chat), altera componentes de orçamento sem senha, mas só CONSULTA preço/catálogo/taxas/parâmetros (auth/plugin.ts), NÃO envia proposta ao cliente (permissão `proposta.enviar`: status Enviado, link público, WhatsApp), NÃO libera margem vermelha/PIX>7%, NÃO exclui e NÃO mexe em Equipe, Empresas, Backups e Configurar PDF. Cargos aposentados (Vendas, Financeiro, Auxiliar, Agenda, Social) seguem no código só como histórico; migração 0059 inativou quem os tinha.
+**Atualização 09/12/2026 (Ver. 0.0.58): SÓ DOIS CARGOS.** Administrador (Presidente) e Gerente Geral. O Gerente pode TUDO (preços, catálogo, Equipe, Empresas, Backups, Configurar PDF, margem, exclusão, Publicado, Avisos), com UMA restrição: não envia nada pelo WhatsApp (permissão `whatsapp.enviar`; botões e links somem, API recusa). Salvaguarda: a conta do Presidente só ele mesmo altera, desativa, exclui ou redefine a senha. Cargos aposentados (Vendas, Financeiro, Auxiliar, Agenda, Social) seguem no código só como histórico; migração 0060 inativou quem os tinha.
 
 **Atualização 08/12/2026 (Ver. 0.0.48):** 6 perfis, um por pessoa: `ADMIN` (Presidente, acesso total), `GERENTE` (Gerente Geral:
 só leitura em todas as áreas, qualquer gravação é recusada em `auth/plugin.ts`; não cria usuário, não altera preço, não libera margem),
