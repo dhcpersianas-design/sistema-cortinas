@@ -4,6 +4,7 @@ import { BarraTopo } from '@/components/barra-topo';
 import { AvisoFlutuante } from '@/components/aviso-flutuante';
 import { BotaoSite } from '@/components/botao-site';
 import { GuardaEmpresa } from '@/components/guarda-empresa';
+import { AvisoChat } from '@/components/aviso-chat';
 import { Presenca } from '@/components/presenca';
 import { cssDaEmpresa } from '@/lib/cores-empresa';
 
@@ -22,6 +23,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
       <main className="mx-auto max-w-6xl px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 sm:pt-8">{children}</main>
       <BotaoSite site={empresa.site} />
       <AvisoFlutuante />
+      {u.permissoes.includes('chat.usar') && <AvisoChat />}
     </div>
   );
 }

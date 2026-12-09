@@ -7,6 +7,7 @@ import { api } from '@/lib/cliente';
 import { NOMES_PERFIL, type Perfil } from '@/lib/perfis';
 import { cn } from '@/lib/utils';
 import { avisar } from '@/components/aviso-flutuante';
+import { chatEstado, EV_ABRIR } from '@/lib/chat-aviso';
 import { Avatar, reduzirImagem } from './avatar';
 
 /**
@@ -129,7 +130,7 @@ export function Chat({ inicial }: { inicial: Conversas | null }) {
       canais: d.canais.map((c) => (c.id === conversa ? { ...c, naoLidas: 0, mencoes: 0 } : c)),
       pessoas: d.pessoas.map((p) => (p.id === conversa ? { ...p, naoLidas: 0, mencoes: 0 } : p)),
     }));
-    try { await api('/api/chat/leituras', { method: 'POST', corpo: { conversa } }); } catch { /* tenta de novo na próxima */ }
+    try { await api('/api/chat/leituras', { method: 'POST', corpo: { conversa } }); window.dispatchEvent(new Event('chat-lidas')); } catch { /* tenta de novo na próxima */ }
   }, []);
 
   const juntar = useCallback((novas: Msg[]) => {
@@ -160,6 +161,17 @@ export function Chat({ inicial }: { inicial: Conversas | null }) {
       void marcarLida(conversa);
     } catch (e) { setErro((e as Error).message); } finally { setCarregando(false); }
   }, [marcarLida]);
+
+  // Conversa aberta agora (o aviso na tela não repete para ela) e abertura vinda do aviso (?abrir=...).
+  useEffect(() => { chatEstado.ativa = ativa; return () => { chatEstado.ativa = null; }; }, [ativa]);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const pedida = url.searchParams.get('abrir');
+    if (pedida) { url.searchParams.delete('abrir'); window.history.replaceState(null, '', url.pathname + url.search); void abrir(pedida); }
+    const ouvir = (e: Event) => { void abrir((e as CustomEvent<string>).detail); };
+    window.addEventListener(EV_ABRIR, ouvir);
+    return () => window.removeEventListener(EV_ABRIR, ouvir);
+  }, [abrir]);
 
   async function maisAntigas() {
     const primeira = msgsRef.current[0];
