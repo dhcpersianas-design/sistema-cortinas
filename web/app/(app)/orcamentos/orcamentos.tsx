@@ -203,7 +203,7 @@ export function Orcamentos({ admin, verCusto, podeEnviar = true }: { admin: bool
               <Card className="transition-colors hover:bg-muted">
                 <CardContent className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div className="flex min-w-0 items-start gap-3">
-                    <span className="mt-1.5"><Bolinha situacao={o.situacao} etapa={o.etapa} /></span>
+                    <span className="mt-0.5"><Bolinha situacao={o.situacao} etapa={o.etapa} /></span>
                     <div className="min-w-0">
                       <p className="flex items-center gap-1.5 font-medium">
                         <span className="min-w-0">{o.clienteNome}{o.titulo ? ` · ${o.titulo}` : ''}</span>
@@ -226,7 +226,7 @@ export function Orcamentos({ admin, verCusto, podeEnviar = true }: { admin: bool
             {podeEnviar && o.situacao === 'AGUARDANDO_RETORNO' && (
               <button type="button" disabled={mudando === o.id} aria-pressed={Boolean(o.quente)} aria-label={o.quente ? 'Tirar de quente' : 'Marcar como quente'}
                 title={o.quente ? 'Quente. Dê 2 cliques para desmarcar' : 'Dê 2 cliques rápidos para marcar como quente'}
-                className="absolute left-1 top-2.5 size-9 touch-manipulation select-none rounded-full opacity-0 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring"
+                className="absolute left-2 top-2 size-11 touch-manipulation select-none rounded-full opacity-0 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring"
                 onClick={(ev) => aoClicarBolinha(ev, o)} onDoubleClick={(ev) => ev.stopPropagation()} />
             )}
             </div>
