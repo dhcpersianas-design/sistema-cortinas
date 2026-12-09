@@ -10,6 +10,7 @@ export const CANAIS = [
   { id: 'vendas', nome: 'Vendas', descricao: 'Orçamentos e clientes', perfis: ['ADMIN', 'GERENTE', 'VENDEDOR', 'AUXILIAR'] },
   { id: 'financeiro', nome: 'Financeiro', descricao: 'Contas, recebimentos e relatórios', perfis: ['ADMIN', 'GERENTE', 'FINANCEIRO'] },
   { id: 'agenda', nome: 'Agenda - Visitas e Instalações', descricao: 'Medições e instalações', perfis: ['ADMIN', 'GERENTE', 'AGENDA', 'VENDEDOR', 'AUXILIAR'] },
+  { id: 'social', nome: 'Social Mídia', descricao: 'Postagens, criativos e campanhas', perfis: ['ADMIN', 'GERENTE', 'SOCIAL'] },
 ] as const satisfies readonly { id: string; nome: string; descricao: string; perfis: readonly Perfil[] | null }[];
 
 export type CanalId = (typeof CANAIS)[number]['id'];

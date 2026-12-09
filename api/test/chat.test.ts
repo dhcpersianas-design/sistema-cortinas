@@ -27,8 +27,8 @@ const nomesCanais = async (k: string) => ((await ch(k, 'GET', '/api/chat/convers
 
 describe('chat interno: canais por perfil', () => {
   it('cada perfil vê só os canais liberados; Admin e Gerente veem todos', async () => {
-    expect(await nomesCanais('adm')).toEqual(['geral', 'avisos', 'vendas', 'financeiro', 'agenda']);
-    expect(await nomesCanais('ger')).toEqual(['geral', 'avisos', 'vendas', 'financeiro', 'agenda']);
+    expect(await nomesCanais('adm')).toEqual(['geral', 'avisos', 'vendas', 'financeiro', 'agenda', 'social']);
+    expect(await nomesCanais('ger')).toEqual(['geral', 'avisos', 'vendas', 'financeiro', 'agenda', 'social']);
     expect(await nomesCanais('ven')).toEqual(['geral', 'avisos', 'vendas', 'agenda']);
     expect(await nomesCanais('fin')).toEqual(['geral', 'avisos', 'financeiro']);
     expect(await nomesCanais('age')).toEqual(['geral', 'avisos', 'agenda']);

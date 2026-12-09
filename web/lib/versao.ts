@@ -93,5 +93,10 @@
  *          posta) por perfil, conversas diretas com foto/iniciais, mensagem com nome em negrito e hora:minuto, menção @nome,
  *          resposta em thread, foto de medição/instalação, não lidas, "marcar como resolvida", busca por palavra/canal/data,
  *          bloqueio de "senha:", tempo real com "digitando". Só com internet. Log registra o envio sem o conteúdo.
+ *   0.0.52 Setor Social Mídia: perfil novo "Social Mídia" (só os cards do setor, sem clientes, orçamentos, preços e financeiro),
+ *          calendário de postagens (Instagram, Facebook, status do WhatsApp: data, horário, legenda e status até "Publicado"),
+ *          banco de conteúdo (fotos, vídeos e .zip por produto e ambiente, guardados no disco do servidor), pacotes para o
+ *          Presidente (baixar arquivos, copiar legenda, marcar "Publicado" só o Presidente), campanhas e metas anotadas à mão,
+ *          canal "Social Mídia" no chat e registro no log de auditoria. Limpeza manual de arquivos com mais de 90 dias.
  */
-export const VERSAO_SISTEMA = '0.0.50';
+export const VERSAO_SISTEMA = '0.0.52';

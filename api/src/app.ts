@@ -1,6 +1,7 @@
 import { pluginAuditoria } from './auditoria/plugin.js';
 import { rotasLogs } from './rotas/logs.js';
 import { rotasChat } from './rotas/chat.js';
+import { rotasSocial } from './rotas/social.js';
 import Fastify, { type FastifyInstance } from 'fastify';
 import cookie from '@fastify/cookie';
 import rateLimit from '@fastify/rate-limit';
@@ -83,5 +84,6 @@ export async function criarApp(config: Config, opcoes: { log?: boolean } = {}): 
   await app.register(rotasBackups);
   await app.register(rotasLogs);
   await app.register(rotasChat);
+  await app.register(rotasSocial);
   return app;
 }
