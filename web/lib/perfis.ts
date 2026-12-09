@@ -1,9 +1,9 @@
 /** Perfis de acesso (iguais aos da API). VENDEDOR aparece como "Vendas". */
-export type Perfil = 'ADMIN' | 'GERENTE' | 'VENDEDOR' | 'FINANCEIRO' | 'AUXILIAR' | 'AGENDA';
+export type Perfil = 'ADMIN' | 'GERENTE' | 'VENDEDOR' | 'FINANCEIRO' | 'AUXILIAR' | 'AGENDA' | 'SOCIAL';
 
 export const NOMES_PERFIL: Record<Perfil, string> = {
   ADMIN: 'Administrador (Presidente)', GERENTE: 'Gerente Geral', VENDEDOR: 'Vendas',
-  FINANCEIRO: 'Financeiro', AUXILIAR: 'Auxiliar Administrativo', AGENDA: 'Responsável pela Agenda',
+  FINANCEIRO: 'Financeiro', AUXILIAR: 'Auxiliar Administrativo', AGENDA: 'Responsável pela Agenda', SOCIAL: 'Social Mídia',
 };
 
 export const DESCRICAO_PERFIL: Record<Perfil, string> = {
@@ -13,4 +13,5 @@ export const DESCRICAO_PERFIL: Record<Perfil, string> = {
   FINANCEIRO: 'Financeiro: contas a receber e a pagar, relatórios e DRE.',
   AUXILIAR: 'Auxiliar Administrativo: clientes, orçamentos (só rascunho), pedidos e agenda.',
   AGENDA: 'Responsável pela Agenda: visitas, instalações, clientes e pedidos.',
+  SOCIAL: 'Social Mídia: postagens, arquivos, legendas, calendário e campanhas das redes sociais.',
 };

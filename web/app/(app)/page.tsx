@@ -13,6 +13,10 @@ type Modulo = ModuloMenu & { permissao: string };
 const MODULOS: Modulo[] = [
   { id: 'orcamentos', titulo: 'Orçamentos', descricao: 'Configurador por ambiente, proposta em PDF e WhatsApp (funciona offline)', permissao: 'orcamentos.proprios', href: '/orcamentos', icone: 'orcamentos' },
   { id: 'chat', titulo: 'Chat interno', descricao: 'Conversa da equipe por canais e mensagens diretas, com fotos de medição e instalação (precisa de internet)', permissao: 'chat.usar', href: '/chat', icone: 'chat' },
+  { id: 'social-calendario', titulo: 'Calendário de postagens', descricao: 'Postagens do Instagram, Facebook e status do WhatsApp: data, horário, legenda e status (precisa de internet)', permissao: 'social.ver', href: '/social', icone: 'social-calendario' },
+  { id: 'social-pacotes', titulo: 'Pacotes para o Presidente', descricao: 'Postagens prontas: arquivos para baixar, legenda para copiar, data e horário de postar', permissao: 'social.ver', href: '/social/pacotes', icone: 'social-pacotes' },
+  { id: 'social-conteudo', titulo: 'Banco de conteúdo', descricao: 'Fotos, vídeos e carrosséis (.zip) por produto e ambiente', permissao: 'social.ver', href: '/social/conteudo', icone: 'social-conteudo' },
+  { id: 'social-campanhas', titulo: 'Campanhas e metas', descricao: 'Metas das campanhas e resultados anotados à mão', permissao: 'social.ver', href: '/social/campanhas', icone: 'social-campanhas' },
   { id: 'mensagens-rapidas', titulo: 'Mensagens rápidas', descricao: 'Mensagens prontas e numeradas para o cliente do WhatsApp: copiar ou enviar com 1 toque (funciona offline)', permissao: 'orcamentos.proprios', href: '/mensagens-rapidas', icone: 'mensagens-rapidas' },
   { id: 'agenda', titulo: 'Agenda e medição', descricao: 'Visitas de medição e instalações da semana; medir na obra com fotos do vão (funciona offline)', permissao: 'medicoes.proprias', href: '/agenda', icone: 'agenda' },
   { id: 'clientes', titulo: 'Clientes', descricao: 'Cadastro, histórico e pesquisa por nome, telefone ou produto (funciona offline)', permissao: 'clientes.ver', href: '/clientes', icone: 'clientes' },

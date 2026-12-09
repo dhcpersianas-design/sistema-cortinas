@@ -7,13 +7,13 @@ import { CANAIS } from '../chat/canais.js';
 
 export type TipoAuditoria =
   | 'ACESSO' | 'CLIENTE' | 'ORCAMENTO' | 'PROPOSTA' | 'LIBERACAO' | 'PEDIDO' | 'AGENDA'
-  | 'PRECO' | 'CATALOGO' | 'FINANCEIRO' | 'EQUIPE' | 'EMPRESA' | 'CHAT' | 'SISTEMA';
+  | 'PRECO' | 'CATALOGO' | 'FINANCEIRO' | 'EQUIPE' | 'EMPRESA' | 'CHAT' | 'SOCIAL' | 'SISTEMA';
 
 export const NOMES_TIPO: Record<TipoAuditoria, string> = {
   ACESSO: 'Acesso (login e senha)', CLIENTE: 'Clientes', ORCAMENTO: 'Orçamentos', PROPOSTA: 'Envio de proposta',
   LIBERACAO: 'Liberação de margem/desconto', PEDIDO: 'Pedidos', AGENDA: 'Agenda (medição e instalação)',
   PRECO: 'Preços', CATALOGO: 'Catálogo e fornecedores', FINANCEIRO: 'Financeiro', EQUIPE: 'Equipe e perfis',
-  EMPRESA: 'Empresas e PDF', CHAT: 'Chat interno (sem o conteúdo)', SISTEMA: 'Sistema',
+  EMPRESA: 'Empresas e PDF', CHAT: 'Chat interno (sem o conteúdo)', SOCIAL: 'Social Mídia', SISTEMA: 'Sistema',
 };
 
 export type TipoAlvo = 'orcamento' | 'pedido' | 'cliente' | 'produto' | 'usuario' | 'medicao';
@@ -32,7 +32,23 @@ const STATUS_NOME: Record<string, string> = {
   AGUARDANDO_MEDICAO: 'Aguardando medição', EM_NEGOCIACAO: 'Em negociação', PERDIDO: 'Perdido',
 };
 
+const STATUS_SOCIAL: Record<string, string> = {
+  IDEIA: 'Ideia', EM_PRODUCAO: 'Em produção', APROVADO: 'Aprovado', ENVIADO: 'Enviado ao Presidente', PUBLICADO: 'Publicado',
+};
+
 export const REGRAS: Record<string, Regra> = {
+  // Social Mídia: nunca grava a legenda nem os arquivos, só o que foi feito.
+  'POST /api/social/postagens': { tipo: 'SOCIAL', acao: 'Postagem criada', corpo: ['titulo', 'rede', 'dataPostagem'] },
+  'PUT /api/social/postagens/:id': { tipo: 'SOCIAL', acao: 'Postagem editada', corpo: ['titulo', 'rede', 'dataPostagem'] },
+  'POST /api/social/postagens/:id/status': { tipo: 'SOCIAL', acao: (c) => ({ acao: `Postagem marcada como "${STATUS_SOCIAL[String(c.status)] ?? String(c.status)}"` }), corpo: ['status'] },
+  'DELETE /api/social/postagens/:id': { tipo: 'SOCIAL', acao: 'Postagem excluída' },
+  'POST /api/social/arquivos': { tipo: 'SOCIAL', acao: 'Arquivo enviado ao banco de conteúdo' },
+  'PATCH /api/social/arquivos/:id': { tipo: 'SOCIAL', acao: 'Produto/ambiente do arquivo alterado' },
+  'DELETE /api/social/arquivos/:id': { tipo: 'SOCIAL', acao: 'Arquivo excluído do banco de conteúdo' },
+  'POST /api/social/arquivos-antigos/apagar': { tipo: 'SOCIAL', acao: 'Arquivos de postagens antigas apagados (limpeza do Presidente)' },
+  'POST /api/social/campanhas': { tipo: 'SOCIAL', acao: 'Campanha criada', corpo: ['nome'] },
+  'PUT /api/social/campanhas/:id': { tipo: 'SOCIAL', acao: 'Campanha editada ou resultados anotados', corpo: ['nome'] },
+  'DELETE /api/social/campanhas/:id': { tipo: 'SOCIAL', acao: 'Campanha excluída' },
   // Chat interno: só avisa que houve mensagem; o texto e as fotos nunca vão para o log.
   'POST /api/chat/mensagens': {
     tipo: 'CHAT',

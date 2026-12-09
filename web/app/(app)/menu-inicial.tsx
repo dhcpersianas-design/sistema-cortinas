@@ -8,7 +8,7 @@ import { arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordi
 import { CSS } from '@dnd-kit/utilities';
 import {
   Blinds, Building2, CalendarDays, Check, ChartColumn, ChevronLeft, ChevronRight, ClipboardList, DatabaseBackup, ScrollText, Factory, FileText,
-  AlignJustify, GripVertical, Layers, LayoutGrid, MessageSquareText, MessagesSquare, Palette, PhoneCall, Star, Truck, UserCog, Users, Wallet, Wrench, HandCoins, type LucideIcon,
+  AlignJustify, GripVertical, Layers, LayoutGrid, MessageSquareText, MessagesSquare, Palette, PhoneCall, Star, Truck, UserCog, Users, Wallet, Wrench, HandCoins, CalendarRange, Images, PackageCheck, Target, type LucideIcon,
 } from 'lucide-react';
 import { api } from '@/lib/cliente';
 import { avisar } from '@/components/aviso-flutuante';
@@ -28,6 +28,7 @@ const ICONES = {
   orcamentos: FileText, agenda: CalendarDays, clientes: Users, pedidos: ClipboardList, compras: Truck,
   instalacoes: Wrench, 'pos-venda': PhoneCall, catalogo: Blinds, modelos: Layers, modelosPersiana: AlignJustify, fornecedores: Factory,
   financeiro: Wallet, relatorios: ChartColumn, equipe: UserCog, logs: ScrollText, backups: DatabaseBackup, 'mensagens-rapidas': MessageSquareText, chat: MessagesSquare,
+  'social-calendario': CalendarRange, 'social-conteudo': Images, 'social-pacotes': PackageCheck, 'social-campanhas': Target,
   'servicos-terceirizados': HandCoins, 'configurar-pdf': Palette, empresas: Building2,
 } satisfies Record<string, LucideIcon>;
 
