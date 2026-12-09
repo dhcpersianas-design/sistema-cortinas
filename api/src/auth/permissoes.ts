@@ -25,6 +25,7 @@ export const PERMISSOES = [
   'financeiro.gerenciar', 'relatorios.ver',
   'usuarios.gerenciar', 'parametros.editar', 'backups.gerenciar',
   'logs.ver', 'logs.exportar',
+  'chat.usar',
 ] as const;
 export type Permissao = (typeof PERMISSOES)[number];
 
@@ -37,24 +38,24 @@ export const NOMES_PERFIL: Record<Perfil, string> = {
 
 const POR_PERFIL: Record<Exclude<Perfil, 'ADMIN'>, readonly Permissao[]> = {
   VENDEDOR: [
-    'clientes.ver', 'clientes.editar', 'orcamentos.proprios', 'orcamentos.enviar', 'medicoes.proprias', 'pedidos.proprios',
+    'chat.usar', 'clientes.ver', 'clientes.editar', 'orcamentos.proprios', 'orcamentos.enviar', 'medicoes.proprias', 'pedidos.proprios',
     'calculo.usar', 'catalogo.ver',
   ],
   GERENTE: [
-    'clientes.ver', 'clientes.todos', 'orcamentos.proprios', 'orcamentos.todos', 'medicoes.proprias', 'medicoes.todas',
+    'chat.usar', 'clientes.ver', 'clientes.todos', 'orcamentos.proprios', 'orcamentos.todos', 'medicoes.proprias', 'medicoes.todas',
     'pedidos.proprios', 'pedidos.todos', 'calculo.usar', 'catalogo.ver', 'catalogo.editar', 'fornecedores.ver',
     'compras.gerenciar', 'producao.gerenciar', 'instalacao.gerenciar', 'financeiro.gerenciar', 'relatorios.ver',
     'logs.ver',
   ],
   FINANCEIRO: [
-    'financeiro.gerenciar', 'relatorios.ver', 'pedidos.proprios', 'pedidos.todos', 'fornecedores.ver',
+    'chat.usar', 'financeiro.gerenciar', 'relatorios.ver', 'pedidos.proprios', 'pedidos.todos', 'fornecedores.ver',
   ],
   AUXILIAR: [
-    'clientes.ver', 'clientes.editar', 'clientes.todos', 'orcamentos.proprios', 'orcamentos.todos',
+    'chat.usar', 'clientes.ver', 'clientes.editar', 'clientes.todos', 'orcamentos.proprios', 'orcamentos.todos',
     'pedidos.proprios', 'pedidos.todos', 'medicoes.proprias', 'medicoes.todas', 'calculo.usar', 'catalogo.ver',
   ],
   AGENDA: [
-    'medicoes.proprias', 'medicoes.todas', 'clientes.ver', 'clientes.todos', 'pedidos.proprios', 'pedidos.todos',
+    'chat.usar', 'medicoes.proprias', 'medicoes.todas', 'clientes.ver', 'clientes.todos', 'pedidos.proprios', 'pedidos.todos',
     'orcamentos.todos', 'instalacao.gerenciar',
   ],
 };

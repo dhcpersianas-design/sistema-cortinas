@@ -89,5 +89,9 @@
  *   0.0.49 Logs e auditoria: registro automático (data, hora, usuário, perfil) de login, clientes, orçamentos, envio de proposta,
  *          pedidos, agenda, preços e liberação de margem; guardado 30 dias, imutável; card "Logs" (Administrador consulta e
  *          exporta; Gerente Geral só consulta). Auxiliar não vê mais o botão "Enviar proposta".
+ *   0.0.50 Chat interno entre funcionários (entrega 1): canais Geral, Vendas, Financeiro, Agenda e Avisos (só o Administrador
+ *          posta) por perfil, conversas diretas com foto/iniciais, mensagem com nome em negrito e hora:minuto, menção @nome,
+ *          resposta em thread, foto de medição/instalação, não lidas, "marcar como resolvida", busca por palavra/canal/data,
+ *          bloqueio de "senha:", tempo real com "digitando". Só com internet. Log registra o envio sem o conteúdo.
  */
-export const VERSAO_SISTEMA = '0.0.49';
+export const VERSAO_SISTEMA = '0.0.50';

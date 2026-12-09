@@ -1,0 +1,325 @@
+import type { FastifyInstance } from 'fastify';
+import { sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { exigir } from '../auth/plugin.js';
+import type { UsuarioSessao } from '../auth/sessao.js';
+import {
+  CANAIS, canaisDoPerfil, chaveDireta, ehDireta, outroDaDireta, participaDaDireta, podePostarNoCanal, TEM_SENHA,
+} from '../chat/canais.js';
+import { assinar, publicar } from '../chat/barramento.js';
+import type { Banco } from '../db/conexao.js';
+
+/**
+ * Chat interno entre funcionários (09/12/2026). Só funcionários logados, separado do WhatsApp do cliente.
+ * Conversa que o navegador usa: id do canal ('geral', 'vendas'...) ou 'd:<id do colega>' (conversa direta).
+ * Cada chamada confere no servidor se o perfil pode ver/postar na conversa (esconder na tela não basta).
+ * O conteúdo das mensagens NUNCA vai para o log de auditoria (só "enviou mensagem no canal X").
+ */
+const ONLINE_MIN = 5;
+const MAX_FOTO = 400_000;
+const MAX_ANEXO = 2_500_000;
+const ehJpeg = (b: Buffer) => b.length > 4 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+const uuid = z.uuid();
+
+type Linha = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const linhas = async (db: Banco, q: ReturnType<typeof sql>): Promise<Linha[]> => (await db.execute(q)).rows as Linha[];
+
+/** Chave do navegador -> chave guardada. null = sem acesso. */
+async function resolver(db: Banco, u: UsuarioSessao, chave: string): Promise<string | null> {
+  if (chave.startsWith('d:')) {
+    const outro = chave.slice(2);
+    if (!uuid.safeParse(outro).success || outro === u.id) return null;
+    const [ok] = await linhas(db, sql`SELECT 1 FROM usuarios WHERE id = ${outro} AND loja_id = ${u.lojaId} AND ativo AND excluido_em IS NULL`);
+    return ok ? chaveDireta(u.id, outro) : null;
+  }
+  return canaisDoPerfil(u.perfil).some((c) => c.id === chave) ? chave : null;
+}
+
+/** Guardada -> chave do ponto de vista de quem está vendo. */
+const paraNavegador = (conversa: string, euId: string) => (ehDireta(conversa) ? `d:${outroDaDireta(conversa, euId)}` : conversa);
+
+function acessoGuardada(u: UsuarioSessao, conversa: string): boolean {
+  return ehDireta(conversa) ? participaDaDireta(conversa, u.id) : canaisDoPerfil(u.perfil).some((c) => c.id === conversa);
+}
+
+const resumo = (t: string) => (t.length > 120 ? `${t.slice(0, 120)}…` : t);
+
+function mensagemParaTela(m: Linha, euId: string) {
+  return {
+    id: String(m.id), conversa: paraNavegador(m.conversa, euId), autorId: m.autor_id, autor: m.autor_nome, perfil: m.autor_perfil,
+    texto: m.texto, em: new Date(m.em).toISOString(), minha: m.autor_id === euId,
+    respostaA: m.resposta_a ? { id: String(m.resposta_a), autor: m.resp_autor, texto: resumo(m.resp_texto ?? '') } : null,
+    respostas: Number(m.respostas ?? 0), mencionaMim: (m.mencoes ?? []).includes(euId), anexo: !!m.tem_anexo,
+    resolvida: m.resolvida_em ? { em: new Date(m.resolvida_em).toISOString(), por: m.resolvida_por } : null,
+  };
+}
+
+const COLUNAS = sql`m.*, r.autor_nome AS resp_autor, r.texto AS resp_texto,
+  (SELECT COUNT(*) FROM chat_mensagens x WHERE x.resposta_a = m.id) AS respostas`;
+const JUNCAO = sql`FROM chat_mensagens m LEFT JOIN chat_mensagens r ON r.id = m.resposta_a`;
+
+async function buscarUma(db: Banco, id: string | number, euId: string) {
+  const [m] = await linhas(db, sql`SELECT ${COLUNAS} ${JUNCAO} WHERE m.id = ${id}`);
+  return m ? { bruta: m, tela: mensagemParaTela(m, euId) } : null;
+}
+
+const corpoEnviar = z.object({
+  conversa: z.string().min(1).max(60),
+  texto: z.string().trim().max(4000).default(''),
+  respostaA: z.string().regex(/^\d+$/).optional(),
+  anexo: z.object({ dados: z.string().max(3_600_000) }).optional(),
+});
+
+export async function rotasChat(app: FastifyInstance) {
+  const db = app.db;
+  const pre = { preHandler: exigir('chat.usar') };
+
+  // Conversas: canais do perfil + colegas, com não lidas e última mensagem.
+  app.get('/api/chat/conversas', pre, async (req) => {
+    const u = req.usuario!;
+    const canais = canaisDoPerfil(u.perfil).map((c) => c.id as string);
+    const naoLidas = await linhas(db, sql`
+      SELECT m.conversa, MAX(m.id) AS ultima_id,
+        COUNT(*) FILTER (WHERE m.id > COALESCE(l.ate_id, 0) AND m.autor_id <> ${u.id}) AS nao_lidas,
+        COUNT(*) FILTER (WHERE m.id > COALESCE(l.ate_id, 0) AND m.autor_id <> ${u.id} AND ${u.id}::uuid = ANY(m.mencoes)) AS mencoes
+      FROM chat_mensagens m LEFT JOIN chat_leituras l ON l.usuario_id = ${u.id} AND l.conversa = m.conversa
+      WHERE m.loja_id = ${u.lojaId} AND (m.conversa IN (${sql.join(canais.map((c) => sql`${c}`), sql`, `)})
+        OR (m.conversa LIKE 'd:%' AND POSITION(${u.id} IN m.conversa) > 0))
+      GROUP BY m.conversa`);
+    const ids = naoLidas.map((n) => n.ultima_id);
+    const ultimas = ids.length
+      ? await linhas(db, sql`SELECT id, conversa, autor_nome, texto, tem_anexo, em FROM chat_mensagens WHERE id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`)
+      : [];
+    const info = new Map(naoLidas.map((n) => {
+      const ult = ultimas.find((x) => String(x.id) === String(n.ultima_id))!;
+      return [n.conversa as string, {
+        naoLidas: Number(n.nao_lidas), mencoes: Number(n.mencoes),
+        ultima: { autor: ult.autor_nome, texto: ult.texto || (ult.tem_anexo ? '📷 Foto' : ''), em: new Date(ult.em).toISOString() },
+      }];
+    }));
+    const vazio = { naoLidas: 0, mencoes: 0, ultima: null };
+    const pessoas = await linhas(db, sql`
+      SELECT u.id, u.nome, u.cargo, u.perfil, f.em AS foto_em,
+        COALESCE(u.ultimo_acesso_em > NOW() - make_interval(mins => ${ONLINE_MIN}), false) AS online
+      FROM usuarios u LEFT JOIN usuario_fotos f ON f.usuario_id = u.id
+      WHERE u.loja_id = ${u.lojaId} AND u.ativo AND u.excluido_em IS NULL AND u.id <> ${u.id}
+      ORDER BY u.nome`);
+    const [eu] = await linhas(db, sql`SELECT em FROM usuario_fotos WHERE usuario_id = ${u.id}`);
+    return {
+      eu: { id: u.id, nome: u.nome, perfil: u.perfil, fotoV: eu ? new Date(eu.em).getTime() : null },
+      canais: CANAIS.filter((c) => canais.includes(c.id)).map((c) => ({
+        tipo: 'canal' as const, id: c.id as string, nome: c.nome as string, descricao: c.descricao as string,
+        podePostar: podePostarNoCanal(u.perfil, c.id), ...(info.get(c.id) ?? vazio),
+      })),
+      pessoas: pessoas.map((p) => ({
+        tipo: 'pessoa' as const, id: `d:${p.id}`, usuarioId: p.id as string, nome: p.nome as string, cargo: p.cargo as string | null,
+        perfil: p.perfil as string, online: !!p.online, fotoV: p.foto_em ? new Date(p.foto_em).getTime() : null,
+        podePostar: true, ...(info.get(chaveDireta(u.id, p.id)) ?? vazio),
+      })),
+    };
+  });
+
+  const consultaMsgs = z.object({
+    conversa: z.string().min(1).max(60),
+    antes: z.string().regex(/^\d+$/).optional(),
+    depois: z.string().regex(/^\d+$/).optional(),
+    raiz: z.string().regex(/^\d+$/).optional(),
+    limite: z.coerce.number().int().min(1).max(100).default(50),
+  });
+  app.get('/api/chat/mensagens', pre, async (req, res) => {
+    const u = req.usuario!;
+    const q = consultaMsgs.safeParse(req.query);
+    if (!q.success) return res.code(400).send({ erro: 'Pedido inválido.' });
+    const conv = await resolver(db, u, q.data.conversa);
+    if (!conv) return res.code(403).send({ erro: 'Acesso não autorizado para o seu perfil' });
+    let rows: Linha[];
+    if (q.data.raiz) {
+      rows = await linhas(db, sql`SELECT ${COLUNAS} ${JUNCAO} WHERE m.loja_id = ${u.lojaId} AND m.conversa = ${conv}
+        AND (m.id = ${q.data.raiz} OR m.resposta_a = ${q.data.raiz}) ORDER BY m.id`);
+      return { mensagens: rows.map((m) => mensagemParaTela(m, u.id)), temMais: false };
+    }
+    if (q.data.depois) {
+      rows = await linhas(db, sql`SELECT ${COLUNAS} ${JUNCAO} WHERE m.loja_id = ${u.lojaId} AND m.conversa = ${conv}
+        AND m.id > ${q.data.depois} ORDER BY m.id LIMIT 200`);
+      return { mensagens: rows.map((m) => mensagemParaTela(m, u.id)), temMais: false };
+    }
+    rows = await linhas(db, sql`SELECT ${COLUNAS} ${JUNCAO} WHERE m.loja_id = ${u.lojaId} AND m.conversa = ${conv}
+      ${q.data.antes ? sql`AND m.id < ${q.data.antes}` : sql``} ORDER BY m.id DESC LIMIT ${q.data.limite + 1}`);
+    const temMais = rows.length > q.data.limite;
+    return { mensagens: rows.slice(0, q.data.limite).reverse().map((m) => mensagemParaTela(m, u.id)), temMais };
+  });
+
+  app.post('/api/chat/mensagens', { ...pre, bodyLimit: 4_000_000 }, async (req, res) => {
+    const u = req.usuario!;
+    const c = corpoEnviar.safeParse(req.body);
+    if (!c.success) return res.code(400).send({ erro: 'Mensagem inválida.' });
+    const { texto, anexo } = c.data;
+    if (!texto && !anexo) return res.code(400).send({ erro: 'Escreva uma mensagem ou anexe uma foto.' });
+    const conv = await resolver(db, u, c.data.conversa);
+    if (!conv) return res.code(403).send({ erro: 'Acesso não autorizado para o seu perfil' });
+    if (!ehDireta(conv) && !podePostarNoCanal(u.perfil, conv)) {
+      return res.code(403).send({ erro: 'Só o Administrador pode postar neste canal.' });
+    }
+    if (TEM_SENHA.test(texto)) return res.code(422).send({ erro: 'Por segurança, não é permitido compartilhar senhas no chat.' });
+    let foto: Buffer | null = null;
+    if (anexo) {
+      foto = Buffer.from(anexo.dados, 'base64');
+      if (!ehJpeg(foto) || foto.length > MAX_ANEXO) return res.code(400).send({ erro: 'Foto inválida ou grande demais.' });
+    }
+    let respostaA: string | null = null;
+    if (c.data.respostaA) {
+      // Responder uma resposta continua na mesma conversa (thread da mensagem original).
+      const [alvo] = await linhas(db, sql`SELECT id, resposta_a FROM chat_mensagens WHERE id = ${c.data.respostaA} AND loja_id = ${u.lojaId} AND conversa = ${conv}`);
+      if (!alvo) return res.code(400).send({ erro: 'Mensagem original não encontrada.' });
+      respostaA = String(alvo.resposta_a ?? alvo.id);
+    }
+    // Menção: @Nome (nome completo ou primeiro nome) de alguém que participa desta conversa.
+    const gente = await linhas(db, sql`SELECT id, nome, perfil FROM usuarios WHERE loja_id = ${u.lojaId} AND ativo AND excluido_em IS NULL AND id <> ${u.id}`);
+    const minusculo = texto.toLowerCase();
+    const mencoes = gente.filter((g) => {
+      if (ehDireta(conv) ? !participaDaDireta(conv, g.id) : !canaisDoPerfil(g.perfil).some((k) => k.id === conv)) return false;
+      const nome = String(g.nome).toLowerCase();
+      const primeiro = nome.split(/\s+/)[0]!;
+      const acha = (n: string) => new RegExp(`@${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u').test(minusculo);
+      return acha(nome) || acha(primeiro);
+    }).map((g) => g.id as string);
+    const [nova] = await linhas(db, sql`
+      INSERT INTO chat_mensagens (loja_id, conversa, autor_id, autor_nome, autor_perfil, texto, resposta_a, mencoes, tem_anexo)
+      VALUES (${u.lojaId}, ${conv}, ${u.id}, ${u.nome}, ${u.perfil}, ${texto}, ${respostaA},
+        ${mencoes.length ? sql`ARRAY[${sql.join(mencoes.map((m) => sql`${m}`), sql`, `)}]::uuid[]` : sql`'{}'::uuid[]`}, ${!!foto})
+      RETURNING id`);
+    if (foto) await db.execute(sql`INSERT INTO chat_anexos (mensagem_id, tipo, dados) VALUES (${nova!.id}, 'image/jpeg', ${foto})`);
+    // Quem enviou já leu até aqui.
+    await db.execute(sql`INSERT INTO chat_leituras (usuario_id, conversa, ate_id) VALUES (${u.id}, ${conv}, ${nova!.id})
+      ON CONFLICT (usuario_id, conversa) DO UPDATE SET ate_id = GREATEST(chat_leituras.ate_id, EXCLUDED.ate_id)`);
+    const m = (await buscarUma(db, nova!.id, u.id))!;
+    // Cada pessoa recebe a mensagem já com os campos dela ("minha", "mencionaMim").
+    publicar({ tipo: 'msg', lojaId: u.lojaId, conversa: conv, dados: { id: String(nova!.id), mencoes } });
+    return res.code(201).send({ mensagem: m.tela });
+  });
+
+  app.post('/api/chat/mensagens/:id/resolver', pre, async (req, res) => {
+    const u = req.usuario!;
+    const { id } = req.params as { id: string };
+    if (!/^\d+$/.test(id)) return res.code(400).send({ erro: 'Pedido inválido.' });
+    const resolvida = z.object({ resolvida: z.boolean() }).safeParse(req.body);
+    if (!resolvida.success) return res.code(400).send({ erro: 'Pedido inválido.' });
+    const [m] = await linhas(db, sql`SELECT conversa FROM chat_mensagens WHERE id = ${id} AND loja_id = ${u.lojaId}`);
+    if (!m || !acessoGuardada(u, m.conversa)) return res.code(404).send({ erro: 'Mensagem não encontrada.' });
+    await db.execute(resolvida.data.resolvida
+      ? sql`UPDATE chat_mensagens SET resolvida_em = NOW(), resolvida_por = ${u.nome} WHERE id = ${id}`
+      : sql`UPDATE chat_mensagens SET resolvida_em = NULL, resolvida_por = NULL WHERE id = ${id}`);
+    publicar({ tipo: 'atualizada', lojaId: u.lojaId, conversa: m.conversa, dados: { id } });
+    return { mensagem: (await buscarUma(db, id, u.id))!.tela };
+  });
+
+  // Mensagens novas que o navegador ainda não tem (usado pelo evento ao vivo e pelo plano B de consulta a cada poucos segundos).
+  app.get('/api/chat/mensagem/:id', pre, async (req, res) => {
+    const u = req.usuario!;
+    const { id } = req.params as { id: string };
+    if (!/^\d+$/.test(id)) return res.code(400).send({ erro: 'Pedido inválido.' });
+    const m = await buscarUma(db, id, u.id);
+    if (!m || m.bruta.loja_id !== u.lojaId || !acessoGuardada(u, m.bruta.conversa)) return res.code(404).send({ erro: 'Mensagem não encontrada.' });
+    return { mensagem: m.tela };
+  });
+
+  app.post('/api/chat/leituras', pre, async (req, res) => {
+    const u = req.usuario!;
+    const c = z.object({ conversa: z.string().min(1).max(60), ateId: z.string().regex(/^\d+$/).optional() }).safeParse(req.body);
+    if (!c.success) return res.code(400).send({ erro: 'Pedido inválido.' });
+    const conv = await resolver(db, u, c.data.conversa);
+    if (!conv) return res.code(403).send({ erro: 'Acesso não autorizado para o seu perfil' });
+    await db.execute(sql`INSERT INTO chat_leituras (usuario_id, conversa, ate_id)
+      VALUES (${u.id}, ${conv}, COALESCE(${c.data.ateId ?? null}::bigint, (SELECT MAX(id) FROM chat_mensagens WHERE loja_id = ${u.lojaId} AND conversa = ${conv}), 0))
+      ON CONFLICT (usuario_id, conversa) DO UPDATE SET ate_id = GREATEST(chat_leituras.ate_id, EXCLUDED.ate_id)`);
+    return { ok: true };
+  });
+
+  app.post('/api/chat/digitando', pre, async (req, res) => {
+    const u = req.usuario!;
+    const c = z.object({ conversa: z.string().min(1).max(60) }).safeParse(req.body);
+    if (!c.success) return res.code(400).send({ erro: 'Pedido inválido.' });
+    const conv = await resolver(db, u, c.data.conversa);
+    if (!conv) return res.code(403).send({ erro: 'Acesso não autorizado para o seu perfil' });
+    publicar({ tipo: 'digitando', lojaId: u.lojaId, conversa: conv, dados: { usuarioId: u.id, nome: u.nome } });
+    return { ok: true };
+  });
+
+  // Busca por palavra, conversa e data, só no que a pessoa pode ver.
+  app.get('/api/chat/busca', pre, async (req, res) => {
+    const u = req.usuario!;
+    const q = z.object({
+      q: z.string().trim().min(2).max(80), conversa: z.string().max(60).optional(),
+      de: z.iso.date().optional(), ate: z.iso.date().optional(),
+    }).safeParse(req.query);
+    if (!q.success) return res.code(400).send({ erro: 'Digite pelo menos 2 letras para buscar.' });
+    let conv: string | null = null;
+    if (q.data.conversa) {
+      conv = await resolver(db, u, q.data.conversa);
+      if (!conv) return res.code(403).send({ erro: 'Acesso não autorizado para o seu perfil' });
+    }
+    const canais = canaisDoPerfil(u.perfil).map((c) => c.id as string);
+    const padrao = `%${q.data.q.replace(/[\\%_]/g, '\\$&')}%`;
+    const rows = await linhas(db, sql`SELECT ${COLUNAS} ${JUNCAO}
+      WHERE m.loja_id = ${u.lojaId} AND m.texto ILIKE ${padrao}
+        AND ${conv ? sql`m.conversa = ${conv}` : sql`(m.conversa IN (${sql.join(canais.map((c) => sql`${c}`), sql`, `)})
+          OR (m.conversa LIKE 'd:%' AND POSITION(${u.id} IN m.conversa) > 0))`}
+        ${q.data.de ? sql`AND m.em >= (${q.data.de}::date)::timestamp AT TIME ZONE 'America/Sao_Paulo'` : sql``}
+        ${q.data.ate ? sql`AND m.em < ((${q.data.ate}::date + 1)::timestamp AT TIME ZONE 'America/Sao_Paulo')` : sql``}
+      ORDER BY m.id DESC LIMIT 50`);
+    return { mensagens: rows.map((m) => mensagemParaTela(m, u.id)) };
+  });
+
+  app.get('/api/chat/anexos/:id', pre, async (req, res) => {
+    const u = req.usuario!;
+    const { id } = req.params as { id: string };
+    if (!/^\d+$/.test(id)) return res.code(404).send({ erro: 'Não encontrado.' });
+    const [a] = await linhas(db, sql`SELECT a.dados, a.tipo, m.conversa FROM chat_anexos a JOIN chat_mensagens m ON m.id = a.mensagem_id
+      WHERE a.mensagem_id = ${id} AND m.loja_id = ${u.lojaId}`);
+    if (!a || !acessoGuardada(u, a.conversa)) return res.code(404).send({ erro: 'Não encontrado.' });
+    return res.header('content-type', 'image/jpeg').header('cache-control', 'private, max-age=86400').header('x-content-type-options', 'nosniff').send(a.dados);
+  });
+
+  // Foto do funcionário (rosto no chat). O navegador reduz a imagem antes de enviar; aqui só entra JPEG pequeno.
+  app.put('/api/chat/foto', { ...pre, bodyLimit: 1_000_000 }, async (req, res) => {
+    const c = z.object({ dados: z.string().max(700_000) }).safeParse(req.body);
+    if (!c.success) return res.code(400).send({ erro: 'Foto inválida.' });
+    const b = Buffer.from(c.data.dados, 'base64');
+    if (!ehJpeg(b) || b.length > MAX_FOTO) return res.code(400).send({ erro: 'Foto inválida ou grande demais.' });
+    await db.execute(sql`INSERT INTO usuario_fotos (usuario_id, tipo, dados) VALUES (${req.usuario!.id}, 'image/jpeg', ${b})
+      ON CONFLICT (usuario_id) DO UPDATE SET tipo = EXCLUDED.tipo, dados = EXCLUDED.dados, em = NOW()`);
+    return { ok: true };
+  });
+  app.delete('/api/chat/foto', pre, async (req) => {
+    await db.execute(sql`DELETE FROM usuario_fotos WHERE usuario_id = ${req.usuario!.id}`);
+    return { ok: true };
+  });
+  app.get('/api/chat/fotos/:usuarioId', pre, async (req, res) => {
+    const { usuarioId } = req.params as { usuarioId: string };
+    if (!uuid.safeParse(usuarioId).success) return res.code(404).send({ erro: 'Não encontrado.' });
+    const [f] = await linhas(db, sql`SELECT f.dados FROM usuario_fotos f JOIN usuarios u ON u.id = f.usuario_id
+      WHERE f.usuario_id = ${usuarioId} AND (u.loja_id = ${req.usuario!.lojaId} OR u.id = ${req.usuario!.id})`);
+    if (!f) return res.code(404).send({ erro: 'Sem foto.' });
+    return res.header('content-type', 'image/jpeg').header('cache-control', 'private, max-age=86400').header('x-content-type-options', 'nosniff').send(f.dados);
+  });
+
+  // Tempo real (SSE): uma "linha aberta" por tela. A mensagem chega na hora, sem atualizar a página.
+  app.get('/api/chat/eventos', pre, async (req, res) => {
+    const u = req.usuario!;
+    res.hijack();
+    const raw = res.raw;
+    raw.writeHead(200, {
+      'content-type': 'text/event-stream; charset=utf-8',
+      'cache-control': 'no-cache, no-transform', // no-transform: o Next não pode comprimir (senão segura o fluxo)
+      connection: 'keep-alive',
+      'x-accel-buffering': 'no',
+    });
+    raw.write('retry: 3000\n: ok\n\n');
+    const fim = assinar({
+      usuarioId: u.id, lojaId: u.lojaId, perfil: u.perfil,
+      enviar: (e) => { raw.write(`event: ${e.tipo}\ndata: ${JSON.stringify({ conversa: e.conversa, ...e.dados })}\n\n`); },
+    });
+    const batida = setInterval(() => { raw.write(': batida\n\n'); }, 20_000);
+    req.raw.on('close', () => { clearInterval(batida); fim(); });
+  });
+}

@@ -3,15 +3,17 @@
  * toda requisição que muda dados e termina com sucesso (2xx) e está nesta lista vira um registro.
  * Chave = "MÉTODO /rota/com/:parametros" (igual ao cadastro da rota na API).
  */
+import { CANAIS } from '../chat/canais.js';
+
 export type TipoAuditoria =
   | 'ACESSO' | 'CLIENTE' | 'ORCAMENTO' | 'PROPOSTA' | 'LIBERACAO' | 'PEDIDO' | 'AGENDA'
-  | 'PRECO' | 'CATALOGO' | 'FINANCEIRO' | 'EQUIPE' | 'EMPRESA' | 'SISTEMA';
+  | 'PRECO' | 'CATALOGO' | 'FINANCEIRO' | 'EQUIPE' | 'EMPRESA' | 'CHAT' | 'SISTEMA';
 
 export const NOMES_TIPO: Record<TipoAuditoria, string> = {
   ACESSO: 'Acesso (login e senha)', CLIENTE: 'Clientes', ORCAMENTO: 'Orçamentos', PROPOSTA: 'Envio de proposta',
   LIBERACAO: 'Liberação de margem/desconto', PEDIDO: 'Pedidos', AGENDA: 'Agenda (medição e instalação)',
   PRECO: 'Preços', CATALOGO: 'Catálogo e fornecedores', FINANCEIRO: 'Financeiro', EQUIPE: 'Equipe e perfis',
-  EMPRESA: 'Empresas e PDF', SISTEMA: 'Sistema',
+  EMPRESA: 'Empresas e PDF', CHAT: 'Chat interno (sem o conteúdo)', SISTEMA: 'Sistema',
 };
 
 export type TipoAlvo = 'orcamento' | 'pedido' | 'cliente' | 'produto' | 'usuario' | 'medicao';
@@ -31,6 +33,13 @@ const STATUS_NOME: Record<string, string> = {
 };
 
 export const REGRAS: Record<string, Regra> = {
+  // Chat interno: só avisa que houve mensagem; o texto e as fotos nunca vão para o log.
+  'POST /api/chat/mensagens': {
+    tipo: 'CHAT',
+    acao: (c) => ({ acao: typeof c.conversa === 'string' && c.conversa.startsWith('d:') ? 'Mensagem direta enviada no chat' : `Mensagem enviada no canal ${CANAIS.find((k) => k.id === c.conversa)?.nome ?? 'do chat'}` }),
+  },
+  'POST /api/chat/mensagens/:id/resolver': { tipo: 'CHAT', acao: (c) => ({ acao: c.resolvida === false ? 'Mensagem do chat reaberta' : 'Mensagem do chat marcada como resolvida' }) },
+  'PUT /api/chat/foto': { tipo: 'CHAT', acao: 'Foto de perfil do chat alterada' },
   // Clientes
   'POST /api/clientes': { tipo: 'CLIENTE', acao: 'Cliente criado', alvo: 'cliente' },
   'PATCH /api/clientes/:id': { tipo: 'CLIENTE', acao: 'Cliente editado', alvo: 'cliente' },
