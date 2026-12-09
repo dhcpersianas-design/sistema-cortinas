@@ -112,5 +112,9 @@
  *   0.0.56 Situações da lista de orçamentos com ícones 3D animados no lugar das bolinhas: aviãozinho (não enviado), relógio
  *          (aguardando retorno; o duplo clique para "quente" continua nele), caixa de encomenda com selo de etapa (pedido fechado) e
  *          selo X (não fechou). Mesmas cores e ordem; legenda atualizada; animação parada para quem pede menos movimento.
+ *   0.0.57 Chat: balão flutuante no canto inferior direito em qualquer tela (janelinha no computador, folha que sobe no celular)
+ *          com contador de não lidas, lista e conversa ao vivo; apagar mensagem (cada um apaga as suas, o Administrador qualquer uma;
+ *          o texto some de verdade); fixar conversa no topo e ocultar para mim (só para quem pediu, volta com mensagem nova);
+ *          balões de mensagem, resposta citando, emojis e dia separado. O log registra "mensagem apagada" sem o conteúdo.
  */
-export const VERSAO_SISTEMA = '0.0.56';
+export const VERSAO_SISTEMA = '0.0.57';

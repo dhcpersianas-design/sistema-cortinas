@@ -1,9 +1,15 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import { MessagesSquare, X } from 'lucide-react';
 import { api } from '@/lib/cliente';
+import { cn } from '@/lib/utils';
 import { chatEstado, definirNaoLidas, EV_ABRIR } from '@/lib/chat-aviso';
+import type { Conversas, EventoChat } from '@/app/(app)/chat/pecas';
+
+// A janelinha só é carregada quando o balão é aberto (não pesa nas outras telas).
+const JanelaBalao = dynamic(() => import('./janela-balao').then((m) => m.JanelaBalao), { ssr: false });
 
 /**
  * Aviso na tela de mensagem nova do chat interno, em qualquer tela do sistema (Gabriel, 09/12/2026).
@@ -13,7 +19,6 @@ import { chatEstado, definirNaoLidas, EV_ABRIR } from '@/lib/chat-aviso';
  * O servidor só entrega eventos de conversas que o perfil pode ver; o texto vem da mesma rota do chat.
  */
 type Aviso = { conversa: string; nome: string; autor: string; texto: string; qtd: number; mencao: boolean; chave: number };
-type Lista = { canais: { id: string; nome: string; naoLidas: number }[]; pessoas: { id: string; nome: string; naoLidas: number }[] };
 type Msg = { id: string; conversa: string; autor: string; texto: string; minha: boolean; anexo: boolean; mencionaMim: boolean };
 
 const DURACAO = 8000;
@@ -21,7 +26,14 @@ const curto = (t: string) => (t.length > 90 ? `${t.slice(0, 90)}…` : t);
 
 export function AvisoChat() {
   const [avisos, setAvisos] = useState<Aviso[]>([]);
-  const router = useRouter();
+  // Balão flutuante (Gabriel, 09/12/2026): janelinha do chat em qualquer tela, sem sair do que está fazendo.
+  const [dados, setDados] = useState<Conversas | null>(null);
+  const [aberto, setAberto] = useState(false);
+  const [conversa, setConversa] = useState<string | null>(null);
+  const [pulsar, setPulsar] = useState(false);
+  const ouvintes = useRef(new Set<(e: EventoChat) => void>());
+  const balaoRef = useRef({ aberto: false, conversa: null as string | null });
+  balaoRef.current = { aberto, conversa };
   const caminho = usePathname();
   const caminhoRef = useRef(caminho);
   caminhoRef.current = caminho;
@@ -31,7 +43,8 @@ export function AvisoChat() {
 
   const atualizarLista = useCallback(async () => {
     try {
-      const d = await api<Lista>('/api/chat/conversas');
+      const d = await api<Conversas>('/api/chat/conversas');
+      setDados(d);
       for (const c of [...d.canais, ...d.pessoas]) nomes.current.set(c.id, c.nome);
       definirNaoLidas([...d.canais, ...d.pessoas].reduce((s, i) => s + i.naoLidas, 0));
     } catch { /* sem internet: mantém */ }
@@ -66,17 +79,30 @@ export function AvisoChat() {
     void atualizarLista();
     function conectar() {
       es = new EventSource('/api/chat/eventos');
-      es.onopen = () => { void atualizarLista(); };
+      es.onopen = () => { void atualizarLista(); ouvintes.current.forEach((f) => f({ tipo: 'alcancar' })); };
+      es.addEventListener('atualizada', (ev) => {
+        const d = JSON.parse((ev as MessageEvent).data) as { conversa: string; id: string };
+        ouvintes.current.forEach((f) => f({ tipo: 'atualizada', conversa: d.conversa, id: d.id }));
+      });
+      es.addEventListener('digitando', (ev) => {
+        const d = JSON.parse((ev as MessageEvent).data) as { conversa: string; usuarioId: string; nome: string };
+        (ouvintes.current as Set<(e: unknown) => void>).forEach((f) => f({ tipo: 'digitando', ...d }));
+      });
       es.onerror = () => { if (es?.readyState === EventSource.CLOSED && !fim) tentativa = setTimeout(conectar, 5000); };
       es.addEventListener('msg', (ev) => {
         const d = JSON.parse((ev as MessageEvent).data) as { conversa: string; id: string };
+        ouvintes.current.forEach((f) => f({ tipo: 'msg', conversa: d.conversa, id: d.id }));
         void (async () => {
           try {
             const { mensagem } = await api<{ mensagem: Msg }>(`/api/chat/mensagem/${d.id}`);
             if (mensagem.minha) return;
             if (!nomes.current.has(mensagem.conversa)) await atualizarLista();
-            const aberta = caminhoRef.current.startsWith('/chat') && chatEstado.ativa === mensagem.conversa && document.visibilityState === 'visible';
-            if (aberta) return;
+            const naTelaCheia = caminhoRef.current.startsWith('/chat') && chatEstado.ativa === mensagem.conversa;
+            const noBalao = balaoRef.current.aberto && balaoRef.current.conversa === mensagem.conversa;
+            if ((naTelaCheia || noBalao) && document.visibilityState === 'visible') { void atualizarLista(); return; }
+            // Com a janelinha aberta o aviso não é preciso: a lista dela já mostra o contador de cada conversa.
+            if (balaoRef.current.aberto && document.visibilityState === 'visible') { void atualizarLista(); return; }
+            setPulsar(true); setTimeout(() => setPulsar(false), 3000);
             mostrar(mensagem);
             void atualizarLista();
           } catch { /* mensagem sem acesso ou sem internet: sem aviso */ }
@@ -99,9 +125,55 @@ export function AvisoChat() {
   function abrir(conversa: string) {
     dispensar(conversa);
     if (caminhoRef.current.startsWith('/chat')) window.dispatchEvent(new CustomEvent(EV_ABRIR, { detail: conversa }));
-    else router.push(`/chat?abrir=${encodeURIComponent(conversa)}`);
+    else { setConversa(conversa); setAberto(true); }
   }
 
+  const marcarLida = useCallback(async (c: string) => {
+    try { await api('/api/chat/leituras', { method: 'POST', corpo: { conversa: c } }); } catch { /* tenta de novo depois */ }
+    void atualizarLista();
+  }, [atualizarLista]);
+
+  // A conversa aberta no balão conta como "aberta" (sem aviso repetido); some junto com a janelinha.
+  useEffect(() => {
+    if (caminho.startsWith('/chat')) return;
+    chatEstado.ativa = aberto ? conversa : null;
+    return () => { if (!caminhoRef.current.startsWith('/chat')) chatEstado.ativa = null; };
+  }, [aberto, conversa, caminho]);
+  // Na tela cheia do chat o balão não aparece (já está tudo lá).
+  useEffect(() => { if (caminho.startsWith('/chat')) setAberto(false); }, [caminho]);
+  useEffect(() => { try { const v = sessionStorage.getItem('chat-balao'); if (v) { const j = JSON.parse(v) as { aberto: boolean; conversa: string | null }; setAberto(j.aberto); setConversa(j.conversa); } } catch { /* sem memória */ } }, []);
+  useEffect(() => { try { sessionStorage.setItem('chat-balao', JSON.stringify({ aberto, conversa })); } catch { /* sem memória */ } }, [aberto, conversa]);
+
+  const total = (dados ? [...dados.canais, ...dados.pessoas] : []).reduce((s, i) => s + (i.oculta && i.naoLidas === 0 ? 0 : i.naoLidas), 0);
+  const naTelaCheia = caminho.startsWith('/chat');
+
+  return (
+    <>
+      {dados && !naTelaCheia && (
+        <>
+          {aberto && (
+            <JanelaBalao dados={dados} conversa={conversa} ouvintes={ouvintes.current} onConversa={setConversa}
+              onFechar={() => setAberto(false)} onLida={marcarLida} onMudou={() => void atualizarLista()} />
+          )}
+          <button
+            type="button" onClick={() => setAberto(!aberto)} aria-expanded={aberto} aria-label={aberto ? 'Fechar chat' : total > 0 ? `Abrir chat, ${total} não lidas` : 'Abrir chat'}
+            className={cn(
+              'fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-50 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl transition-transform hover:scale-105 active:scale-95',
+              aberto && 'max-md:hidden', pulsar && 'animate-bounce',
+            )}
+          >
+            {aberto ? <X className="size-6" aria-hidden /> : <MessagesSquare className="size-6" aria-hidden />}
+            {!aberto && total > 0 && (
+              <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-destructive px-1.5 py-0.5 text-center text-[11px] font-bold leading-none text-white ring-2 ring-background">{total > 99 ? '99+' : total}</span>
+            )}
+          </button>
+        </>
+      )}
+      {renderAvisos()}
+    </>
+  );
+
+  function renderAvisos() {
   if (!avisos.length) return null;
   return (
     <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-3 top-16 z-50 flex flex-col items-end gap-2 sm:inset-x-auto sm:right-4 sm:w-80">
@@ -120,4 +192,5 @@ export function AvisoChat() {
       ))}
     </div>
   );
+  }
 }
