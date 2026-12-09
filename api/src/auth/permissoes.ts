@@ -1,4 +1,5 @@
 import type { Perfil } from '../db/schema.js';
+import { permissoesDoGerente } from './interruptores.js';
 
 /**
  * Permissões do sistema. Perfis (decisão do Gabriel, 08/12/2026), um por pessoa:
@@ -29,7 +30,10 @@ export const PERMISSOES = [
   'financeiro.gerenciar', 'relatorios.ver',
   'usuarios.gerenciar', 'parametros.editar', 'backups.gerenciar',
   'logs.ver', 'logs.exportar',
-  'chat.usar',
+  'chat.usar', 'chat.avisos',
+  'proposta.pdf', 'orcamentos.excluir', 'terceirizados.gerenciar',
+  /** Só o Administrador: abrir a tela "Permissões do Gerente Geral". Nenhum interruptor concede esta. */
+  'gerente.permissoes',
   'social.ver', 'social.editar', 'social.publicar',
 ] as const;
 export type Permissao = (typeof PERMISSOES)[number];
@@ -50,18 +54,19 @@ export const NOMES_PERFIL: Record<Perfil, string> = {
 const POR_PERFIL: Record<Exclude<Perfil, 'ADMIN'>, readonly Permissao[]> = {
   VENDEDOR: [
     'chat.usar', 'clientes.ver', 'clientes.editar', 'orcamentos.proprios', 'orcamentos.enviar', 'whatsapp.enviar', 'medicoes.proprias', 'pedidos.proprios',
-    'calculo.usar', 'catalogo.ver',
+    'calculo.usar', 'catalogo.ver', 'proposta.pdf', 'orcamentos.excluir',
   ],
-  // Gerente Geral (decisão final do Gabriel, 09/12/2026): pode TUDO, com UMA só restrição: não envia nada pelo WhatsApp
-  // (sem 'whatsapp.enviar'). Preços, catálogo, Equipe, Empresas, Backups, margem vermelha, exclusão, Publicado, Avisos: tudo liberado.
-  // Única salvaguarda: a conta do Presidente (ADMIN) só o próprio Presidente altera/exclui/desativa (rotas/usuarios.ts).
-  GERENTE: PERMISSOES.filter((p) => p !== 'whatsapp.enviar'),
+  // Gerente Geral: NÃO é fixo. As permissões vêm dos interruptores da tela "Permissões do Gerente Geral" (auth/interruptores.ts),
+  // que o Administrador liga e desliga. Padrão (decisão do Gabriel, 09/12/2026): tudo ligado, menos enviar pelo WhatsApp.
+  // Salvaguarda fixa: a conta do Presidente (ADMIN) só o próprio Presidente altera/exclui/desativa (rotas/usuarios.ts).
+  GERENTE: [],
   FINANCEIRO: [
-    'chat.usar', 'financeiro.gerenciar', 'relatorios.ver', 'pedidos.proprios', 'pedidos.todos', 'fornecedores.ver',
+    'chat.usar', 'financeiro.gerenciar', 'relatorios.ver', 'pedidos.proprios', 'pedidos.todos', 'fornecedores.ver', 'terceirizados.gerenciar',
   ],
   AUXILIAR: [
     'chat.usar', 'clientes.ver', 'clientes.editar', 'clientes.todos', 'orcamentos.proprios', 'orcamentos.todos', 'whatsapp.enviar',
     'pedidos.proprios', 'pedidos.todos', 'medicoes.proprias', 'medicoes.todas', 'calculo.usar', 'catalogo.ver',
+    'proposta.pdf', 'orcamentos.excluir',
   ],
   AGENDA: [
     'chat.usar', 'medicoes.proprias', 'medicoes.todas', 'clientes.ver', 'clientes.todos', 'pedidos.proprios', 'pedidos.todos',
@@ -77,6 +82,7 @@ export interface SujeitoPermissao {
 
 export function permissoesDe(u: SujeitoPermissao): Set<Permissao> {
   if (u.perfil === 'ADMIN') return new Set(PERMISSOES);
+  if (u.perfil === 'GERENTE') return permissoesDoGerente();
   const p = new Set<Permissao>(POR_PERFIL[u.perfil]);
   if (u.perfil === 'VENDEDOR' && u.podeVerCustos) p.add('custos.ver');
   return p;

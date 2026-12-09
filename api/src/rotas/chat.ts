@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { pode } from '../auth/permissoes.js';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { exigir } from '../auth/plugin.js';
@@ -120,7 +121,7 @@ export async function rotasChat(app: FastifyInstance) {
       eu: { id: u.id, nome: u.nome, perfil: u.perfil, fotoV: eu ? new Date(eu.em).getTime() : null },
       canais: CANAIS.filter((c) => canais.includes(c.id)).map((c) => ({
         tipo: 'canal' as const, id: c.id as string, nome: c.nome as string, descricao: c.descricao as string,
-        podePostar: podePostarNoCanal(u.perfil, c.id), ...(info.get(c.id) ?? vazio), ...pref(c.id, info.get(c.id)?.ultimaId ?? 0),
+        podePostar: podePostarNoCanal(u.perfil, c.id, pode(u, 'chat.avisos')), ...(info.get(c.id) ?? vazio), ...pref(c.id, info.get(c.id)?.ultimaId ?? 0),
       })),
       pessoas: pessoas.map((p) => ({
         tipo: 'pessoa' as const, id: `d:${p.id}`, usuarioId: p.id as string, nome: p.nome as string, cargo: p.cargo as string | null,
@@ -168,7 +169,7 @@ export async function rotasChat(app: FastifyInstance) {
     if (!texto && !anexo) return res.code(400).send({ erro: 'Escreva uma mensagem ou anexe uma foto.' });
     const conv = await resolver(db, u, c.data.conversa);
     if (!conv) return res.code(403).send({ erro: 'Acesso não autorizado para o seu perfil' });
-    if (!ehDireta(conv) && !podePostarNoCanal(u.perfil, conv)) {
+    if (!ehDireta(conv) && !podePostarNoCanal(u.perfil, conv, pode(u, 'chat.avisos'))) {
       return res.code(403).send({ erro: 'Só o Administrador pode postar neste canal.' });
     }
     if (TEM_SENHA.test(texto)) return res.code(422).send({ erro: 'Por segurança, não é permitido compartilhar senhas no chat.' });

@@ -120,5 +120,8 @@
  *          Configurar PDF, margem, exclusão, Publicado, Avisos do chat), com UMA restrição: não envia nada pelo WhatsApp (botões e links
  *          de WhatsApp somem). A conta do Presidente só ele mesmo altera. Vendas, Financeiro, Auxiliar, Agenda e Social ficam aposentados:
  *          quem tinha esses cargos foi inativado (nada apagado) e o Presidente reativa como Gerente Geral na Equipe.
+ *   0.0.59 Tela "Permissões do Gerente Geral" (só o Administrador, em Equipe e no menu): interruptores liga/desliga por área e ação, para todas as
+ *          empresas e valendo já na próxima ação do Gerente; "Restaurar padrão"; cada mudança no log. Padrão = Gerente faz tudo, menos
+ *          WhatsApp. O servidor confere cada rota. Presidente nunca é alterado por outro cargo; só o Presidente cria/promove Administrador.
  */
-export const VERSAO_SISTEMA = '0.0.58';
+export const VERSAO_SISTEMA = '0.0.59';

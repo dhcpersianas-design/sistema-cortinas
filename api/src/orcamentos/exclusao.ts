@@ -1,4 +1,4 @@
-import { ehAdminOuGerente } from '../auth/permissoes.js';
+import { ehAdminOuGerente, pode } from '../auth/permissoes.js';
 import { timingSafeEqual, createHash } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Banco } from '../db/conexao.js';
@@ -55,6 +55,8 @@ export type Exclusao = { pode: boolean; exigeSenha: boolean; explicacao: string 
 
 /** O que a tela mostra. A opção com senha nem existe para quem não é ADMIN. */
 export function regraExclusao(u: UsuarioSessao, g: Pick<Grupo, 'status' | 'motivoPerda' | 'virouPedido'>): Exclusao {
+  // Interruptor "Excluir orçamento" (Permissões do Gerente Geral): desligado, não exclui nada.
+  if (!pode(u, 'orcamentos.excluir')) return { pode: false, exigeSenha: false, explicacao: null };
   if (g.virouPedido) {
     return ehAdminOuGerente(u)
       ? { pode: true, exigeSenha: true, explicacao: 'Virou pedido: a exclusão apaga também o pedido e precisa da senha de exclusão.' }

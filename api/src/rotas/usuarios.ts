@@ -36,6 +36,7 @@ const corpoEditar = z.object({
 
 /** Salvaguarda (09/12/2026): a conta do Presidente (ADMIN) só o próprio Presidente altera, desativa, exclui ou redefine a senha. */
 const MSG_PRESIDENTE = 'A conta do Presidente só pode ser alterada por ele mesmo.';
+const MSG_PRESIDENTE_CRIAR = 'Só o Administrador (Presidente) cria ou promove outro Administrador.';
 const contaDoPresidente = (alvo: { perfil: string; id: string }, quemPede: string) => alvo.perfil === 'ADMIN' && alvo.id !== quemPede;
 
 const colunasPublicas = {
@@ -73,6 +74,7 @@ export async function rotasUsuarios(app: FastifyInstance) {
   app.post('/api/usuarios', soAdmin, async (req, res) => {
     const corpo = corpoCriar.safeParse(req.body);
     if (!corpo.success) return res.code(400).send({ erro: corpo.error.issues[0]?.message ?? 'Dados inválidos.' });
+    if (corpo.data.perfil === 'ADMIN' && req.usuario!.perfil !== 'ADMIN') return res.code(403).send({ erro: MSG_PRESIDENTE_CRIAR });
     // E-mail só para cadastro (não aparece para ninguém). Excluído libera o e-mail.
     const [existe] = await app.db.select({ id: usuarios.id }).from(usuarios).where(eq(usuarios.email, corpo.data.email));
     if (existe) return res.code(409).send({ erro: 'Já existe usuário com este e-mail.' });
@@ -95,6 +97,7 @@ export async function rotasUsuarios(app: FastifyInstance) {
 
     const proprio = alvo.id === req.usuario!.id;
     if (contaDoPresidente(alvo, req.usuario!.id)) return res.code(403).send({ erro: MSG_PRESIDENTE });
+    if (corpo.data.perfil === 'ADMIN' && req.usuario!.perfil !== 'ADMIN') return res.code(403).send({ erro: MSG_PRESIDENTE_CRIAR });
     if (proprio && (corpo.data.ativo === false || (corpo.data.perfil && corpo.data.perfil !== 'ADMIN'))) {
       return res.code(400).send({ erro: 'Você não pode desativar nem rebaixar o próprio acesso.' });
     }

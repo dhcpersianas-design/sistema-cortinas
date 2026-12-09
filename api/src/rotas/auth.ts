@@ -25,7 +25,7 @@ const corpoTrocaSenha = z.object({ senhaAtual: z.string().min(1).max(200), novaS
 export function usuarioPublico(u: UsuarioSessao) {
   return {
     id: u.id, nome: u.nome, email: u.email, perfil: u.perfil,
-    podeVerCustos: ehAdminOuGerente(u) || Boolean(u.podeVerCustos),
+    podeVerCustos: permissoesDe(u).has('custos.ver') || Boolean(u.podeVerCustos),
     descontoMaxPct: u.descontoMaxPct, deveTrocarSenha: u.deveTrocarSenha,
     permissoes: [...permissoesDe(u)].sort(),
   };
