@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useBuscaComLista, useListaTeclado } from '@/lib/teclado';
 import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -9,12 +9,12 @@ import { Card, CardContent } from '@/components/ui/card';
 import { classeSelect, Mensagens } from '@/components/cadastro/campos';
 import { buscar as buscarClientes, enviarFila as enviarClientes, type Cliente } from '@/lib/clientes-offline';
 import {
-  baixarPacote, contarPendentes, CONDICOES_PADRAO, enviarPendentes, guardarNovo, listar, type ResumoLista,
+  baixarPacote, contarPendentes, CONDICOES_PADRAO, enviarPendentes, guardarNovo, listar, marcarQuente, type ResumoLista,
 } from '@/lib/orcamentos-offline';
 import { NOME_ETAPA, SITUACOES, type FiltroSituacao } from '@sistema/motor-calculo/navegador';
 import { EditorOrcamento } from './editor';
 import { corSemaforo, moeda, STATUS } from './formato';
-import { Bolinha, Legenda } from './situacao';
+import { Bolinha, Foguinho, Legenda } from './situacao';
 
 /**
  * Texto padrão das Observações internas da empresa (Gabriel, 08/12/2026). Guarda uma cópia no aparelho
@@ -63,6 +63,9 @@ function irPara(id: string | null, substituir = false) {
   if (substituir) window.history.replaceState(null, '', url);
   else window.history.pushState(null, '', url);
 }
+
+/** Dois cliques/toques rápidos na bolinha (ou Enter/Espaço no teclado) marcam ou desmarcam "quente". */
+const INTERVALO_DUPLO_MS = 400;
 
 export function Orcamentos({ admin, verCusto, podeEnviar = true }: { admin: boolean; verCusto: boolean; podeEnviar?: boolean }) {
   const sp = useSearchParams();
@@ -113,6 +116,31 @@ export function Orcamentos({ admin, verCusto, podeEnviar = true }: { admin: bool
     }, q ? 250 : 0);
     return () => { vivo = false; clearTimeout(t); };
   }, [q, filtro, versao, aberto]);
+
+  const ultimoToque = useRef<{ id: string; t: number } | null>(null);
+  const [mudando, setMudando] = useState<string | null>(null);
+
+  async function alternarQuente(o: ResumoLista) {
+    if (mudando) return;
+    setMudando(o.id); setErro(null);
+    try {
+      await marcarQuente(o.id, !o.quente);
+      setLista((l) => l && l.map((x) => (x.id === o.id ? { ...x, quente: !o.quente } : x)));
+      setVersao((v) => v + 1); // reordena: quentes no topo dos amarelos
+    } catch (e) { setErro((e as Error).message); }
+    setMudando(null);
+  }
+
+  function aoClicarBolinha(ev: React.MouseEvent, o: ResumoLista) {
+    ev.stopPropagation();
+    // detail 0 = teclado (Enter/Espaço): vale direto. Mouse e toque precisam de 2 cliques rápidos.
+    const agora = Date.now();
+    const anterior = ultimoToque.current;
+    if (ev.detail === 0 || (anterior && anterior.id === o.id && agora - anterior.t < INTERVALO_DUPLO_MS)) {
+      ultimoToque.current = null;
+      void alternarQuente(o);
+    } else ultimoToque.current = { id: o.id, t: agora };
+  }
 
   /**
    * Escolheu o cliente: abre o orçamento novo SEM gravar (Gabriel, 01/12/2026). Ele só é gravado (e
@@ -170,13 +198,17 @@ export function Orcamentos({ admin, verCusto, podeEnviar = true }: { admin: bool
       ) : (
         <div ref={listaRef} className="grid gap-2">
           {lista.map((o) => (
-            <button key={o.id} type="button" data-teclado-item className="rounded-xl text-left" onClick={() => irPara(o.id)}>
+            <div key={o.id} className="relative">
+            <button type="button" data-teclado-item className="block w-full rounded-xl text-left" onClick={() => irPara(o.id)}>
               <Card className="transition-colors hover:bg-muted">
                 <CardContent className="flex flex-wrap items-center justify-between gap-2 p-4">
                   <div className="flex min-w-0 items-start gap-3">
                     <span className="mt-1.5"><Bolinha situacao={o.situacao} etapa={o.etapa} /></span>
                     <div className="min-w-0">
-                      <p className="font-medium">{o.clienteNome}{o.titulo ? ` · ${o.titulo}` : ''}</p>
+                      <p className="flex items-center gap-1.5 font-medium">
+                        <span className="min-w-0">{o.clienteNome}{o.titulo ? ` · ${o.titulo}` : ''}</span>
+                        {o.quente && o.situacao === 'AGUARDANDO_RETORNO' && <Foguinho className="size-6" />}
+                      </p>
                       <p className="text-xs text-muted-foreground">
                         {o.codigo ?? 'Ainda sem código'}{o.versao ? ` · v${o.versao}` : ''} · {o.qtdItens} item(ns){admin && o.vendedorNome ? ` · ${o.vendedorNome}` : ''}
                       </p>
@@ -191,6 +223,13 @@ export function Orcamentos({ admin, verCusto, podeEnviar = true }: { admin: bool
                 </CardContent>
               </Card>
             </button>
+            {podeEnviar && o.situacao === 'AGUARDANDO_RETORNO' && (
+              <button type="button" disabled={mudando === o.id} aria-pressed={Boolean(o.quente)} aria-label={o.quente ? 'Tirar de quente' : 'Marcar como quente'}
+                title={o.quente ? 'Quente. Dê 2 cliques para desmarcar' : 'Dê 2 cliques rápidos para marcar como quente'}
+                className="absolute left-1 top-2.5 size-9 touch-manipulation select-none rounded-full opacity-0 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring"
+                onClick={(ev) => aoClicarBolinha(ev, o)} onDoubleClick={(ev) => ev.stopPropagation()} />
+            )}
+            </div>
           ))}
         </div>
       )}

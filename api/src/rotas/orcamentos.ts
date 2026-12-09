@@ -10,7 +10,7 @@ import { linkWhatsapp } from '../cadastros/validacao.js';
 import { parametro } from '../catalogo/parametros.js';
 import { documentoEntrada } from '../orcamentos/esquemas.js';
 import {
-  documentoPublico, ErroOrcamento, lerCabecalho, lerDocumento, liberar, mudarStatus, noEscopo, novaVersao,
+  documentoPublico, ErroOrcamento, lerCabecalho, lerDocumento, liberar, marcarQuente, mudarStatus, noEscopo, novaVersao,
   parametrosMargem, salvarDocumento, tetoDoOrcamento, TRANSICOES,
 } from '../orcamentos/servico.js';
 import { dinheiroBR, montarProposta } from '../orcamentos/proposta.js';
@@ -67,11 +67,11 @@ export async function rotasOrcamentos(app: FastifyInstance) {
     const u = req.usuario!;
     const { q, status, situacao, clienteId, limite } = f.data;
     const like = q ? `%${q}%` : null;
-    const { rows } = await app.db.execute<{ status: string; pedidoStatus: string | null; instalacaoRealizada: string | null; atualizadoEm: string }>(sql`
+    const { rows } = await app.db.execute<{ status: string; pedidoStatus: string | null; instalacaoRealizada: string | null; atualizadoEm: string; quente: boolean }>(sql`
       SELECT o.id, o.codigo_sequencial AS codigo, o.versao, o.status, o.titulo, o.cliente_id AS "clienteId",
              c.nome_completo AS "clienteNome", u.nome AS "vendedorNome", o.valor_total_venda AS total, o.semaforo,
              o.data_criacao AS "dataCriacao", o.atualizado_em AS "atualizadoEm", to_char(o.validade_ate, 'YYYY-MM-DD') AS "validadeAte",
-             o.enviado_em AS "enviadoEm", o.motivo_perda AS "motivoPerda",
+             o.enviado_em AS "enviadoEm", o.motivo_perda AS "motivoPerda", o.quente,
              p.id AS "pedidoId", p.numero_pedido AS "pedidoNumero", p.status_operacional AS "pedidoStatus",
              to_char(p.data_previsao_entrega, 'YYYY-MM-DD') AS "previsaoEntrega",
              p.data_instalacao_agendada AS "instalacaoAgendada", p.data_instalacao_realizada AS "instalacaoRealizada",
@@ -201,6 +201,17 @@ export async function rotasOrcamentos(app: FastifyInstance) {
     try {
       const id = await novaVersao(app.db, req.usuario!, req.params.id, corpo.data.atualizarPrecos);
       return res.code(201).send({ orcamento: await documento(req, id) });
+    } catch (e) { return falhar(res, e); }
+  });
+
+  /** Marca/desmarca "quente" (prestes a fechar): quem pode enviar proposta; só na versão mais nova e enquanto aguarda retorno. */
+  app.post<{ Params: { id: string } }>('/api/orcamentos/:id/quente', ver, async (req, res) => {
+    if (!uuid.safeParse(req.params.id).success) return res.code(404).send({ erro: 'Orçamento não encontrado.' });
+    const corpo = z.object({ quente: z.boolean() }).safeParse(req.body);
+    if (!corpo.success) return res.code(400).send({ erro: mensagemErro(corpo.error) });
+    try {
+      await marcarQuente(app.db, req.usuario!, req.params.id, corpo.data.quente);
+      return { quente: corpo.data.quente };
     } catch (e) { return falhar(res, e); }
   });
 

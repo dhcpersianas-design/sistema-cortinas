@@ -69,6 +69,7 @@ export const REGRAS: Record<string, Regra> = {
       ? { tipo: 'PROPOSTA', acao: 'Proposta enviada' }
       : { tipo: 'ORCAMENTO', acao: `Orçamento marcado como "${STATUS_NOME[String(c.status)] ?? String(c.status)}"` },
   },
+  'POST /api/orcamentos/:id/quente': { tipo: 'ORCAMENTO', alvo: 'orcamento', corpo: ['quente'], acao: (c) => ({ acao: c.quente === false ? 'Orçamento: marca de quente removida' : 'Orçamento marcado como QUENTE (prestes a fechar)' }) },
   'POST /api/orcamentos/:id/link-publico': { tipo: 'PROPOSTA', acao: 'Link da proposta gerado', alvo: 'orcamento' },
   'POST /api/orcamentos/:id/mensagem-whatsapp': { tipo: 'PROPOSTA', acao: 'Mensagem de WhatsApp da proposta gerada', alvo: 'orcamento' },
   'POST /api/orcamentos/:id/liberar': { tipo: 'LIBERACAO', acao: 'Margem/desconto liberado pelo administrador', alvo: 'orcamento' },

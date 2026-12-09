@@ -53,3 +53,17 @@ describe('situação do orçamento na lista', () => {
     expect(l.map((x) => x.id)).toEqual(['no-aparelho', 'rascunho-novo', 'rascunho-velho', 'enviado', 'pedido']);
   });
 });
+
+describe('quente (09/12/2026)', () => {
+  it('amarelo quente sobe para o topo dos amarelos e ganha a marca', () => {
+    const q = situacaoOrcamento({ status: 'EM_NEGOCIACAO', quente: true });
+    const n = situacaoOrcamento({ status: 'ENVIADO', quente: false });
+    expect(q.quente).toBe(true);
+    expect(q.ordem).toBeLessThan(n.ordem);
+    expect(q.ordem).toBeGreaterThan(situacaoOrcamento({ status: 'RASCUNHO' }).ordem);
+  });
+  it('quente só vale para amarelo', () => {
+    expect(situacaoOrcamento({ status: 'APROVADO', quente: true }).quente).toBeUndefined();
+    expect(situacaoOrcamento({ status: 'PERDIDO', quente: true }).quente).toBeUndefined();
+  });
+});

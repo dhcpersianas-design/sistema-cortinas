@@ -732,6 +732,22 @@ export async function novaVersao(db: Banco, u: UsuarioSessao, id: string, atuali
 }
 
 /** Mudança de status. Enviar congela a versão e exige a liberação quando a trava pede. */
+/** "Quente" (09/12/2026): só orçamento enviado/aguardando medição/em negociação, versão mais nova, sem pedido. */
+export async function marcarQuente(db: Banco, u: UsuarioSessao, id: string, quente: boolean) {
+  const c = await lerCabecalho(db, id);
+  if (!c || !noEscopo(u, c)) throw new ErroOrcamento('Orçamento não encontrado.', 404);
+  if (!pode(u, 'orcamentos.enviar')) throw new ErroOrcamento('Acesso não autorizado para o seu perfil.', 403);
+  if (c.versaoMaisNovaId !== c.id) throw new ErroOrcamento(`Use a versão mais nova (v${c.versaoMaisNova}).`, 409);
+  if (!['ENVIADO', 'AGUARDANDO_MEDICAO', 'EM_NEGOCIACAO'].includes(c.status) || c.pedidoId) {
+    throw new ErroOrcamento('Só vale para orçamento amarelo (aguardando retorno do cliente).', 409);
+  }
+  await db.transaction(async (tx) => {
+    // Só a versão mais nova carrega a marca (as antigas ficam sempre desmarcadas).
+    await tx.execute(sql`UPDATE orcamentos SET quente = (id = ${id} AND ${quente}::boolean) WHERE grupo_id = ${c.grupoId} AND (quente OR id = ${id})`);
+    await auditar(tx, id, u.id, [{ acao: 'QUENTE', descricao: quente ? 'Marcado como QUENTE (prestes a fechar).' : 'Marca de quente removida.', detalhes: { quente } }]);
+  });
+}
+
 export async function mudarStatus(db: Banco, u: UsuarioSessao, id: string, status: string, motivoPerda?: string) {
   const c = await lerCabecalho(db, id);
   if (!c || !noEscopo(u, c)) throw new ErroOrcamento('Orçamento não encontrado.', 404);
@@ -775,7 +791,7 @@ export async function mudarStatus(db: Banco, u: UsuarioSessao, id: string, statu
         validade_ate = COALESCE(validade_ate, CURRENT_DATE + 15), atualizado_em = date_trunc('milliseconds', clock_timestamp()) WHERE id = ${id}`);
     } else {
       await tx.execute(sql`UPDATE orcamentos SET status = ${status}::status_orcamento_enum,
-        motivo_perda = ${status === 'PERDIDO' ? motivoPerda!.slice(0, 120) : null},
+        motivo_perda = ${status === 'PERDIDO' ? motivoPerda!.slice(0, 120) : null}, quente = quente AND ${status !== 'PERDIDO'},
         congelado_em = COALESCE(congelado_em, NOW()), atualizado_em = date_trunc('milliseconds', clock_timestamp()) WHERE id = ${id}`);
     }
     const nomes: Record<string, string> = { ENVIADO: 'Enviado ao cliente (versão congelada)', AGUARDANDO_MEDICAO: 'Aguardando medição',
