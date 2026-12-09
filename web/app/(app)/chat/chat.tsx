@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft, Camera, CheckCircle2, Hash, ImagePlus, Megaphone, MessageSquareReply, Search, Send, SlidersHorizontal, Trash2, X,
+  ArrowLeft, Camera, CheckCircle2, Columns3, Hash, ImagePlus, Megaphone, MessageSquareReply, Pin, PinOff, Search, Send, SlidersHorizontal, Trash2, X,
 } from 'lucide-react';
 import { api } from '@/lib/cliente';
 import { NOMES_PERFIL, type Perfil } from '@/lib/perfis';
@@ -59,6 +59,13 @@ export function Chat({ inicial }: { inicial: Conversas | null }) {
   const [aoVivo, setAoVivo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [destacar, setDestacar] = useState<string | null>(null);
+  // Painéis lado a lado (só Administrador, só em tela larga).
+  const [modo, setModo] = useState(false);
+  const [paineis, setPaineis] = useState<string[]>([]);
+  const [fixados, setFixados] = useState<string[]>([]);
+  const [maxPaineis, setMaxPaineis] = useState(3);
+  const [salvoCarregado, setSalvoCarregado] = useState(false);
+  const ouvintes = useRef(new Set<(e: EventoChat) => void>());
   const ativaRef = useRef<string | null>(null);
   const msgsRef = useRef<Msg[]>([]);
   const fioRef = useRef<string | null>(null);
@@ -68,6 +75,49 @@ export function Chat({ inicial }: { inicial: Conversas | null }) {
 
   const itens: Item[] = useMemo(() => (dados ? [...dados.canais, ...dados.pessoas] : []), [dados]);
   const itemAtivo = itens.find((i) => i.id === ativa) ?? null;
+  const ehAdmin = dados?.eu.perfil === 'ADMIN';
+  const chavePaineis = dados ? `chat-paineis:${dados.eu.id}` : null;
+
+  // Lembra a escolha do Administrador neste aparelho (por usuário).
+  useEffect(() => {
+    if (!chavePaineis || !ehAdmin) return;
+    try {
+      const salvo = JSON.parse(localStorage.getItem(chavePaineis) ?? 'null') as { modo?: boolean; paineis?: string[]; fixados?: string[]; max?: number } | null;
+      if (salvo) {
+        setModo(!!salvo.modo); setPaineis(Array.isArray(salvo.paineis) ? salvo.paineis.slice(0, 4) : []);
+        setFixados(Array.isArray(salvo.fixados) ? salvo.fixados : []); setMaxPaineis(Math.min(4, Math.max(1, Number(salvo.max) || 3)));
+      }
+    } catch { /* escolha antiga ilegível: começa limpa */ }
+    setSalvoCarregado(true);
+  }, [chavePaineis, ehAdmin]);
+  useEffect(() => {
+    if (!chavePaineis || !salvoCarregado) return;
+    try { localStorage.setItem(chavePaineis, JSON.stringify({ modo, paineis, fixados, max: maxPaineis })); } catch { /* sem espaço: ignora */ }
+  }, [chavePaineis, salvoCarregado, modo, paineis, fixados, maxPaineis]);
+
+  /** Abre uma conversa num painel. Se estiver cheio, troca o painel mais antigo que não esteja fixado. */
+  function abrirPainel(id: string) {
+    if (paineis.includes(id)) return;
+    if (paineis.length < maxPaineis) { setPaineis([...paineis, id]); return; }
+    const sai = paineis.find((p) => !fixados.includes(p));
+    if (!sai) { avisar('Todos os painéis estão fixados. Solte um (alfinete) ou feche para abrir outra conversa.'); return; }
+    setPaineis([...paineis.filter((p) => p !== sai), id]);
+    setFixados((f) => f.filter((x) => x !== sai));
+  }
+  function fecharPainel(id: string) { setPaineis((p) => p.filter((x) => x !== id)); setFixados((f) => f.filter((x) => x !== id)); }
+  function alternarFixo(id: string) { setFixados((f) => (f.includes(id) ? f.filter((x) => x !== id) : [...f, id])); }
+  function mudarMax(n: number) {
+    setMaxPaineis(n);
+    setPaineis((p) => {
+      let sobra = p.length - n;
+      if (sobra <= 0) return p;
+      return p.filter((x) => (sobra > 0 && !fixados.includes(x) ? (sobra--, false) : true));
+    });
+  }
+  const paineisValidos = useMemo(() => {
+    const ok = paineis.filter((id) => itens.some((i) => i.id === id));
+    return [...ok.filter((id) => fixados.includes(id)), ...ok.filter((id) => !fixados.includes(id))];
+  }, [paineis, fixados, itens]);
 
   const recarregarLista = useCallback(async () => {
     try { setDados(await api<Conversas>('/api/chat/conversas')); } catch { /* sem internet: mantém o que tem */ }
@@ -129,6 +179,7 @@ export function Chat({ inicial }: { inicial: Conversas | null }) {
         if (r.mensagens.length && ativaRef.current === conv) { rolarParaFim.current = true; juntar(r.mensagens); void marcarLida(conv); }
       } catch { /* sem internet */ }
     }
+    ouvintes.current.forEach((f) => f({ tipo: 'alcancar' }));
     void recarregarLista();
   }, [juntar, marcarLida, recarregarLista]);
 
@@ -144,6 +195,7 @@ export function Chat({ inicial }: { inicial: Conversas | null }) {
       es.onerror = () => { setAoVivo(false); if (es?.readyState === EventSource.CLOSED && !fecharam) setTimeout(conectar, 4000); };
       es.addEventListener('msg', (ev) => {
         const d = JSON.parse((ev as MessageEvent).data) as { conversa: string; id: string };
+        ouvintes.current.forEach((f) => f({ tipo: 'msg', conversa: d.conversa, id: d.id }));
         if (d.conversa === ativaRef.current || fioRef.current) {
           void api<{ mensagem: Msg }>(`/api/chat/mensagem/${d.id}`).then(({ mensagem }) => {
             if (mensagem.conversa === ativaRef.current) {
@@ -157,6 +209,7 @@ export function Chat({ inicial }: { inicial: Conversas | null }) {
       });
       es.addEventListener('atualizada', (ev) => {
         const d = JSON.parse((ev as MessageEvent).data) as { conversa: string; id: string };
+        ouvintes.current.forEach((f) => f({ tipo: 'atualizada', conversa: d.conversa, id: d.id }));
         if (d.conversa === ativaRef.current) void api<{ mensagem: Msg }>(`/api/chat/mensagem/${d.id}`).then(({ mensagem }) => { rolarParaFim.current = false; juntar([mensagem]); }).catch(() => {});
       });
       es.addEventListener('digitando', (ev) => {
@@ -240,6 +293,12 @@ export function Chat({ inicial }: { inicial: Conversas | null }) {
             <h1 className="text-base font-semibold leading-tight">Chat interno</h1>
             <p className="truncate text-xs text-muted-foreground">{dados.eu.nome} · {NOMES_PERFIL[dados.eu.perfil]}</p>
           </div>
+          {ehAdmin && (
+            <button type="button" onClick={() => setModo(!modo)} aria-pressed={modo} title="Ver várias conversas lado a lado"
+              className={cn('hidden h-10 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium md:inline-flex', modo && 'border-primary bg-primary/10')}>
+              <Columns3 className="size-4" aria-hidden />Painéis
+            </button>
+          )}
           <span className={cn('size-2.5 rounded-full', aoVivo ? 'bg-emerald-500' : 'bg-amber-500')} title={aoVivo ? 'Ao vivo' : 'Reconectando…'} />
         </div>
         <div className="flex gap-1 border-b px-3 pt-2" role="tablist">
@@ -292,7 +351,7 @@ export function Chat({ inicial }: { inicial: Conversas | null }) {
               <p className="px-4 pt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Mensagens encontradas ({achadas.length})</p>
               {achadas.length === 0 && <p className="px-4 py-3 text-sm text-muted-foreground">Nenhuma mensagem com “{busca.trim()}”.</p>}
               {achadas.map((m) => (
-                <button key={m.id} type="button" onClick={() => { setBusca(''); void abrir(m.conversa, m.id); }} className="block w-full px-4 py-2.5 text-left hover:bg-muted/60">
+                <button key={m.id} type="button" onClick={() => { setBusca(''); if (modo) abrirPainel(m.conversa); else void abrir(m.conversa, m.id); }} className="block w-full px-4 py-2.5 text-left hover:bg-muted/60">
                   <span className="flex justify-between gap-2 text-xs text-muted-foreground"><span className="truncate font-medium">{nomeConversa(m.conversa)}</span><span>{rotuloDia(m.em)} {hora(m.em)}</span></span>
                   <span className="block truncate text-sm"><b>{m.autor}</b>: {m.texto}</span>
                 </button>
@@ -301,8 +360,8 @@ export function Chat({ inicial }: { inicial: Conversas | null }) {
           )}
           {visiveis.length === 0 && !achadas && <p className="px-4 py-6 text-center text-sm text-muted-foreground">Nenhuma conversa aqui.</p>}
           {visiveis.map((i) => (
-            <button key={i.id} type="button" onClick={() => void abrir(i.id)}
-              className={cn('flex w-full items-center gap-3 border-b border-border/50 px-4 py-3 text-left transition-colors hover:bg-muted/60', ativa === i.id && 'bg-accent')}>
+            <button key={i.id} type="button" onClick={() => (modo ? abrirPainel(i.id) : void abrir(i.id))}
+              className={cn('flex w-full items-center gap-3 border-b border-border/50 px-4 py-3 text-left transition-colors hover:bg-muted/60', (modo ? paineisValidos.includes(i.id) : ativa === i.id) && 'bg-accent')}>
               {i.tipo === 'pessoa'
                 ? <Avatar nome={i.nome} usuarioId={i.usuarioId} fotoV={i.fotoV} online={i.online} />
                 : <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">{i.id === 'avisos' ? <Megaphone className="size-5" aria-hidden /> : <Hash className="size-5" aria-hidden />}</span>}
@@ -328,7 +387,39 @@ export function Chat({ inicial }: { inicial: Conversas | null }) {
       </aside>
 
       {/* Direita: conversa */}
-      <section className={cn('relative flex min-w-0 flex-1 flex-col', !ativa && 'max-md:hidden')}>
+      {ehAdmin && modo && (
+        <section className="hidden min-w-0 flex-1 flex-col md:flex" aria-label="Painéis de conversas">
+          <div className="flex items-center gap-3 border-b px-4 py-2 text-sm">
+            <span className="whitespace-nowrap font-medium">Ver ao mesmo tempo</span>
+            <div className="flex gap-1" role="group" aria-label="Quantos painéis">
+              {[1, 2, 3, 4].map((n) => (
+                <button key={n} type="button" aria-pressed={maxPaineis === n} disabled={n < fixados.filter((f) => paineisValidos.includes(f)).length} onClick={() => mudarMax(n)}
+                  className={cn('size-9 rounded-md border text-sm font-medium disabled:opacity-40', maxPaineis === n ? 'border-primary bg-primary/10' : 'hover:bg-muted')}>{n}</button>
+              ))}
+            </div>
+            <span className="hidden text-xs text-muted-foreground 2xl:inline">Escolha conversas na lista. Alfinete = fica fixo.</span>
+            {paineisValidos.length > 0 && (
+              <button type="button" onClick={() => { setPaineis([]); setFixados([]); }} className="ml-auto inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-md px-3 text-xs text-muted-foreground hover:bg-muted">Fechar todos</button>
+            )}
+          </div>
+          {paineisValidos.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center text-muted-foreground">
+              <Columns3 className="size-10 opacity-40" aria-hidden />
+              <p className="text-sm">Escolha conversas na lista para acompanhar várias ao mesmo tempo, lado a lado.</p>
+            </div>
+          ) : (
+            <div className={cn('grid min-h-0 flex-1 gap-px bg-border', paineisValidos.length === 1 ? 'grid-cols-1' : paineisValidos.length === 3 ? 'grid-cols-3' : 'grid-cols-2', paineisValidos.length === 4 && 'grid-rows-2')}>
+              {paineisValidos.map((id) => (
+                <Painel key={id} item={itens.find((i) => i.id === id)!} dados={dados} fixado={fixados.includes(id)} ouvintes={ouvintes.current}
+                  onFixar={() => alternarFixo(id)} onFechar={() => fecharPainel(id)} onLida={marcarLida} onEnviada={recarregarLista}
+                  onVerRespostas={(raiz) => { setModo(false); void abrir(id).then(() => abrirFio(raiz)); }} />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      <section className={cn('relative flex min-w-0 flex-1 flex-col', !ativa && 'max-md:hidden', ehAdmin && modo && 'md:hidden')}>
         {!itemAtivo ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center text-muted-foreground">
             <Hash className="size-10 opacity-40" aria-hidden />
@@ -408,6 +499,112 @@ export function Chat({ inicial }: { inicial: Conversas | null }) {
           </div>
         )}
       </section>
+    </div>
+  );
+}
+
+type EventoChat = { tipo: 'msg' | 'atualizada'; conversa: string; id: string } | { tipo: 'alcancar' };
+
+/** Um painel de acompanhamento (modo lado a lado do Administrador): mostra uma conversa e atualiza sozinho. */
+function Painel({ item, dados, fixado, ouvintes, onFixar, onFechar, onLida, onEnviada, onVerRespostas }: {
+  item: Item; dados: Conversas; fixado: boolean; ouvintes: Set<(e: EventoChat) => void>;
+  onFixar: () => void; onFechar: () => void; onLida: (conversa: string) => Promise<void>; onEnviada: () => Promise<void>; onVerRespostas: (raiz: string) => void;
+}) {
+  const conversa = item.id;
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [temMais, setTemMais] = useState(false);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState<string | null>(null);
+  const msgsRef = useRef<Msg[]>([]);
+  const fim = useRef<HTMLDivElement>(null);
+  const rolar = useRef(true);
+  msgsRef.current = msgs;
+  const nomes = useMemo(() => [...dados.pessoas.map((p) => p.nome), dados.eu.nome], [dados]);
+
+  const juntar = useCallback((novas: Msg[]) => {
+    setMsgs((atual) => {
+      const mapa = new Map(atual.map((m) => [m.id, m]));
+      for (const m of novas) mapa.set(m.id, m);
+      return [...mapa.values()].sort((a, b) => Number(a.id) - Number(b.id));
+    });
+  }, []);
+
+  useEffect(() => {
+    let vivo = true;
+    setCarregando(true); setErro(null); setMsgs([]);
+    api<{ mensagens: Msg[]; temMais: boolean }>(`/api/chat/mensagens?conversa=${encodeURIComponent(conversa)}`)
+      .then((r) => { if (!vivo) return; rolar.current = true; setMsgs(r.mensagens); setTemMais(r.temMais); void onLida(conversa); })
+      .catch((e) => { if (vivo) setErro((e as Error).message); })
+      .finally(() => { if (vivo) setCarregando(false); });
+    const ouvir = (e: EventoChat) => {
+      if (e.tipo === 'alcancar') {
+        const ult = msgsRef.current[msgsRef.current.length - 1];
+        void api<{ mensagens: Msg[] }>(`/api/chat/mensagens?conversa=${encodeURIComponent(conversa)}&depois=${ult?.id ?? 0}`)
+          .then((r) => { if (vivo && r.mensagens.length) { rolar.current = true; juntar(r.mensagens); } }).catch(() => {});
+        return;
+      }
+      if (e.conversa !== conversa) return;
+      void api<{ mensagem: Msg }>(`/api/chat/mensagem/${e.id}`).then(({ mensagem }) => {
+        if (!vivo) return;
+        rolar.current = e.tipo === 'msg'; juntar([mensagem]);
+        if (e.tipo === 'msg' && !mensagem.minha && document.visibilityState === 'visible') void onLida(conversa);
+      }).catch(() => {});
+    };
+    ouvintes.add(ouvir);
+    return () => { vivo = false; ouvintes.delete(ouvir); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversa]);
+
+  useEffect(() => { if (rolar.current) fim.current?.scrollIntoView({ block: 'end' }); }, [msgs]);
+
+  async function maisAntigas() {
+    const primeira = msgsRef.current[0];
+    if (!primeira) return;
+    const r = await api<{ mensagens: Msg[]; temMais: boolean }>(`/api/chat/mensagens?conversa=${encodeURIComponent(conversa)}&antes=${primeira.id}`);
+    rolar.current = false; juntar(r.mensagens); setTemMais(r.temMais);
+  }
+  async function alternarResolvida(m: Msg) {
+    try {
+      const r = await api<{ mensagem: Msg }>(`/api/chat/mensagens/${m.id}/resolver`, { method: 'POST', corpo: { resolvida: !m.resolvida } });
+      rolar.current = false; juntar([r.mensagem]);
+    } catch (e) { avisar((e as Error).message); }
+  }
+
+  return (
+    <div className={cn('flex min-h-0 min-w-0 flex-col bg-card', fixado && 'ring-1 ring-inset ring-primary/40')}>
+      <header className="flex items-center gap-2 border-b px-3 py-2">
+        {item.tipo === 'pessoa'
+          ? <Avatar nome={item.nome} usuarioId={item.usuarioId} fotoV={item.fotoV} online={item.online} tamanho={32} />
+          : <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">{item.id === 'avisos' ? <Megaphone className="size-4" aria-hidden /> : <Hash className="size-4" aria-hidden />}</span>}
+        <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">{item.nome}</h3>
+        <button type="button" onClick={onFixar} aria-pressed={fixado} aria-label={fixado ? `Soltar ${item.nome}` : `Fixar ${item.nome}`} title={fixado ? 'Soltar painel' : 'Fixar painel'}
+          className={cn('inline-flex size-9 items-center justify-center rounded-md hover:bg-muted', fixado && 'bg-primary/10 text-primary')}>
+          {fixado ? <Pin className="size-4" aria-hidden /> : <PinOff className="size-4" aria-hidden />}
+        </button>
+        <button type="button" onClick={onFechar} aria-label={`Fechar ${item.nome}`} title="Fechar painel" className="inline-flex size-9 items-center justify-center rounded-md hover:bg-muted">
+          <X className="size-4" aria-hidden />
+        </button>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+        {temMais && <button type="button" onClick={() => void maisAntigas()} className="mx-auto mb-3 block rounded-full border px-4 py-1.5 text-xs text-muted-foreground hover:bg-muted">Ver mensagens anteriores</button>}
+        {carregando && <p className="py-6 text-center text-sm text-muted-foreground">Carregando…</p>}
+        {erro && <p className="py-6 text-center text-sm text-destructive">{erro}</p>}
+        {!carregando && !erro && msgs.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">Nenhuma mensagem ainda.</p>}
+        {msgs.map((m, idx) => (
+          <div key={m.id}>
+            {(idx === 0 || diaChave(msgs[idx - 1]!.em) !== diaChave(m.em)) && (
+              <p className="my-3 text-center text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{rotuloDia(m.em)}</p>
+            )}
+            <Mensagem m={m} nomes={nomes} fotoV={m.minha ? dados.eu.fotoV : dados.pessoas.find((p) => p.usuarioId === m.autorId)?.fotoV ?? null}
+              podeResponder={item.podePostar} onResponder={() => onVerRespostas(m.respostaA?.id ?? m.id)} onResolver={() => void alternarResolvida(m)}
+              onIrPara={(id) => document.getElementById(`msg-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })} />
+          </div>
+        ))}
+        <div ref={fim} />
+      </div>
+      {item.podePostar
+        ? <Escrever conversa={conversa} pessoas={dados.pessoas} onEnviada={(m) => { rolar.current = true; juntar([m]); void onEnviada(); }} />
+        : <p className="border-t px-3 py-2 text-center text-xs text-muted-foreground">Só o Administrador posta neste canal.</p>}
     </div>
   );
 }
