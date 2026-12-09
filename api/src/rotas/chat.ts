@@ -47,14 +47,15 @@ const resumo = (t: string) => (t.length > 120 ? `${t.slice(0, 120)}…` : t);
 function mensagemParaTela(m: Linha, euId: string) {
   return {
     id: String(m.id), conversa: paraNavegador(m.conversa, euId), autorId: m.autor_id, autor: m.autor_nome, perfil: m.autor_perfil,
-    texto: m.texto, em: new Date(m.em).toISOString(), minha: m.autor_id === euId,
-    respostaA: m.resposta_a ? { id: String(m.resposta_a), autor: m.resp_autor, texto: resumo(m.resp_texto ?? '') } : null,
-    respostas: Number(m.respostas ?? 0), mencionaMim: (m.mencoes ?? []).includes(euId), anexo: !!m.tem_anexo,
+    texto: m.apagada_em ? '' : m.texto, em: new Date(m.em).toISOString(), minha: m.autor_id === euId,
+    respostaA: m.resposta_a ? { id: String(m.resposta_a), autor: m.resp_autor, texto: m.resp_apagada ? '' : resumo(m.resp_texto ?? ''), apagada: !!m.resp_apagada } : null,
+    respostas: Number(m.respostas ?? 0), mencionaMim: !m.apagada_em && (m.mencoes ?? []).includes(euId), anexo: !m.apagada_em && !!m.tem_anexo,
+    apagada: m.apagada_em ? { em: new Date(m.apagada_em).toISOString(), por: m.apagada_por as string } : null,
     resolvida: m.resolvida_em ? { em: new Date(m.resolvida_em).toISOString(), por: m.resolvida_por } : null,
   };
 }
 
-const COLUNAS = sql`m.*, r.autor_nome AS resp_autor, r.texto AS resp_texto,
+const COLUNAS = sql`m.*, r.autor_nome AS resp_autor, r.texto AS resp_texto, (r.apagada_em IS NOT NULL) AS resp_apagada,
   (SELECT COUNT(*) FROM chat_mensagens x WHERE x.resposta_a = m.id) AS respostas`;
 const JUNCAO = sql`FROM chat_mensagens m LEFT JOIN chat_mensagens r ON r.id = m.resposta_a`;
 
@@ -80,24 +81,34 @@ export async function rotasChat(app: FastifyInstance) {
     const canais = canaisDoPerfil(u.perfil).map((c) => c.id as string);
     const naoLidas = await linhas(db, sql`
       SELECT m.conversa, MAX(m.id) AS ultima_id,
-        COUNT(*) FILTER (WHERE m.id > COALESCE(l.ate_id, 0) AND m.autor_id <> ${u.id}) AS nao_lidas,
-        COUNT(*) FILTER (WHERE m.id > COALESCE(l.ate_id, 0) AND m.autor_id <> ${u.id} AND ${u.id}::uuid = ANY(m.mencoes)) AS mencoes
+        COUNT(*) FILTER (WHERE m.id > COALESCE(l.ate_id, 0) AND m.autor_id <> ${u.id} AND m.apagada_em IS NULL) AS nao_lidas,
+        COUNT(*) FILTER (WHERE m.id > COALESCE(l.ate_id, 0) AND m.autor_id <> ${u.id} AND m.apagada_em IS NULL AND ${u.id}::uuid = ANY(m.mencoes)) AS mencoes
       FROM chat_mensagens m LEFT JOIN chat_leituras l ON l.usuario_id = ${u.id} AND l.conversa = m.conversa
       WHERE m.loja_id = ${u.lojaId} AND (m.conversa IN (${sql.join(canais.map((c) => sql`${c}`), sql`, `)})
         OR (m.conversa LIKE 'd:%' AND POSITION(${u.id} IN m.conversa) > 0))
       GROUP BY m.conversa`);
     const ids = naoLidas.map((n) => n.ultima_id);
     const ultimas = ids.length
-      ? await linhas(db, sql`SELECT id, conversa, autor_nome, texto, tem_anexo, em FROM chat_mensagens WHERE id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`)
+      ? await linhas(db, sql`SELECT id, conversa, autor_nome, texto, tem_anexo, apagada_em, em FROM chat_mensagens WHERE id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`)
       : [];
     const info = new Map(naoLidas.map((n) => {
       const ult = ultimas.find((x) => String(x.id) === String(n.ultima_id))!;
       return [n.conversa as string, {
-        naoLidas: Number(n.nao_lidas), mencoes: Number(n.mencoes),
-        ultima: { autor: ult.autor_nome, texto: ult.texto || (ult.tem_anexo ? '📷 Foto' : ''), em: new Date(ult.em).toISOString() },
+        naoLidas: Number(n.nao_lidas), mencoes: Number(n.mencoes), ultimaId: Number(n.ultima_id),
+        ultima: { autor: ult.autor_nome, texto: ult.apagada_em ? 'Mensagem apagada' : ult.texto || (ult.tem_anexo ? '📷 Foto' : ''), em: new Date(ult.em).toISOString() },
       }];
     }));
-    const vazio = { naoLidas: 0, mencoes: 0, ultima: null };
+    const vazio = { naoLidas: 0, mencoes: 0, ultimaId: 0, ultima: null };
+    // Fixar (alfinete) e ocultar são escolhas de cada pessoa. Oculta volta sozinha quando chega mensagem nova.
+    const prefs = new Map((await linhas(db, sql`SELECT conversa, fixada_em, oculta_ate_id FROM chat_preferencias WHERE usuario_id = ${u.id}`))
+      .map((p) => [p.conversa as string, p]));
+    const pref = (conversa: string, ultimaId: number) => {
+      const p = prefs.get(conversa);
+      return {
+        fixadaEm: p?.fixada_em ? new Date(p.fixada_em).toISOString() : null,
+        oculta: p?.oculta_ate_id != null && ultimaId <= Number(p.oculta_ate_id),
+      };
+    };
     const pessoas = await linhas(db, sql`
       SELECT u.id, u.nome, u.cargo, u.perfil, f.em AS foto_em,
         COALESCE(u.ultimo_acesso_em > NOW() - make_interval(mins => ${ONLINE_MIN}), false) AS online
@@ -109,12 +120,12 @@ export async function rotasChat(app: FastifyInstance) {
       eu: { id: u.id, nome: u.nome, perfil: u.perfil, fotoV: eu ? new Date(eu.em).getTime() : null },
       canais: CANAIS.filter((c) => canais.includes(c.id)).map((c) => ({
         tipo: 'canal' as const, id: c.id as string, nome: c.nome as string, descricao: c.descricao as string,
-        podePostar: podePostarNoCanal(u.perfil, c.id), ...(info.get(c.id) ?? vazio),
+        podePostar: podePostarNoCanal(u.perfil, c.id), ...(info.get(c.id) ?? vazio), ...pref(c.id, info.get(c.id)?.ultimaId ?? 0),
       })),
       pessoas: pessoas.map((p) => ({
         tipo: 'pessoa' as const, id: `d:${p.id}`, usuarioId: p.id as string, nome: p.nome as string, cargo: p.cargo as string | null,
         perfil: p.perfil as string, online: !!p.online, fotoV: p.foto_em ? new Date(p.foto_em).getTime() : null,
-        podePostar: true, ...(info.get(chaveDireta(u.id, p.id)) ?? vazio),
+        podePostar: true, ...(info.get(chaveDireta(u.id, p.id)) ?? vazio), ...pref(chaveDireta(u.id, p.id), info.get(chaveDireta(u.id, p.id))?.ultimaId ?? 0),
       })),
     };
   });
@@ -198,6 +209,42 @@ export async function rotasChat(app: FastifyInstance) {
     return res.code(201).send({ mensagem: m.tela });
   });
 
+  // Apagar mensagem: cada pessoa apaga as suas; o Administrador apaga qualquer uma das conversas que pode ver.
+  // O texto e a foto somem de verdade (ficam só "mensagem apagada", quem apagou e quando). O log não guarda o conteúdo.
+  app.delete('/api/chat/mensagens/:id', pre, async (req, res) => {
+    const u = req.usuario!;
+    const { id } = req.params as { id: string };
+    if (!/^\d+$/.test(id)) return res.code(400).send({ erro: 'Pedido inválido.' });
+    const [m] = await linhas(db, sql`SELECT conversa, autor_id, apagada_em FROM chat_mensagens WHERE id = ${id} AND loja_id = ${u.lojaId}`);
+    if (!m || !acessoGuardada(u, m.conversa)) return res.code(404).send({ erro: 'Mensagem não encontrada.' });
+    if (m.autor_id !== u.id && u.perfil !== 'ADMIN') return res.code(403).send({ erro: 'Você só pode apagar as suas mensagens.' });
+    if (!m.apagada_em) {
+      await db.execute(sql`UPDATE chat_mensagens SET texto = '', tem_anexo = FALSE, mencoes = '{}', apagada_em = NOW(), apagada_por = ${u.nome} WHERE id = ${id}`);
+      await db.execute(sql`DELETE FROM chat_anexos WHERE mensagem_id = ${id}`);
+      publicar({ tipo: 'atualizada', lojaId: u.lojaId, conversa: m.conversa, dados: { id } });
+    }
+    return { mensagem: (await buscarUma(db, id, u.id))!.tela };
+  });
+
+  // Fixar no topo / ocultar a conversa (só para quem pediu).
+  app.post('/api/chat/conversas/preferencia', pre, async (req, res) => {
+    const u = req.usuario!;
+    const c = z.object({ conversa: z.string().min(1).max(60), fixada: z.boolean().optional(), oculta: z.boolean().optional() }).safeParse(req.body);
+    if (!c.success || (c.data.fixada === undefined && c.data.oculta === undefined)) return res.code(400).send({ erro: 'Pedido inválido.' });
+    const conv = await resolver(db, u, c.data.conversa);
+    if (!conv) return res.code(403).send({ erro: 'Acesso não autorizado para o seu perfil' });
+    await db.execute(sql`INSERT INTO chat_preferencias (usuario_id, conversa) VALUES (${u.id}, ${conv}) ON CONFLICT DO NOTHING`);
+    if (c.data.fixada !== undefined) {
+      await db.execute(sql`UPDATE chat_preferencias SET fixada_em = ${c.data.fixada ? sql`NOW()` : sql`NULL`} WHERE usuario_id = ${u.id} AND conversa = ${conv}`);
+    }
+    if (c.data.oculta !== undefined) {
+      await db.execute(sql`UPDATE chat_preferencias SET oculta_ate_id = ${c.data.oculta
+        ? sql`COALESCE((SELECT MAX(id) FROM chat_mensagens WHERE loja_id = ${u.lojaId} AND conversa = ${conv}), 0)`
+        : sql`NULL`} WHERE usuario_id = ${u.id} AND conversa = ${conv}`);
+    }
+    return { ok: true };
+  });
+
   app.post('/api/chat/mensagens/:id/resolver', pre, async (req, res) => {
     const u = req.usuario!;
     const { id } = req.params as { id: string };
@@ -261,7 +308,7 @@ export async function rotasChat(app: FastifyInstance) {
     const canais = canaisDoPerfil(u.perfil).map((c) => c.id as string);
     const padrao = `%${q.data.q.replace(/[\\%_]/g, '\\$&')}%`;
     const rows = await linhas(db, sql`SELECT ${COLUNAS} ${JUNCAO}
-      WHERE m.loja_id = ${u.lojaId} AND m.texto ILIKE ${padrao}
+      WHERE m.loja_id = ${u.lojaId} AND m.apagada_em IS NULL AND m.texto ILIKE ${padrao}
         AND ${conv ? sql`m.conversa = ${conv}` : sql`(m.conversa IN (${sql.join(canais.map((c) => sql`${c}`), sql`, `)})
           OR (m.conversa LIKE 'd:%' AND POSITION(${u.id} IN m.conversa) > 0))`}
         ${q.data.de ? sql`AND m.em >= (${q.data.de}::date)::timestamp AT TIME ZONE 'America/Sao_Paulo'` : sql``}

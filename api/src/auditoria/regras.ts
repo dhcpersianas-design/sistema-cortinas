@@ -55,6 +55,7 @@ export const REGRAS: Record<string, Regra> = {
     acao: (c) => ({ acao: typeof c.conversa === 'string' && c.conversa.startsWith('d:') ? 'Mensagem direta enviada no chat' : `Mensagem enviada no canal ${CANAIS.find((k) => k.id === c.conversa)?.nome ?? 'do chat'}` }),
   },
   'POST /api/chat/mensagens/:id/resolver': { tipo: 'CHAT', acao: (c) => ({ acao: c.resolvida === false ? 'Mensagem do chat reaberta' : 'Mensagem do chat marcada como resolvida' }) },
+  'DELETE /api/chat/mensagens/:id': { tipo: 'CHAT', acao: 'Mensagem do chat apagada (sem o conteúdo)' },
   'PUT /api/chat/foto': { tipo: 'CHAT', acao: 'Foto de perfil do chat alterada' },
   // Clientes
   'POST /api/clientes': { tipo: 'CLIENTE', acao: 'Cliente criado', alvo: 'cliente' },
