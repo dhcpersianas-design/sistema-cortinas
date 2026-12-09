@@ -103,5 +103,8 @@
  *          banco de conteúdo (fotos, vídeos e .zip por produto e ambiente, guardados no disco do servidor), pacotes para o
  *          Presidente (baixar arquivos, copiar legenda, marcar "Publicado" só o Presidente), campanhas e metas anotadas à mão,
  *          canal "Social Mídia" no chat e registro no log de auditoria. Limpeza manual de arquivos com mais de 90 dias.
+ *   0.0.54 Aviso de mensagem do chat na tela: em qualquer tela do sistema aparece um aviso (nome em negrito, conversa e começo do
+ *          texto) quando chega mensagem; clicar abre a conversa certa (canal ou direta). Não avisa mensagem própria nem conversa já aberta;
+ *          mensagens seguidas se juntam; some em 8 s; contador vermelho de não lidas no card Chat interno.
  */
-export const VERSAO_SISTEMA = '0.0.53';
+export const VERSAO_SISTEMA = '0.0.54';

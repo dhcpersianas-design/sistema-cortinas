@@ -1,4 +1,5 @@
 'use client';
+import { useNaoLidasChat } from '@/lib/chat-aviso';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -234,6 +235,8 @@ function CardArrastavel(p: PropsCard) {
 
 function CardConteudo({ m, favorito, organizando, indice, total, onEstrela, onMover, arrastando }: PropsCard & { arrastando?: boolean }) {
   const Icone = ICONES[m.icone];
+  const naoLidasChat = useNaoLidasChat();
+  const bolinha = m.id === 'chat' && naoLidasChat > 0 ? naoLidasChat : 0;
   const miolo = (
     <>
       <span className={cn(
@@ -243,7 +246,9 @@ function CardConteudo({ m, favorito, organizando, indice, total, onEstrela, onMo
         <Icone className="size-6" aria-hidden />
       </span>
       <span className="min-w-0 flex-1 pr-6">
-        <span className="titulo-menu block font-semibold leading-tight">{m.titulo}</span>
+        <span className="titulo-menu block font-semibold leading-tight">{m.titulo}
+          {bolinha > 0 && <span className="ml-2 inline-flex min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white" aria-label={`${bolinha} mensagens não lidas`}>{bolinha > 99 ? '99+' : bolinha}</span>}
+        </span>
         <span className="mt-0.5 line-clamp-2 hidden text-sm text-muted-foreground sm:block">{m.descricao}</span>
       </span>
       {!organizando && <ChevronRight className="size-5 shrink-0 self-center text-muted-foreground transition-transform group-hover:translate-x-0.5 max-sm:hidden" aria-hidden />}
