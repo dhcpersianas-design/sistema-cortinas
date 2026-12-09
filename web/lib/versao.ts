@@ -108,5 +108,9 @@
  *          mensagens seguidas se juntam; some em 8 s; contador vermelho de não lidas no card Chat interno.
  *   0.0.55 Orçamento "quente": na lista, dar 2 cliques rápidos na bolinha amarela marca o orçamento como prestes a fechar (foguinho
  *          animado ao lado do nome, sobe para o topo dos amarelos); 2 cliques de novo desmarca. Só Administrador e Vendas; vai no log.
+
+ *   0.0.56 Situações da lista de orçamentos com ícones 3D animados no lugar das bolinhas: aviãozinho (não enviado), relógio
+ *          (aguardando retorno; o duplo clique para "quente" continua nele), caixa de encomenda com selo de etapa (pedido fechado) e
+ *          selo X (não fechou). Mesmas cores e ordem; legenda atualizada; animação parada para quem pede menos movimento.
  */
-export const VERSAO_SISTEMA = '0.0.55';
+export const VERSAO_SISTEMA = '0.0.56';

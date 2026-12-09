@@ -167,8 +167,26 @@ select, input, textarea { accent-color: var(--primary); }
     .foguinho { animation: fogo-balanco 1.4s ease-in-out infinite; }
     .foguinho-dentro { animation: fogo-dentro 0.9s ease-in-out infinite; }
   }
+  /* Ícones 3D das situações da lista de orçamentos (aviãozinho, relógio, caixa, selo X). */
+  @keyframes ic-voa { 0%, 100% { transform: translate(0, 0) rotate(-4deg); } 50% { transform: translate(3px, -4px) rotate(3deg); } }
+  @keyframes ic-gira { to { transform: rotate(360deg); } }
+  @keyframes ic-balanca { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(6deg); } }
+  @keyframes ic-sobe { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+  @keyframes ic-pulsa { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+  .ic-aviao { animation: ic-voa 2.2s ease-in-out infinite; }
+  .ic-ponteiro { animation: ic-gira 6s linear infinite; }
+  .ic-ponteiro-lento { animation: ic-gira 36s linear infinite; }
+  .ic-caixa { animation: ic-sobe 2.4s ease-in-out infinite; }
+  .ic-engrenagem { animation: ic-gira 4s linear infinite; }
+  .ic-ferramenta { animation: ic-balanca 1.6s ease-in-out infinite; }
+  .ic-visto, .ic-selo { animation: ic-pulsa 2.4s ease-in-out infinite; }
   @keyframes balancar { from { transform: rotate(-0.6deg); } to { transform: rotate(0.6deg); } }
 }
+
+/* Pontos de giro dos ícones das situações (valem também sem animação, sem efeito visível). */
+.ic-aviao, .ic-caixa, .ic-selo { transform-box: fill-box; transform-origin: center; }
+.ic-ponteiro, .ic-ponteiro-lento { transform-box: view-box; transform-origin: 32px 31px; }
+.ic-engrenagem, .ic-ferramenta, .ic-visto { transform-box: view-box; transform-origin: 48px 46px; }
 
 /* Linha escolhida pelas setas do teclado (busca de produto, clientes etc.). */
 [data-teclado-ativo] {
