@@ -17,11 +17,11 @@ import { TabelaComponentes } from './componentes';
 import { MedidasDaObra } from './medidas-obra';
 import { corSemaforo, FORMAS, metros, moeda, nomeSemaforo, pct, STATUS } from './formato';
 
-type Props = { id: string; admin: boolean; verCusto: boolean; recado?: string | null; onVoltar: (mensagem?: string) => void; onTrocarId: (id: string, mensagem?: string) => void };
+type Props = { id: string; admin: boolean; verCusto: boolean; podeEnviar?: boolean; recado?: string | null; onVoltar: (mensagem?: string) => void; onTrocarId: (id: string, mensagem?: string) => void };
 type Evento = { id: string; versao: number; acao: string; descricao: string; offline: boolean; criadoEm: string; usuario: string | null };
 type Versao = { id: string; versao: number; status: string; total: string; enviadoEm: string | null };
 
-export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTrocarId }: Props) {
+export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, recado, onVoltar, onTrocarId }: Props) {
   const [doc, setDoc] = useState<Orcamento | null>(null);
   const [transicoes, setTransicoes] = useState<string[]>([]);
   /** Orçamento novo que ainda não foi gravado: voltar sem salvar nada não cria orçamento (Gabriel, 01/12/2026). */
@@ -544,7 +544,7 @@ export function EditorOrcamento({ id, admin, verCusto, recado, onVoltar, onTroca
                 ? <Button variant="outline" className={classeBotaoPdf} disabled><IconePdf />PDF (precisa liberar)</Button>
                 : <Button asChild variant="outline" className={classeBotaoPdf}><a href={`/api/orcamentos/${doc.id}/proposta.pdf${detalhar ? '?detalhar=1' : ''}`} target="_blank" rel="noopener"><IconePdf />Ver PDF</a></Button>
             )}
-            {transicoes.includes('ENVIADO') && (
+            {podeEnviar && transicoes.includes('ENVIADO') && (
               <Button disabled={salvando || doc.itens.length === 0} onClick={() => acao(`/api/orcamentos/${id}/status`, { status: 'ENVIADO' }, 'Proposta enviada: esta versão ficou congelada.')}>
                 Enviar proposta (congela a versão)
               </Button>

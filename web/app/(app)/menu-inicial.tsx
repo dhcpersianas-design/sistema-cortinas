@@ -7,7 +7,7 @@ import {
 import { arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
-  Blinds, Building2, CalendarDays, Check, ChartColumn, ChevronLeft, ChevronRight, ClipboardList, DatabaseBackup, Factory, FileText,
+  Blinds, Building2, CalendarDays, Check, ChartColumn, ChevronLeft, ChevronRight, ClipboardList, DatabaseBackup, ScrollText, Factory, FileText,
   AlignJustify, GripVertical, Layers, LayoutGrid, MessageSquareText, Palette, PhoneCall, Star, Truck, UserCog, Users, Wallet, Wrench, HandCoins, type LucideIcon,
 } from 'lucide-react';
 import { api } from '@/lib/cliente';
@@ -27,7 +27,7 @@ export type PreferenciasMenu = { favoritos: string[]; ordem: string[]; atualizad
 const ICONES = {
   orcamentos: FileText, agenda: CalendarDays, clientes: Users, pedidos: ClipboardList, compras: Truck,
   instalacoes: Wrench, 'pos-venda': PhoneCall, catalogo: Blinds, modelos: Layers, modelosPersiana: AlignJustify, fornecedores: Factory,
-  financeiro: Wallet, relatorios: ChartColumn, equipe: UserCog, backups: DatabaseBackup, 'mensagens-rapidas': MessageSquareText,
+  financeiro: Wallet, relatorios: ChartColumn, equipe: UserCog, logs: ScrollText, backups: DatabaseBackup, 'mensagens-rapidas': MessageSquareText,
   'servicos-terceirizados': HandCoins, 'configurar-pdf': Palette, empresas: Building2,
 } satisfies Record<string, LucideIcon>;
 

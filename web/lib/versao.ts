@@ -86,5 +86,8 @@
  *   0.0.48 Perfis de acesso: Administrador, Gerente Geral (só leitura), Vendas, Financeiro, Auxiliar Administrativo (orçamento só
  *          rascunho) e Responsável pela Agenda; cada um vê só os cards liberados; tela/rota sem permissão mostra
  *          "Acesso não autorizado para o seu perfil"; perfil escolhido em Equipe. Dados existentes não mudam.
+ *   0.0.49 Logs e auditoria: registro automático (data, hora, usuário, perfil) de login, clientes, orçamentos, envio de proposta,
+ *          pedidos, agenda, preços e liberação de margem; guardado 30 dias, imutável; card "Logs" (Administrador consulta e
+ *          exporta; Gerente Geral só consulta). Auxiliar não vê mais o botão "Enviar proposta".
  */
-export const VERSAO_SISTEMA = '0.0.48';
+export const VERSAO_SISTEMA = '0.0.49';

@@ -11,6 +11,7 @@ import { sql } from 'drizzle-orm';
 import type { Banco } from '../db/conexao.js';
 import { lerEmpresa } from '../empresas/identidade.js';
 import { limparLogAcessos, tipoDeIdentificador } from '../auth/login.js';
+import { registrar, limparAuditoria } from '../auditoria/servico.js';
 import { acessosLog } from '../db/schema.js';
 
 // Entra com o login (nome@) ou, para o administrador antigo, com o e-mail.
@@ -53,7 +54,13 @@ export async function rotasAuth(app: FastifyInstance) {
     const [u] = await app.db.select().from(usuarios).where('login' in id ? eq(usuarios.login, id.login) : eq(usuarios.email, id.email));
     // Confere sempre (mesmo sem usuário) para não revelar quais e-mails existem.
     const ok = await conferirSenha(corpo.data.senha, u?.senhaHash ?? HASH_FALSO);
-    if (!u || !ok || !u.ativo) return res.code(401).send({ erro: 'Login ou senha incorretos.' });
+    if (!u || !ok || !u.ativo) {
+      await registrar(app.db, {
+        tipo: 'ACESSO', acao: 'Tentativa de login recusada', alvo: 'login' in id ? id.login.slice(0, 60) : 'entrada por e-mail',
+        usuario: u ? { id: u.id, nome: u.nome, perfil: u.perfil, lojaId: u.lojaId } : null, nome: u?.nome ?? 'Desconhecido', ip: req.ip,
+      }, app.log);
+      return res.code(401).send({ erro: 'Login ou senha incorretos.' });
+    }
 
     const { token, expiraEm } = await criarSessao(app.db, u.id, app.config.sessaoDias, {
       ip: req.ip, userAgent: req.headers['user-agent'],
@@ -64,6 +71,8 @@ export async function rotasAuth(app: FastifyInstance) {
       ip: req.ip?.slice(0, 64), userAgent: req.headers['user-agent']?.slice(0, 300),
     });
     await limparLogAcessos(app.db);
+    await registrar(app.db, { tipo: 'ACESSO', acao: 'Login', usuario: { id: u.id, nome: u.nome, perfil: u.perfil, lojaId: u.lojaId }, ip: req.ip }, app.log);
+    await limparAuditoria(app.db).catch((e) => app.log.error(e));
     res.setCookie(COOKIE_SESSAO, token, opcoesCookie(expiraEm));
     const sessao = { ...u, lojaOrigemId: u.lojaId };
     return { usuario: usuarioPublico(sessao), ...(await contextoEmpresa(app.db, sessao)) };

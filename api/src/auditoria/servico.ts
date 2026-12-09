@@ -1,0 +1,112 @@
+import { sql } from 'drizzle-orm';
+import type { Banco } from '../db/conexao.js';
+import type { UsuarioSessao } from '../auth/sessao.js';
+import type { TipoAlvo, TipoAuditoria } from './regras.js';
+
+/** O log de auditoria fica guardado 30 dias (Gabriel, 09/12/2026); depois a rotina apaga sozinha. */
+export const AUDITORIA_DIAS = 30;
+
+export interface EntradaAuditoria {
+  tipo: TipoAuditoria;
+  acao: string;
+  alvo?: string | null;
+  detalhes?: Record<string, unknown> | null;
+  /** Quem fez. Sem usuário logado (ex.: tentativa de login) informe `nome`. */
+  usuario?: Pick<UsuarioSessao, 'id' | 'nome' | 'perfil' | 'lojaId'> | null;
+  nome?: string;
+  lojaId?: string | null;
+  ip?: string;
+}
+
+const CAMPO_PROIBIDO = /senha|token|cartao|cvv|hash|secret|segredo|e-?mail/i;
+
+/** Deixa só dados simples e seguros: nenhum campo com nome de senha/token/cartão/e-mail e nada muito grande. */
+export function limparDetalhes(v: unknown, nivel = 0): unknown {
+  if (v === null || typeof v === 'number' || typeof v === 'boolean') return v;
+  if (typeof v === 'string') return v.slice(0, 200);
+  if (nivel >= 3) return undefined;
+  if (Array.isArray(v)) return v.slice(0, 30).map((x) => limparDetalhes(x, nivel + 1)).filter((x) => x !== undefined);
+  if (typeof v === 'object') {
+    const o: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(v as Record<string, unknown>).slice(0, 30)) {
+      if (CAMPO_PROIBIDO.test(k)) continue;
+      const l = limparDetalhes(x, nivel + 1);
+      if (l !== undefined) o[k] = l;
+    }
+    return o;
+  }
+  return undefined;
+}
+
+/** Grava um registro. Falha aqui nunca derruba a ação do usuário. */
+export async function registrar(db: Banco, e: EntradaAuditoria, log?: { error: (m: unknown) => void }): Promise<void> {
+  try {
+    const det = e.detalhes && Object.keys(e.detalhes).length ? JSON.stringify(limparDetalhes(e.detalhes)) : null;
+    await db.execute(sql`
+      INSERT INTO auditoria_log (usuario_id, usuario_nome, perfil, loja_id, tipo, acao, alvo, detalhes, ip)
+      VALUES (${e.usuario?.id ?? null}, ${(e.usuario?.nome ?? e.nome ?? 'Desconhecido').slice(0, 120)}, ${e.usuario?.perfil ?? null},
+        ${e.usuario?.lojaId ?? e.lojaId ?? null}, ${e.tipo}, ${e.acao.slice(0, 120)}, ${e.alvo?.slice(0, 200) ?? null},
+        ${det}::jsonb, ${e.ip?.slice(0, 64) ?? null})`);
+  } catch (erro) { log?.error(erro); }
+}
+
+/** Apaga só o que passou de 30 dias. É a única forma de remover registros (o banco recusa o resto). */
+export async function limparAuditoria(db: Banco): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT set_config('app.limpeza_auditoria', 'on', true)`);
+    await tx.execute(sql`DELETE FROM auditoria_log WHERE em < NOW() - make_interval(days => ${AUDITORIA_DIAS})`);
+  });
+}
+
+/** Rotina diária de limpeza (e uma na subida). */
+export function agendarLimpezaAuditoria(opts: { db: Banco; log: { info: (m: string) => void; error: (m: unknown) => void } }): void {
+  const rodar = () => limparAuditoria(opts.db).catch((e) => opts.log.error(e));
+  void rodar();
+  setInterval(rodar, 6 * 3_600_000).unref();
+}
+
+const CONSULTAS: Record<TipoAlvo, { tabela: string; coluna: string; prefixo: string }> = {
+  orcamento: { tabela: 'orcamentos', coluna: 'codigo_sequencial', prefixo: 'Orçamento' },
+  pedido: { tabela: 'pedidos', coluna: 'numero_pedido', prefixo: 'Pedido' },
+  cliente: { tabela: 'clientes', coluna: 'nome_completo', prefixo: 'Cliente' },
+  produto: { tabela: 'produtos', coluna: 'sku', prefixo: 'Produto' },
+  usuario: { tabela: 'usuarios', coluna: 'nome', prefixo: 'Usuário' },
+  medicao: { tabela: 'medicoes', coluna: 'id::text', prefixo: 'Medição' },
+};
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** "Orçamento ORC-0012", "Cliente Maria Souza"... a partir do id. */
+export async function nomeDoAlvo(db: Banco, tipo: TipoAlvo, id: unknown): Promise<string | null> {
+  if (typeof id !== 'string' || !UUID.test(id)) return null;
+  const c = CONSULTAS[tipo];
+  try {
+    const { rows } = await db.execute(sql.raw(`SELECT ${c.coluna} AS nome FROM ${c.tabela} WHERE id = '${id}'`));
+    const nome = (rows[0] as { nome?: string } | undefined)?.nome;
+    return nome ? `${c.prefixo} ${tipo === 'medicao' ? nome.slice(0, 8) : nome}` : null;
+  } catch { return null; }
+}
+
+export interface FiltroLogs { usuarioId?: string; tipo?: string; de?: string; ate?: string; busca?: string }
+
+function onde(f: FiltroLogs) {
+  const w = [sql`1=1`];
+  if (f.usuarioId) w.push(sql`a.usuario_id = ${f.usuarioId}`);
+  if (f.tipo) w.push(sql`a.tipo = ${f.tipo}`);
+  if (f.de) w.push(sql`a.em >= (${f.de}::date)::timestamptz`);
+  if (f.ate) w.push(sql`a.em < ((${f.ate}::date) + 1)::timestamptz`);
+  if (f.busca) { const b = `%${f.busca}%`; w.push(sql`(a.acao ILIKE ${b} OR a.alvo ILIKE ${b} OR a.usuario_nome ILIKE ${b})`); }
+  return sql.join(w, sql` AND `);
+}
+
+export async function consultar(db: Banco, f: FiltroLogs, limite: number, deslocar: number) {
+  const { rows } = await db.execute(sql`
+    SELECT a.id, a.em, a.usuario_id AS "usuarioId", a.usuario_nome AS usuario, a.perfil, l.nome AS empresa, a.tipo, a.acao, a.alvo, a.detalhes, a.ip
+    FROM auditoria_log a LEFT JOIN lojas l ON l.id = a.loja_id WHERE ${onde(f)} ORDER BY a.em DESC, a.id DESC LIMIT ${limite} OFFSET ${deslocar}`);
+  const { rows: t } = await db.execute(sql`SELECT COUNT(*)::int AS n FROM auditoria_log a WHERE ${onde(f)}`);
+  return { registros: rows, total: (t[0] as { n: number }).n };
+}
+
+export async function usuariosDoLog(db: Banco) {
+  const { rows } = await db.execute(sql`SELECT usuario_id AS id, MAX(usuario_nome) AS nome FROM auditoria_log WHERE usuario_id IS NOT NULL GROUP BY usuario_id ORDER BY MAX(usuario_nome)`);
+  return rows;
+}
