@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { d } from '@sistema/motor-calculo';
-import { exigir } from '../auth/plugin.js';
+import { exigir, MSG_SEM_ACESSO } from '../auth/plugin.js';
 import { pode } from '../auth/permissoes.js';
 import { mensagemErro, textoOpcional } from '../cadastros/campos.js';
 import { linkWhatsapp } from '../cadastros/validacao.js';
@@ -59,7 +59,7 @@ export async function rotasPedidos(app: FastifyInstance) {
   }
 
   // ---------------------------------------------------------------- aprovação do orçamento
-  app.post<{ Params: { id: string } }>('/api/orcamentos/:id/aprovar', so('orcamentos.proprios'), async (req, res) => {
+  app.post<{ Params: { id: string } }>('/api/orcamentos/:id/aprovar', so('orcamentos.enviar'), async (req, res) => {
     if (!uuid.safeParse(req.params.id).success) return res.code(404).send({ erro: 'Orçamento não encontrado.' });
     const corpo = z.object({
       formaPagamento: z.enum(FORMAS).nullish(),
@@ -299,7 +299,7 @@ export async function rotasPedidos(app: FastifyInstance) {
   });
 
   // ---------------------------------------------------------------- cancelamento e nota fiscal (ADMIN)
-  app.post<{ Params: { id: string } }>('/api/pedidos/:id/cancelar', so('pedidos.todos'), async (req, res) => {
+  app.post<{ Params: { id: string } }>('/api/pedidos/:id/cancelar', so('pedidos.cancelar'), async (req, res) => {
     if (!idValido(req, res)) return;
     const corpo = z.object({ motivo: z.string().trim().min(3, 'Informe o motivo do cancelamento').max(200) }).safeParse(req.body);
     if (!corpo.success) return res.code(400).send({ erro: mensagemErro(corpo.error) });
@@ -381,7 +381,7 @@ export async function rotasPedidos(app: FastifyInstance) {
     const p = await pedidoVisivel(req, req.params.id);
     if (!p) return res.code(404).send({ erro: 'Pedido não encontrado.' });
     const { tipo, ordemCompraId, origem } = corpo.data;
-    if (tipo !== 'OS_INSTALACAO' && !pode(u, 'compras.gerenciar')) return res.code(403).send({ erro: 'Seu perfil não tem acesso a esta função.' });
+    if (tipo !== 'OS_INSTALACAO' && !pode(u, 'compras.gerenciar')) return res.code(403).send({ erro: MSG_SEM_ACESSO });
     let destino: string | null = p.instaladorWhatsapp;
     let nomeDoc = `a OS de instalação do pedido ${p.numero}`;
     if (tipo === 'ORDEM_COMPRA' || ((tipo === 'FICHA_CORTE' || tipo === 'PEDIDO_FABRICA') && ordemCompraId)) {

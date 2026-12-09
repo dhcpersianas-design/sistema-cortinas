@@ -335,7 +335,7 @@ export async function rotasFinanceiro(app: FastifyInstance) {
    * Simulação do cartão para as telas de recebimento (admin e vendedor): quanto passar na maquininha
    * com a taxa embutida. Para o vendedor só devolve o valor a cobrar (não mostra a taxa).
    */
-  app.get('/api/financeiro/simular-cartao', { preHandler: exigir('pedidos.proprios') }, async (req, res) => {
+  app.get('/api/financeiro/simular-cartao', { preHandler: exigir('orcamentos.proprios') }, async (req, res) => {
     const q = z.object({
       valor: dinheiroTxt, forma: z.enum(FORMAS_RECEBIMENTO), parcelas: z.coerce.number().int().min(1).max(24).default(1),
       bandeira: z.enum(BANDEIRAS).default('VISA_MASTER'),

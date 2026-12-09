@@ -28,7 +28,7 @@ export async function rotasMensagensRapidas(app: FastifyInstance) {
     return rows as Mensagem[];
   }
 
-  app.get('/api/mensagens-rapidas', { preHandler: exigir() }, async (req) => {
+  app.get('/api/mensagens-rapidas', { preHandler: exigir('orcamentos.proprios') }, async (req) => {
     const u = req.usuario!;
     const { rows } = await app.db.execute(sql`SELECT nome, instagram FROM lojas WHERE id = ${u.lojaId}`);
     const loja = rows[0] as { nome: string; instagram: string | null } | undefined;

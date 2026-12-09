@@ -732,7 +732,7 @@ function acoesPossiveis(u: UsuarioSessao, p: CabecalhoPedido, aditivoAberto: boo
   if (ETAPAS_AGENDA.includes(p.status) && admin('instalacao.gerenciar')) a.push('AGENDAR');
   if (p.instalacaoAgendada && p.status !== 'INSTALADO_CONCLUIDO' && admin('instalacao.gerenciar')) a.push('DESMARCAR');
   if (ETAPAS_COMPRA.includes(p.status) && !temAceite) a.push('ACEITE');
-  if (!['CANCELADO', 'INSTALADO_CONCLUIDO'].includes(p.status) && admin('pedidos.todos')) a.push('CANCELAR');
+  if (!['CANCELADO', 'INSTALADO_CONCLUIDO'].includes(p.status) && admin('pedidos.cancelar')) a.push('CANCELAR');
   if (p.status !== 'CANCELADO' && admin('financeiro.gerenciar')) a.push('REGISTRAR_NF');
   return a;
 }

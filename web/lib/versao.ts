@@ -83,5 +83,8 @@
  *   0.0.47 Equipe: excluir membro (pode cadastrar de novo), empresa fixa no cadastro, cadastro com e-mail (interno), nome e cargo;
  *          login automático nome@ e senha inicial @123 com troca obrigatória; administrador redefine a senha (não vê senhas);
  *          bolinha online (verde piscando) / offline (vermelho); log de acessos de 14 dias com data e hora.
+ *   0.0.48 Perfis de acesso: Administrador, Gerente Geral (só leitura), Vendas, Financeiro, Auxiliar Administrativo (orçamento só
+ *          rascunho) e Responsável pela Agenda; cada um vê só os cards liberados; tela/rota sem permissão mostra
+ *          "Acesso não autorizado para o seu perfil"; perfil escolhido em Equipe. Dados existentes não mudam.
  */
-export const VERSAO_SISTEMA = '0.0.47';
+export const VERSAO_SISTEMA = '0.0.48';

@@ -5,7 +5,13 @@ Todas as suposições foram confirmadas pelo Gabriel em 27/11/2026.
 
 ## 1. Só 2 perfis de acesso (decisão do Gabriel, 27/11/2026)
 
-A especificação (seção 12.2) previa 4 perfis. O sistema tem apenas:
+**Atualização 08/12/2026 (Ver. 0.0.48):** 6 perfis, um por pessoa: `ADMIN` (Presidente, acesso total), `GERENTE` (Gerente Geral:
+só leitura em todas as áreas, qualquer gravação é recusada em `auth/plugin.ts`; não cria usuário, não altera preço, não libera margem),
+`VENDEDOR` (mostrado como "Vendas"), `FINANCEIRO`, `AUXILIAR` (orçamento só rascunho: sem `orcamentos.enviar`) e `AGENDA`
+(cria/move/conclui visitas e instalações). Matriz em `api/src/auth/permissoes.ts` (`POR_PERFIL`). Sem permissão: "Acesso não autorizado
+para o seu perfil" (tela `/acesso-negado` e HTTP 403). A tabela abaixo é a de 27/11 (2 perfis), mantida como histórico.
+
+A especificação (seção 12.2) previa 4 perfis. Até 27/11/2026 o sistema tinha apenas:
 
 | Perfil | Quem é | Resumo |
 |---|---|---|
