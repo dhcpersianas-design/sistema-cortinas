@@ -412,12 +412,24 @@ export type ResumoLista = {
   id: string; codigo: string | null; versao: number | null; status: string; titulo: string | null; clienteNome: string;
   vendedorNome?: string; total: string | null; semaforo: string | null; atualizadoEm: string | null; qtdItens: number; pendente?: boolean;
   motivoPerda?: string | null;
+  /** Marcado como quente (prestes a fechar), só amarelos. */
+  quente?: boolean;
   /** Pedido do projeto (depois de aprovado) e as datas que dizem a etapa. */
   pedidoId?: string | null; pedidoNumero?: string | null; pedidoStatus?: string | null;
   previsaoEntrega?: string | null; instalacaoAgendada?: string | null; instalacaoRealizada?: string | null;
   /** Bolinha da lista (Gabriel, 30/11/2026). */
   situacao: Situacao; etapa: EtapaPedido | null; ordem: number; arquivado: boolean;
 };
+
+/** Marca ou desmarca "quente" (precisa de internet; o servidor confere a permissão). */
+export async function marcarQuente(id: string, quente: boolean): Promise<void> {
+  try {
+    await chamar(`/api/orcamentos/${id}/quente`, 'POST', { quente });
+  } catch (e) {
+    if (semRede(e)) throw new Error('Sem internet: marcar como quente precisa de conexão.');
+    throw e;
+  }
+}
 
 /**
  * Lista do mais importante para o menos importante (Não enviado, Aguardando retorno, Pedido

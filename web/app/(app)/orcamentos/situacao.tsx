@@ -31,6 +31,24 @@ export function Bolinha({ situacao, etapa = null, tamanho = 'md' }: { situacao: 
   );
 }
 
+/**
+ * Foguinho animado do orçamento "quente" (prestes a fechar). Chama em SVG; a animação (balanço leve e brilho)
+ * é desligada para quem pediu menos movimento (prefers-reduced-motion).
+ */
+export function Foguinho({ className = 'size-6' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 512 512" className={`foguinho shrink-0 ${className}`} role="img" aria-label="Quente: prestes a fechar">
+      <title>Quente: prestes a fechar</title>
+      <defs>
+        <linearGradient id="fogo-fora" x1="0.1" y1="0" x2="0.9" y2="1"><stop offset="0" stopColor="#ff7a2f" /><stop offset="0.5" stopColor="#ff4d00" /><stop offset="1" stopColor="#d9480f" /></linearGradient>
+        <linearGradient id="fogo-dentro" x1="0.1" y1="0.1" x2="0.9" y2="1"><stop offset="0" stopColor="#fbbf24" /><stop offset="1" stopColor="#f59e0b" /></linearGradient>
+      </defs>
+      <path className="foguinho-fora" fill="url(#fogo-fora)" d="M148 45C260 55 340 100 355 215C375 190 410 180 428 186C435 240 440 330 400 400C370 450 310 470 260 470C190 470 100 430 82 320C78 260 100 210 132 172C128 200 130 225 152 232C180 238 195 215 188 170C180 110 160 70 148 45Z" />
+      <path className="foguinho-dentro" fill="url(#fogo-dentro)" d="M232 175C290 205 325 255 320 313C335 300 350 300 368 303C360 340 350 400 340 420C320 455 270 470 255 470C200 465 140 420 143 340C146 310 158 290 168 283C172 310 185 335 210 333C240 325 240 250 232 175Z" />
+    </svg>
+  );
+}
+
 /** Legenda: cada cor e a ordem de importância (1 = mais importante). */
 export function Legenda() {
   return (
@@ -49,6 +67,10 @@ export function Legenda() {
           </li>
         ))}
       </ol>
+      <p className="mt-2 flex items-center gap-1.5 border-t pt-2 text-muted-foreground">
+        <Foguinho className="size-4" />
+        <span><span className="font-medium text-foreground">Quente</span> (prestes a fechar): dê 2 cliques rápidos na bolinha amarela do cliente; 2 cliques de novo tiram.</span>
+      </p>
     </div>
   );
 }

@@ -106,5 +106,7 @@
  *   0.0.54 Aviso de mensagem do chat na tela: em qualquer tela do sistema aparece um aviso (nome em negrito, conversa e começo do
  *          texto) quando chega mensagem; clicar abre a conversa certa (canal ou direta). Não avisa mensagem própria nem conversa já aberta;
  *          mensagens seguidas se juntam; some em 8 s; contador vermelho de não lidas no card Chat interno.
+ *   0.0.55 Orçamento "quente": na lista, dar 2 cliques rápidos na bolinha amarela marca o orçamento como prestes a fechar (foguinho
+ *          animado ao lado do nome, sobe para o topo dos amarelos); 2 cliques de novo desmarca. Só Administrador e Vendas; vai no log.
  */
-export const VERSAO_SISTEMA = '0.0.54';
+export const VERSAO_SISTEMA = '0.0.55';

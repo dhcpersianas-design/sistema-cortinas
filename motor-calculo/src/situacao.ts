@@ -2,6 +2,7 @@
  * Situação do orçamento na lista (Gabriel, 30/11/2026): bolinhas coloridas em ordem de importância.
  *   1º Não enviado (criado e ainda não enviado; pisca pedindo atenção)
  *   2º Aguardando retorno do cliente (enviado, aguardando medição ou em negociação)
+ *      Se marcado "quente" (prestes a fechar, 09/12/2026), sobe para o topo dos amarelos (ordem 1,5) e ganha o foguinho.
  *   3º Pedido fechado (azul) + etapa tirada do pedido: em produção, aguardando instalação, entregue
  *   por último: Não fechou (perdido, vencido ou pedido cancelado), que fica arquivado
  * A mesma regra roda na API (ordem da lista) e no aparelho (lista sem internet).
@@ -29,9 +30,11 @@ export type EntradaSituacao = {
   /** Pedido já existe (no aparelho só se sabe o id). */
   pedidoId?: string | null;
   instalacaoRealizada?: string | null;
+  /** Marcado como quente (só vale para Aguardando retorno). */
+  quente?: boolean | null;
 };
 
-export type ResultadoSituacao = { situacao: Situacao; etapa: EtapaPedido | null; ordem: number; arquivado: boolean };
+export type ResultadoSituacao = { situacao: Situacao; etapa: EtapaPedido | null; ordem: number; arquivado: boolean; quente?: boolean };
 
 const STATUS_ENVIADO = new Set(['ENVIADO', 'AGUARDANDO_MEDICAO', 'EM_NEGOCIACAO']);
 
@@ -52,7 +55,10 @@ export function situacaoOrcamento(e: EntradaSituacao): ResultadoSituacao {
     return { situacao: 'PEDIDO_FECHADO', etapa, ordem: { EM_PRODUCAO: 3, AGUARDANDO_INSTALACAO: 4, ENTREGUE: 5 }[etapa], arquivado: false };
   }
   if (e.status === 'RASCUNHO') return { situacao: 'NAO_ENVIADO', etapa: null, ordem: 1, arquivado: false };
-  if (STATUS_ENVIADO.has(e.status)) return { situacao: 'AGUARDANDO_RETORNO', etapa: null, ordem: 2, arquivado: false };
+  if (STATUS_ENVIADO.has(e.status)) {
+    const quente = Boolean(e.quente);
+    return { situacao: 'AGUARDANDO_RETORNO', etapa: null, ordem: quente ? 1.5 : 2, arquivado: false, quente };
+  }
   return { situacao: 'NAO_FECHOU', etapa: null, ordem: 6, arquivado: true };
 }
 

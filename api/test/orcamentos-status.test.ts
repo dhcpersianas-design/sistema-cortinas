@@ -160,4 +160,30 @@ describe('exclusão automática (6 meses sem atualização)', () => {
     // 0 desliga.
     expect((await excluirSemAtualizacao(app.db, 0)).excluidos).toEqual([]);
   });
+  it('quente (09/12/2026): marca só o amarelo, sobe no topo, vai no log e some ao perder', async () => {
+    const a = await enviado(ana, 'Quente A');
+    const b = await enviado(ana, 'Quente B');
+    const rasc = await rascunho(ana, 'Quente rascunho');
+    // só amarelo
+    expect((await req(ana, 'POST', `/api/orcamentos/${rasc}/quente`, { quente: true })).statusCode).toBe(409);
+    // outro vendedor não enxerga
+    expect((await req(beto, 'POST', `/api/orcamentos/${a}/quente`, { quente: true })).statusCode).toBe(404);
+    expect((await req(ana, 'POST', `/api/orcamentos/${a}/quente`, { quente: 'sim' })).statusCode).toBe(400);
+    expect((await req(ana, 'POST', `/api/orcamentos/${a}/quente`, { quente: true })).statusCode).toBe(200);
+    const l = (await req(ana, 'GET', '/api/orcamentos')).json().orcamentos as { id: string; quente?: boolean; situacao: string }[];
+    const amarelos = l.filter((x) => x.situacao === 'AGUARDANDO_RETORNO').map((x) => x.id);
+    expect(amarelos.indexOf(a)).toBeLessThan(amarelos.indexOf(b));
+    expect(l.find((x) => x.id === a)?.quente).toBe(true);
+    expect(l.find((x) => x.id === b)?.quente).toBeFalsy();
+    // log de auditoria
+    const log = await pool.query(`SELECT acao FROM orcamento_auditoria WHERE orcamento_id = $1 AND acao = 'QUENTE'`, [a]);
+    expect(log.rowCount).toBe(1);
+    // desmarcar
+    expect((await req(ana, 'POST', `/api/orcamentos/${a}/quente`, { quente: false })).statusCode).toBe(200);
+    expect(((await req(ana, 'GET', '/api/orcamentos')).json().orcamentos as { id: string; quente?: boolean }[]).find((x) => x.id === a)?.quente).toBeFalsy();
+    // perder limpa a marca
+    expect((await req(ana, 'POST', `/api/orcamentos/${b}/quente`, { quente: true })).statusCode).toBe(200);
+    expect((await req(ana, 'POST', `/api/orcamentos/${b}/status`, { status: 'PERDIDO', motivoPerda: 'Preço' })).statusCode).toBe(200);
+    expect((await pool.query('SELECT quente FROM orcamentos WHERE id = $1', [b])).rows[0].quente).toBe(false);
+  });
 });
