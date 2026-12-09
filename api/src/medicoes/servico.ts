@@ -15,7 +15,7 @@ import { proximoNumero } from '../empresas/numeracao.js';
  *                      AGENDADA -> CANCELADA
  * A conferência é o passo que vale para o resto do sistema:
  *  - Pedido em "Conferência de medidas" (venda fechada antes da medição): sem alteração, o pedido segue
- *    para "Aguardando sinal" e a previsão de entrega (14 dias úteis) passa a contar de hoje; com
+ *    para "Aguardando sinal" e a previsão de entrega (12 dias úteis) passa a contar de hoje; com
  *    alteração, abre o aditivo de medição (o prazo conta quando o aditivo é confirmado).
  *  - Orçamento ainda não aprovado: sem alteração, a versão fica marcada "medidas conferidas" (o PDF
  *    sai sem o aviso de conferência); com alteração, gera a nova versão (v2) para ajustar no configurador.

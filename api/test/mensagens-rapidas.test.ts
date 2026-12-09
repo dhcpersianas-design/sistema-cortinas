@@ -37,10 +37,11 @@ describe('mensagens rápidas', () => {
     expect(r.mensagens[0]!.texto).toContain('{nome}');
     expect(r.mensagens[6]!.titulo).toBe('Lembrete da proposta');
     expect(r.mensagens.slice(7).map((m) => m.titulo.slice(0, 8))).toEqual(['[CONT-1]', '[CONT-2]', '[CONT-3]', '[CONT-4]', '[CONT-5]']);
-    // Só decisões do projeto: validade de 15 dias e entrega em 14 dias úteis; nada de preço.
+    // Só decisões do projeto: validade de 15 dias e entrega em 12 dias úteis; nada de preço.
     const tudo = r.mensagens.map((m) => m.texto).join('\n');
     expect(tudo).toContain('15 dias');
-    expect(tudo).toContain('14 dias úteis');
+    expect(tudo).toContain('12 dias úteis');
+    expect(tudo).not.toContain('14 dias úteis');
     expect(tudo).not.toMatch(/R\$|sem juros/i);
     expect(r.variaveis.vendedor).toBe('vendedor');
     expect(r.editar).toBe(false);

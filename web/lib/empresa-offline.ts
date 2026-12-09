@@ -28,6 +28,12 @@ async function descartarCopias(): Promise<void> {
   if (recusados) await gravar('meta', recusados, 'recusados');
   if (typeof caches !== 'undefined') {
     for (const k of await caches.keys()) if (k.startsWith('dados-')) await caches.delete(k);
+    // Páginas guardadas (nome e menu da pessoa anterior): apaga todas, menos a tela /offline (reserva sem dados de ninguém).
+    for (const k of await caches.keys()) {
+      if (!k.startsWith('paginas-')) continue;
+      const c = await caches.open(k);
+      for (const req of await c.keys()) if (new URL(req.url).pathname !== '/offline') await c.delete(req);
+    }
   }
 }
 
