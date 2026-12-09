@@ -134,7 +134,7 @@
  *          altera cadastros (produtos, preços, regras, fornecedores, Empresas, Equipe), não vê custo/margem e não envia pelo WhatsApp (salva/baixa o PDF).
  *          Modelo de cortina ou persiana criado por ele fica "Aguardando aprovação do administrador" até o botão Aprovar (vai para o Log).
  *          Gerente Geral aposentado (quem era Gerente virou Funcionário); some a tela "Permissões do Gerente Geral". Manual do robô v1.2.
- *   0.0.65 Migração 0065: mantém só a conta gabriel@ (ADMIN); as demais são excluídas (histórico preservado) e as sessões derrubadas;
+ *   0.0.66 Migração 0065: mantém só a conta gabriel@ (ADMIN); as demais são excluídas (histórico preservado) e as sessões derrubadas;
  *          gabriellypazello@ é apagada de vez quando não tem vínculo. Sem gabriel@ ADMIN ativo, a migração não exclui ninguém.
  */
-export const VERSAO_SISTEMA = '0.0.65';
+export const VERSAO_SISTEMA = '0.0.66';
