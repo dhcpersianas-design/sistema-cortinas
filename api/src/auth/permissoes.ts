@@ -35,7 +35,7 @@ export const PERMISSOES = [
   /** Só o Administrador: abrir a tela "Permissões do Gerente Geral". Nenhum interruptor concede esta. */
   'gerente.permissoes',
   'social.ver', 'social.editar', 'social.publicar',
-  /** Criar modelo pronto de cortina/persiana. Sem `catalogo.editar` (Master Vendas), o modelo nasce PENDENTE até o administrador aprovar. */
+  /** Criar modelo pronto de cortina/persiana. Sem `catalogo.editar` (Funcionário), o modelo nasce PENDENTE até o administrador aprovar. */
   'modelos.criar',
 ] as const;
 export type Permissao = (typeof PERMISSOES)[number];
@@ -43,14 +43,15 @@ export type Permissao = (typeof PERMISSOES)[number];
 export const PERFIS = ['ADMIN', 'GERENTE', 'MASTER_VENDAS', 'VENDEDOR', 'FINANCEIRO', 'AUXILIAR', 'AGENDA', 'SOCIAL'] as const;
 /**
  * Cargos em uso (Gabriel, 09/12/2026): "não teremos mais outros cargos". Só Administrador (Presidente) e Gerente Geral.
- * (09/12/2026: voltou a existir um terceiro cargo, MASTER_VENDAS, um nível abaixo do Administrador.)
+ * DECISÃO FINAL (Gabriel, 09/12/2026): só DOIS tipos de conta: Presidente (ADMIN, acesso total) e UM funcionário (MASTER_VENDAS, mostrado como
+ * "Funcionário"). O Gerente Geral foi APOSENTADO (código mantido, não escolhível; migração 0064 passou quem era Gerente para Funcionário).
  * Os demais (VENDEDOR, FINANCEIRO, AUXILIAR, AGENDA, SOCIAL) ficam APOSENTADOS: continuam no banco e abaixo (para o histórico
  * e para não apagar nada), mas não podem ser escolhidos na Equipe e os usuários que tinham esses cargos foram inativados (migração 0060).
  */
-export const PERFIS_ATIVOS = ['ADMIN', 'GERENTE', 'MASTER_VENDAS'] as const;
+export const PERFIS_ATIVOS = ['ADMIN', 'MASTER_VENDAS'] as const;
 
 export const NOMES_PERFIL: Record<Perfil, string> = {
-  ADMIN: 'Administrador (Presidente)', GERENTE: 'Gerente Geral', MASTER_VENDAS: 'Master Vendas', VENDEDOR: 'Vendas',
+  ADMIN: 'Administrador (Presidente)', GERENTE: 'Gerente Geral (aposentado)', MASTER_VENDAS: 'Funcionário', VENDEDOR: 'Vendas',
   FINANCEIRO: 'Financeiro', AUXILIAR: 'Auxiliar Administrativo', AGENDA: 'Responsável pela Agenda', SOCIAL: 'Social Mídia',
 };
 

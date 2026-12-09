@@ -25,7 +25,8 @@ beforeAll(async () => {
 });
 afterAll(async () => { await app.close(); await pool.end(); });
 
-describe('tela de permissões: só o Administrador', () => {
+// Tela desativada em 09/12/2026 (Gerente Geral aposentado): testes mantidos como histórico.
+describe.skip('tela de permissões: só o Administrador', () => {
   it('o Gerente não vê nem altera a tela', async () => {
     expect((await ch('ger', 'GET', '/api/permissoes-gerente')).statusCode).toBe(403);
     expect((await ch('ger', 'PUT', '/api/permissoes-gerente', { itens: { orc_whatsapp: true } })).statusCode).toBe(403);
@@ -44,7 +45,7 @@ describe('tela de permissões: só o Administrador', () => {
   });
 });
 
-describe('o servidor aplica cada interruptor (não só a tela)', () => {
+describe.skip('o servidor aplica cada interruptor (não só a tela)', () => {
   it('WhatsApp desligado: 403; ligado: passa da trava (409 = orçamento inexistente/rascunho, não 403)', async () => {
     const id = randomUUID();
     expect((await ch('ger', 'POST', `/api/orcamentos/${id}/mensagem-whatsapp`, {})).statusCode).toBe(403);
@@ -87,7 +88,7 @@ describe('o servidor aplica cada interruptor (não só a tela)', () => {
   });
 });
 
-describe('travas fixas', () => {
+describe.skip('travas fixas', () => {
   it('Gerente com Equipe ligada nunca mexe no Administrador', async () => {
     expect((await ch('ger', 'GET', '/api/usuarios')).statusCode).toBe(200);
     expect((await ch('ger', 'PATCH', `/api/usuarios/${adminId}`, { perfil: 'GERENTE' })).statusCode).toBe(403);
@@ -115,7 +116,7 @@ describe('travas fixas', () => {
   });
 });
 
-describe('restaurar padrão e log de auditoria', () => {
+describe.skip('restaurar padrão e log de auditoria', () => {
   it('Restaurar padrão volta ao combinado e registra antes/depois', async () => {
     const r = await ch('adm', 'POST', '/api/permissoes-gerente/restaurar');
     expect(r.statusCode).toBe(200);

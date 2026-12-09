@@ -32,7 +32,7 @@ const MODULOS: Modulo[] = [
   { id: 'servicos-terceirizados', titulo: 'Serviços terceirizados', descricao: 'Instalações feitas para outra empresa: cadastro e relatório do que tem a receber por período', permissao: 'terceirizados.gerenciar', href: '/servicos-terceirizados', icone: 'servicos-terceirizados' },
   { id: 'relatorios', titulo: 'Relatórios', descricao: 'DRE, faturamento, lucro por pedido, fluxo de caixa e mais (PDF e Excel)', permissao: 'relatorios.ver', href: '/relatorios', icone: 'relatorios' },
   { id: 'equipe', titulo: 'Equipe', descricao: 'Usuários, perfis e acesso a custos', permissao: 'usuarios.gerenciar', href: '/equipe', icone: 'equipe' },
-  { id: 'permissoes-gerente', titulo: 'Permissões do Gerente Geral', descricao: 'Ligue e desligue o que o Gerente Geral pode fazer (só o Administrador)', permissao: 'gerente.permissoes', href: '/equipe/permissoes', icone: 'equipe' },
+  // Card 'Permissões do Gerente Geral' desativado (Gabriel, 09/12/2026: Gerente Geral aposentado).
   { id: 'empresas', titulo: 'Empresas', descricao: 'Dados, logo e site de cada empresa; criar uma empresa nova copiando o cadastro da atual', permissao: 'usuarios.gerenciar', href: '/empresas', icone: 'empresas' },
   { id: 'configurar-pdf', titulo: 'Configurar PDF', descricao: 'Layout, cores (degradê ou lisa) e empresa do PDF da proposta, com prévia', permissao: 'parametros.editar', href: '/configurar-pdf', icone: 'configurar-pdf' },
   { id: 'logs', titulo: 'Logs e auditoria', descricao: 'Quem fez o quê e quando: logins, orçamentos, preços, agenda e liberações (guardado 30 dias)', permissao: 'logs.ver', href: '/logs', icone: 'logs' },

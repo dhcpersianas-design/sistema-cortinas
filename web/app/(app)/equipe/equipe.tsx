@@ -108,7 +108,7 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-semibold">Equipe</h1>
         {manual && <Button asChild variant="outline" size="sm" className="ml-auto"><a href="/api/manual-robo" target="_blank" rel="noopener noreferrer" title={`Manual do robô orçamentista ${manual.versao} (Sistema ${manual.sistema})`}>Manual do robô ({manual.versao})</a></Button>}
-        {souAdmin && <Button asChild variant="outline" size="sm" className={manual ? '' : 'ml-auto'}><a href="/equipe/permissoes">Permissões do Gerente Geral</a></Button>}
+        {/* Botão 'Permissões do Gerente Geral' desativado (Gerente Geral aposentado, 09/12/2026). */}
       </div>
       {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
       {ok && <p className="text-sm text-primary">{ok}</p>}
@@ -167,7 +167,7 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="perfil">Perfil</Label>
-              <select id="perfil" name="perfil" defaultValue="GERENTE" className="h-11 w-full min-w-0 rounded-md border border-input bg-card px-3 sm:h-10 sm:text-sm">
+              <select id="perfil" name="perfil" defaultValue="MASTER_VENDAS" className="h-11 w-full min-w-0 rounded-md border border-input bg-card px-3 sm:h-10 sm:text-sm">
                 {PERFIS_ATIVOS.map((k) => <option key={k} value={k}>{NOMES_PERFIL[k]}</option>)}
               </select>
             </div>

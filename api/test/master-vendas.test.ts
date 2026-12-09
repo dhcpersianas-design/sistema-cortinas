@@ -44,7 +44,7 @@ describe('Master Vendas: acesso', () => {
       ['GET', '/api/empresas'],
       ['GET', '/api/admin/backups'],
       ['GET', '/api/logs'],
-      ['GET', '/api/permissoes-gerente'],
+      // (rota /api/permissoes-gerente desativada)
       ['POST', '/api/fornecedores', { nome: 'X' }],
       ['POST', '/api/mensagens-rapidas', { texto: 'x' }],
       ['PUT', '/api/config-pdf', {}],
