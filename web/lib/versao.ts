@@ -127,5 +127,9 @@
  *   0.0.61 Modelos de cortina: cards enxutos (só título [ ], nome em negrito e etiquetas coloridas: Wave, Prega macho, Franzido, Com forro,
  *          Motorizada, Trilho duplo, Inativo). Tecidos, trilho, acessórios e mão de obra saíram do card (seguem na edição).
  *   0.0.62 Manual de Treinamento do Robô Orçamentista (PDF, v1.1) disponível no card Equipe (botão no topo; Administrador e Gerente Geral).
+ *   0.0.63 Novo cargo Master Vendas (abaixo do Administrador): faz todo o dia a dia de vendas, mas não altera cadastros (produtos, preços, regras,
+ *          fornecedores, Empresas, Equipe) e não envia nada pelo WhatsApp (salva/baixa o PDF para o administrador entregar). Modelo de cortina
+ *          ou persiana criado por ele fica "Aguardando aprovação do administrador", fora do orçamento, até o botão Aprovar (vai para o Log).
+ *          Manual do robô v1.2.
  */
-export const VERSAO_SISTEMA = '0.0.62';
+export const VERSAO_SISTEMA = '0.0.63';

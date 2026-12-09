@@ -74,7 +74,7 @@ function etiquetasModelo(m: ModeloCortina, motorizada: boolean): { texto: string
   return e;
 }
 
-export function ModelosCortina() {
+export function ModelosCortina({ aprovador = true }: { aprovador?: boolean }) {
   const [modelos, setModelos] = useState<ModeloCortina[] | null>(null);
   const [produtos, setProdutos] = useState<ProdutoCatalogo[]>([]);
   const [catalogo, setCatalogo] = useState<Catalogo | null>(null);
@@ -85,7 +85,7 @@ export function ModelosCortina() {
   const { listaRef, propsBusca } = useBuscaComLista(busca, { focar: false });
 
   async function recarregar() {
-    try { setModelos((await api<{ modelos: ModeloCortina[] }>('/api/catalogo/modelos-cortina?inativos=1')).modelos); }
+    try { setModelos((await api<{ modelos: ModeloCortina[] }>(aprovador ? '/api/catalogo/modelos-cortina?inativos=1' : '/api/catalogo/modelos-cortina?meus=1')).modelos); }
     catch (e) { setErro((e as Error).message); }
   }
   useEffect(() => {
@@ -138,8 +138,16 @@ export function ModelosCortina() {
       if (r.motorizado && r.secundarioSku && !r.trilhoSecundarioSku) throw new Error('Com tecido secundário (forro) a cortina motorizada usa 2 trilhos: escolha também o trilho motorizado Stander do forro.');
       if (r.id) await api(`/api/catalogo/modelos-cortina/${r.id}`, { method: 'PUT', corpo });
       else await api('/api/catalogo/modelos-cortina', { method: 'POST', corpo });
-      avisar(r.id ? 'Modelo atualizado.' : 'Modelo salvo.');
+      avisar(r.id ? 'Modelo atualizado.' : aprovador ? 'Modelo salvo.' : 'Modelo salvo. Aguardando aprovação do administrador para poder ser usado no orçamento.');
       setEditando(null);
+      await recarregar();
+    } catch (e) { setErro((e as Error).message); }
+  }
+
+  async function aprovar(id: string) {
+    try {
+      await api(`/api/catalogo/modelos-cortina/${id}/aprovar`, { method: 'POST' });
+      avisar('Modelo aprovado: já pode ser usado no orçamento.');
       await recarregar();
     } catch (e) { setErro((e as Error).message); }
   }
@@ -189,6 +197,7 @@ export function ModelosCortina() {
                   <p className="font-bold leading-snug text-white">{m.nome}</p>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
+                  {m.aprovacao === 'PENDENTE' && <Badge className="border-transparent bg-amber-500 px-2.5 py-1 text-xs font-bold text-black">Aguardando aprovação do administrador</Badge>}
                   {etiquetasModelo(m, ehMotorizado(produto(m.trilhoSku))).map((e) => (
                     <Badge key={e.texto} className={`border-transparent px-2.5 py-1 text-xs font-bold ${e.cor}`}>{e.texto}</Badge>
                   ))}
@@ -200,9 +209,14 @@ export function ModelosCortina() {
                     <Button size="sm" variant="ghost" onClick={() => setExcluir(null)}>Cancelar</Button>
                   </div>
                 ) : (
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="outline" data-teclado-abrir onClick={() => abrir(m)}>Editar</Button>
-                    <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setExcluir(m.id)}>Excluir</Button>
+                  <div className="flex flex-wrap gap-2">
+                    {aprovador && m.aprovacao === 'PENDENTE' && <Button size="sm" onClick={() => aprovar(m.id)}>Aprovar</Button>}
+                    {(aprovador || m.aprovacao === 'PENDENTE') ? (
+                      <>
+                        <Button size="sm" variant="outline" data-teclado-abrir onClick={() => abrir(m)}>Editar</Button>
+                        <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setExcluir(m.id)}>Excluir</Button>
+                      </>
+                    ) : <span className="text-xs text-muted-foreground">Modelo aprovado: só o administrador altera.</span>}
                   </div>
                 )}
               </CardContent>

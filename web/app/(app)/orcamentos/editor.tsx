@@ -17,11 +17,11 @@ import { TabelaComponentes } from './componentes';
 import { MedidasDaObra } from './medidas-obra';
 import { corSemaforo, FORMAS, metros, moeda, nomeSemaforo, pct, STATUS } from './formato';
 
-type Props = { id: string; admin: boolean; verCusto: boolean; podeEnviar?: boolean; podeWhatsapp?: boolean; podePdf?: boolean; podeLiberar?: boolean; recado?: string | null; onVoltar: (mensagem?: string) => void; onTrocarId: (id: string, mensagem?: string) => void };
+type Props = { id: string; admin: boolean; verCusto: boolean; podeEnviar?: boolean; podeWhatsapp?: boolean; podePdf?: boolean; podeLiberar?: boolean; podeCriarModelo?: boolean; recado?: string | null; onVoltar: (mensagem?: string) => void; onTrocarId: (id: string, mensagem?: string) => void };
 type Evento = { id: string; versao: number; acao: string; descricao: string; offline: boolean; criadoEm: string; usuario: string | null };
 type Versao = { id: string; versao: number; status: string; total: string; enviadoEm: string | null };
 
-export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWhatsapp = true, podePdf = true, podeLiberar = admin, recado, onVoltar, onTrocarId }: Props) {
+export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWhatsapp = true, podePdf = true, podeLiberar = admin, podeCriarModelo = admin, recado, onVoltar, onTrocarId }: Props) {
   const [doc, setDoc] = useState<Orcamento | null>(null);
   const [transicoes, setTransicoes] = useState<string[]>([]);
   /** Orçamento novo que ainda não foi gravado: voltar sem salvar nada não cria orçamento (Gabriel, 01/12/2026). */
@@ -373,7 +373,7 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
                   {form === i.id ? (
                     <FormItem produtos={produtos} catalogo={catalogo} modelos={modelos} modelosPersiana={modelosPersiana} ambientes={ambientes} inicial={i} temControleNoOrcamento={temControleNoOrcamento}
                       onSalvar={salvarItem} onCancelar={() => setForm(null)}
-              podeSalvarModelo={admin} onModeloSalvo={recarregarModelos} />
+              podeSalvarModelo={podeCriarModelo} onModeloSalvo={recarregarModelos} />
                   ) : (
                     <>
                       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -422,7 +422,7 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
           {form === 'novo' ? (
             <FormItem produtos={produtos} catalogo={catalogo} modelos={modelos} modelosPersiana={modelosPersiana} ambientes={ambientes} ambienteSugerido={ambienteNovo} temControleNoOrcamento={temControleNoOrcamento}
               onSalvar={salvarItem} onCancelar={() => setForm(null)}
-              podeSalvarModelo={admin} onModeloSalvo={recarregarModelos} />
+              podeSalvarModelo={podeCriarModelo} onModeloSalvo={recarregarModelos} />
           ) : editavel && (
             <Button onClick={() => { setAmbienteNovo(undefined); setForm('novo'); }}>Incluir item (novo ambiente ou vão)</Button>
           )}
