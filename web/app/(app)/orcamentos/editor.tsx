@@ -435,7 +435,7 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, recado
         <CardHeader><CardTitle>Total</CardTitle></CardHeader>
         <CardContent className="space-y-1 text-sm">
           {/* Gabriel, 01/12/2026: o total em destaque é sempre o à vista no PIX, com o desconto automático
-              (o máximo com margem saudável). Débito e crédito até 3x: valor cheio. */}
+              (o máximo com margem saudável). Débito e crédito até 4x: valor cheio. */}
           <Linha rotulo="Subtotal" valor={moeda(t?.subtotal)} />
           {t && Number(t.descontoPix ?? t.descontoValor) > 0 && (
             <Linha rotulo={`Desconto à vista no PIX (${pct(Number(t.subtotal) > 0 ? (Number(t.descontoPix ?? t.descontoValor) / Number(t.subtotal) * 100).toFixed(2) : '0')})`}
@@ -483,7 +483,7 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, recado
                   <input type="hidden" name="descontoTipo" value="PERCENTUAL" />
                   <Input id="descontoValor" name="descontoValor" inputMode="decimal" placeholder={`${doc.teto?.pix?.padraoPct ?? 5} (padrão)`}
                     defaultValue={Number(doc.condicoes.descontoValor) > 0 ? doc.condicoes.descontoValor.replace('.', ',') : ''} />
-                  <span className="text-xs text-muted-foreground">Em %. Vazio = {doc.teto?.pix?.padraoPct ?? 5}% (padrão; só em produtos e confecção, instalação integral). Até {doc.teto?.pix?.tetoPct ?? 7}% é renegociação e você libera; acima de {doc.teto?.pix?.tetoPct ?? 7}% precisa da senha do administrador.</span>
+                  <span className="text-xs text-muted-foreground">Em %. Vazio = {doc.teto?.pix?.padraoPct ?? 5}% (padrão; só em produtos e confecção, instalação integral). Até {doc.teto?.pix?.tetoPct ?? 7}% (teto) passa direto; acima de {doc.teto?.pix?.tetoPct ?? 7}% precisa da senha do administrador.</span>
                 </div>
               ) : (
               <div className="flex flex-col gap-1.5">
@@ -672,7 +672,7 @@ function valorCheio(subtotal: string | undefined, acrescimo: string): number {
 
 /**
  * Parcelas pela forma de pagamento (Gabriel, 28/11/2026): PIX e débito não têm parcelas; crédito à vista
- * mostra "1x de"; crédito parcelado é uma lista de 2x a 12x (até 3x sem juros, depois com a taxa embutida).
+ * mostra "1x de"; crédito parcelado é uma lista de 2x a 12x (até 4x sem juros, depois com a taxa embutida).
  * Mostra só o valor da parcela, nunca a taxa.
  */
 function CampoParcelas({ forma, parcelas, cheio, regra, onParcelas, semNome }: {

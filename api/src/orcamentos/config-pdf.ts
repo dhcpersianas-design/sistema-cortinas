@@ -75,7 +75,7 @@ export function previaProposta(): DadosProposta {
       'Crédito: até 4x sem juros de R$ 3.000,00',
       'Crédito: 12x de R$ 1.142,40',
     ],
-    prazoEntrega: '14 dias úteis (sem contar sábado e domingo) após a confirmação do pedido e da medição.',
+    prazoEntrega: '12 dias úteis (sem contar sábado e domingo) após a confirmação do pedido e da medição.',
     garantia: 'Contra defeitos de fabricação e instalação, no prazo indicado para cada item abaixo.',
     observacoes: null, avisoConferencia: true,
   };

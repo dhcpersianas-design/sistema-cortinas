@@ -96,10 +96,12 @@
  *   0.0.51 Chat interno (entrega 2): botão "Painéis" (só Administrador, no computador) abre várias conversas lado a lado, ao vivo e
  *          sem atualizar a página; escolhe quantas ver (1 a 4), fixa as principais com o alfinete e fecha quando quiser; a escolha
  *          fica lembrada neste aparelho. Só canais e conversas do próprio Administrador (conversas diretas de outros continuam privadas).
+ *   0.0.53 pente fino: prazo padrão 12 dias úteis (mensagem CONT-5), botão "Cliente aprovou" só para quem pode, Gerente vê custo e margem
+ *          (só leitura), campos de PIX sem uso comentados, textos 110%/4x/PIX 5% (teto 7%), cache offline das páginas limpo ao trocar de pessoa.
  *   0.0.52 Setor Social Mídia: perfil novo "Social Mídia" (só os cards do setor, sem clientes, orçamentos, preços e financeiro),
  *          calendário de postagens (Instagram, Facebook, status do WhatsApp: data, horário, legenda e status até "Publicado"),
  *          banco de conteúdo (fotos, vídeos e .zip por produto e ambiente, guardados no disco do servidor), pacotes para o
  *          Presidente (baixar arquivos, copiar legenda, marcar "Publicado" só o Presidente), campanhas e metas anotadas à mão,
  *          canal "Social Mídia" no chat e registro no log de auditoria. Limpeza manual de arquivos com mais de 90 dias.
  */
-export const VERSAO_SISTEMA = '0.0.52';
+export const VERSAO_SISTEMA = '0.0.53';

@@ -93,7 +93,7 @@ export function CategoriasMarkup() {
         <CardHeader>
           <CardTitle>Markup por categoria</CardTitle>
           <CardDescription>
-            Markup é quanto a venda fica acima do custo (100% = venda é o dobro do custo). Ele só muda na
+            Markup é quanto a venda fica acima do custo (110% = venda é 2,1 vezes o custo, padrão atual). Ele só muda na
             subcategoria (ex.: Horizontal), nunca na categoria principal inteira. Ao salvar, o sistema mostra quantos
             produtos mudam e pede para digitar ALTERAR; aí <strong>a venda de todos os produtos da subcategoria é
             recalculada</strong> (custo × markup). Subcategoria em branco usa a base da categoria de cima.
@@ -165,7 +165,7 @@ function LinhaCategoria({ c, pai, salvar }: { c: Categoria; pai?: Categoria; sal
   const [nome, setNome] = useState(c.nome);
   const [markup, setMarkup] = useState(pct(c.markupPct));
   const editaMarkup = !c.temSubcategorias;
-  const efetivo = markup.trim() === '' ? Number(pai?.markupEfetivo ?? c.markupEfetivo ?? 100) : Number(markup.replace(',', '.'));
+  const efetivo = markup.trim() === '' ? Number(pai?.markupEfetivo ?? c.markupEfetivo ?? 110) : Number(markup.replace(',', '.'));
   const mudou = nome !== c.nome || (editaMarkup && markup !== pct(c.markupPct));
   const principal = c.paiId === null;
   return (
@@ -176,7 +176,7 @@ function LinhaCategoria({ c, pai, salvar }: { c: Categoria; pai?: Categoria; sal
       {editaMarkup ? (
         <div className="flex items-center gap-1">
           <Input aria-label={`Markup de ${c.caminho}`} inputMode="decimal" value={markup} onChange={(e) => setMarkup(e.target.value)}
-            placeholder={principal ? '100' : `herda ${pct(pai?.markupEfetivo ?? '')}`} className="h-9 text-right" />
+            placeholder={principal ? '110' : `herda ${pct(pai?.markupEfetivo ?? '')}`} className="h-9 text-right" />
           <span className="text-sm text-muted-foreground">%</span>
         </div>
       ) : (

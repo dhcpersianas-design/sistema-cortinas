@@ -137,7 +137,7 @@ export async function rotasOrcamentos(app: FastifyInstance) {
     if (!doc) return res.code(404).send({ erro: 'Orçamento não encontrado.' });
     const transicoes = doc.versaoMaisNovaId === doc.id && !doc.aditivo ? TRANSICOES[doc.status] ?? [] : [];
     return {
-      orcamento: doc, transicoes, podeAprovar: transicoes.includes('PERDIDO') && doc.status !== 'RASCUNHO' && !doc.pedidoId,
+      orcamento: doc, transicoes, podeAprovar: pode(req.usuario!, 'orcamentos.enviar') && transicoes.includes('PERDIDO') && doc.status !== 'RASCUNHO' && !doc.pedidoId,
       exclusao: await exclusaoDoOrcamento(app.db, req.usuario!, doc.grupoId),
     };
   });
