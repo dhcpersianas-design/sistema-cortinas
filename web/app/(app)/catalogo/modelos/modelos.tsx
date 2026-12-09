@@ -60,6 +60,20 @@ function regraSugerida(p: ProdutoCatalogo | undefined, aplica: Aplica): string {
   return 'FIXA';
 }
 
+/**
+ * Etiquetas coloridas do card (só apresentação), derivadas dos dados do modelo. Cores fixas e escuras com texto branco:
+ * leem bem nos temas claro e escuro.
+ */
+function etiquetasModelo(m: ModeloCortina, motorizada: boolean): { texto: string; cor: string }[] {
+  const conf = { WAVE: 'bg-sky-700 text-white', PREGA: 'bg-violet-700 text-white', FRANZIDO: 'bg-emerald-700 text-white' }[m.confeccao];
+  const e: { texto: string; cor: string }[] = [{ texto: CONFECCAO[m.confeccao], cor: conf }];
+  if (m.secundarioSku) e.push({ texto: 'Com forro', cor: 'bg-amber-700 text-white' });
+  if (motorizada) e.push({ texto: 'Motorizada', cor: 'bg-rose-700 text-white' });
+  if (motorizada && m.trilhoSecundarioSku) e.push({ texto: 'Trilho duplo', cor: 'bg-fuchsia-700 text-white' });
+  if (!m.ativo) e.push({ texto: 'Inativo', cor: 'bg-slate-600 text-white' });
+  return e;
+}
+
 export function ModelosCortina() {
   const [modelos, setModelos] = useState<ModeloCortina[] | null>(null);
   const [produtos, setProdutos] = useState<ProdutoCatalogo[]>([]);
@@ -79,7 +93,6 @@ export function ModelosCortina() {
     carregarCatalogo().then((c) => { setProdutos(c.produtos); setCatalogo(c.catalogo); }).catch((e) => setErro((e as Error).message));
   }, []);
 
-  const nome = (sku: string | null | undefined) => (sku ? produtos.find((p) => p.sku === sku)?.nome ?? sku : '');
   const produto = (sku: string | null | undefined) => (sku ? produtos.find((p) => p.sku === sku) : undefined);
   // Busca por nome do modelo ou dos produtos dele, sem ligar para acento; lista sempre de A a Z.
   const visiveis = useMemo(() => {
@@ -169,29 +182,25 @@ export function ModelosCortina() {
         <div ref={listaRef} className="grid gap-3 md:grid-cols-2">
           {visiveis.map((m) => (
             <Card key={m.id} data-teclado-item className={m.ativo ? '' : 'opacity-60'}>
-              <CardHeader className="pb-2">
-                {m.titulo && <TituloIdentificacao texto={m.titulo} className="block" />}
-                <CardTitle className="flex flex-wrap items-center gap-2 text-base">
-                  {m.nome}
-                  <Badge>{CONFECCAO[m.confeccao]}</Badge>
-                  {!m.ativo && <Badge className="text-muted-foreground">inativo</Badge>}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-2 text-sm">
-                <p><span className="text-muted-foreground">Tecidos:</span> {nome(m.tecidoSku)}{m.secundarioSku ? ` + ${nome(m.secundarioSku)}` : ''}</p>
-                {ehMotorizado(produto(m.trilhoSku))
-                  ? <p><span className="text-muted-foreground">Trilho motorizado:</span> {nomeFamiliaMotor(nome(m.trilhoSku))}{m.trilhoSecundarioSku ? ` + forro: ${nomeFamiliaMotor(nome(m.trilhoSecundarioSku))}` : ''} <Badge>Motorizada</Badge></p>
-                  : <p><span className="text-muted-foreground">Trilho:</span> {nome(m.trilhoSku)}</p>}
-                <p><span className="text-muted-foreground">Acessórios:</span> {m.acessorios.length ? m.acessorios.map((a) => nome(a.sku)).join(', ') : 'nenhum'}</p>
-                {m.maoObraSku && <p><span className="text-muted-foreground">Mão de obra:</span> {nome(m.maoObraSku)}</p>}
+              <CardContent className="flex flex-col gap-3 p-4">
+                {/* Card enxuto (Gabriel, 09/12/2026): só título [ ], nome em branco/negrito e etiquetas. Detalhes ficam na edição. */}
+                <div className="flex flex-col gap-1 rounded-md bg-zinc-900 px-3 py-2.5">
+                  {m.titulo ? <TituloIdentificacao texto={m.titulo} className="block" /> : <span className="text-sm italic text-muted-foreground">sem título de identificação</span>}
+                  <p className="font-bold leading-snug text-white">{m.nome}</p>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {etiquetasModelo(m, ehMotorizado(produto(m.trilhoSku))).map((e) => (
+                    <Badge key={e.texto} className={`border-transparent px-2.5 py-1 text-xs font-bold ${e.cor}`}>{e.texto}</Badge>
+                  ))}
+                </div>
                 {excluir === m.id ? (
-                  <div role="alertdialog" className="flex flex-wrap items-center gap-2 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2">
+                  <div role="alertdialog" className="flex flex-wrap items-center gap-2 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm">
                     <span className="flex-1">Excluir este modelo? Orçamentos já feitos com ele não mudam.</span>
                     <Button size="sm" variant="destructive" onClick={() => apagar(m.id)}>Excluir</Button>
                     <Button size="sm" variant="ghost" onClick={() => setExcluir(null)}>Cancelar</Button>
                   </div>
                 ) : (
-                  <div className="flex gap-2 pt-1">
+                  <div className="flex gap-2">
                     <Button size="sm" variant="outline" data-teclado-abrir onClick={() => abrir(m)}>Editar</Button>
                     <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setExcluir(m.id)}>Excluir</Button>
                   </div>

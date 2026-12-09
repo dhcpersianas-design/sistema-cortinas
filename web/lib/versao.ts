@@ -124,5 +124,7 @@
  *          empresas e valendo já na próxima ação do Gerente; "Restaurar padrão"; cada mudança no log. Padrão = Gerente faz tudo, menos
  *          WhatsApp. O servidor confere cada rota. Presidente nunca é alterado por outro cargo; só o Presidente cria/promove Administrador.
  *   0.0.60 Cortina montada do zero não avisa mais DES-001/002/003, FIX-001/002 ausentes: só vale o que está no Catálogo.
+ *   0.0.61 Modelos de cortina: cards enxutos (só título [ ], nome em negrito e etiquetas coloridas: Wave, Prega macho, Franzido, Com forro,
+ *          Motorizada, Trilho duplo, Inativo). Tecidos, trilho, acessórios e mão de obra saíram do card (seguem na edição).
  */
-export const VERSAO_SISTEMA = '0.0.60';
+export const VERSAO_SISTEMA = '0.0.61';
