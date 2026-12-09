@@ -24,6 +24,7 @@ export const PERMISSOES = [
   'compras.gerenciar', 'producao.gerenciar', 'instalacao.gerenciar',
   'financeiro.gerenciar', 'relatorios.ver',
   'usuarios.gerenciar', 'parametros.editar', 'backups.gerenciar',
+  'logs.ver', 'logs.exportar',
 ] as const;
 export type Permissao = (typeof PERMISSOES)[number];
 
@@ -43,6 +44,7 @@ const POR_PERFIL: Record<Exclude<Perfil, 'ADMIN'>, readonly Permissao[]> = {
     'clientes.ver', 'clientes.todos', 'orcamentos.proprios', 'orcamentos.todos', 'medicoes.proprias', 'medicoes.todas',
     'pedidos.proprios', 'pedidos.todos', 'calculo.usar', 'catalogo.ver', 'catalogo.editar', 'fornecedores.ver',
     'compras.gerenciar', 'producao.gerenciar', 'instalacao.gerenciar', 'financeiro.gerenciar', 'relatorios.ver',
+    'logs.ver',
   ],
   FINANCEIRO: [
     'financeiro.gerenciar', 'relatorios.ver', 'pedidos.proprios', 'pedidos.todos', 'fornecedores.ver',

@@ -7,7 +7,7 @@ export default async function PaginaOrcamentos() {
   const u = await exigirUsuario('orcamentos.proprios');
   return (
     <Suspense>
-      <Orcamentos admin={u.perfil === 'ADMIN'} verCusto={u.permissoes.includes('custos.ver')} />
+      <Orcamentos admin={u.perfil === 'ADMIN'} verCusto={u.permissoes.includes('custos.ver')} podeEnviar={u.permissoes.includes('orcamentos.enviar')} />
     </Suspense>
   );
 }

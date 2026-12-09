@@ -1,0 +1,119 @@
+/**
+ * Quais ações entram no log de auditoria (Gabriel, 09/12/2026). A gravação é automática, no servidor:
+ * toda requisição que muda dados e termina com sucesso (2xx) e está nesta lista vira um registro.
+ * Chave = "MÉTODO /rota/com/:parametros" (igual ao cadastro da rota na API).
+ */
+export type TipoAuditoria =
+  | 'ACESSO' | 'CLIENTE' | 'ORCAMENTO' | 'PROPOSTA' | 'LIBERACAO' | 'PEDIDO' | 'AGENDA'
+  | 'PRECO' | 'CATALOGO' | 'FINANCEIRO' | 'EQUIPE' | 'EMPRESA' | 'SISTEMA';
+
+export const NOMES_TIPO: Record<TipoAuditoria, string> = {
+  ACESSO: 'Acesso (login e senha)', CLIENTE: 'Clientes', ORCAMENTO: 'Orçamentos', PROPOSTA: 'Envio de proposta',
+  LIBERACAO: 'Liberação de margem/desconto', PEDIDO: 'Pedidos', AGENDA: 'Agenda (medição e instalação)',
+  PRECO: 'Preços', CATALOGO: 'Catálogo e fornecedores', FINANCEIRO: 'Financeiro', EQUIPE: 'Equipe e perfis',
+  EMPRESA: 'Empresas e PDF', SISTEMA: 'Sistema',
+};
+
+export type TipoAlvo = 'orcamento' | 'pedido' | 'cliente' | 'produto' | 'usuario' | 'medicao';
+
+export interface Regra {
+  tipo: TipoAuditoria;
+  acao: string | ((corpo: Record<string, unknown>) => { tipo?: TipoAuditoria; acao: string });
+  alvo?: TipoAlvo;
+  /** Campos do corpo que podem ir para o log (nunca senha, token nem dado de cartão). */
+  corpo?: readonly string[];
+}
+
+const PRECO_PRODUTO = ['precoVendaUnitario', 'custoUnitario', 'motivo', 'disponibilidade'] as const;
+
+const STATUS_NOME: Record<string, string> = {
+  AGUARDANDO_MEDICAO: 'Aguardando medição', EM_NEGOCIACAO: 'Em negociação', PERDIDO: 'Perdido',
+};
+
+export const REGRAS: Record<string, Regra> = {
+  // Clientes
+  'POST /api/clientes': { tipo: 'CLIENTE', acao: 'Cliente criado', alvo: 'cliente' },
+  'PATCH /api/clientes/:id': { tipo: 'CLIENTE', acao: 'Cliente editado', alvo: 'cliente' },
+  // Orçamentos
+  'PUT /api/orcamentos/:id': { tipo: 'ORCAMENTO', acao: 'Orçamento editado', alvo: 'orcamento' },
+  'DELETE /api/orcamentos/:id': { tipo: 'ORCAMENTO', acao: 'Orçamento excluído', alvo: 'orcamento' },
+  'POST /api/orcamentos/:id/nova-versao': { tipo: 'ORCAMENTO', acao: 'Nova versão do orçamento', alvo: 'orcamento' },
+  'POST /api/orcamentos/:id/status': {
+    tipo: 'PROPOSTA', alvo: 'orcamento', corpo: ['status'],
+    acao: (c) => c.status === 'ENVIADO'
+      ? { tipo: 'PROPOSTA', acao: 'Proposta enviada' }
+      : { tipo: 'ORCAMENTO', acao: `Orçamento marcado como "${STATUS_NOME[String(c.status)] ?? String(c.status)}"` },
+  },
+  'POST /api/orcamentos/:id/link-publico': { tipo: 'PROPOSTA', acao: 'Link da proposta gerado', alvo: 'orcamento' },
+  'POST /api/orcamentos/:id/mensagem-whatsapp': { tipo: 'PROPOSTA', acao: 'Mensagem de WhatsApp da proposta gerada', alvo: 'orcamento' },
+  'POST /api/orcamentos/:id/liberar': { tipo: 'LIBERACAO', acao: 'Margem/desconto liberado pelo administrador', alvo: 'orcamento' },
+  // Pedidos
+  'POST /api/orcamentos/:id/aprovar': { tipo: 'PEDIDO', acao: 'Orçamento aprovado e virou pedido', alvo: 'orcamento' },
+  'POST /api/pedidos/:id/conferir-medidas': { tipo: 'PEDIDO', acao: 'Medidas do pedido conferidas', alvo: 'pedido' },
+  'POST /api/pedidos/:id/aditivo/confirmar': { tipo: 'PEDIDO', acao: 'Aditivo do pedido confirmado', alvo: 'pedido' },
+  'POST /api/pedidos/:id/liberar-compras': { tipo: 'PEDIDO', acao: 'Compras do pedido liberadas', alvo: 'pedido' },
+  'POST /api/pedidos/:id/aceite': { tipo: 'PEDIDO', acao: 'Aceite do cliente registrado', alvo: 'pedido' },
+  'POST /api/pedidos/:id/cancelar': { tipo: 'PEDIDO', acao: 'Pedido cancelado', alvo: 'pedido' },
+  'POST /api/pedidos/:id/nota-fiscal': { tipo: 'PEDIDO', acao: 'Nota fiscal registrada', alvo: 'pedido' },
+  // Agenda
+  'POST /api/medicoes': { tipo: 'AGENDA', acao: 'Medição agendada', alvo: 'medicao' },
+  'POST /api/medicoes/:id/remarcar': { tipo: 'AGENDA', acao: 'Medição remarcada', alvo: 'medicao' },
+  'POST /api/medicoes/:id/cancelar': { tipo: 'AGENDA', acao: 'Medição cancelada', alvo: 'medicao' },
+  'POST /api/medicoes/:id/conferir': { tipo: 'AGENDA', acao: 'Medição conferida', alvo: 'medicao' },
+  'POST /api/pedidos/:id/agendar': { tipo: 'AGENDA', acao: 'Instalação agendada', alvo: 'pedido' },
+  'POST /api/pedidos/:id/desmarcar': { tipo: 'AGENDA', acao: 'Instalação desmarcada', alvo: 'pedido' },
+  // Preços e catálogo
+  'POST /api/catalogo/produtos': { tipo: 'PRECO', acao: 'Produto criado', alvo: 'produto', corpo: PRECO_PRODUTO },
+  'PATCH /api/catalogo/produtos/:id': { tipo: 'PRECO', acao: 'Produto editado (preço)', alvo: 'produto', corpo: PRECO_PRODUTO },
+  'DELETE /api/catalogo/produtos/:id': { tipo: 'CATALOGO', acao: 'Produto excluído', alvo: 'produto' },
+  'PUT /api/catalogo/produtos/:id/barras': { tipo: 'PRECO', acao: 'Tabela de barras do trilho alterada', alvo: 'produto', corpo: ['barras'] },
+  'PATCH /api/catalogo/categorias/:id': { tipo: 'PRECO', acao: 'Categoria/markup alterado', corpo: ['nome', 'markupPct', 'motivo'] },
+  'PUT /api/catalogo/categorias/:id/instalacao': { tipo: 'PRECO', acao: 'Instalação da categoria alterada' },
+  'POST /api/catalogo/categorias': { tipo: 'CATALOGO', acao: 'Categoria criada', corpo: ['nome'] },
+  'POST /api/catalogo/importacao/aplicar': { tipo: 'PRECO', acao: 'Importação de preços aplicada' },
+  'POST /api/catalogo/importacoes/:id/desfazer': { tipo: 'PRECO', acao: 'Importação de preços desfeita' },
+  'POST /api/catalogo/modelos-cortina': { tipo: 'CATALOGO', acao: 'Modelo de cortina criado' },
+  'PUT /api/catalogo/modelos-cortina/:id': { tipo: 'CATALOGO', acao: 'Modelo de cortina editado' },
+  'DELETE /api/catalogo/modelos-cortina/:id': { tipo: 'CATALOGO', acao: 'Modelo de cortina excluído' },
+  'POST /api/catalogo/modelos-persiana': { tipo: 'CATALOGO', acao: 'Modelo de persiana criado' },
+  'PUT /api/catalogo/modelos-persiana/:id': { tipo: 'CATALOGO', acao: 'Modelo de persiana editado' },
+  'DELETE /api/catalogo/modelos-persiana/:id': { tipo: 'CATALOGO', acao: 'Modelo de persiana excluído' },
+  'POST /api/fornecedores': { tipo: 'CATALOGO', acao: 'Fornecedor criado' },
+  'PATCH /api/fornecedores/:id': { tipo: 'CATALOGO', acao: 'Fornecedor editado' },
+  // Financeiro
+  'PUT /api/financeiro/parametros': { tipo: 'FINANCEIRO', acao: 'Parâmetros financeiros alterados (margem, PIX, parcelas)', corpo: ['valores'] },
+  'PUT /api/financeiro/taxas': { tipo: 'FINANCEIRO', acao: 'Taxas do cartão alteradas' },
+  'POST /api/financeiro/taxas': { tipo: 'FINANCEIRO', acao: 'Taxa do cartão criada' },
+  'POST /api/financeiro/lancamentos': { tipo: 'FINANCEIRO', acao: 'Lançamento financeiro criado' },
+  'PUT /api/financeiro/lancamentos/:id': { tipo: 'FINANCEIRO', acao: 'Lançamento financeiro editado' },
+  'POST /api/financeiro/lancamentos/:id/liquidar': { tipo: 'FINANCEIRO', acao: 'Lançamento pago/recebido' },
+  'POST /api/financeiro/lancamentos/:id/desfazer': { tipo: 'FINANCEIRO', acao: 'Pagamento/recebimento desfeito' },
+  'POST /api/financeiro/lancamentos/:id/cancelar': { tipo: 'FINANCEIRO', acao: 'Lançamento cancelado' },
+  'POST /api/pedidos/:id/receber': { tipo: 'FINANCEIRO', acao: 'Recebimento do pedido registrado', alvo: 'pedido' },
+  'POST /api/financeiro/contas': { tipo: 'FINANCEIRO', acao: 'Conta criada' },
+  'PUT /api/financeiro/contas/:id': { tipo: 'FINANCEIRO', acao: 'Conta editada' },
+  'POST /api/financeiro/recorrentes': { tipo: 'FINANCEIRO', acao: 'Despesa recorrente criada' },
+  'PUT /api/financeiro/recorrentes/:id': { tipo: 'FINANCEIRO', acao: 'Despesa recorrente editada' },
+  // Equipe (nunca grava senha)
+  'POST /api/usuarios': { tipo: 'EQUIPE', acao: 'Usuário criado', alvo: 'usuario', corpo: ['nome', 'perfil', 'cargo'] },
+  'PATCH /api/usuarios/:id': { tipo: 'EQUIPE', acao: 'Usuário editado (perfil/permissões)', alvo: 'usuario', corpo: ['perfil', 'podeVerCustos', 'descontoMaxPct', 'comissaoPadrao', 'ativo', 'nome', 'cargo'] },
+  'POST /api/usuarios/:id/redefinir-senha': { tipo: 'EQUIPE', acao: 'Senha do usuário redefinida', alvo: 'usuario' },
+  'DELETE /api/usuarios/:id': { tipo: 'EQUIPE', acao: 'Usuário excluído', alvo: 'usuario' },
+  // Empresas e PDF
+  'PUT /api/empresa': { tipo: 'EMPRESA', acao: 'Dados da empresa alterados' },
+  'PUT /api/empresa/cor': { tipo: 'EMPRESA', acao: 'Cor da empresa alterada' },
+  'PUT /api/empresa/pagamento': { tipo: 'EMPRESA', acao: 'Pagamento da empresa alterado (PIX/link)' },
+  'PUT /api/empresa/obs-internas': { tipo: 'EMPRESA', acao: 'Observações internas da empresa alteradas' },
+  'PUT /api/empresa/logo': { tipo: 'EMPRESA', acao: 'Logo da empresa alterado' },
+  'DELETE /api/empresa/logo': { tipo: 'EMPRESA', acao: 'Logo da empresa removido' },
+  'POST /api/empresas': { tipo: 'EMPRESA', acao: 'Empresa criada' },
+  'PUT /api/config-pdf': { tipo: 'EMPRESA', acao: 'Layout do PDF alterado' },
+  'POST /api/servicos-terceirizados': { tipo: 'FINANCEIRO', acao: 'Serviço terceirizado criado' },
+  'PUT /api/servicos-terceirizados/:id': { tipo: 'FINANCEIRO', acao: 'Serviço terceirizado editado' },
+  'DELETE /api/servicos-terceirizados/:id': { tipo: 'FINANCEIRO', acao: 'Serviço terceirizado excluído' },
+  'POST /api/auth/trocar-senha': { tipo: 'ACESSO', acao: 'Senha trocada pelo próprio usuário' },
+  'POST /api/admin/backups': { tipo: 'SISTEMA', acao: 'Backup manual criado' },
+};
+
+/** Rotas cujo valor ANTES da mudança entra no log (preço e custo do produto). */
+export const ANTES_PRODUTO = new Set(['PATCH /api/catalogo/produtos/:id']);

@@ -64,7 +64,7 @@ function irPara(id: string | null, substituir = false) {
   else window.history.pushState(null, '', url);
 }
 
-export function Orcamentos({ admin, verCusto }: { admin: boolean; verCusto: boolean }) {
+export function Orcamentos({ admin, verCusto, podeEnviar = true }: { admin: boolean; verCusto: boolean; podeEnviar?: boolean }) {
   const sp = useSearchParams();
   const aberto = sp.get('o');
   const clienteInicial = sp.get('cliente');
@@ -132,7 +132,7 @@ export function Orcamentos({ admin, verCusto }: { admin: boolean; verCusto: bool
 
   if (aberto) {
     return (
-      <EditorOrcamento key={aberto} id={aberto} admin={admin} verCusto={verCusto} recado={recado}
+      <EditorOrcamento key={aberto} id={aberto} admin={admin} verCusto={verCusto} podeEnviar={podeEnviar} recado={recado}
         onVoltar={(msg) => { irPara(null); setRecado(null); setOk(msg ?? null); setVersao((v) => v + 1); contarPendentes().then(setPendentes).catch(() => {}); }}
         onTrocarId={(id, msg) => { setRecado(msg ?? null); irPara(id, true); }} />
     );
