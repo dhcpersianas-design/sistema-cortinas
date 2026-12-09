@@ -16,7 +16,7 @@ const corpoCriar = z.object({
   nome: z.string().trim().min(2).max(120),
   email: z.string().trim().toLowerCase().email().max(150),
   cargo: z.string().trim().max(80).optional(),
-  perfil: z.enum(PERFIS_ATIVOS).default('GERENTE'),
+  perfil: z.enum(PERFIS_ATIVOS).default('MASTER_VENDAS'),
   podeVerCustos: z.boolean().default(false),
   descontoMaxPct: pct.default('10.00'),
   comissaoPadrao: pct.default('0.00'),

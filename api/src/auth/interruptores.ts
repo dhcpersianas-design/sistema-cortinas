@@ -52,7 +52,7 @@ export const INTERRUPTORES: readonly Interruptor[] = [
   { chave: 'terceirizados', grupo: 'financeiro', nome: 'Serviços terceirizados', padrao: true,
     ajuda: 'Instalações feitas para outra empresa e a tabela de valores.', perms: ['terceirizados.gerenciar'] },
   { chave: 'cat_consultar', grupo: 'precos', nome: 'Consultar catálogo e tabelas de preço', padrao: true,
-    ajuda: 'Abrir catálogo, modelos e tabelas só para olhar (não altera nada).', perms: ['catalogo.editar'] },
+    ajuda: 'Abrir catálogo, modelos e tabelas só para olhar (não altera nada).', perms: ['catalogo.editar', 'modelos.criar'] },
   { chave: 'precos_alterar', grupo: 'precos', nome: 'Alterar produtos, preços, markup e taxas', padrao: true,
     ajuda: 'Editar catálogo, importar tabela, mudar preço/markup, taxas do cartão e tabela de instalação.',
     perms: ['precos.editar', 'catalogo.excluir'] },

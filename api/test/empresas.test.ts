@@ -159,14 +159,14 @@ describe('equipe e empresa do vendedor', () => {
     expect((await chamar(vend, 'POST', '/api/auth/empresa', { lojaId: lojaB })).statusCode).toBe(403);
   });
 
-  it('usuário cadastrado na empresa B começa na B (Gerente pode trocar de empresa)', async () => {
+  it('usuário cadastrado na empresa B começa na B (Funcionário fica preso à empresa dele)', async () => {
     const r = await chamar(admin, 'POST', '/api/usuarios', { nome: 'Bia Loja B', email: 'bia@b.com', lojaId: lojaB });
     expect(r.statusCode, r.body).toBe(201);
     const novo = await entrar(app, 'bialojab@', '@123');
     expect((await chamar(novo, 'GET', '/api/auth/eu')).json().empresa.id).toBe(lojaB);
     const prod = (await chamar(novo, 'GET', '/api/catalogo/produtos')).json().produtos as { sku: string }[];
     expect(prod.some((p) => p.sku === 'ZZZ-900')).toBe(true);
-    expect((await chamar(novo, 'POST', '/api/auth/empresa', { lojaId: LOJA })).statusCode).toBe(200);
+    expect((await chamar(novo, 'POST', '/api/auth/empresa', { lojaId: LOJA })).statusCode).toBe(403);
   });
 });
 

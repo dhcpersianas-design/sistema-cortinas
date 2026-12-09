@@ -1,14 +1,6 @@
-import Link from 'next/link';
-import { apiServidor, exigirUsuario } from '@/lib/sessao';
-import { PermissoesGerente, type Tela } from './permissoes';
+import { redirect } from 'next/navigation';
 
-export default async function PaginaPermissoesGerente() {
-  await exigirUsuario('gerente.permissoes'); // só o Administrador
-  const { dados } = await apiServidor<Tela>('/api/permissoes-gerente');
-  return (
-    <div className="flex flex-col gap-4">
-      <Link href="/equipe" className="text-sm text-muted-foreground hover:underline">← Equipe</Link>
-      <PermissoesGerente inicial={dados ?? { grupos: [] }} />
-    </div>
-  );
+/** Tela desativada (Gabriel, 09/12/2026): o Gerente Geral foi aposentado. O componente permissoes.tsx fica só como histórico. */
+export default function PaginaPermissoesGerente() {
+  redirect('/equipe');
 }

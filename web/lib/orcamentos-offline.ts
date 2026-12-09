@@ -163,6 +163,8 @@ export type ModeloCortina = {
   tecidoSku: string; tecidoFator: string | null; secundarioSku: string | null; secundarioFator: string | null;
   trilhoSku: string; trilhoSecundarioSku?: string | null; acessorios: AcessorioModeloCortina[];
   maoObraSku: string | null; instalacaoSku: string | null; ativo: boolean;
+  /** Aprovação do administrador (Master Vendas cria PENDENTE; só APROVADO aparece no seletor do orçamento). */
+  aprovacao?: 'APROVADO' | 'PENDENTE';
 };
 
 /** Modelos prontos (Gabriel, 28/11/2026). Com internet vêm da API; sem, da cópia no aparelho. */

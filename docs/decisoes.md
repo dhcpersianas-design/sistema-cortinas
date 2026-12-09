@@ -5,6 +5,8 @@ Todas as suposições foram confirmadas pelo Gabriel em 27/11/2026.
 
 ## 1. Só 2 perfis de acesso (decisão do Gabriel, 27/11/2026)
 
+**Atualização 09/12/2026 (Ver. 0.0.63): TERCEIRO CARGO, `MASTER_VENDAS` ("Master Vendas"), abaixo do Administrador.** Faz o dia a dia de vendas (clientes, orçamentos, pedidos, agenda/medição, compras/produção, instalação, pós-venda, chat, mensagens rápidas, salvar/baixar PDF), mas NÃO altera cadastros (catálogo, preços, markup, regras, fornecedores, Empresas, Equipe, parâmetros, backups: 403 no servidor), NÃO usa WhatsApp (sem `whatsapp.enviar`), não vê custo/margem, não libera margem vermelha, sem Financeiro e Logs. Cria modelo de cortina/persiana (permissão `modelos.criar`): nasce `PENDENTE` ("Aguardando aprovação do administrador"), fora do seletor, o servidor recusa orçamento com ele; quem tem `catalogo.editar` aprova (`POST .../:id/aprovar`, vai no log). Modelos antigos = `APROVADO` (migração 0063). Gerente Geral não mudou.
+
 **Atualização 09/12/2026 (Ver. 0.0.58): SÓ DOIS CARGOS.** Administrador (Presidente) e Gerente Geral. O Gerente pode TUDO (preços, catálogo, Equipe, Empresas, Backups, Configurar PDF, margem, exclusão, Publicado, Avisos), com UMA restrição: não envia nada pelo WhatsApp (permissão `whatsapp.enviar`; botões e links somem, API recusa). Salvaguarda: a conta do Presidente só ele mesmo altera, desativa, exclui ou redefine a senha. Cargos aposentados (Vendas, Financeiro, Auxiliar, Agenda, Social) seguem no código só como histórico; migração 0060 inativou quem os tinha.
 
 **Atualização 08/12/2026 (Ver. 0.0.48):** 6 perfis, um por pessoa: `ADMIN` (Presidente, acesso total), `GERENTE` (Gerente Geral:

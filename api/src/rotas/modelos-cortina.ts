@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { exigir } from '../auth/plugin.js';
-import { pode } from '../auth/permissoes.js';
+import { aprovacaoDoNovo, COLUNAS_APROVACAO, exigirDonoOuAprovador, filtroListagem, rotaAprovar } from './modelos-aprovacao.js';
 import { mensagemErro } from '../cadastros/campos.js';
 import { acessorioModelo } from '../orcamentos/esquemas.js';
 
@@ -49,10 +49,11 @@ type Linha = {
 const SELECT = sql`SELECT id, nome, titulo, confeccao, tecido_sku AS "tecidoSku", tecido_fator AS "tecidoFator",
   secundario_sku AS "secundarioSku", secundario_fator AS "secundarioFator", trilho_sku AS "trilhoSku", trilho_secundario_sku AS "trilhoSecundarioSku", acessorios,
   mao_obra_sku AS "maoObraSku", instalacao_sku AS "instalacaoSku",
-  ativo, atualizado_em AS "atualizadoEm" FROM modelos_cortina`;
+  ativo, atualizado_em AS "atualizadoEm"${COLUNAS_APROVACAO} FROM modelos_cortina`;
 
 export async function rotasModelosCortina(app: FastifyInstance) {
-  const editar = { preHandler: exigir('catalogo.editar') };
+  const editar = { preHandler: exigir('modelos.criar') };
+  const editarProprio = { preHandler: exigirDonoOuAprovador(app, 'modelos_cortina') };
 
   /** Todo SKU do modelo precisa existir no Catálogo (ativo ou não). */
   async function skusFaltando(lojaId: string, m: z.infer<typeof corpoModelo>): Promise<string[]> {
@@ -103,8 +104,7 @@ export async function rotasModelosCortina(app: FastifyInstance) {
   }
 
   app.get('/api/catalogo/modelos-cortina', { preHandler: exigir('catalogo.ver') }, async (req) => {
-    const todos = (req.query as { inativos?: string }).inativos === '1' && pode(req.usuario!, 'catalogo.editar');
-    const { rows } = await app.db.execute(todos ? sql`${SELECT} WHERE loja_id = ${req.usuario!.lojaId} ORDER BY nome` : sql`${SELECT} WHERE loja_id = ${req.usuario!.lojaId} AND ativo ORDER BY nome`);
+    const { rows } = await app.db.execute(sql`${SELECT} WHERE ${filtroListagem(req.usuario!, req.query as { inativos?: string; meus?: string })} ORDER BY nome`);
     return { modelos: rows as Linha[] };
   });
 
@@ -119,14 +119,14 @@ export async function rotasModelosCortina(app: FastifyInstance) {
     const erroMotor = await trilhoMotorizadoErrado(req.usuario!.lojaId, m);
     if (erroMotor) return res.code(400).send({ erro: erroMotor });
     const { rows } = await app.db.execute(sql`INSERT INTO modelos_cortina (nome, titulo, confeccao, tecido_sku, tecido_fator, secundario_sku, secundario_fator,
-        trilho_sku, trilho_secundario_sku, acessorios, mao_obra_sku, instalacao_sku, ativo, loja_id)
+        trilho_sku, trilho_secundario_sku, acessorios, mao_obra_sku, instalacao_sku, ativo, loja_id, aprovacao, criado_por_id)
       VALUES (${m.nome}, ${m.titulo}, ${m.confeccao}, ${m.tecidoSku}, ${m.tecidoFator}, ${m.secundarioSku}, ${m.secundarioFator},
-        ${m.trilhoSku}, ${m.trilhoSecundarioSku}, ${JSON.stringify(m.acessorios)}::jsonb, ${m.maoObraSku}, ${m.instalacaoSku}, ${m.ativo}, ${req.usuario!.lojaId})
+        ${m.trilhoSku}, ${m.trilhoSecundarioSku}, ${JSON.stringify(m.acessorios)}::jsonb, ${m.maoObraSku}, ${m.instalacaoSku}, ${m.ativo}, ${req.usuario!.lojaId}, ${aprovacaoDoNovo(req.usuario!)}, ${req.usuario!.id})
       RETURNING id`);
-    return res.code(201).send({ id: (rows[0] as { id: string }).id });
+    return res.code(201).send({ id: (rows[0] as { id: string }).id, aprovacao: aprovacaoDoNovo(req.usuario!) });
   });
 
-  app.put<{ Params: { id: string } }>('/api/catalogo/modelos-cortina/:id', editar, async (req, res) => {
+  app.put<{ Params: { id: string } }>('/api/catalogo/modelos-cortina/:id', editarProprio, async (req, res) => {
     if (!z.uuid().safeParse(req.params.id).success) return res.code(404).send({ erro: 'Modelo não encontrado.' });
     const c = corpoModelo.safeParse(req.body);
     if (!c.success) return res.code(400).send({ erro: mensagemErro(c.error) });
@@ -146,10 +146,12 @@ export async function rotasModelosCortina(app: FastifyInstance) {
     return { id: req.params.id };
   });
 
-  app.delete<{ Params: { id: string } }>('/api/catalogo/modelos-cortina/:id', editar, async (req, res) => {
+  app.delete<{ Params: { id: string } }>('/api/catalogo/modelos-cortina/:id', editarProprio, async (req, res) => {
     if (!z.uuid().safeParse(req.params.id).success) return res.code(404).send({ erro: 'Modelo não encontrado.' });
     const { rows } = await app.db.execute(sql`DELETE FROM modelos_cortina WHERE id = ${req.params.id} AND loja_id = ${req.usuario!.lojaId} RETURNING id`);
     if (rows.length === 0) return res.code(404).send({ erro: 'Modelo não encontrado.' });
     return { ok: true };
   });
+
+  rotaAprovar(app, 'modelos_cortina', '/api/catalogo/modelos-cortina');
 }

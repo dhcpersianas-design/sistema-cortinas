@@ -130,5 +130,9 @@
  *   0.0.63 Tabela da Casa do Cortineiro de 23/09/26: nomes exatamente como na tabela (com código do tecido), custo e venda (markup da
  *          categoria) atualizados, 16 produtos novos, PÇ FECHADA, varões não suíços e acessórios/suportes deles inativados.
  *          Largura do rolo a confirmar em LINHO TELA, BLACKOUT DECORADO 80% e LINHO BORDADO. Orçamentos existentes não mudam.
+ *   0.0.64 Só duas contas: Presidente (acesso total) e UM Funcionário (antes "Master Vendas"). O Funcionário faz todo o dia a dia de vendas, mas não
+ *          altera cadastros (produtos, preços, regras, fornecedores, Empresas, Equipe), não vê custo/margem e não envia pelo WhatsApp (salva/baixa o PDF).
+ *          Modelo de cortina ou persiana criado por ele fica "Aguardando aprovação do administrador" até o botão Aprovar (vai para o Log).
+ *          Gerente Geral aposentado (quem era Gerente virou Funcionário); some a tela "Permissões do Gerente Geral". Manual do robô v1.2.
  */
-export const VERSAO_SISTEMA = '0.0.63';
+export const VERSAO_SISTEMA = '0.0.64';

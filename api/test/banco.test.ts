@@ -56,9 +56,9 @@ describe('migrações e seed da especificação', () => {
     expect(await valores('status_pedido_enum')).not.toContain('AGUARDANDO_MEDICAO_FINAL');
   });
 
-  it('perfil de usuário aceita os 7 perfis de acesso', async () => {
+  it('perfil de usuário aceita os 8 perfis de acesso', async () => {
     const { rows } = await pool.query(`SELECT unnest(enum_range(NULL::perfil_usuario_enum))::text AS p`);
-    expect(rows.map((r) => r.p)).toEqual(['ADMIN', 'VENDEDOR', 'GERENTE', 'FINANCEIRO', 'AUXILIAR', 'AGENDA', 'SOCIAL']);
+    expect(rows.map((r) => r.p)).toEqual(['ADMIN', 'VENDEDOR', 'GERENTE', 'FINANCEIRO', 'AUXILIAR', 'AGENDA', 'SOCIAL', 'MASTER_VENDAS']);
   });
 
   it('o mapeamento Drizzle bate com as colunas do banco', async () => {

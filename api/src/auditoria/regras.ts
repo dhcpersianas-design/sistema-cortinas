@@ -102,6 +102,8 @@ export const REGRAS: Record<string, Regra> = {
   'POST /api/catalogo/modelos-cortina': { tipo: 'CATALOGO', acao: 'Modelo de cortina criado' },
   'PUT /api/catalogo/modelos-cortina/:id': { tipo: 'CATALOGO', acao: 'Modelo de cortina editado' },
   'DELETE /api/catalogo/modelos-cortina/:id': { tipo: 'CATALOGO', acao: 'Modelo de cortina excluído' },
+  'POST /api/catalogo/modelos-cortina/:id/aprovar': { tipo: 'CATALOGO', acao: 'Modelo de cortina aprovado' },
+  'POST /api/catalogo/modelos-persiana/:id/aprovar': { tipo: 'CATALOGO', acao: 'Modelo de persiana aprovado' },
   'POST /api/catalogo/modelos-persiana': { tipo: 'CATALOGO', acao: 'Modelo de persiana criado' },
   'PUT /api/catalogo/modelos-persiana/:id': { tipo: 'CATALOGO', acao: 'Modelo de persiana editado' },
   'DELETE /api/catalogo/modelos-persiana/:id': { tipo: 'CATALOGO', acao: 'Modelo de persiana excluído' },

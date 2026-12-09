@@ -424,9 +424,11 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
         controleSku: entrada.skus?.controle ?? null,
       };
     }
-    api(caminho, { method: 'POST', corpo })
-      .then(() => {
-        avisar(`Modelo pronto "${titulo}" salvo.${tipo === 'CORTINA' ? ' Complete os acessórios em Catálogo › Modelos de cortina.' : ''}`);
+    api<{ aprovacao?: string }>(caminho, { method: 'POST', corpo })
+      .then((r) => {
+        avisar(r?.aprovacao === 'PENDENTE'
+          ? `Modelo pronto "${titulo}" salvo. Aguardando aprovação do administrador: só poderá ser usado depois de aprovado.`
+          : `Modelo pronto "${titulo}" salvo.${tipo === 'CORTINA' ? ' Complete os acessórios em Catálogo › Modelos de cortina.' : ''}`);
         onModeloSalvo?.();
       })
       .catch((err) => avisar(`O item foi incluído, mas o modelo pronto não foi salvo: ${(err as Error).message}`));
