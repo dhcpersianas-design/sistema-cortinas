@@ -8,7 +8,7 @@ describe('matriz de permissões (2 perfis)', () => {
 
   it('VENDEDOR: só o trabalho de campo, sem custos por padrão', () => {
     expect([...permissoesDe({ perfil: 'VENDEDOR', podeVerCustos: false })].sort()).toEqual([
-      'calculo.usar', 'catalogo.ver', 'clientes.editar', 'clientes.ver', 'medicoes.proprias', 'orcamentos.enviar', 'orcamentos.proprios', 'pedidos.proprios',
+      'calculo.usar', 'catalogo.ver', 'chat.usar', 'clientes.editar', 'clientes.ver', 'medicoes.proprias', 'orcamentos.enviar', 'orcamentos.proprios', 'pedidos.proprios',
     ]);
   });
 
