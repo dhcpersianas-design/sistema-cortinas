@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { usuarios } from '../db/schema.js';
 import { conferirSenha, gerarHashSenha, HASH_FALSO, validarForcaSenha } from '../auth/senha.js';
 import { COOKIE_SESSAO, criarSessao, encerrarSessao, encerrarSessoesDoUsuario } from '../auth/sessao.js';
-import { permissoesDe } from '../auth/permissoes.js';
+import { ehAdminOuGerente, permissoesDe } from '../auth/permissoes.js';
 import { exigir } from '../auth/plugin.js';
 import type { UsuarioSessao } from '../auth/sessao.js';
 import { sql } from 'drizzle-orm';
@@ -25,7 +25,7 @@ const corpoTrocaSenha = z.object({ senhaAtual: z.string().min(1).max(200), novaS
 export function usuarioPublico(u: UsuarioSessao) {
   return {
     id: u.id, nome: u.nome, email: u.email, perfil: u.perfil,
-    podeVerCustos: u.perfil === 'ADMIN' || Boolean(u.podeVerCustos),
+    podeVerCustos: ehAdminOuGerente(u) || Boolean(u.podeVerCustos),
     descontoMaxPct: u.descontoMaxPct, deveTrocarSenha: u.deveTrocarSenha,
     permissoes: [...permissoesDe(u)].sort(),
   };
@@ -34,7 +34,7 @@ export function usuarioPublico(u: UsuarioSessao) {
 /** Empresa em uso e (para o administrador) a lista das empresas, para o seletor do topo. */
 async function contextoEmpresa(db: Banco, u: UsuarioSessao) {
   const empresa = await lerEmpresa(db, u.lojaId);
-  const empresas = u.perfil === 'ADMIN'
+  const empresas = ehAdminOuGerente(u)
     ? (await db.execute(sql`SELECT id, nome FROM lojas WHERE ativo ORDER BY criada_em, id`)).rows as { id: string; nome: string }[]
     : [];
   return { empresa, empresas };

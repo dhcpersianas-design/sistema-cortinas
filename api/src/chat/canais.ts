@@ -19,7 +19,7 @@ export function canaisDoPerfil(perfil: Perfil) {
   return CANAIS.filter((c) => c.perfis === null || (c.perfis as readonly Perfil[]).includes(perfil));
 }
 export const podeVerCanal = (perfil: Perfil, canal: string) => canaisDoPerfil(perfil).some((c) => c.id === canal);
-export const podePostarNoCanal = (perfil: Perfil, canal: string) => podeVerCanal(perfil, canal) && (canal !== 'avisos' || perfil === 'ADMIN');
+export const podePostarNoCanal = (perfil: Perfil, canal: string) => podeVerCanal(perfil, canal) && (canal !== 'avisos' || perfil === 'ADMIN' || perfil === 'GERENTE');
 
 /** Conversa direta: chave única do par (ids em ordem). */
 export const chaveDireta = (a: string, b: string) => `d:${[a, b].sort().join(':')}`;

@@ -1,3 +1,4 @@
+import { ehAdminOuGerente } from '../auth/permissoes.js';
 import { timingSafeEqual, createHash } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
 import type { Banco } from '../db/conexao.js';
@@ -55,7 +56,7 @@ export type Exclusao = { pode: boolean; exigeSenha: boolean; explicacao: string 
 /** O que a tela mostra. A opção com senha nem existe para quem não é ADMIN. */
 export function regraExclusao(u: UsuarioSessao, g: Pick<Grupo, 'status' | 'motivoPerda' | 'virouPedido'>): Exclusao {
   if (g.virouPedido) {
-    return u.perfil === 'ADMIN'
+    return ehAdminOuGerente(u)
       ? { pode: true, exigeSenha: true, explicacao: 'Virou pedido: a exclusão apaga também o pedido e precisa da senha de exclusão.' }
       : { pode: false, exigeSenha: false, explicacao: null };
   }

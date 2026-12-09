@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gt, lt, sql } from 'drizzle-orm';
 import type { Banco } from '../db/conexao.js';
+import { ehAdminOuGerente } from './permissoes.js';
 import { lojas, sessoes, usuarios, type Perfil } from '../db/schema.js';
 
 export const COOKIE_SESSAO = 'sessao';
@@ -54,7 +55,7 @@ export async function lerSessao(db: Banco, token: string, dias: number): Promise
   const { ultimoUsoEm: _, ultimoAcessoEm: __, lojaAtivaId, ...resto } = linha;
   // Só o administrador troca de empresa; o vendedor fica sempre na empresa do cadastro dele.
   let lojaId = resto.lojaOrigemId;
-  if (resto.perfil === 'ADMIN' && lojaAtivaId && lojaAtivaId !== lojaId) {
+  if (ehAdminOuGerente(resto) && lojaAtivaId && lojaAtivaId !== lojaId) {
     const [l] = await db.select({ id: lojas.id }).from(lojas).where(and(eq(lojas.id, lojaAtivaId), eq(lojas.ativo, true)));
     if (l) lojaId = l.id;
   }

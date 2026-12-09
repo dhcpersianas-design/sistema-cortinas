@@ -112,9 +112,9 @@
  *   0.0.56 Situações da lista de orçamentos com ícones 3D animados no lugar das bolinhas: aviãozinho (não enviado), relógio
  *          (aguardando retorno; o duplo clique para "quente" continua nele), caixa de encomenda com selo de etapa (pedido fechado) e
  *          selo X (não fechou). Mesmas cores e ordem; legenda atualizada; animação parada para quem pede menos movimento.
- *   0.0.57 Só dois cargos: Administrador (Presidente) e Gerente Geral. Gerente Geral faz tudo o que é operacional (orçamentos, pedidos,
- *          clientes, agenda, financeiro, Social Mídia, serviços terceirizados e chat), só CONSULTA tabelas de preço/catálogo/taxas e NÃO envia
- *          proposta ao cliente (PDF por WhatsApp/link). Vendas, Financeiro, Auxiliar, Agenda e Social ficam aposentados: quem tinha esses
- *          cargos foi inativado (nada apagado) e o Presidente reativa como Gerente Geral na Equipe.
+ *   0.0.57 Só dois cargos: Administrador (Presidente) e Gerente Geral. O Gerente Geral pode TUDO (preços, catálogo, Equipe, Empresas, Backups,
+ *          Configurar PDF, margem, exclusão, Publicado, Avisos do chat), com UMA restrição: não envia nada pelo WhatsApp (botões e links
+ *          de WhatsApp somem). A conta do Presidente só ele mesmo altera. Vendas, Financeiro, Auxiliar, Agenda e Social ficam aposentados:
+ *          quem tinha esses cargos foi inativado (nada apagado) e o Presidente reativa como Gerente Geral na Equipe.
  */
 export const VERSAO_SISTEMA = '0.0.57';

@@ -34,6 +34,10 @@ const corpoEditar = z.object({
   ativo: z.boolean().optional(),
 }).strict();
 
+/** Salvaguarda (09/12/2026): a conta do Presidente (ADMIN) só o próprio Presidente altera, desativa, exclui ou redefine a senha. */
+const MSG_PRESIDENTE = 'A conta do Presidente só pode ser alterada por ele mesmo.';
+const contaDoPresidente = (alvo: { perfil: string; id: string }, quemPede: string) => alvo.perfil === 'ADMIN' && alvo.id !== quemPede;
+
 const colunasPublicas = {
   id: usuarios.id, nome: usuarios.nome, login: usuarios.login, cargo: usuarios.cargo, perfil: usuarios.perfil,
   podeVerCustos: usuarios.podeVerCustos, descontoMaxPct: usuarios.descontoMaxPct,
@@ -90,6 +94,7 @@ export async function rotasUsuarios(app: FastifyInstance) {
     if (!alvo) return res.code(404).send({ erro: 'Usuário não encontrado.' });
 
     const proprio = alvo.id === req.usuario!.id;
+    if (contaDoPresidente(alvo, req.usuario!.id)) return res.code(403).send({ erro: MSG_PRESIDENTE });
     if (proprio && (corpo.data.ativo === false || (corpo.data.perfil && corpo.data.perfil !== 'ADMIN'))) {
       return res.code(400).send({ erro: 'Você não pode desativar nem rebaixar o próprio acesso.' });
     }
@@ -111,8 +116,9 @@ export async function rotasUsuarios(app: FastifyInstance) {
   // O administrador não vê senha de ninguém (ficam embaralhadas): redefine para a padrão e a pessoa troca no próximo acesso.
   app.post<{ Params: { id: string } }>('/api/usuarios/:id/redefinir-senha', soAdmin, async (req, res) => {
     if (!z.string().uuid().safeParse(req.params.id).success) return res.code(404).send({ erro: 'Usuário não encontrado.' });
-    const [alvo] = await app.db.select({ id: usuarios.id }).from(usuarios).where(and(eq(usuarios.id, req.params.id), isNull(usuarios.excluidoEm)));
+    const [alvo] = await app.db.select({ id: usuarios.id, perfil: usuarios.perfil }).from(usuarios).where(and(eq(usuarios.id, req.params.id), isNull(usuarios.excluidoEm)));
     if (!alvo) return res.code(404).send({ erro: 'Usuário não encontrado.' });
+    if (contaDoPresidente(alvo, req.usuario!.id)) return res.code(403).send({ erro: MSG_PRESIDENTE });
     await app.db.update(usuarios).set({ senhaHash: await gerarHashSenha(SENHA_PADRAO), deveTrocarSenha: true }).where(eq(usuarios.id, alvo.id));
     await encerrarSessoesDoUsuario(app.db, alvo.id);
     return { ok: true };
@@ -125,6 +131,7 @@ export async function rotasUsuarios(app: FastifyInstance) {
     const [alvo] = await app.db.select().from(usuarios).where(and(eq(usuarios.id, req.params.id), isNull(usuarios.excluidoEm)));
     if (!alvo) return res.code(404).send({ erro: 'Usuário não encontrado.' });
     if (alvo.id === req.usuario!.id) return res.code(400).send({ erro: 'Você não pode excluir o próprio acesso.' });
+    if (contaDoPresidente(alvo, req.usuario!.id)) return res.code(403).send({ erro: MSG_PRESIDENTE });
     await app.db.update(usuarios).set({
       ativo: false, excluidoEm: new Date(), login: null, ultimoAcessoEm: null,
       email: `excluido-${alvo.id}@removido.invalid`,

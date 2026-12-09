@@ -11,7 +11,7 @@ export const NOMES_PERFIL: Record<Perfil, string> = {
 
 export const DESCRICAO_PERFIL: Record<Perfil, string> = {
   ADMIN: 'Acesso total.',
-  GERENTE: 'Gerente Geral: orçamentos, pedidos, clientes, agenda, financeiro, Social Mídia e chat. Só consulta preços e não envia a proposta ao cliente.',
+  GERENTE: 'Gerente Geral: acesso a tudo no sistema. A única restrição é não enviar nada pelo WhatsApp.',
   VENDEDOR: 'Vendas: orçamentos, clientes, mensagens rápidas e as suas vendas (agenda, pedidos, instalações).',
   FINANCEIRO: 'Financeiro: contas a receber e a pagar, relatórios e DRE.',
   AUXILIAR: 'Auxiliar Administrativo: clientes, orçamentos (só rascunho), pedidos e agenda.',

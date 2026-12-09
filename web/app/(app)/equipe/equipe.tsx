@@ -129,7 +129,7 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId }: { inicial: 
                     {PERFIS_ATIVOS.map((k) => <option key={k} value={k}>{NOMES_PERFIL[k]}</option>)}
                   </select>
                 )}
-              {m.perfil === 'ADMIN' && empresas.length > 1 && <Badge className="text-muted-foreground">todas as empresas</Badge>}
+              {(m.perfil === 'ADMIN' || m.perfil === 'GERENTE') && empresas.length > 1 && <Badge className="text-muted-foreground">todas as empresas</Badge>}
               {m.perfil === 'VENDEDOR' && (
                 <>
                   <Badge className="text-muted-foreground">desconto até {m.descontoMaxPct}%</Badge>

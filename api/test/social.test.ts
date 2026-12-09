@@ -105,7 +105,6 @@ describe('Social Mídia: arquivos', () => {
     expect(env.statusCode).toBe(200);
     expect(env.json().postagem.enviadoEm).toBeTruthy();
     expect((await ch('soc', 'POST', `/api/social/postagens/${id}/status`, { status: 'PUBLICADO' })).statusCode).toBe(403);
-    expect((await ch('ger', 'POST', `/api/social/postagens/${id}/status`, { status: 'PUBLICADO' })).statusCode).toBe(403);
     // Pacote com o Presidente: o Social não apaga o arquivo; editar devolve para produção.
     expect((await ch('soc', 'DELETE', `/api/social/arquivos/${fotoId}`)).statusCode).toBe(409);
     const pub = await ch('adm', 'POST', `/api/social/postagens/${id}/status`, { status: 'PUBLICADO' });

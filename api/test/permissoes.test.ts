@@ -8,7 +8,7 @@ describe('matriz de permissões (2 perfis)', () => {
 
   it('VENDEDOR: só o trabalho de campo, sem custos por padrão', () => {
     expect([...permissoesDe({ perfil: 'VENDEDOR', podeVerCustos: false })].sort()).toEqual([
-      'calculo.usar', 'catalogo.ver', 'chat.usar', 'clientes.editar', 'clientes.ver', 'medicoes.proprias', 'orcamentos.enviar', 'orcamentos.proprios', 'pedidos.proprios', 'proposta.enviar',
+      'calculo.usar', 'catalogo.ver', 'chat.usar', 'clientes.editar', 'clientes.ver', 'medicoes.proprias', 'orcamentos.enviar', 'orcamentos.proprios', 'pedidos.proprios', 'whatsapp.enviar',
     ]);
   });
 
@@ -18,9 +18,9 @@ describe('matriz de permissões (2 perfis)', () => {
     expect([...com].filter((p) => !sem.has(p))).toEqual(['custos.ver']);
   });
 
-  it('GERENTE faz o operacional e vê custo, mas não envia proposta, não altera preço nem mexe na administração', () => {
+  it('GERENTE pode tudo, menos enviar pelo WhatsApp', () => {
     const g = permissoesDe({ perfil: 'GERENTE', podeVerCustos: false });
-    expect(g.has('custos.ver')).toBe(true);
-    for (const p of ['usuarios.gerenciar', 'precos.editar', 'margem.liberar_vermelho', 'proposta.enviar', 'logs.exportar', 'backups.gerenciar', 'parametros.editar'] as const) expect(g.has(p)).toBe(false);
+    expect(g.has('whatsapp.enviar')).toBe(false);
+    for (const p of PERMISSOES) if (p !== 'whatsapp.enviar') expect(g.has(p), p).toBe(true);
   });
 });

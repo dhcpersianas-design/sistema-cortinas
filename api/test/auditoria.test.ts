@@ -77,14 +77,14 @@ describe('log de auditoria', () => {
     expect((await ch('adm', 'GET', '/api/logs?tipo=INVENTADO')).statusCode).toBe(400);
   });
 
-  it('Administrador exporta CSV; Gerente só consulta; Vendas e Auxiliar não abrem', async () => {
+  it('Administrador e Gerente exportam CSV; Vendas e Auxiliar não abrem', async () => {
     const csv = await ch('adm', 'GET', '/api/logs/exportar.csv?tipo=CLIENTE');
     expect(csv.statusCode).toBe(200);
     expect(csv.headers['content-type']).toContain('text/csv');
     expect(csv.body).toContain('Cliente criado');
     expect((await ch('ger', 'GET', '/api/logs')).statusCode).toBe(200);
-    expect((await ch('ger', 'GET', '/api/logs')).json().podeExportar).toBe(false);
-    expect((await ch('ger', 'GET', '/api/logs/exportar.csv')).statusCode).toBe(403);
+    expect((await ch('ger', 'GET', '/api/logs')).json().podeExportar).toBe(true);
+    expect((await ch('ger', 'GET', '/api/logs/exportar.csv')).statusCode).toBe(200);
     for (const k of ['ven', 'aux']) expect((await ch(k, 'GET', '/api/logs')).statusCode, k).toBe(403);
     expect((await ch('adm', 'GET', '/api/logs')).json().registros.some((r: any) => r.acao === 'Log de auditoria exportado')).toBe(true);
   });

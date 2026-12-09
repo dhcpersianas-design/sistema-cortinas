@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { exigir } from '../auth/plugin.js';
 import { AUDITORIA_DIAS, consultar, registrar, usuariosDoLog } from '../auditoria/servico.js';
 import { NOMES_TIPO } from '../auditoria/regras.js';
-import { NOMES_PERFIL } from '../auth/permissoes.js';
+import { NOMES_PERFIL, pode } from '../auth/permissoes.js';
 
 const filtro = z.object({
   usuarioId: z.uuid().optional(),
@@ -34,7 +34,7 @@ export async function rotasLogs(app: FastifyInstance) {
       ...r, pagina, porPagina: POR_PAGINA, dias: AUDITORIA_DIAS,
       tipos: Object.entries(NOMES_TIPO).map(([id, nome]) => ({ id, nome })),
       usuarios: await usuariosDoLog(app.db),
-      podeExportar: req.usuario!.perfil === 'ADMIN',
+      podeExportar: pode(req.usuario!, 'logs.exportar'),
     };
   });
 

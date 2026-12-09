@@ -23,7 +23,7 @@ export function BarraTopo({ nome, perfil, empresa, empresas }: PropsTopo) {
   const router = useRouter();
   const naInicial = usePathname() === '/';
   // No celular o seletor já mostra o nome da empresa e ocupa o lugar da logo.
-  const comSeletor = perfil === 'ADMIN' && empresas.length > 1;
+  const comSeletor = (perfil === 'ADMIN' || perfil === 'GERENTE') && empresas.length > 1;
 
   function voltar() {
     // Sem página anterior nesta aba (link aberto direto): volta para o início.

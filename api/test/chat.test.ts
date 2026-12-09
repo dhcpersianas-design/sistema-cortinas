@@ -44,12 +44,12 @@ describe('chat interno: canais por perfil', () => {
     expect((await app.inject({ method: 'GET', url: '/api/chat/conversas' })).statusCode).toBe(401);
     expect((await app.inject({ method: 'GET', url: '/api/chat/eventos' })).statusCode).toBe(401);
   });
-  it('só o Administrador posta em Avisos; os demais leem', async () => {
-    expect((await enviar('ger', 'avisos', 'aviso')).statusCode).toBe(403);
+  it('só Administrador e Gerente postam em Avisos; os demais leem', async () => {
+    expect((await enviar('ger', 'avisos', 'aviso do gerente')).statusCode).toBe(201);
     expect((await enviar('ven', 'avisos', 'aviso')).statusCode).toBe(403);
     expect((await enviar('adm', 'avisos', 'Reunião amanhã')).statusCode).toBe(201);
     const j = (await ch('fin', 'GET', '/api/chat/mensagens?conversa=avisos')).json();
-    expect(j.mensagens[0].texto).toBe('Reunião amanhã');
+    expect(j.mensagens.map((m: { texto: string }) => m.texto)).toContain('Reunião amanhã');
   });
   it('Gerente Geral conversa nos canais e também cadastra cliente (09/12/2026)', async () => {
     expect((await enviar('ger', 'vendas', 'Como estão os prazos?')).statusCode).toBe(201);

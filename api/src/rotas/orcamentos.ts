@@ -61,7 +61,7 @@ export async function rotasOrcamentos(app: FastifyInstance) {
    * Lista por importância (Gabriel, 30/11/2026): Não enviado > Aguardando retorno > Pedido fechado
    * (em produção, aguardando instalação, entregue) > Não fechou (arquivado, fora do padrão).
    */
-  const enviarProposta = { preHandler: exigir('proposta.enviar') };
+  const soWhatsapp = { preHandler: exigir('whatsapp.enviar') };
   app.get('/api/orcamentos', ver, async (req, res) => {
     const f = filtros.safeParse(req.query);
     if (!f.success) return res.code(400).send({ erro: mensagemErro(f.error) });
@@ -282,7 +282,7 @@ export async function rotasOrcamentos(app: FastifyInstance) {
    * Link público do PDF para o WhatsApp (12.5). Só para versão enviada (congelada): o cliente
    * nunca vê um rascunho que ainda vai mudar. Vale até a validade do orçamento.
    */
-  app.post<{ Params: { id: string } }>('/api/orcamentos/:id/link-publico', enviarProposta, async (req, res) => {
+  app.post<{ Params: { id: string } }>('/api/orcamentos/:id/link-publico', soWhatsapp, async (req, res) => {
     if (!uuid.safeParse(req.params.id).success) return res.code(404).send({ erro: 'Orçamento não encontrado.' });
     const corpo = z.object({ detalhar: z.boolean().default(false), origem: z.url().optional() }).safeParse(req.body ?? {});
     if (!corpo.success) return res.code(400).send({ erro: mensagemErro(corpo.error) });
@@ -306,7 +306,7 @@ export async function rotasOrcamentos(app: FastifyInstance) {
    * usa só `arquivo`/`pdf` e o `whatsapp` (wa.me sem texto, abre a conversa do cliente). A `mensagem`
    * continua na resposta para quem quiser copiar, mas o botão não manda.
    */
-  app.post<{ Params: { id: string } }>('/api/orcamentos/:id/mensagem-whatsapp', enviarProposta, async (req, res) => {
+  app.post<{ Params: { id: string } }>('/api/orcamentos/:id/mensagem-whatsapp', soWhatsapp, async (req, res) => {
     if (!uuid.safeParse(req.params.id).success) return res.code(404).send({ erro: 'Orçamento não encontrado.' });
     const doc = await documento(req, req.params.id);
     if (!doc) return res.code(404).send({ erro: 'Orçamento não encontrado.' });
