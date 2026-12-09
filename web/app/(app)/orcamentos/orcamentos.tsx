@@ -67,7 +67,7 @@ function irPara(id: string | null, substituir = false) {
 /** Dois cliques/toques rápidos na bolinha (ou Enter/Espaço no teclado) marcam ou desmarcam "quente". */
 const INTERVALO_DUPLO_MS = 400;
 
-export function Orcamentos({ admin, verCusto, podeEnviar = true }: { admin: boolean; verCusto: boolean; podeEnviar?: boolean }) {
+export function Orcamentos({ admin, verCusto, podeEnviar = true, podeWhatsapp = true }: { admin: boolean; verCusto: boolean; podeEnviar?: boolean; podeWhatsapp?: boolean }) {
   const sp = useSearchParams();
   const aberto = sp.get('o');
   const clienteInicial = sp.get('cliente');
@@ -160,7 +160,7 @@ export function Orcamentos({ admin, verCusto, podeEnviar = true }: { admin: bool
 
   if (aberto) {
     return (
-      <EditorOrcamento key={aberto} id={aberto} admin={admin} verCusto={verCusto} podeEnviar={podeEnviar} recado={recado}
+      <EditorOrcamento key={aberto} id={aberto} admin={admin} verCusto={verCusto} podeEnviar={podeEnviar} podeWhatsapp={podeWhatsapp} recado={recado}
         onVoltar={(msg) => { irPara(null); setRecado(null); setOk(msg ?? null); setVersao((v) => v + 1); contarPendentes().then(setPendentes).catch(() => {}); }}
         onTrocarId={(id, msg) => { setRecado(msg ?? null); irPara(id, true); }} />
     );

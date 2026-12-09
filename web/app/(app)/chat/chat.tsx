@@ -55,7 +55,7 @@ export function Chat({ inicial }: { inicial: Conversas | null }) {
 
   const itens: Item[] = useMemo(() => (dados ? [...dados.canais, ...dados.pessoas] : []), [dados]);
   const itemAtivo = itens.find((i) => i.id === ativa) ?? null;
-  const ehAdmin = dados?.eu.perfil === 'ADMIN';
+  const ehAdmin = dados?.eu.perfil === 'ADMIN' || dados?.eu.perfil === 'GERENTE';
   const chavePaineis = dados ? `chat-paineis:${dados.eu.id}` : null;
 
   // Lembra a escolha do Administrador neste aparelho (por usuário).

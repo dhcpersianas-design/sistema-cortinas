@@ -41,7 +41,7 @@ describe('perfis: cada um vê só o que é seu', () => {
     expect(await p('fin')).toContain('financeiro.gerenciar');
     expect(await p('fin')).not.toContain('orcamentos.proprios');
     expect(await p('ger')).toContain('relatorios.ver');
-    expect(await p('ger')).not.toContain('usuarios.gerenciar');
+    expect(await p('ger')).toContain('usuarios.gerenciar');
     expect(await p('age')).toContain('instalacao.gerenciar');
     expect(await p('aux')).not.toContain('orcamentos.enviar');
   });
@@ -68,18 +68,44 @@ describe('perfis: cada um vê só o que é seu', () => {
     expect((await ch('fin', 'GET', '/api/clientes')).statusCode).toBe(403);
   });
 
-  it('Gerente Geral vê todas as áreas, mas qualquer gravação é recusada', async () => {
-    for (const url of ['/api/financeiro/resumo', '/api/relatorios', '/api/compras', '/api/pedidos', '/api/orcamentos', '/api/clientes', '/api/agenda', '/api/fornecedores']) {
+  it('Gerente Geral (decisão final 09/12/2026): faz tudo, só não envia pelo WhatsApp', async () => {
+    for (const url of ['/api/financeiro/resumo', '/api/relatorios', '/api/compras', '/api/pedidos', '/api/orcamentos', '/api/clientes', '/api/agenda', '/api/fornecedores', '/api/catalogo/produtos', '/api/usuarios', '/api/admin/backups', '/api/config-pdf']) {
       expect((await ch('ger', 'GET', url)).statusCode, url).toBe(200);
     }
-    expect((await ch('ger', 'GET', '/api/usuarios')).statusCode).toBe(403);
-    for (const [m, url] of [['POST', '/api/usuarios'], ['POST', '/api/clientes'], ['PATCH', `/api/usuarios/${randomUUID()}`], ['POST', `/api/orcamentos/${orcId}/status`], ['PUT', '/api/financeiro/taxas']] as const) {
-      const r = await ch('ger', m, url, { x: 1 });
-      expect(r.statusCode, `${m} ${url}`).toBe(403);
+    const novo = await ch('ger', 'POST', '/api/clientes', { nomeCompleto: 'Cliente da Gerente', telefoneWhatsapp: '11 98765-0000' });
+    expect(novo.statusCode, novo.body).toBe(201);
+    const alt = await ch('ger', 'PUT', `/api/orcamentos/${orcId}`, { clienteId, titulo: 'Alterado pela Gerente', itens: [{ id: randomUUID(), ambiente: 'Quarto', tipo: 'PERSIANA', entrada: persiana, ajustes: [] }] });
+    expect(alt.statusCode, alt.body).toBe(200);
+    // preço e catálogo: não é mais bloqueado pelo perfil (o erro, se houver, é de validação, nunca 403)
+    expect((await ch('ger', 'POST', '/api/catalogo/produtos', {})).statusCode).not.toBe(403);
+    expect((await ch('ger', 'PUT', '/api/financeiro/taxas', { x: 1 })).statusCode).not.toBe(403);
+    // única restrição: WhatsApp
+    for (const url of [`/api/orcamentos/${orcId}/link-publico`, `/api/orcamentos/${orcId}/mensagem-whatsapp`]) {
+      const r = await ch('ger', 'POST', url, {});
+      expect(r.statusCode, url).toBe(403);
       expect(r.json().erro).toBe(MSG);
     }
-    // trocar a própria senha / ping continuam livres
-    expect((await ch('ger', 'POST', '/api/auth/ping')).statusCode).toBe(200);
+    const p = (await ch('ger', 'GET', '/api/auth/eu')).json().usuario.permissoes as string[];
+    expect(p).not.toContain('whatsapp.enviar');
+    for (const x of ['precos.editar', 'usuarios.gerenciar', 'margem.liberar_vermelho', 'orcamentos.enviar', 'social.publicar', 'backups.gerenciar']) expect(p, x).toContain(x);
+    // o Administrador continua podendo
+    expect((await ch('adm', 'GET', '/api/auth/eu')).json().usuario.permissoes).toContain('whatsapp.enviar');
+  });
+
+  it('a conta do Presidente só ele mesmo altera: nem a Gerente desativa, exclui, rebaixa ou redefine a senha', async () => {
+    const adm = (await ch('adm', 'GET', '/api/auth/eu')).json().usuario.id as string;
+    for (const [m, url, corpo] of [['PATCH', `/api/usuarios/${adm}`, { ativo: false }], ['PATCH', `/api/usuarios/${adm}`, { perfil: 'GERENTE' }], ['DELETE', `/api/usuarios/${adm}`, undefined], ['POST', `/api/usuarios/${adm}/redefinir-senha`, {}]] as const) {
+      const r = await ch('ger', m, url, corpo as object | undefined);
+      expect(r.statusCode, `${m} ${url}`).toBe(403);
+    }
+    expect((await ch('adm', 'PATCH', `/api/usuarios/${adm}`, { ativo: false })).statusCode).toBe(400);
+  });
+
+  it('só dois cargos: a Equipe recusa Vendas, Financeiro, Auxiliar, Agenda e Social', async () => {
+    for (const perfil of ['VENDEDOR', 'FINANCEIRO', 'AUXILIAR', 'AGENDA', 'SOCIAL']) {
+      expect((await ch('adm', 'POST', '/api/usuarios', { nome: 'Cargo Velho', email: `${perfil.toLowerCase()}@velho.com`, perfil })).statusCode, perfil).toBe(400);
+    }
+    expect((await ch('adm', 'POST', '/api/usuarios', { nome: 'Gerente Nova', email: 'gn@x.com' })).json().usuario.perfil).toBe('GERENTE');
   });
 
   it('Auxiliar: salva rascunho, mas não envia, não aprova e não abre Financeiro', async () => {

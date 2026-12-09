@@ -41,8 +41,8 @@ describe('Social Mídia: acesso por perfil', () => {
     }
     expect((await app.inject({ method: 'GET', url: '/api/social/postagens' })).statusCode).toBe(401);
   });
-  it('Gerente só consulta; Social Mídia não vê clientes, orçamentos, preços nem financeiro', async () => {
-    expect((await ch('ger', 'POST', '/api/social/postagens', { titulo: 'x', rede: 'INSTAGRAM' })).statusCode).toBe(403);
+  it('Gerente cria postagem (só o Presidente publica); Social Mídia não vê clientes, orçamentos, preços nem financeiro', async () => {
+    expect((await ch('ger', 'POST', '/api/social/postagens', { titulo: 'x', rede: 'INSTAGRAM' })).statusCode).toBe(201);
     for (const url of ['/api/clientes', '/api/orcamentos', '/api/financeiro/lancamentos', '/api/catalogo/produtos', '/api/usuarios', '/api/pedidos']) {
       expect((await ch('soc', 'GET', url)).statusCode, url).toBe(403);
     }
@@ -88,7 +88,6 @@ describe('Social Mídia: arquivos', () => {
     expect((await enviar('soc', 'enorme.jpg', grande)).statusCode).toBe(413);
     expect((await ch('soc', 'GET', '/api/social/arquivos')).json().arquivos).toHaveLength(2);
     expect((await enviar('ven', 'a.jpg', JPEG)).statusCode).toBe(403);
-    expect((await enviar('ger', 'a.jpg', JPEG)).statusCode).toBe(403);
   });
   it('fluxo da postagem: pacote completo, enviar ao Presidente e só ele publica', async () => {
     const nova = await ch('soc', 'POST', '/api/social/postagens', { titulo: 'Cortina Wave na sala', rede: 'INSTAGRAM', formato: 'CARROSSEL', legenda: '', arquivos: [fotoId, zipId] });
@@ -106,7 +105,6 @@ describe('Social Mídia: arquivos', () => {
     expect(env.statusCode).toBe(200);
     expect(env.json().postagem.enviadoEm).toBeTruthy();
     expect((await ch('soc', 'POST', `/api/social/postagens/${id}/status`, { status: 'PUBLICADO' })).statusCode).toBe(403);
-    expect((await ch('ger', 'POST', `/api/social/postagens/${id}/status`, { status: 'PUBLICADO' })).statusCode).toBe(403);
     // Pacote com o Presidente: o Social não apaga o arquivo; editar devolve para produção.
     expect((await ch('soc', 'DELETE', `/api/social/arquivos/${fotoId}`)).statusCode).toBe(409);
     const pub = await ch('adm', 'POST', `/api/social/postagens/${id}/status`, { status: 'PUBLICADO' });
@@ -162,7 +160,7 @@ describe('Social Mídia: campanhas', () => {
     const p = await ch('soc', 'POST', '/api/social/postagens', { titulo: 'Da campanha', rede: 'FACEBOOK', campanhaId: id });
     expect(p.json().postagem.campanha).toBe('Verão 2027');
     expect((await ch('ger', 'GET', '/api/social/campanhas')).json().campanhas[0].postagens).toBe(1);
-    expect((await ch('ger', 'PUT', `/api/social/campanhas/${id}`, { nome: 'x' })).statusCode).toBe(403);
+    expect((await ch('ger', 'PUT', `/api/social/campanhas/${id}`, { nome: 'x' })).statusCode).toBe(200);
     expect((await ch('ven', 'GET', '/api/social/campanhas')).statusCode).toBe(403);
     expect((await ch('soc', 'DELETE', `/api/social/campanhas/${id}`)).statusCode).toBe(200);
   });

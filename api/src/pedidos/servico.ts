@@ -2,7 +2,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { d, descontoValeNaForma, dinheiro } from '@sistema/motor-calculo';
 import type { Banco } from '../db/conexao.js';
 import type { UsuarioSessao } from '../auth/sessao.js';
-import { pode } from '../auth/permissoes.js';
+import { ehAdminOuGerente, pode } from '../auth/permissoes.js';
 import { parametro } from '../catalogo/parametros.js';
 import {
   auditar, criarVersao, lerCabecalho, lerDocumento, noEscopo, recalcularTotais, situacaoLiberacao, valoresPix,
@@ -324,7 +324,7 @@ export async function confirmarAditivo(db: Banco, u: UsuarioSessao, pedidoId: st
     if (!qtd?.n) throw new ErroPedido('O aditivo ficou sem itens. Para desistir da venda, cancele o pedido.', 409);
     const lib = situacaoLiberacao(c);
     if (lib.pendente) {
-      if (u.perfil !== 'ADMIN') throw new ErroPedido('Precisa da senha do administrador para confirmar o aditivo.', 409, { exigeLiberacao: true, orcamentoId: c.id, motivos: lib.motivos });
+      if (!ehAdminOuGerente(u)) throw new ErroPedido('Precisa da senha do administrador para confirmar o aditivo.', 409, { exigeLiberacao: true, orcamentoId: c.id, motivos: lib.motivos });
       await tx.execute(sql`UPDATE orcamentos SET liberado_por_id = ${u.id}, liberado_em = NOW(),
         liberado_margem_pct = margem_prevista_pct, liberado_desconto_pct = desconto_percentual, liberado_pix_pct_base = desconto_pix_pct_base WHERE id = ${c.id}`);
     }

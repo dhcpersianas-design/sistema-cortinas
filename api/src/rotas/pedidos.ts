@@ -369,7 +369,7 @@ export async function rotasPedidos(app: FastifyInstance) {
    * Link para mandar o PDF a quem não tem login (costureira, fábrica, fornecedor, instalador) pelo WhatsApp.
    * Vale 30 dias. Ficha de corte, pedido de fábrica e ordem de compra só o ADMIN gera; a OS, o vendedor também.
    */
-  app.post<{ Params: { id: string } }>('/api/pedidos/:id/link-documento', ver, async (req, res) => {
+  app.post<{ Params: { id: string } }>('/api/pedidos/:id/link-documento', so('whatsapp.enviar'), async (req, res) => {
     if (!idValido(req, res)) return;
     const corpo = z.object({
       tipo: z.enum(['FICHA_CORTE', 'PEDIDO_FABRICA', 'ORDEM_COMPRA', 'OS_INSTALACAO']),
