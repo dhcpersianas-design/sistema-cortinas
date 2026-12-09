@@ -24,11 +24,11 @@ describe('catálogo sem os SKUs auxiliares', () => {
     expect(() => calcularPersiana(persianaManual, so())).toThrow(ErroSkuNaoEncontrado);
   });
 
-  it('cortina só com o tecido: calcula o tecido e avisa o resto', () => {
+  it('cortina só com o tecido: calcula o tecido e avisa o essencial (trilho, confecção, instalação)', () => {
     const r = calcularCortina({ larguraTrilho: '2', alturaPronta: '2.6', numFolhas: 2, confeccao: 'WAVE', tecido: { sku: 'TEC-001' } }, so('TEC-001'));
     expect(r.componentes.map((c) => c.sku)).toEqual(['TEC-001']);
     expect(r.alertas.filter((x) => x.codigo === 'SKU_AUXILIAR_AUSENTE').map((x) => x.skuSugerido))
-      .toEqual(['TRI-002', 'MDO-001', 'DES-001', 'DES-003', 'FIX-001', 'FIX-002', 'INS-011']);
+      .toEqual(['TRI-002', 'MDO-001', 'INS-011']); // DES/FIX fixos não avisam (só vale o Catálogo)
   });
 
   it('com o catálogo completo não aparece o alerta', () => {

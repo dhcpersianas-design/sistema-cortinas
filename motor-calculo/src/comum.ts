@@ -27,11 +27,13 @@ export function metaStr(p: Produto, chave: string): string | undefined {
  * Se o SKU não estiver cadastrado, o item continua sendo calculado sem essa linha
  * e um alerta avisa o vendedor. O produto principal (persiana, tecido) segue obrigatório.
  */
-export function obterAuxiliar(catalogo: Catalogo, sku: string, alertas: Alerta[], oQue: string): Produto | undefined {
+export function obterAuxiliar(catalogo: Catalogo, sku: string, alertas: Alerta[], oQue: string, silencioso = false): Produto | undefined {
   try {
     return catalogo.obter(sku);
   } catch (e) {
     if (!(e instanceof ErroSkuNaoEncontrado)) throw e;
+    // Código fixo que o Gabriel não usa (só vale o que está no Catálogo): não avisa, só não calcula a linha.
+    if (silencioso) return undefined;
     if (!alertas.some((a) => a.codigo === 'SKU_AUXILIAR_AUSENTE' && a.skuSugerido === sku)) {
       alertas.push({
         codigo: 'SKU_AUXILIAR_AUSENTE',

@@ -596,14 +596,14 @@ export function calcularCortina(e: EntradaCortina, catalogo: Catalogo): Resultad
           mensagem: 'Cortina Wave exige trilho com deslizantes e cordão espaçador; não é compatível com varão.',
         });
       }
-      const pW = obterAuxiliar(catalogo, skus.deslizanteWave, alertas, 'O deslizante wave');
+      const pW = obterAuxiliar(catalogo, skus.deslizanteWave, alertas, 'O deslizante wave', true);
       if (pW) {
         const w = calcularDeslizantesWave(L, N, metaNum(pW, 'un_por_metro', 15));
         comps.push(componente(pW, w.quantidade, w.log));
       }
     }
     const camadasComum = (e.confeccao !== 'WAVE' ? 1 : 0) + (forro ? 1 : 0);
-    const pComum = camadasComum > 0 && !ehVarao && !pMotor ? obterAuxiliar(catalogo, skus.deslizanteComum, alertas, 'O deslizante comum') : undefined;
+    const pComum = camadasComum > 0 && !ehVarao && !pMotor ? obterAuxiliar(catalogo, skus.deslizanteComum, alertas, 'O deslizante comum', true) : undefined;
     if (pComum) {
       const upmComum = metaNum(pComum, 'un_por_metro', 10);
       const porCamada = L.mul(upmComum).ceil();
@@ -613,7 +613,7 @@ export function calcularCortina(e: EntradaCortina, catalogo: Catalogo): Resultad
 
     // ---------- Passo B5: fita entretela wave ----------
     if (e.confeccao === 'WAVE') {
-      const pFita = obterAuxiliar(catalogo, skus.fitaWave, alertas, 'A fita entretela wave');
+      const pFita = obterAuxiliar(catalogo, skus.fitaWave, alertas, 'A fita entretela wave', true);
       const qFita = tec.modoCorte === 'HORIZONTAL' ? tec.quantidade : ceilStep(L.mul(fTecido), passo);
       const log = tec.modoCorte === 'HORIZONTAL'
         ? `= ML tecido principal (corte horizontal) = ${f2(qFita)} ML`
@@ -622,13 +622,13 @@ export function calcularCortina(e: EntradaCortina, catalogo: Catalogo): Resultad
     }
 
     // ---------- Passo B6/B7: terminais e fixação ----------
-    const pTerm = !ehVarao && !pMotor ? obterAuxiliar(catalogo, skus.terminal, alertas, 'O terminal do trilho') : undefined;
+    const pTerm = !ehVarao && !pMotor ? obterAuxiliar(catalogo, skus.terminal, alertas, 'O terminal do trilho', true) : undefined;
     if (pTerm) {
       const porVia = metaNum(pTerm, 'qtd_por_via', 2);
       const qTerm = porVia.mul(vias);
       comps.push(componente(pTerm, qTerm, `${porVia.toString()} * ${vias.toString()} via(s) = ${qTerm.toString()} UN`));
     }
-    const pFix = pMotor ? undefined : obterAuxiliar(catalogo, skus.fixacao, alertas, 'A fixação (garras/suportes)');
+    const pFix = pMotor ? undefined : obterAuxiliar(catalogo, skus.fixacao, alertas, 'A fixação (garras/suportes)', true);
     if (pFix) {
       const fix = ehVarao
         ? calcularSuportesVarao(L)
