@@ -8,9 +8,9 @@ import type { Perfil } from '../db/schema.js';
 export const CANAIS = [
   { id: 'geral', nome: 'Geral', descricao: 'Conversa de toda a equipe', perfis: null },
   { id: 'avisos', nome: 'Avisos da Administração', descricao: 'Só Administrador e Gerente postam', perfis: null },
-  { id: 'vendas', nome: 'Vendas', descricao: 'Orçamentos e clientes', perfis: ['ADMIN', 'GERENTE', 'VENDEDOR', 'AUXILIAR'] },
+  { id: 'vendas', nome: 'Vendas', descricao: 'Orçamentos e clientes', perfis: ['ADMIN', 'GERENTE', 'MASTER_VENDAS', 'VENDEDOR', 'AUXILIAR'] },
   { id: 'financeiro', nome: 'Financeiro', descricao: 'Contas, recebimentos e relatórios', perfis: ['ADMIN', 'GERENTE', 'FINANCEIRO'] },
-  { id: 'agenda', nome: 'Agenda - Visitas e Instalações', descricao: 'Medições e instalações', perfis: ['ADMIN', 'GERENTE', 'AGENDA', 'VENDEDOR', 'AUXILIAR'] },
+  { id: 'agenda', nome: 'Agenda - Visitas e Instalações', descricao: 'Medições e instalações', perfis: ['ADMIN', 'GERENTE', 'MASTER_VENDAS', 'AGENDA', 'VENDEDOR', 'AUXILIAR'] },
   { id: 'social', nome: 'Social Mídia', descricao: 'Postagens, criativos e campanhas', perfis: ['ADMIN', 'GERENTE', 'SOCIAL'] },
 ] as const satisfies readonly { id: string; nome: string; descricao: string; perfis: readonly Perfil[] | null }[];
 

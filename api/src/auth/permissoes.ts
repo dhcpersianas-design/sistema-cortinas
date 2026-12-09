@@ -35,23 +35,36 @@ export const PERMISSOES = [
   /** Só o Administrador: abrir a tela "Permissões do Gerente Geral". Nenhum interruptor concede esta. */
   'gerente.permissoes',
   'social.ver', 'social.editar', 'social.publicar',
+  /** Criar modelo pronto de cortina/persiana. Sem `catalogo.editar` (Funcionário), o modelo nasce PENDENTE até o administrador aprovar. */
+  'modelos.criar',
 ] as const;
 export type Permissao = (typeof PERMISSOES)[number];
 
-export const PERFIS = ['ADMIN', 'GERENTE', 'VENDEDOR', 'FINANCEIRO', 'AUXILIAR', 'AGENDA', 'SOCIAL'] as const;
+export const PERFIS = ['ADMIN', 'GERENTE', 'MASTER_VENDAS', 'VENDEDOR', 'FINANCEIRO', 'AUXILIAR', 'AGENDA', 'SOCIAL'] as const;
 /**
  * Cargos em uso (Gabriel, 09/12/2026): "não teremos mais outros cargos". Só Administrador (Presidente) e Gerente Geral.
+ * DECISÃO FINAL (Gabriel, 09/12/2026): só DOIS tipos de conta: Presidente (ADMIN, acesso total) e UM funcionário (MASTER_VENDAS, mostrado como
+ * "Funcionário"). O Gerente Geral foi APOSENTADO (código mantido, não escolhível; migração 0064 passou quem era Gerente para Funcionário).
  * Os demais (VENDEDOR, FINANCEIRO, AUXILIAR, AGENDA, SOCIAL) ficam APOSENTADOS: continuam no banco e abaixo (para o histórico
  * e para não apagar nada), mas não podem ser escolhidos na Equipe e os usuários que tinham esses cargos foram inativados (migração 0060).
  */
-export const PERFIS_ATIVOS = ['ADMIN', 'GERENTE'] as const;
+export const PERFIS_ATIVOS = ['ADMIN', 'MASTER_VENDAS'] as const;
 
 export const NOMES_PERFIL: Record<Perfil, string> = {
-  ADMIN: 'Administrador (Presidente)', GERENTE: 'Gerente Geral', VENDEDOR: 'Vendas',
+  ADMIN: 'Administrador (Presidente)', GERENTE: 'Gerente Geral (aposentado)', MASTER_VENDAS: 'Funcionário', VENDEDOR: 'Vendas',
   FINANCEIRO: 'Financeiro', AUXILIAR: 'Auxiliar Administrativo', AGENDA: 'Responsável pela Agenda', SOCIAL: 'Social Mídia',
 };
 
 const POR_PERFIL: Record<Exclude<Perfil, 'ADMIN'>, readonly Permissao[]> = {
+  // Master Vendas (Gabriel, 09/12/2026): faz TUDO que um funcionário de vendas precisa, mas NÃO altera nenhum cadastro (nome, preço, regra,
+  // custo, markup de produto, serviço, fornecedor, empresa, equipe, parâmetros) e NÃO envia nada pelo WhatsApp (sem 'whatsapp.enviar').
+  // Cria modelo de cortina/persiana, que só vale depois da aprovação do administrador ('modelos.criar' sem 'catalogo.editar').
+  // Salva/baixa o PDF ('proposta.pdf') para o administrador entregar. Sem custo/margem, sem liberar margem vermelha, sem financeiro/logs.
+  MASTER_VENDAS: [
+    'chat.usar', 'clientes.ver', 'clientes.editar', 'clientes.todos', 'orcamentos.proprios', 'orcamentos.todos', 'orcamentos.enviar',
+    'medicoes.proprias', 'medicoes.todas', 'pedidos.proprios', 'pedidos.todos', 'pedidos.cancelar', 'calculo.usar', 'catalogo.ver',
+    'fornecedores.ver', 'compras.gerenciar', 'producao.gerenciar', 'instalacao.gerenciar', 'proposta.pdf', 'orcamentos.excluir', 'modelos.criar',
+  ],
   VENDEDOR: [
     'chat.usar', 'clientes.ver', 'clientes.editar', 'orcamentos.proprios', 'orcamentos.enviar', 'whatsapp.enviar', 'medicoes.proprias', 'pedidos.proprios',
     'calculo.usar', 'catalogo.ver', 'proposta.pdf', 'orcamentos.excluir',

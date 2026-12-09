@@ -94,18 +94,18 @@ describe('perfis: cada um vê só o que é seu', () => {
 
   it('a conta do Presidente só ele mesmo altera: nem a Gerente desativa, exclui, rebaixa ou redefine a senha', async () => {
     const adm = (await ch('adm', 'GET', '/api/auth/eu')).json().usuario.id as string;
-    for (const [m, url, corpo] of [['PATCH', `/api/usuarios/${adm}`, { ativo: false }], ['PATCH', `/api/usuarios/${adm}`, { perfil: 'GERENTE' }], ['DELETE', `/api/usuarios/${adm}`, undefined], ['POST', `/api/usuarios/${adm}/redefinir-senha`, {}]] as const) {
+    for (const [m, url, corpo] of [['PATCH', `/api/usuarios/${adm}`, { ativo: false }], ['PATCH', `/api/usuarios/${adm}`, { perfil: 'MASTER_VENDAS' }], ['DELETE', `/api/usuarios/${adm}`, undefined], ['POST', `/api/usuarios/${adm}/redefinir-senha`, {}]] as const) {
       const r = await ch('ger', m, url, corpo as object | undefined);
       expect(r.statusCode, `${m} ${url}`).toBe(403);
     }
     expect((await ch('adm', 'PATCH', `/api/usuarios/${adm}`, { ativo: false })).statusCode).toBe(400);
   });
 
-  it('só dois cargos: a Equipe recusa Vendas, Financeiro, Auxiliar, Agenda e Social', async () => {
-    for (const perfil of ['VENDEDOR', 'FINANCEIRO', 'AUXILIAR', 'AGENDA', 'SOCIAL']) {
+  it('só dois cargos: a Equipe recusa Gerente, Vendas, Financeiro, Auxiliar, Agenda e Social', async () => {
+    for (const perfil of ['GERENTE', 'VENDEDOR', 'FINANCEIRO', 'AUXILIAR', 'AGENDA', 'SOCIAL']) {
       expect((await ch('adm', 'POST', '/api/usuarios', { nome: 'Cargo Velho', email: `${perfil.toLowerCase()}@velho.com`, perfil })).statusCode, perfil).toBe(400);
     }
-    expect((await ch('adm', 'POST', '/api/usuarios', { nome: 'Gerente Nova', email: 'gn@x.com' })).json().usuario.perfil).toBe('GERENTE');
+    expect((await ch('adm', 'POST', '/api/usuarios', { nome: 'Funcionario Novo', email: 'gn@x.com' })).json().usuario.perfil).toBe('MASTER_VENDAS');
   });
 
   it('Auxiliar: salva rascunho, mas não envia, não aprova e não abre Financeiro', async () => {
@@ -129,9 +129,9 @@ describe('perfis: cada um vê só o que é seu', () => {
   });
 
   it('só o Administrador cria usuário com perfil novo e ninguém vê senha', async () => {
-    const r = await ch('adm', 'POST', '/api/usuarios', { nome: 'Perfil Novo', email: 'pn@x.com', perfil: 'GERENTE' });
+    const r = await ch('adm', 'POST', '/api/usuarios', { nome: 'Perfil Novo', email: 'pn@x.com', perfil: 'MASTER_VENDAS' });
     expect(r.statusCode, r.body).toBe(201);
-    expect(r.json().usuario.perfil).toBe('GERENTE');
+    expect(r.json().usuario.perfil).toBe('MASTER_VENDAS');
     expect(JSON.stringify(r.json())).not.toMatch(/senha_?hash|scrypt/i);
     expect((await ch('adm', 'POST', '/api/usuarios', { nome: 'Perfil X', email: 'px@x.com', perfil: 'INVALIDO' })).statusCode).toBe(400);
   });

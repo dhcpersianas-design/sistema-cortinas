@@ -101,7 +101,7 @@ describe('gestão de equipe (ADMIN)', () => {
       payload: { nome: 'Ana Campo', email: 'ana@loja.com', cargo: 'Vendedora', descontoMaxPct: '7,5' },
     });
     expect(r.statusCode).toBe(201);
-    expect(r.json().usuario).toMatchObject({ perfil: 'GERENTE', podeVerCustos: false, descontoMaxPct: '7.50', deveTrocarSenha: true, login: 'anacampo@', cargo: 'Vendedora' });
+    expect(r.json().usuario).toMatchObject({ perfil: 'MASTER_VENDAS', podeVerCustos: false, descontoMaxPct: '7.50', deveTrocarSenha: true, login: 'anacampo@', cargo: 'Vendedora' });
     expect(r.json().usuario.email).toBeUndefined();
 
     const ana = await entrar(app, 'anacampo@', '@123');

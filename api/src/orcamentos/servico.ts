@@ -639,6 +639,15 @@ export async function salvarDocumento(db: Banco, u: UsuarioSessao, id: string, e
     const [tab] = await linhas<{ t: number }>(tx, sql`SELECT tabela_comercial AS t FROM orcamentos WHERE id = ${alvo}`);
     const tabelaAntiga = (tab?.t ?? 2) === 1;
     const cat = async () => (catalogo ??= (await carregarCatalogoDoBanco(tx as unknown as Banco, u.lojaId, { tabelaAntiga })).catalogo);
+    // Modelo pronto que ainda aguarda aprovação do administrador (criado pelo Master Vendas) NÃO pode ser usado em orçamento.
+    const idsModelo = [...new Set(e.itens.map((i) => (i.entrada as { modelo?: { id?: string } } | undefined)?.modelo?.id).filter((x): x is string => typeof x === 'string'))];
+    if (idsModelo.length) {
+      const pend = await linhas<{ nome: string }>(tx, sql`
+        SELECT nome FROM modelos_cortina WHERE loja_id = ${u.lojaId} AND aprovacao = 'PENDENTE' AND id IN (${sql.join(idsModelo.map((x) => sql`${x}::uuid`), sql`, `)})
+        UNION ALL
+        SELECT nome FROM modelos_persiana WHERE loja_id = ${u.lojaId} AND aprovacao = 'PENDENTE' AND id IN (${sql.join(idsModelo.map((x) => sql`${x}::uuid`), sql`, `)})`);
+      if (pend.length) throw new ErroOrcamento(`O modelo "${pend[0]!.nome}" ainda aguarda aprovação do administrador e não pode ser usado em orçamento.`, 400);
+    }
     await tx.execute(sql`DELETE FROM orcamento_itens_compostos WHERE orcamento_id = ${alvo}`);
     let recalculados = 0;
     // Monta todos os itens antes de gravar: a regra da instalação olha o orçamento inteiro.

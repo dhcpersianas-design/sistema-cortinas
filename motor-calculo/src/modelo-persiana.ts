@@ -47,6 +47,8 @@ export const CORES_COMPONENTES = ['Branco', 'Bege', 'Cinza', 'Marrom', 'Preto'];
 export interface ModeloPersiana {
   id: string;
   nome: string;
+  /** Aprovação do administrador (Master Vendas cria PENDENTE; só APROVADO aparece no seletor do orçamento). */
+  aprovacao?: 'APROVADO' | 'PENDENTE';
   /** Título de identificação (só interno: nunca vai para o item, a proposta ou o cliente). */
   titulo?: string | null;
   sku: string;

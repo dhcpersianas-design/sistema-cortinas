@@ -55,7 +55,7 @@ function paraModelo(r: Rascunho): ModeloPersiana {
   };
 }
 
-export function ModelosPersiana() {
+export function ModelosPersiana({ aprovador = true }: { aprovador?: boolean }) {
   const [modelos, setModelos] = useState<ModeloPersiana[] | null>(null);
   const [produtos, setProdutos] = useState<ProdutoCatalogo[]>([]);
   const [catalogo, setCatalogo] = useState<Catalogo | null>(null);
@@ -66,7 +66,7 @@ export function ModelosPersiana() {
   const { listaRef, propsBusca } = useBuscaComLista(busca, { focar: false });
 
   async function recarregar() {
-    try { setModelos((await api<{ modelos: ModeloPersiana[] }>('/api/catalogo/modelos-persiana?inativos=1')).modelos); }
+    try { setModelos((await api<{ modelos: ModeloPersiana[] }>(aprovador ? '/api/catalogo/modelos-persiana?inativos=1' : '/api/catalogo/modelos-persiana?meus=1')).modelos); }
     catch (e) { setErro((e as Error).message); }
   }
   useEffect(() => {
@@ -107,8 +107,16 @@ export function ModelosPersiana() {
       const { id: _id, ...corpo } = paraModelo(editando);
       if (editando.id) await api(`/api/catalogo/modelos-persiana/${editando.id}`, { method: 'PUT', corpo });
       else await api('/api/catalogo/modelos-persiana', { method: 'POST', corpo });
-      avisar(editando.id ? 'Modelo atualizado.' : 'Modelo salvo.');
+      avisar(editando.id ? 'Modelo atualizado.' : aprovador ? 'Modelo salvo.' : 'Modelo salvo. Aguardando aprovação do administrador para poder ser usado no orçamento.');
       setEditando(null);
+      await recarregar();
+    } catch (e) { setErro((e as Error).message); }
+  }
+
+  async function aprovar(id: string) {
+    try {
+      await api(`/api/catalogo/modelos-persiana/${id}/aprovar`, { method: 'POST' });
+      avisar('Modelo aprovado: já pode ser usado no orçamento.');
       await recarregar();
     } catch (e) { setErro((e as Error).message); }
   }
@@ -157,6 +165,7 @@ export function ModelosPersiana() {
                     {m.nome}
                     <Badge>{m.acionamento === 'MOTORIZADO' ? 'Motorizada' : 'Manual'}</Badge>
                     {!m.ativo && <Badge className="text-muted-foreground">inativo</Badge>}
+                    {m.aprovacao === 'PENDENTE' && <Badge className="border-transparent bg-amber-500 font-bold text-black">Aguardando aprovação do administrador</Badge>}
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-2 text-sm">
@@ -173,10 +182,12 @@ export function ModelosPersiana() {
                       <Button size="sm" variant="ghost" onClick={() => setExcluir(null)}>Cancelar</Button>
                     </div>
                   ) : (
-                    <div className="flex gap-2 pt-1">
-                      <Button size="sm" variant="outline" data-teclado-abrir onClick={() => abrir(m)}>Editar</Button>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {aprovador && m.aprovacao === 'PENDENTE' && <Button size="sm" onClick={() => aprovar(m.id)}>Aprovar</Button>}
+                      {(aprovador || m.aprovacao === 'PENDENTE') && <Button size="sm" variant="outline" data-teclado-abrir onClick={() => abrir(m)}>Editar</Button>}
                       <Button size="sm" variant="ghost" onClick={() => abrir({ ...m, id: undefined as unknown as string, nome: `${m.nome} (cópia)`, titulo: m.titulo })}>Duplicar</Button>
-                      <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setExcluir(m.id)}>Excluir</Button>
+                      {(aprovador || m.aprovacao === 'PENDENTE') ? <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setExcluir(m.id)}>Excluir</Button>
+                        : <span className="self-center text-xs text-muted-foreground">Aprovado: só o administrador altera.</span>}
                     </div>
                   )}
                 </CardContent>

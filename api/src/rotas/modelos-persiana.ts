@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { acionamentosDoModelo, adicionaisDoModelo, adicionalAutomatico, bandosDoModelo, type Produto } from '@sistema/motor-calculo';
 import { exigir } from '../auth/plugin.js';
-import { pode } from '../auth/permissoes.js';
+import { aprovacaoDoNovo, COLUNAS_APROVACAO, exigirDonoOuAprovador, filtroListagem, rotaAprovar } from './modelos-aprovacao.js';
 import { mensagemErro } from '../cadastros/campos.js';
 import { extraPersiana } from '../orcamentos/esquemas.js';
 
@@ -48,11 +48,12 @@ type Corpo = z.infer<typeof corpoModelo>;
 const SELECT = sql`SELECT id, nome, titulo, sku, acionamento, modelo_acionamento AS "modeloAcionamento", lado_comando AS "ladoComando",
   sentido_enrolamento AS "sentidoEnrolamento", altura_comando_m AS "alturaComandoM", cor_componentes AS "corComponentes", cor,
   modo_medida AS "modoMedida", possui_bando AS "possuiBando", sku_bando AS "skuBando", possui_guia_lateral AS "possuiGuiaLateral",
-  adicionais, extras, controle_sku AS "controleSku", ativo, atualizado_em AS "atualizadoEm" FROM modelos_persiana`;
+  adicionais, extras, controle_sku AS "controleSku", ativo, atualizado_em AS "atualizadoEm"${COLUNAS_APROVACAO} FROM modelos_persiana`;
 
 
 export async function rotasModelosPersiana(app: FastifyInstance) {
-  const editar = { preHandler: exigir('catalogo.editar') };
+  const editar = { preHandler: exigir('modelos.criar') };
+  const editarProprio = { preHandler: exigirDonoOuAprovador(app, 'modelos_persiana') };
 
   /** Confere o modelo contra o cadastro do produto (opcionais, bandô e acionamentos da linha). */
   async function erroDoModelo(lojaId: string, m: Corpo): Promise<string | null> {
@@ -101,8 +102,7 @@ export async function rotasModelosPersiana(app: FastifyInstance) {
   });
 
   app.get('/api/catalogo/modelos-persiana', { preHandler: exigir('catalogo.ver') }, async (req) => {
-    const todos = (req.query as { inativos?: string }).inativos === '1' && pode(req.usuario!, 'catalogo.editar');
-    const { rows } = await app.db.execute(todos ? sql`${SELECT} WHERE loja_id = ${req.usuario!.lojaId} ORDER BY nome` : sql`${SELECT} WHERE loja_id = ${req.usuario!.lojaId} AND ativo ORDER BY nome`);
+    const { rows } = await app.db.execute(sql`${SELECT} WHERE ${filtroListagem(req.usuario!, req.query as { inativos?: string; meus?: string })} ORDER BY nome`);
     return { modelos: rows };
   });
 
@@ -113,15 +113,15 @@ export async function rotasModelosPersiana(app: FastifyInstance) {
     if (erro) return res.code(400).send({ erro });
     const v = valores(c.data);
     const { rows } = await app.db.execute(sql`INSERT INTO modelos_persiana (nome, titulo, sku, acionamento, modelo_acionamento, lado_comando, sentido_enrolamento,
-        altura_comando_m, cor_componentes, cor, modo_medida, possui_bando, sku_bando, possui_guia_lateral, adicionais, extras, controle_sku, ativo, loja_id)
+        altura_comando_m, cor_componentes, cor, modo_medida, possui_bando, sku_bando, possui_guia_lateral, adicionais, extras, controle_sku, ativo, loja_id, aprovacao, criado_por_id)
       VALUES (${v.nome}, ${v.titulo}, ${v.sku}, ${v.acionamento}, ${v.modeloAcionamento}, ${v.ladoComando}, ${v.sentidoEnrolamento},
         ${v.alturaComandoM}, ${v.corComponentes}, ${v.cor}, ${v.modoMedida}, ${v.possuiBando}, ${v.skuBando}, ${v.possuiGuiaLateral},
-        ${v.adicionais}::jsonb, ${v.extras}::jsonb, ${v.controleSku}, ${v.ativo}, ${req.usuario!.lojaId})
+        ${v.adicionais}::jsonb, ${v.extras}::jsonb, ${v.controleSku}, ${v.ativo}, ${req.usuario!.lojaId}, ${aprovacaoDoNovo(req.usuario!)}, ${req.usuario!.id})
       RETURNING id`);
-    return res.code(201).send({ id: (rows[0] as { id: string }).id });
+    return res.code(201).send({ id: (rows[0] as { id: string }).id, aprovacao: aprovacaoDoNovo(req.usuario!) });
   });
 
-  app.put<{ Params: { id: string } }>('/api/catalogo/modelos-persiana/:id', editar, async (req, res) => {
+  app.put<{ Params: { id: string } }>('/api/catalogo/modelos-persiana/:id', editarProprio, async (req, res) => {
     if (!z.uuid().safeParse(req.params.id).success) return res.code(404).send({ erro: 'Modelo não encontrado.' });
     const c = corpoModelo.safeParse(req.body);
     if (!c.success) return res.code(400).send({ erro: mensagemErro(c.error) });
@@ -138,10 +138,12 @@ export async function rotasModelosPersiana(app: FastifyInstance) {
     return { id: req.params.id };
   });
 
-  app.delete<{ Params: { id: string } }>('/api/catalogo/modelos-persiana/:id', editar, async (req, res) => {
+  app.delete<{ Params: { id: string } }>('/api/catalogo/modelos-persiana/:id', editarProprio, async (req, res) => {
     if (!z.uuid().safeParse(req.params.id).success) return res.code(404).send({ erro: 'Modelo não encontrado.' });
     const { rows } = await app.db.execute(sql`DELETE FROM modelos_persiana WHERE id = ${req.params.id} AND loja_id = ${req.usuario!.lojaId} RETURNING id`);
     if (rows.length === 0) return res.code(404).send({ erro: 'Modelo não encontrado.' });
     return { ok: true };
   });
+
+  rotaAprovar(app, 'modelos_persiana', '/api/catalogo/modelos-persiana');
 }

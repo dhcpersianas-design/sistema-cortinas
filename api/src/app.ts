@@ -8,7 +8,7 @@ import rateLimit from '@fastify/rate-limit';
 import { ErroEntrada } from '@sistema/motor-calculo';
 import type { Config } from './config.js';
 import { conectar, type Banco } from './db/conexao.js';
-import { rotasPermissoesGerente } from './rotas/permissoes-gerente.js';
+// import { rotasPermissoesGerente } from './rotas/permissoes-gerente.js';
 import { rotasManualRobo } from './rotas/manual-robo.js';
 import { pluginAutenticacao } from './auth/plugin.js';
 import { rotasAuth } from './rotas/auth.js';
@@ -85,7 +85,8 @@ export async function criarApp(config: Config, opcoes: { log?: boolean } = {}): 
   await app.register(rotasRelatorios);
   await app.register(rotasBackups);
   await app.register(rotasLogs);
-  await app.register(rotasPermissoesGerente);
+  // Tela 'Permissões do Gerente Geral' desativada (Gerente Geral aposentado, 09/12/2026); código mantido em rotas/permissoes-gerente.ts.
+  // await app.register(rotasPermissoesGerente);
   await app.register(rotasManualRobo);
   await app.register(rotasChat);
   await app.register(rotasSocial);
