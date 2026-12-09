@@ -51,9 +51,9 @@ describe('chat interno: canais por perfil', () => {
     const j = (await ch('fin', 'GET', '/api/chat/mensagens?conversa=avisos')).json();
     expect(j.mensagens[0].texto).toBe('Reunião amanhã');
   });
-  it('Gerente Geral conversa nos canais (não altera dados do negócio)', async () => {
+  it('Gerente Geral conversa nos canais e também cadastra cliente (09/12/2026)', async () => {
     expect((await enviar('ger', 'vendas', 'Como estão os prazos?')).statusCode).toBe(201);
-    expect((await ch('ger', 'POST', '/api/clientes', { nomeCompleto: 'X' })).statusCode).toBe(403);
+    expect((await ch('ger', 'POST', '/api/clientes', { nomeCompleto: 'Cliente X', telefoneWhatsapp: '11 98765-4321' })).statusCode).toBe(201);
   });
 });
 

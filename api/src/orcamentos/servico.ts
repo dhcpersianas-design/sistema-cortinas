@@ -752,6 +752,8 @@ export async function mudarStatus(db: Banco, u: UsuarioSessao, id: string, statu
   const c = await lerCabecalho(db, id);
   if (!c || !noEscopo(u, c)) throw new ErroOrcamento('Orçamento não encontrado.', 404);
   if (!pode(u, 'orcamentos.enviar')) throw new ErroOrcamento('Acesso não autorizado para o seu perfil: este perfil só salva rascunho.', 403);
+  // Gerente Geral não envia proposta ao cliente (Gabriel, 09/12/2026); marcar perdido/negociação/medição ele pode.
+  if (status === 'ENVIADO' && !pode(u, 'proposta.enviar')) throw new ErroOrcamento('Acesso não autorizado para o seu perfil: só o Presidente envia a proposta ao cliente.', 403);
   if (c.versaoMaisNovaId !== c.id) throw new ErroOrcamento(`Use a versão mais nova (v${c.versaoMaisNova}).`, 409);
   if (ehRascunhoAditivo(c)) throw new ErroOrcamento(`Este rascunho é um aditivo do pedido ${c.pedidoNumero ?? ''}: confirme ou descarte no pedido.`, 409);
   if (!(TRANSICOES[c.status] ?? []).includes(status)) throw new ErroOrcamento(`Não é possível passar de ${c.status} para ${status}.`, 409);

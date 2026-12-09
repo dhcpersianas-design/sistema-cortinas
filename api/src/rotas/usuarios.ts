@@ -6,7 +6,7 @@ import { gerarHashSenha } from '../auth/senha.js';
 import { encerrarSessoesDoUsuario } from '../auth/sessao.js';
 import { exigir } from '../auth/plugin.js';
 import { idUuid } from '../cadastros/campos.js';
-import { PERFIS } from '../auth/permissoes.js';
+import { PERFIS_ATIVOS } from '../auth/permissoes.js';
 import { LOG_DIAS, ONLINE_MINUTOS, SENHA_PADRAO, limparLogAcessos, proximoLogin } from '../auth/login.js';
 
 const pct = z.string().regex(/^\d{1,3}([.,]\d{1,2})?$/, 'Percentual inválido').transform((v) => v.replace(',', '.'))
@@ -16,7 +16,7 @@ const corpoCriar = z.object({
   nome: z.string().trim().min(2).max(120),
   email: z.string().trim().toLowerCase().email().max(150),
   cargo: z.string().trim().max(80).optional(),
-  perfil: z.enum(PERFIS).default('VENDEDOR'),
+  perfil: z.enum(PERFIS_ATIVOS).default('GERENTE'),
   podeVerCustos: z.boolean().default(false),
   descontoMaxPct: pct.default('10.00'),
   comissaoPadrao: pct.default('0.00'),
@@ -26,7 +26,7 @@ const corpoCriar = z.object({
 
 const corpoEditar = z.object({
   nome: z.string().trim().min(2).max(120).optional(),
-  perfil: z.enum(PERFIS).optional(),
+  perfil: z.enum(PERFIS_ATIVOS).optional(),
   podeVerCustos: z.boolean().optional(),
   descontoMaxPct: pct.optional(),
   comissaoPadrao: pct.optional(),
@@ -92,6 +92,10 @@ export async function rotasUsuarios(app: FastifyInstance) {
     const proprio = alvo.id === req.usuario!.id;
     if (proprio && (corpo.data.ativo === false || (corpo.data.perfil && corpo.data.perfil !== 'ADMIN'))) {
       return res.code(400).send({ erro: 'Você não pode desativar nem rebaixar o próprio acesso.' });
+    }
+    // Cargo aposentado (09/12/2026): para reativar quem tinha um deles, escolha Administrador ou Gerente Geral.
+    if (corpo.data.ativo === true && !corpo.data.perfil && !(PERFIS_ATIVOS as readonly string[]).includes(alvo.perfil)) {
+      return res.code(400).send({ erro: 'Este cargo não existe mais. Escolha Gerente Geral (ou Administrador) para reativar.' });
     }
     const mudancas: Partial<typeof usuarios.$inferInsert> = { ...corpo.data };
     if (Object.keys(mudancas).length === 0) return res.code(400).send({ erro: 'Nada para alterar.' });

@@ -8,7 +8,7 @@ describe('matriz de permissões (2 perfis)', () => {
 
   it('VENDEDOR: só o trabalho de campo, sem custos por padrão', () => {
     expect([...permissoesDe({ perfil: 'VENDEDOR', podeVerCustos: false })].sort()).toEqual([
-      'calculo.usar', 'catalogo.ver', 'chat.usar', 'clientes.editar', 'clientes.ver', 'medicoes.proprias', 'orcamentos.enviar', 'orcamentos.proprios', 'pedidos.proprios',
+      'calculo.usar', 'catalogo.ver', 'chat.usar', 'clientes.editar', 'clientes.ver', 'medicoes.proprias', 'orcamentos.enviar', 'orcamentos.proprios', 'pedidos.proprios', 'proposta.enviar',
     ]);
   });
 
@@ -18,9 +18,9 @@ describe('matriz de permissões (2 perfis)', () => {
     expect([...com].filter((p) => !sem.has(p))).toEqual(['custos.ver']);
   });
 
-  it('GERENTE vê custo e margem, mas continua sem permissão de gravação do Presidente', () => {
+  it('GERENTE faz o operacional e vê custo, mas não envia proposta, não altera preço nem mexe na administração', () => {
     const g = permissoesDe({ perfil: 'GERENTE', podeVerCustos: false });
     expect(g.has('custos.ver')).toBe(true);
-    for (const p of ['usuarios.gerenciar', 'precos.editar', 'margem.liberar_vermelho', 'orcamentos.enviar', 'logs.exportar'] as const) expect(g.has(p)).toBe(false);
+    for (const p of ['usuarios.gerenciar', 'precos.editar', 'margem.liberar_vermelho', 'proposta.enviar', 'logs.exportar', 'backups.gerenciar', 'parametros.editar'] as const) expect(g.has(p)).toBe(false);
   });
 });

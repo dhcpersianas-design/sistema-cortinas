@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { api } from '@/lib/cliente';
-import { NOMES_PERFIL, type Perfil } from '@/lib/perfis';
+import { NOMES_PERFIL, PERFIS_ATIVOS, type Perfil } from '@/lib/perfis';
 
 export type Membro = {
   id: string; nome: string; login: string | null; cargo: string | null; perfil: Perfil; podeVerCustos: boolean | null;
@@ -125,7 +125,8 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId }: { inicial: 
                 : (
                   <select aria-label={`Perfil de ${m.nome}`} value={m.perfil} onChange={(e) => alterar(m.id, { perfil: e.target.value as Perfil })}
                     className="h-10 min-w-0 rounded-md border border-input bg-card px-2 text-sm">
-                    {(Object.keys(NOMES_PERFIL) as Perfil[]).map((k) => <option key={k} value={k}>{NOMES_PERFIL[k]}</option>)}
+                    {!PERFIS_ATIVOS.includes(m.perfil) && <option value={m.perfil} disabled>{NOMES_PERFIL[m.perfil]} (cargo encerrado: escolha outro)</option>}
+                    {PERFIS_ATIVOS.map((k) => <option key={k} value={k}>{NOMES_PERFIL[k]}</option>)}
                   </select>
                 )}
               {m.perfil === 'ADMIN' && empresas.length > 1 && <Badge className="text-muted-foreground">todas as empresas</Badge>}
@@ -162,8 +163,8 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId }: { inicial: 
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="perfil">Perfil</Label>
-              <select id="perfil" name="perfil" defaultValue="VENDEDOR" className="h-11 w-full min-w-0 rounded-md border border-input bg-card px-3 sm:h-10 sm:text-sm">
-                {(Object.keys(NOMES_PERFIL) as Perfil[]).map((k) => <option key={k} value={k}>{NOMES_PERFIL[k]}</option>)}
+              <select id="perfil" name="perfil" defaultValue="GERENTE" className="h-11 w-full min-w-0 rounded-md border border-input bg-card px-3 sm:h-10 sm:text-sm">
+                {PERFIS_ATIVOS.map((k) => <option key={k} value={k}>{NOMES_PERFIL[k]}</option>)}
               </select>
             </div>
             <div className="flex flex-col gap-2">

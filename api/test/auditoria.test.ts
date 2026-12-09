@@ -109,7 +109,7 @@ describe('log de auditoria', () => {
   });
 
   it('não grava senhas nem e-mails nos detalhes', async () => {
-    await ch('adm', 'POST', '/api/usuarios', { nome: 'Fulano Teste', email: 'fulano@teste.com', perfil: 'VENDEDOR' });
+    await ch('adm', 'POST', '/api/usuarios', { nome: 'Fulano Teste', email: 'fulano@teste.com', perfil: 'GERENTE' });
     const txt = JSON.stringify((await log('?tipo=EQUIPE')).registros);
     expect(txt).toContain('Usuário criado');
     expect(txt).not.toContain('fulano@teste.com');
