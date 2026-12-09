@@ -17,11 +17,11 @@ import { TabelaComponentes } from './componentes';
 import { MedidasDaObra } from './medidas-obra';
 import { corSemaforo, FORMAS, metros, moeda, nomeSemaforo, pct, STATUS } from './formato';
 
-type Props = { id: string; admin: boolean; verCusto: boolean; podeEnviar?: boolean; podeWhatsapp?: boolean; recado?: string | null; onVoltar: (mensagem?: string) => void; onTrocarId: (id: string, mensagem?: string) => void };
+type Props = { id: string; admin: boolean; verCusto: boolean; podeEnviar?: boolean; podeWhatsapp?: boolean; podePdf?: boolean; podeLiberar?: boolean; recado?: string | null; onVoltar: (mensagem?: string) => void; onTrocarId: (id: string, mensagem?: string) => void };
 type Evento = { id: string; versao: number; acao: string; descricao: string; offline: boolean; criadoEm: string; usuario: string | null };
 type Versao = { id: string; versao: number; status: string; total: string; enviadoEm: string | null };
 
-export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWhatsapp = true, recado, onVoltar, onTrocarId }: Props) {
+export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWhatsapp = true, podePdf = true, podeLiberar = admin, recado, onVoltar, onTrocarId }: Props) {
   const [doc, setDoc] = useState<Orcamento | null>(null);
   const [transicoes, setTransicoes] = useState<string[]>([]);
   /** Orçamento novo que ainda não foi gravado: voltar sem salvar nada não cria orçamento (Gabriel, 01/12/2026). */
@@ -461,7 +461,7 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
             {doc.provisorio && <span className="ml-2 text-xs text-muted-foreground">Cálculo do aparelho (provisório)</span>}
           </div>}
           {lib?.pendente && doc.itens.length > 0 && (
-            <Liberacao motivos={lib.motivos} admin={admin} salvando={salvando}
+            <Liberacao motivos={lib.motivos} admin={podeLiberar} salvando={salvando}
               onLiberar={(corpo) => acao(`/api/orcamentos/${id}/liberar`, corpo, 'Liberado pelo administrador.')} />
           )}
           {lib?.liberado && <p className="text-xs text-muted-foreground">Liberado por {lib.liberadoPorNome}.</p>}
@@ -539,7 +539,7 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
             <input type="checkbox" checked={detalhar} onChange={(e) => setDetalhar(e.target.checked)} /> Detalhar componentes no PDF
           </label>
           <div className="flex flex-wrap gap-2">
-            {doc.codigo && !doc.pendente && (
+            {podePdf && doc.codigo && !doc.pendente && (
               lib?.pendente
                 ? <Button variant="outline" className={classeBotaoPdf} disabled><IconePdf />PDF (precisa liberar)</Button>
                 : <Button asChild variant="outline" className={classeBotaoPdf}><a href={`/api/orcamentos/${doc.id}/proposta.pdf${detalhar ? '?detalhar=1' : ''}`} target="_blank" rel="noopener"><IconePdf />Ver PDF</a></Button>

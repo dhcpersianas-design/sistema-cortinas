@@ -270,7 +270,7 @@ export async function rotasOrcamentos(app: FastifyInstance) {
       .send(pdf);
   }
 
-  app.get<{ Params: { id: string }; Querystring: { detalhar?: string } }>('/api/orcamentos/:id/proposta.pdf', ver, async (req, res) => {
+  app.get<{ Params: { id: string }; Querystring: { detalhar?: string } }>('/api/orcamentos/:id/proposta.pdf', { preHandler: exigir('proposta.pdf') }, async (req, res) => {
     if (!uuid.safeParse(req.params.id).success) return res.code(404).send({ erro: 'Orçamento não encontrado.' });
     const doc = await documento(req, req.params.id);
     if (!doc) return res.code(404).send({ erro: 'Orçamento não encontrado.' });

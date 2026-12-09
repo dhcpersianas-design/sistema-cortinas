@@ -8,6 +8,7 @@ import rateLimit from '@fastify/rate-limit';
 import { ErroEntrada } from '@sistema/motor-calculo';
 import type { Config } from './config.js';
 import { conectar, type Banco } from './db/conexao.js';
+import { rotasPermissoesGerente } from './rotas/permissoes-gerente.js';
 import { pluginAutenticacao } from './auth/plugin.js';
 import { rotasAuth } from './rotas/auth.js';
 import { rotasUsuarios } from './rotas/usuarios.js';
@@ -83,6 +84,7 @@ export async function criarApp(config: Config, opcoes: { log?: boolean } = {}): 
   await app.register(rotasRelatorios);
   await app.register(rotasBackups);
   await app.register(rotasLogs);
+  await app.register(rotasPermissoesGerente);
   await app.register(rotasChat);
   await app.register(rotasSocial);
   return app;

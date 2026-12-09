@@ -47,7 +47,7 @@ const consulta = z.object({
 });
 
 export async function rotasServicosTerceirizados(app: FastifyInstance) {
-  const admin = { preHandler: exigir('financeiro.gerenciar') };
+  const admin = { preHandler: exigir('terceirizados.gerenciar') };
 
   app.get('/api/servicos-terceirizados', admin, async (req, res) => {
     const p = periodo.safeParse(req.query);

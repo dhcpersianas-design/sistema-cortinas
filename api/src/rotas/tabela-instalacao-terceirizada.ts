@@ -18,7 +18,7 @@ const JA_EXISTE = 'Este produto já está na tabela.';
 const repetido = (e: unknown) => (e as { code?: string; cause?: { code?: string } })?.code === '23505' || (e as { cause?: { code?: string } })?.cause?.code === '23505';
 
 export async function rotasTabelaInstalacaoTerceirizada(app: FastifyInstance) {
-  const admin = { preHandler: exigir('financeiro.gerenciar') };
+  const admin = { preHandler: exigir('terceirizados.gerenciar') };
   const URL = '/api/tabela-instalacao';
 
   app.get(URL, admin, async (req) => {

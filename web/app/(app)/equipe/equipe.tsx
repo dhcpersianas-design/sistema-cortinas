@@ -24,7 +24,7 @@ function Bolinha({ online }: { online: boolean }) {
   );
 }
 
-export function Equipe({ inicial, meuId, empresas, empresaAtualId }: { inicial: Membro[]; meuId: string; empresas: { id: string; nome: string }[]; empresaAtualId: string }) {
+export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = false }: { inicial: Membro[]; souAdmin?: boolean; meuId: string; empresas: { id: string; nome: string }[]; empresaAtualId: string }) {
   const [membros, setMembros] = useState(inicial);
   const [erro, setErro] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
@@ -105,7 +105,10 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId }: { inicial: 
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-xl font-semibold">Equipe</h1>
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="text-xl font-semibold">Equipe</h1>
+        {souAdmin && <Button asChild variant="outline" size="sm" className="ml-auto"><a href="/equipe/permissoes">Permissões do Gerente Geral</a></Button>}
+      </div>
       {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
       {ok && <p className="text-sm text-primary">{ok}</p>}
 

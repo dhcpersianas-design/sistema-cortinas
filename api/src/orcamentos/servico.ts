@@ -6,7 +6,7 @@ import {
 } from '@sistema/motor-calculo';
 import type { Banco } from '../db/conexao.js';
 import type { UsuarioSessao } from '../auth/sessao.js';
-import { ehAdminOuGerente, pode } from '../auth/permissoes.js';
+import { pode } from '../auth/permissoes.js';
 import { carregarCatalogoDoBanco } from '../catalogo/catalogo-banco.js';
 import { parametro } from '../catalogo/parametros.js';
 import { hashItem, jsonEstavel, type DocumentoEntrada, type ItemDocumento } from './esquemas.js';
@@ -769,7 +769,7 @@ export async function mudarStatus(db: Banco, u: UsuarioSessao, id: string, statu
       const fora = status.filter((s) => s.disponibilidade === 'FORA_DE_LINHA');
       if (fora.length) throw new ErroOrcamento(`Não dá para enviar: ${fora.map((s) => `${s.nome} (${s.sku})`).join(', ')} está fora de linha. Troque o produto.`, 409);
       const consulta = status.filter((s) => s.disponibilidade === 'SOB_CONSULTA');
-      if (consulta.length && !ehAdminOuGerente(u)) {
+      if (consulta.length && !pode(u, 'precos.editar')) {
         throw new ErroOrcamento(`${consulta.map((s) => `${s.nome} (${s.sku})`).join(', ')} é sob consulta: o administrador precisa confirmar o preço e enviar.`, 409);
       }
       // Cores (Gabriel, 01/12/2026): produto com cores precisa da cor escolhida; cor fora de linha não vai ao cliente.
@@ -784,7 +784,7 @@ export async function mudarStatus(db: Banco, u: UsuarioSessao, id: string, statu
       }
       const lib = situacaoLiberacao(c);
       if (lib.pendente) {
-        if (!ehAdminOuGerente(u)) throw new ErroOrcamento('Precisa da senha do administrador para enviar.', 409, { exigeLiberacao: true, motivos: lib.motivos });
+        if (!pode(u, 'margem.liberar_vermelho')) throw new ErroOrcamento('Precisa da senha do administrador para enviar.', 409, { exigeLiberacao: true, motivos: lib.motivos });
         await registrarLiberacao(tx, c, u.id, u.id);
       }
       await tx.execute(sql`UPDATE orcamentos SET status = 'ENVIADO', enviado_em = NOW(), congelado_em = NOW(),

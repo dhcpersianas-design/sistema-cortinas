@@ -8,7 +8,7 @@ describe('matriz de permissões (2 perfis)', () => {
 
   it('VENDEDOR: só o trabalho de campo, sem custos por padrão', () => {
     expect([...permissoesDe({ perfil: 'VENDEDOR', podeVerCustos: false })].sort()).toEqual([
-      'calculo.usar', 'catalogo.ver', 'chat.usar', 'clientes.editar', 'clientes.ver', 'medicoes.proprias', 'orcamentos.enviar', 'orcamentos.proprios', 'pedidos.proprios', 'whatsapp.enviar',
+      'calculo.usar', 'catalogo.ver', 'chat.usar', 'clientes.editar', 'clientes.ver', 'medicoes.proprias', 'orcamentos.enviar', 'orcamentos.excluir', 'orcamentos.proprios', 'pedidos.proprios', 'proposta.pdf', 'whatsapp.enviar',
     ]);
   });
 
@@ -21,6 +21,8 @@ describe('matriz de permissões (2 perfis)', () => {
   it('GERENTE pode tudo, menos enviar pelo WhatsApp', () => {
     const g = permissoesDe({ perfil: 'GERENTE', podeVerCustos: false });
     expect(g.has('whatsapp.enviar')).toBe(false);
-    for (const p of PERMISSOES) if (p !== 'whatsapp.enviar') expect(g.has(p), p).toBe(true);
+    // padrão dos interruptores: tudo, menos WhatsApp e a tela de permissões (só do Administrador)
+    for (const p of PERMISSOES) if (p !== 'whatsapp.enviar' && p !== 'gerente.permissoes') expect(g.has(p), p).toBe(true);
+    expect(g.has('gerente.permissoes')).toBe(false);
   });
 });
