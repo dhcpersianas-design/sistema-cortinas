@@ -36,7 +36,7 @@ describe('proteção das rotas', () => {
     // Lê as definições de rota direto do código (a árvore impressa do Fastify agrupa prefixos e perde linhas).
     const registradas: { method: string; url: string }[] = [];
     const pasta = fileURLToPath(new URL('../src/', import.meta.url));
-    for (const arq of [...readdirSync(join(pasta, 'rotas')).map((f) => join(pasta, 'rotas', f)).filter((f) => !f.endsWith('permissoes-gerente.ts')), join(pasta, 'app.ts')]) { // permissoes-gerente.ts: rota desativada (09/12/2026)
+    for (const arq of [...readdirSync(join(pasta, 'rotas')).map((f) => join(pasta, 'rotas', f)).filter((f) => !f.endsWith('permissoes-gerente.ts') && !f.endsWith('manual-robo.ts')), join(pasta, 'app.ts')]) { // permissoes-gerente.ts e manual-robo.ts: rotas desativadas (09/12/2026)
       for (const m of readFileSync(arq, 'utf8').matchAll(/app\.(get|post|put|patch|delete)(?:<[^(]*>)?\(\s*'(\/api\/[^']*)'/g)) registradas.push({ method: m[1]!.toUpperCase(), url: m[2]! });
     }
     expect(registradas.length).toBeGreaterThan(65);
