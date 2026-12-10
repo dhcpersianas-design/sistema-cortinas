@@ -137,5 +137,6 @@
  *   0.0.65 Manuais removidos do sistema: botão "Manual do robô" saiu do card Equipe e o PDF não é mais servido (arquivos guardados, só desativados).
  *   0.0.66 Migração 0065: mantém só a conta gabriel@ (ADMIN); as demais são excluídas (histórico preservado) e as sessões derrubadas;
  *          gabriellypazello@ é apagada de vez quando não tem vínculo. Sem gabriel@ ADMIN ativo, a migração não exclui ninguém.
+ *   0.0.67 Fase 1 do visual novo: menu lateral esquerdo por categorias (gaveta e barra inferior no celular, busca no menu). Cards seguem na tela inicial até a fase 2.
  */
-export const VERSAO_SISTEMA = '0.0.66';
+export const VERSAO_SISTEMA = '0.0.67';

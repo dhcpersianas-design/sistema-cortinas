@@ -8,6 +8,9 @@ import { AvisoChat } from '@/components/aviso-chat';
 import { Presenca } from '@/components/presenca';
 import { SemWhatsapp } from '@/components/sem-whatsapp';
 import { cssDaEmpresa } from '@/lib/cores-empresa';
+import { MenuLateral } from '@/components/menu-lateral';
+import { categoriasDaConta } from '@/lib/menu-categorias';
+import { NOMES_PERFIL } from '@/lib/perfis';
 
 export default async function LayoutApp({ children }: { children: React.ReactNode }) {
   const u = await exigirUsuario();
@@ -15,14 +18,15 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
   const { empresa, empresas } = await empresaAtual();
   if (!empresa) redirect('/login');
   return (
-    <div className="min-h-dvh">
+    <div className="min-h-dvh lg:pl-64">
       {/* Cor do sistema desta empresa (muda sozinha ao trocar de empresa). */}
       <style dangerouslySetInnerHTML={{ __html: cssDaEmpresa(empresa) }} />
+      <MenuLateral categorias={categoriasDaConta(u.permissoes)} empresa={empresa} nome={u.nome} rotuloPerfil={NOMES_PERFIL[u.perfil]} acessoTotal={u.perfil === 'ADMIN'} />
       <BarraTopo nome={u.nome} perfil={u.perfil} empresa={empresa} empresas={empresas} />
       <GuardaEmpresa lojaId={empresa.id} usuarioId={u.id} />
       <Presenca />
       {!u.permissoes.includes('whatsapp.enviar') && <SemWhatsapp />}
-      <main className="mx-auto max-w-6xl px-4 pb-[calc(5rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 sm:pt-8">{children}</main>
+      <main className="mx-auto max-w-6xl px-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-[calc(5rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 sm:pt-8">{children}</main>
       <BotaoSite site={empresa.site} />
       <AvisoFlutuante />
       {u.permissoes.includes('chat.usar') && <AvisoChat />}

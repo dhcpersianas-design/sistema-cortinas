@@ -127,6 +127,7 @@ export function MenuInicial({ modulos, usuarioId, inicial }: { modulos: ModuloMe
         <p className="text-xs text-muted-foreground">
           {organizando ? 'Arraste os menus ou use as setas. Toque em Pronto para terminar.' : 'Toque na estrela para fixar um menu nos Favoritos.'}
         </p>
+        {/* Botão Organizar desativado na Ver. 0.0.67 (o menu lateral por categorias já organiza); código mantido.
         <button
           type="button"
           onClick={() => setOrganizando((o) => !o)}
@@ -138,6 +139,7 @@ export function MenuInicial({ modulos, usuarioId, inicial }: { modulos: ModuloMe
         >
           {organizando ? <><Check className="size-4" aria-hidden /> Pronto</> : <><LayoutGrid className="size-4" aria-hidden /> Organizar</>}
         </button>
+        */}
       </div>
 
       <Secao titulo="Favoritos" icone={<Star className="size-3.5 fill-[var(--estrela)] text-[var(--estrela)]" aria-hidden />}>

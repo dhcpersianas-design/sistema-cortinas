@@ -81,7 +81,7 @@ export function Orcamentos({ admin, verCusto, podeEnviar = true, podeWhatsapp = 
   const [avisos, setAvisos] = useState<string[]>([]);
   const [ok, setOk] = useState<string | null>(null);
   const [versao, setVersao] = useState(0);
-  const [novo, setNovo] = useState(Boolean(clienteInicial));
+  const [novo, setNovo] = useState(Boolean(clienteInicial) || sp.get('novo') === '1');
   // Com "Novo orçamento" aberto, o cursor fica na busca de cliente, não na da lista.
   const { listaRef, propsBusca } = useBuscaComLista(q, { focar: !novo });
   // Mensagem que sobrevive à troca de versão (o configurador reabre com o novo id).
