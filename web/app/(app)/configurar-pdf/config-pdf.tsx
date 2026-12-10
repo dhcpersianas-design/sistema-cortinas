@@ -19,17 +19,18 @@ import { CabecalhoPagina, Pilulas, Numero, Vazio } from '@/components/pagina';
  * (A 2ª empresa independente, outro CNPJ e cadastros próprios, é entrega à parte.)
  */
 
-type Layout = 'ATUAL' | 'EXECUTIVO' | 'CARTOES' | 'FICHA';
+type Layout = 'ATUAL' | 'EXECUTIVO' | 'CARTOES' | 'FICHA' | 'FORMAL';
 type Efeito = 'LISO' | 'DEGRADE';
 type Config = { sigla: string; layout: Layout; corPrincipal: string; corDestaque: string; efeito: Efeito };
 type Loja = { nome: string; cnpj: string | null; telefone: string | null; email: string | null; instagram: string | null };
-type Resposta = { config: Config; loja: Loja; coresPadrao: Record<'EXECUTIVO' | 'CARTOES' | 'FICHA', { corPrincipal: string; corDestaque: string }> };
+type Resposta = { config: Config; loja: Loja; coresPadrao: Record<'EXECUTIVO' | 'CARTOES' | 'FICHA' | 'FORMAL', { corPrincipal: string; corDestaque: string }> };
 
 const LAYOUTS: { id: Layout; nome: string; descricao: string }[] = [
   { id: 'ATUAL', nome: 'Atual', descricao: 'O PDF de sempre, com a logo' },
   { id: 'EXECUTIVO', nome: 'Executivo', descricao: 'Faixa colorida e itens em tabela' },
   { id: 'CARTOES', nome: 'Cartões', descricao: 'Topo e total em cartões, item com desenho' },
   { id: 'FICHA', nome: 'Ficha técnica', descricao: 'Faixa lateral, tabela enxuta: produto, fixação, medidas e valor' },
+  { id: 'FORMAL', nome: 'Proposta formal', descricao: 'Faixas cinza e tabelas finas: produtos, serviços, pagamento e assinatura' },
 ];
 
 /** Sugestões rápidas de cor (o seletor aceita qualquer cor). */
@@ -109,7 +110,7 @@ export function ConfigPdf() {
                 </button>
               ))}
             </div>
-            {!novos && <p className="text-xs text-muted-foreground">O layout Atual mantém as cores da logo. Para escolher cores, use Executivo, Cartões ou Ficha técnica.</p>}
+            {!novos && <p className="text-xs text-muted-foreground">O layout Atual mantém as cores da logo. Para escolher cores, use Executivo, Cartões, Ficha técnica ou Proposta formal.</p>}
           </div>
 
           {novos && (

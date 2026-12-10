@@ -142,5 +142,6 @@
  *   0.0.69 Fase 3 do visual novo (orçamentos): lista com filtros em pílulas; editor com resumo fixo à direita (PC) e barra de total no celular. Só visual.
  *   0.0.70 Fase 3 do visual novo (pedidos): lista com pílulas e barra de progresso; detalhe com abas (Resumo, Itens, Compras, Financeiro, Documentos, Histórico). Só visual.
  *   0.0.71 Fase 4 do visual novo (demais telas): peças comuns (components/pagina.tsx); Clientes, Fornecedores, Catálogo, Financeiro, Equipe, Agenda, Instalações, Pós-venda, Compras, Relatórios, Serviços terceirizados, Social, Empresas, Configurar PDF, Logs, Backups, Mensagens rápidas e login; cantos maiores. Só visual.
+ *   0.0.72 Novo layout de PDF "Proposta formal" (Configurar PDF): faixas cinza, tabelas de Produtos e Serviços, pagamento e assinatura. Layouts existentes não mudam.
  */
-export const VERSAO_SISTEMA = '0.0.71';
+export const VERSAO_SISTEMA = '0.0.72';

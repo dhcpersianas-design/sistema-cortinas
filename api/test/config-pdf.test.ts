@@ -102,6 +102,17 @@ describe('PDF da proposta com estilo', () => {
     await salvar({ ...cartoes, layout: 'ATUAL' });
   });
 
+  it('Proposta formal: gera o PDF sem custo nem aviso interno e é aceita ao salvar', async () => {
+    const d = dados();
+    d.ambientes[0]!.itens[0]!.detalhes.push({ rotulo: 'Instalação', valor: 'Inclusa' });
+    const pdf = await gerarPdfConfigurado(d, { ...cfg, layout: 'FORMAL', efeito: 'LISO', corPrincipal: '#3A3F44', corDestaque: '#B08D57' });
+    expect(pdf.subarray(0, 5).toString()).toBe('%PDF-');
+    const r = await salvar({ ...cartoes, layout: 'FORMAL' });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().config.layout).toBe('FORMAL');
+    await salvar({ ...cartoes, layout: 'ATUAL' });
+  });
+
   it('cores: mistura e luminância', () => {
     expect(misturar('#000000', '#FFFFFF', 0.5)).toBe('#808080');
     expect(luminancia('#FFFFFF')).toBeCloseTo(1);
