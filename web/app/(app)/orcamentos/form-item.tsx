@@ -872,7 +872,7 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
   if (!passos) return conteudo;
   // Passo a passo: tela cheia e focada (PC e iPhone), só o passo atual aparece.
   return (
-    <div role="dialog" aria-modal="true" aria-label={titulo} className="fixed inset-0 z-50 overflow-y-auto bg-background">
+    <div role="dialog" aria-modal="true" aria-label={titulo} className="fixed inset-0 z-[55] overflow-y-auto bg-background">
       <div ref={topoRef} className="mx-auto flex min-h-full max-w-3xl flex-col px-4 pt-4 sm:px-6">
         <div className="mb-3 flex items-center gap-2">
           <button type="button" onClick={onCancelar} className="rounded-md px-2 py-1 text-sm font-medium hover:bg-muted" aria-label="Fechar sem salvar">✕</button>

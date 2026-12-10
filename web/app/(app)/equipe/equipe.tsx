@@ -122,7 +122,7 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
           <Card key={m.id} className={`rounded-2xl ${m.ativo ? '' : 'opacity-60'}`}>
             <CardContent className="flex flex-wrap items-center gap-3 pt-5">
               <Avatar nome={m.nome} usuarioId={m.id} online={m.online} tamanho={44} />
-              <div className="min-w-0 flex-1">
+              <div className="min-w-[10rem] flex-1">
                 <div className="font-medium">{m.nome} {!m.ativo && <span className="text-sm text-muted-foreground">(inativo)</span>}</div>
                 <div className="truncate text-sm text-muted-foreground">
                   Login: {m.login ?? '—'}{m.cargo ? ` · ${m.cargo}` : ''}{m.perfil === 'VENDEDOR' ? ` · ${m.empresa}` : ''}

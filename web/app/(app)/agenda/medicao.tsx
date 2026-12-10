@@ -445,7 +445,7 @@ export function TelaMedicao({ id, admin, vendedores, onVoltar, onMudou }: {
       )}
 
       {fotoGrande && (
-        <div role="dialog" className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4" onClick={() => setFotoGrande(null)}>
+        <div role="dialog" className="fixed inset-0 z-[55] flex items-center justify-center bg-black/80 p-4" onClick={() => setFotoGrande(null)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={fotoSrc(fotoGrande)} alt={fotoGrande.legenda ?? 'Foto do vão'} className="max-h-full max-w-full rounded-md" />
         </div>

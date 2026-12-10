@@ -47,7 +47,7 @@ export function BarraTopo({ nome, perfil, empresa, empresas }: PropsTopo) {
           <House className="size-5" aria-hidden />
           <span className="hidden min-[440px]:inline">Início</span>
         </Link>
-        <Link href="/" aria-label={`${empresa.nome}, início`} className={cn('mx-auto flex h-9 min-w-0 shrink items-center overflow-hidden sm:h-10', comSeletor && 'max-sm:hidden', 'lg:hidden')}>
+        <Link href="/" aria-label={`${empresa.nome}, início`} className={cn('mx-auto flex h-10 min-w-0 shrink items-center overflow-hidden sm:h-10', comSeletor && 'max-sm:hidden', 'lg:hidden')}>
           <MarcaEmpresa empresa={empresa} />
         </Link>
         {comSeletor && <SeletorEmpresa atualId={empresa.id} empresas={empresas} />}

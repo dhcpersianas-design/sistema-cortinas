@@ -16,7 +16,7 @@ export function BotaoSite({ site }: { site: string | null }) {
       aria-label="Abrir o site da empresa em nova aba"
       title="Site da empresa"
       style={{ bottom: 'calc(1rem + var(--barra-inferior) + var(--barra-extra, 0px) + env(safe-area-inset-bottom))', left: 'calc(1rem + var(--menu-lateral) + env(safe-area-inset-left))' }}
-      className="fixed z-40 flex size-12 items-center justify-center gap-2 rounded-full border bg-card/90 text-card-foreground shadow-lg backdrop-blur transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring print:hidden sm:w-auto sm:px-4"
+      className="fixed z-40 flex size-10 items-center justify-center gap-2 rounded-full border bg-card/80 opacity-80 sm:opacity-100 sm:size-12 text-card-foreground shadow-lg backdrop-blur transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring print:hidden sm:w-auto sm:px-4"
     >
       <Globe className="size-5" aria-hidden />
       <span className="hidden text-sm font-medium sm:inline">Site</span>
