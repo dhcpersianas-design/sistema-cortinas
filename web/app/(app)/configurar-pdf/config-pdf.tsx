@@ -153,7 +153,7 @@ export function ConfigPdf() {
         </CardContent>
       </Card>
 
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 px-4 py-3 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-[var(--barra-inferior)] z-20 border-t lg:left-[var(--menu-lateral)] bg-background/95 px-4 py-3 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center justify-end gap-3">
           {mudou && <span className="text-sm text-muted-foreground">Alterações ainda não salvas</span>}
           <Button type="button" onClick={salvar} disabled={salvando || !mudou}><Save className="size-4" />{salvando ? 'Salvando…' : 'Salvar configuração'}</Button>
