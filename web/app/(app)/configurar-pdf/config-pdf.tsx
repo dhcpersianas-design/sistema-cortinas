@@ -19,11 +19,11 @@ import { CabecalhoPagina, Pilulas, Numero, Vazio } from '@/components/pagina';
  * (A 2ª empresa independente, outro CNPJ e cadastros próprios, é entrega à parte.)
  */
 
-type Layout = 'ATUAL' | 'EXECUTIVO' | 'CARTOES' | 'FICHA' | 'FORMAL';
+type Layout = 'ATUAL' | 'EXECUTIVO' | 'CARTOES' | 'FICHA' | 'FORMAL' | 'PREMIUM';
 type Efeito = 'LISO' | 'DEGRADE';
 type Config = { sigla: string; layout: Layout; corPrincipal: string; corDestaque: string; efeito: Efeito };
 type Loja = { nome: string; cnpj: string | null; telefone: string | null; email: string | null; instagram: string | null };
-type Resposta = { config: Config; loja: Loja; coresPadrao: Record<'EXECUTIVO' | 'CARTOES' | 'FICHA' | 'FORMAL', { corPrincipal: string; corDestaque: string }> };
+type Resposta = { config: Config; loja: Loja; coresPadrao: Record<'EXECUTIVO' | 'CARTOES' | 'FICHA' | 'FORMAL' | 'PREMIUM', { corPrincipal: string; corDestaque: string }> };
 
 const LAYOUTS: { id: Layout; nome: string; descricao: string }[] = [
   { id: 'ATUAL', nome: 'Atual', descricao: 'O PDF de sempre, com a logo' },
@@ -31,6 +31,7 @@ const LAYOUTS: { id: Layout; nome: string; descricao: string }[] = [
   { id: 'CARTOES', nome: 'Cartões', descricao: 'Topo e total em cartões, item com desenho' },
   { id: 'FICHA', nome: 'Ficha técnica', descricao: 'Faixa lateral, tabela enxuta: produto, fixação, medidas e valor' },
   { id: 'FORMAL', nome: 'Proposta formal', descricao: 'Faixas cinza e tabelas finas: produtos, serviços, pagamento e assinatura' },
+  { id: 'PREMIUM', nome: 'Proposta Premium', descricao: 'Logo e dados da empresa no topo, tabela completa, resumo financeiro e termo de aceite' },
 ];
 
 /** Sugestões rápidas de cor (o seletor aceita qualquer cor). */
@@ -110,7 +111,14 @@ export function ConfigPdf() {
                 </button>
               ))}
             </div>
-            {!novos && <p className="text-xs text-muted-foreground">O layout Atual mantém as cores da logo. Para escolher cores, use Executivo, Cartões, Ficha técnica ou Proposta formal.</p>}
+            {cfg.layout === 'PREMIUM' && (
+              <p className="rounded-lg border bg-muted/40 p-2 text-xs text-muted-foreground">
+                <strong>Logo deste layout:</strong> envie em <strong>Empresas</strong>. Tamanho ideal: <strong>900 × 300 px</strong> (horizontal, PNG com fundo transparente) — aparece sozinha, sem repetir o nome.
+                Se preferir só o símbolo, use <strong>400 × 400 px</strong> (quadrada): o nome da empresa é escrito ao lado. Sem logo, o PDF mostra um selo com as letras abaixo.
+                Nome, CNPJ, telefone, e-mail, site e endereço vêm do cadastro da empresa; as duas cores abaixo (principal e destaque) mudam todo o PDF, e o fundo claro das caixas é calculado a partir da cor principal.
+              </p>
+            )}
+            {!novos && <p className="text-xs text-muted-foreground">O layout Atual mantém as cores da logo. Para escolher cores, use Executivo, Cartões, Ficha técnica, Proposta formal ou Premium.</p>}
           </div>
 
           {novos && (

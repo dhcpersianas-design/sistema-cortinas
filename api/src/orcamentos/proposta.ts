@@ -61,9 +61,11 @@ export type DadosProposta = {
   /** Bloco "Pague com PIX / no cartão" abaixo do total; ausente = a empresa não configurou (PDF sai como antes). */
   pagamentoQr?: PagamentoQr;
   /** `logo` = imagem (PNG/JPEG) enviada no cadastro da empresa; sem ela a proposta sai só com o nome. */
-  loja: { nome: string; cnpj: string | null; telefone: string | null; email: string | null; instagram: string | null; logo?: Buffer | null };
+  loja: { nome: string; cnpj: string | null; telefone: string | null; email: string | null; instagram: string | null; site?: string | null; endereco?: string | null; logo?: Buffer | null };
   codigo: string; versao: number; data: string; validadeAte: string; titulo: string | null; rascunho: boolean;
-  cliente: { nome: string; telefone: string; endereco: string };
+  cliente: { nome: string; telefone: string; endereco: string; cpfCnpj?: string | null; email?: string | null; tipoImovel?: string | null };
+  /** true = medidas conferidas no local (usado só pelo layout Premium para o status das medidas). */
+  medidasConferidas?: boolean;
   vendedor: string;
   ambientes: { nome: string; itens: ItemProposta[]; subtotal: string }[];
   subtotal: string; desconto: string | null; acrescimo: string | null; total: string;
@@ -144,10 +146,11 @@ export async function montarProposta(db: Banco, id: string, detalhar: boolean): 
   const doc = await lerDocumento(db, id);
   if (!doc) return null;
   const { c, itens } = doc;
-  const [loja] = (await db.execute(sql`SELECT nome, cnpj, telefone, email, instagram, logo_dados AS logo FROM lojas WHERE id = ${c.lojaId}`)).rows as
-    { nome: string; cnpj: string | null; telefone: string | null; email: string | null; instagram: string | null; logo: Buffer | null }[];
+  const [loja] = (await db.execute(sql`SELECT nome, cnpj, telefone, email, instagram, site, endereco, logo_dados AS logo FROM lojas WHERE id = ${c.lojaId}`)).rows as
+    { nome: string; cnpj: string | null; telefone: string | null; email: string | null; instagram: string | null; site: string | null; endereco: string | null; logo: Buffer | null }[];
   const [cli] = (await db.execute(sql`SELECT CONCAT_WS(', ', NULLIF(CONCAT_WS(' ', logradouro, numero), ''), complemento, bairro,
-      NULLIF(CONCAT_WS(' - ', cidade, uf), '')) AS endereco FROM clientes WHERE id = ${c.clienteId}`)).rows as { endereco: string | null }[];
+      NULLIF(CONCAT_WS(' - ', cidade, uf), '')) AS endereco, cpf_cnpj AS "cpfCnpj", email, tipo_imovel AS "tipoImovel"
+      FROM clientes WHERE id = ${c.clienteId}`)).rows as { endereco: string | null; cpfCnpj: string | null; email: string | null; tipoImovel: string | null }[];
   // Garantia por item: a gravada no item (snapshot); orçamento antigo sem ela usa o catálogo de hoje.
   let catalogo: Awaited<ReturnType<typeof carregarCatalogoDoBanco>>['catalogo'] | null = null;
   // Cortina não tem garantia, só persiana (Gabriel, 28/11/2026); item de cortina antigo também perde a dele
@@ -226,12 +229,14 @@ export async function montarProposta(db: Banco, id: string, detalhar: boolean): 
   return {
     loja: {
       nome: loja?.nome ?? 'Loja', cnpj: loja?.cnpj || null, telefone: loja?.telefone || null,
-      email: loja?.email || null, instagram: loja?.instagram || null, logo: loja?.logo ? Buffer.from(loja.logo) : null,
+      email: loja?.email || null, instagram: loja?.instagram || null, site: loja?.site || null, endereco: loja?.endereco || null,
+      logo: loja?.logo ? Buffer.from(loja.logo) : null,
     },
     pagamentoQr,
     codigo: c.codigo, versao: c.versao, data: dataBR(c.enviadoEm ?? c.atualizadoEm), validadeAte: dataBR(c.validadeAte),
     titulo: c.titulo, rascunho: c.status === 'RASCUNHO',
-    cliente: { nome: c.clienteNome, telefone: formatarTelefone(c.clienteTelefone), endereco: cli?.endereco ?? '' },
+    cliente: { nome: c.clienteNome, telefone: formatarTelefone(c.clienteTelefone), endereco: cli?.endereco ?? '', cpfCnpj: cli?.cpfCnpj || null, email: cli?.email || null, tipoImovel: cli?.tipoImovel || null },
+    medidasConferidas: !!c.medidasConferidas,
     vendedor: c.vendedorNome,
     ambientes: [...grupos.values()].map((g) => ({ ...g, subtotal: dinheiroBR(g.subtotal) })),
     subtotal: dinheiroBR(c.subtotal),

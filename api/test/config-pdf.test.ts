@@ -113,6 +113,22 @@ describe('PDF da proposta com estilo', () => {
     await salvar({ ...cartoes, layout: 'ATUAL' });
   });
 
+  it('Proposta Premium: 1 e 15 itens geram PDF (várias páginas) e o layout é aceito ao salvar', async () => {
+    const est = { ...cfg, layout: 'PREMIUM' as const, efeito: 'LISO' as const, corPrincipal: '#16365C', corDestaque: '#C5A572' };
+    const um = dados(); um.ambientes = [um.ambientes[0]!];
+    const pdf1 = await gerarPdfConfigurado(um, est);
+    expect(pdf1.subarray(0, 5).toString()).toBe('%PDF-');
+    const muitos = dados();
+    const it = muitos.ambientes.flatMap((a) => a.itens);
+    muitos.ambientes = Array.from({ length: 5 }, (_, i) => ({ nome: `Amb ${i}`, subtotal: 'R$ 0,00', itens: it.slice(0, 3) }));
+    const pdf15 = await gerarPdfConfigurado(muitos, est);
+    expect(pdf15.length).toBeGreaterThan(pdf1.length);
+    const r = await salvar({ ...cartoes, layout: 'PREMIUM' });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().config.layout).toBe('PREMIUM');
+    await salvar({ ...cartoes, layout: 'ATUAL' });
+  });
+
   it('cores: mistura e luminância', () => {
     expect(misturar('#000000', '#FFFFFF', 0.5)).toBe('#808080');
     expect(luminancia('#FFFFFF')).toBeCloseTo(1);

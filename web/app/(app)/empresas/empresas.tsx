@@ -247,7 +247,7 @@ export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: Empresa
             <input ref={arquivo} type="file" accept="image/png,image/jpeg" className="hidden" onChange={(e) => enviarLogo(e.target.files?.[0])} />
             <Button type="button" variant="outline" onClick={() => arquivo.current?.click()}><ImagePlus className="mr-2 size-4" aria-hidden /> {empresa.temLogo ? 'Trocar logo' : 'Enviar logo'}</Button>
             {empresa.temLogo && <Button type="button" variant="ghost" onClick={tirarLogo}><Trash2 className="mr-2 size-4" aria-hidden /> Remover logo</Button>}
-            <p className="text-xs text-muted-foreground">PNG ou JPG, até 2 MB. Fundo transparente fica melhor. O logo é só desta empresa.</p>
+            <p className="text-xs text-muted-foreground">PNG ou JPG, até 2 MB. Fundo transparente fica melhor. Tamanho ideal para o PDF Premium: 900 × 300 px (horizontal) ou 400 × 400 px (símbolo quadrado). O logo é só desta empresa.</p>
           </div>
           <form onSubmit={salvar} className="flex flex-col gap-4">
             <Formulario dados={dados} mudar={(k, v) => setDados((d) => ({ ...d, [k]: v }))} />
