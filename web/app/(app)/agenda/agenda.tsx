@@ -13,6 +13,7 @@ import { gravar, ler, todos } from '@/lib/offline-db';
 import type { Orcamento } from '@/lib/orcamentos-offline';
 import { dataHoraBR, isoParaLocal, localParaIso, STATUS_PEDIDO } from '../pedidos/formato';
 import { corMedicao, TelaMedicao } from './medicao';
+import { CabecalhoPagina, Pilulas, Numero, Vazio } from '@/components/pagina';
 
 type ResumoMedicao = {
   id: string; numero: string; status: string; statusNome: string; dataAgendada: string; duracaoHoras: string | null;
@@ -145,12 +146,10 @@ export function Agenda({ admin }: { admin: boolean }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="flex-1 text-2xl font-semibold tracking-tight">Agenda e medição</h1>
-        <Button onClick={() => setPrefill({ clienteId: '', clienteNome: '' })}>Marcar medição</Button>
-      </div>
+      <CabecalhoPagina titulo="Agenda e medição" descricao="Visitas de medição e conferência, dia a dia"
+        acoes={<Button onClick={() => setPrefill({ clienteId: '', clienteNome: '' })}>Marcar medição</Button>} />
       {offline && (
-        <p className="rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm">
+        <p className="rounded-xl border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm">
           Sem internet: mostrando as suas visitas guardadas no aparelho{offline.baixadoEm ? ` (baixadas em ${dataHoraBR(offline.baixadoEm)})` : ''}.
           Dá para marcar, medir, tirar fotos e conferir normalmente; tudo é enviado quando a conexão voltar.
         </p>

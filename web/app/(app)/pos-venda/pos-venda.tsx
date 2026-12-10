@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { classeSelect, Mensagens } from '@/components/cadastro/campos';
 import { api } from '@/lib/cliente';
 import { dataBR } from '../pedidos/formato';
+import { CabecalhoPagina, Pilulas, Numero, Vazio } from '@/components/pagina';
 
 type Item = {
   id: string; pedidoId: string; numero: string; cliente: string; telefone: string; vendedor: string;
@@ -28,15 +29,12 @@ export function PosVenda() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Pós-venda</h1>
-      <p className="text-sm text-muted-foreground">Depois da instalação, o sistema lembra de falar com o cliente. Anote como foi e a nota que ele deu.</p>
-      <select className={`${classeSelect} w-48`} value={status} onChange={(e) => setStatus(e.target.value)}>
-        <option value="PENDENTE">A fazer</option><option value="FEITO">Feitos</option><option value="TODOS">Todos</option>
-      </select>
+      <CabecalhoPagina titulo="Pós-venda" descricao="Depois da instalação, o sistema lembra de falar com o cliente. Anote como foi e a nota que ele deu." />
+      <Pilulas rotulo="Situação do pós-venda" valor={status} onChange={setStatus} opcoes={[['PENDENTE', 'A fazer'], ['FEITO', 'Feitos'], ['TODOS', 'Todos']]} />
       <Mensagens erro={erro} ok={ok} />
-      {lista && lista.length === 0 && <p className="text-sm text-muted-foreground">Nada por aqui.</p>}
+      {lista && lista.length === 0 && <Vazio>Nada por aqui.</Vazio>}
       {lista?.map((i) => (
-        <div key={i.id} className="rounded-md border bg-card p-3 text-sm">
+        <div key={i.id} className="rounded-2xl border bg-card p-4 shadow-sm text-sm">
           <div className="flex flex-wrap items-center gap-2">
             <span className="flex-1 font-medium">{i.cliente}</span>
             {i.status === 'PENDENTE'

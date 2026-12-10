@@ -9,6 +9,7 @@ import { Mensagens } from '@/components/cadastro/campos';
 import { avisar } from '@/components/aviso-flutuante';
 import { api } from '@/lib/cliente';
 import { cn } from '@/lib/utils';
+import { CabecalhoPagina, Pilulas, Numero, Vazio } from '@/components/pagina';
 
 /**
  * CONFIGURAR PDF (Gabriel, 06/12/2026). Só o administrador.
@@ -84,16 +85,9 @@ export function ConfigPdf() {
 
   return (
     <div className="space-y-5 pb-24">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Configurar PDF da proposta</h1>
-          <p className="text-sm text-muted-foreground">
-            {[r.loja.nome, r.loja.cnpj && `CNPJ ${r.loja.cnpj}`].filter(Boolean).join(' · ')}
-          </p>
-          <p className="mt-1 text-sm text-muted-foreground">Layout, cores e efeito do PDF do orçamento. Nada muda até você clicar em Salvar.</p>
-        </div>
-        <Button type="button" variant="outline" size="sm" className="max-sm:h-10" onClick={previa}><Eye className="size-4" />Ver prévia</Button>
-      </div>
+      <CabecalhoPagina titulo="Configurar PDF da proposta"
+        descricao={<>{[r.loja.nome, r.loja.cnpj && `CNPJ ${r.loja.cnpj}`].filter(Boolean).join(' · ')}<br />Layout, cores e efeito do PDF do orçamento. Nada muda até você clicar em Salvar.</>}
+        acoes={<Button type="button" variant="outline" size="sm" className="max-sm:h-10" onClick={previa}><Eye className="size-4" />Ver prévia</Button>} />
       <Mensagens erro={erro} />
 
       <Card>

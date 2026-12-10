@@ -11,6 +11,7 @@ import { pendenciasNoAparelho } from '@/lib/empresa-offline';
 import { MarcaEmpresa } from '@/components/marca-empresa';
 import { PADRAO_NOVA, PREDEFINIDAS, avisoContraste, cssDaEmpresa, hexValido, type CorModo } from '@/lib/cores-empresa';
 import type { EmpresaAtual, EmpresaResumo } from '@/lib/sessao-tipos';
+import { CabecalhoPagina, Pilulas, Numero, Vazio } from '@/components/pagina';
 
 /**
  * Empresas (Gabriel, 06/12/2026). Cada empresa é totalmente independente: nome, CNPJ, contatos, site, logo,
@@ -234,7 +235,7 @@ export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: Empresa
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight"><Building2 className="size-5" aria-hidden /> Empresas</h1>
+      <CabecalhoPagina titulo={<span className="flex items-center gap-2"><Building2 className="size-6" aria-hidden /> Empresas</span>} descricao="Dados, cores e pagamento de cada empresa" />
       {msg && <p role={msg.tipo === 'erro' ? 'alert' : 'status'} className={`text-sm ${msg.tipo === 'erro' ? 'text-destructive' : 'text-primary'}`}>{msg.texto}</p>}
 
       <Card>

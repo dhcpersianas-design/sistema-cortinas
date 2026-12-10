@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Mensagens, classeSelect, classeTextarea } from '@/components/cadastro/campos';
 import { avisar } from '@/components/aviso-flutuante';
 import { cn } from '@/lib/utils';
+import { CabecalhoPagina } from '@/components/pagina';
 import {
   api, copiar, corStatus, dataBR, enviarArquivo, FORMATOS, hojeISO, nomeRede, nomeStatus, REDES, STATUS, tamanhoBR, urlArquivo,
   type Arquivo, type Campanha, type Postagem, type Status,
@@ -94,16 +95,11 @@ export function Calendario({ podeEditar, podePublicar }: { podeEditar: boolean; 
   const hoje = hojeISO();
   return (
     <div className="entrar space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Calendário de postagens</h1>
-          <p className="text-sm text-muted-foreground">Organize o que vai para o Instagram, o Facebook e o status do WhatsApp. Precisa de internet.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <CabecalhoPagina titulo="Calendário de postagens" descricao="Organize o que vai para o Instagram, o Facebook e o status do WhatsApp. Precisa de internet."
+        acoes={<>
           {podeEditar && <Button onClick={() => { setErro(null); setForm(vazio()); }}><Plus className="size-4" /> Nova postagem</Button>}
           <Link href="/social/pacotes"><Button variant="outline"><Send className="size-4" /> Pacotes do Presidente</Button></Link>
-        </div>
-      </div>
+</>} />
       <Mensagens erro={erro} />
 
       {form && <Editor key={form.id ?? 'novo'} inicial={form} campanhas={campanhas} podeEditar={podeEditar} podePublicar={podePublicar}

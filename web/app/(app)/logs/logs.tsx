@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { api } from '@/lib/cliente';
 import { NOMES_PERFIL, type Perfil } from '@/lib/perfis';
+import { CabecalhoPagina, Pilulas, Numero, Vazio } from '@/components/pagina';
 
 type Registro = {
   id: string; em: string; usuarioId: string | null; usuario: string; perfil: Perfil | null; empresa: string | null;
@@ -54,13 +55,8 @@ export function Logs({ inicial }: { inicial: RespostaLogs }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Logs e auditoria</h1>
-        <p className="text-sm text-muted-foreground">
-          Quem fez o quê e quando. Os registros ficam guardados por {r.dias} dias e ninguém consegue alterar ou apagar.
-          {!r.podeExportar && ' Você só consulta.'}
-        </p>
-      </div>
+      <CabecalhoPagina titulo="Logs e auditoria"
+        descricao={<>Quem fez o quê e quando. Os registros ficam guardados por {r.dias} dias e ninguém consegue alterar ou apagar.{!r.podeExportar && ' Você só consulta.'}</>} />
 
       <Card>
         <CardContent className="grid grid-cols-2 gap-3 py-4 lg:grid-cols-3">

@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Mensagens, classeTextarea } from '@/components/cadastro/campos';
 import { avisar } from '@/components/aviso-flutuante';
 import { api, dataBR, type Campanha } from '../comum';
+import { CabecalhoPagina } from '@/components/pagina';
 
 /**
  * SOCIAL MÍDIA — CAMPANHAS E METAS (Gabriel, 09/12/2026): o Social Mídia anota à mão os resultados
@@ -46,13 +47,8 @@ export function Campanhas({ podeEditar }: { podeEditar: boolean }) {
 
   return (
     <div className="entrar space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Campanhas e metas</h1>
-          <p className="text-sm text-muted-foreground">Defina a meta e anote os resultados à mão.</p>
-        </div>
-        {podeEditar && <Button onClick={() => { setErro(null); setForm(vazio()); }}><Plus className="size-4" /> Nova campanha</Button>}
-      </div>
+      <CabecalhoPagina titulo="Campanhas e metas" descricao="Defina a meta e anote os resultados à mão."
+        acoes={podeEditar && <Button onClick={() => { setErro(null); setForm(vazio()); }}><Plus className="size-4" /> Nova campanha</Button>} />
       <Mensagens erro={erro} />
       {form && (
         <Card>

@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { classeTextarea, Mensagens } from '@/components/cadastro/campos';
 import { api } from '@/lib/cliente';
+import { CabecalhoPagina, Pilulas, Numero, Vazio } from '@/components/pagina';
 import {
   aceitePendente, carregarInstalacoes, contarAceitesPendentes, enviarAceitesPendentes, lerInstalacao, registrarAceite,
   type Instalacao,
@@ -86,9 +87,9 @@ export function Instalacoes({ admin }: { admin: boolean }) {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Instalações</h1>
+      <CabecalhoPagina titulo="Instalações" descricao="Agenda das instalações e aceite do cliente na obra" />
       {offline && (
-        <p className="rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm">
+        <p className="rounded-xl border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm">
           Sem internet: mostrando as instalações guardadas no aparelho{baixadoEm ? ` (baixadas em ${dataHoraBR(baixadoEm)})` : ''}. O aceite funciona normalmente.
         </p>
       )}
@@ -96,12 +97,12 @@ export function Instalacoes({ admin }: { admin: boolean }) {
       <Mensagens avisos={avisos} />
       {!admin && <p className="text-sm text-muted-foreground">Quem agenda é o administrador. Abra a instalação na obra para colher o aceite do cliente.</p>}
 
-      {agenda && agenda.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma instalação agendada.</p>}
+      {agenda && agenda.length === 0 && <Vazio>Nenhuma instalação agendada.</Vazio>}
       {[...porDia.entries()].map(([dia, lista]) => (
         <section key={dia} className="space-y-2">
           <h2 className="font-medium capitalize">{lista[0]?.instalacaoAgendada ? diaSemana(lista[0].instalacaoAgendada) : 'Sem data'}</h2>
           {lista.map((a) => (
-            <div key={a.id} className="rounded-md border bg-card p-3 text-sm">
+            <div key={a.id} className="rounded-2xl border bg-card p-4 shadow-sm text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{a.instalacaoAgendada ? new Date(a.instalacaoAgendada).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''}</span>
                 <span className="font-medium">{a.clienteNome}</span>

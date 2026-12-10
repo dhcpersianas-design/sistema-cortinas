@@ -10,6 +10,7 @@ import { avisar } from '@/components/aviso-flutuante';
 import { classeBotaoWhatsapp, IconeWhatsapp } from '@/components/icones-acao';
 import { api } from '@/lib/cliente';
 import { cn } from '@/lib/utils';
+import { CabecalhoPagina } from '@/components/pagina';
 import {
   linkWhatsappMensagem, numeroWhatsapp, preencherMensagem, saudacaoAgora, VARIAVEIS, type VariaveisMensagem,
 } from '@/lib/mensagens-rapidas';
@@ -157,23 +158,16 @@ export function MensagensRapidas({ usuarioId }: { usuarioId: string }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Mensagens rápidas</h1>
-          <p className="text-sm text-muted-foreground">Para o cliente que chega no WhatsApp quando você está ocupado. Envie na ordem dos números.</p>
-        </div>
-        {dados?.editar && !editando && (
-          <div className="flex gap-2">
+      <CabecalhoPagina titulo="Mensagens rápidas" descricao="Para o cliente que chega no WhatsApp quando você está ocupado. Envie na ordem dos números."
+        acoes={dados?.editar && !editando ? (<>
             <Button variant={organizando ? 'default' : 'outline'} onClick={() => setOrganizando(!organizando)}>
               {organizando ? <><Check className="size-4" aria-hidden /> Pronto</> : <><Pencil className="size-4" aria-hidden /> Editar mensagens</>}
             </Button>
             {organizando && <Button onClick={() => { setEditando({ titulo: '', texto: '' }); setErro(null); }}><Plus className="size-4" aria-hidden /> Nova</Button>}
-          </div>
-        )}
-      </div>
+          </>) : undefined} />
 
       {semInternet && (
-        <p className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm text-muted-foreground">
+        <p className="flex items-center gap-2 rounded-xl border px-3 py-2 text-sm text-muted-foreground">
           <WifiOff className="size-4 shrink-0" aria-hidden /> Sem internet: usando as mensagens guardadas no aparelho.
         </p>
       )}
