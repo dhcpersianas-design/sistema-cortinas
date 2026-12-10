@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
 import { gerarFicha } from './proposta-ficha.js';
 import { gerarFormal } from './proposta-formal.js';
+import { gerarPremium } from './proposta-premium.js';
 import { gerarPdf, type DadosProposta, type IconeItem, type ItemProposta } from './proposta.js';
 
 /**
@@ -10,6 +11,7 @@ import { gerarPdf, type DadosProposta, type IconeItem, type ItemProposta } from 
  * - EXECUTIVO: faixa na cor principal com detalhes na cor de destaque, itens em tabela (prévia modelo 1).
  * - CARTOES: topo e total em cartões coloridos, cada item num cartão com desenho (prévia modelo 3).
  * - FICHA: layout exclusivo da 2ª empresa (proposta-ficha.ts), só produto, fixação, medidas e valor por linha.
+ * - PREMIUM: cabeçalho com logo, tabela de itens, resumo financeiro e termo de aceite, em azul e dourado trocáveis (proposta-premium.ts, 10/12/2026).
  * - FORMAL: proposta sóbria em faixas cinza e tabelas finas, com Produtos e Serviços (proposta-formal.ts, 10/12/2026).
  * - ATUAL: o PDF de sempre (gerarPdf em proposta.ts), sem nenhuma mudança.
  * Cores: principal e destaque escolhidas pelo administrador; os tons claros saem delas.
@@ -17,9 +19,9 @@ import { gerarPdf, type DadosProposta, type IconeItem, type ItemProposta } from 
  * Mesmo conteúdo do PDF atual. NUNCA custo nem teto de desconto.
  */
 
-export type LayoutPdf = 'ATUAL' | 'EXECUTIVO' | 'CARTOES' | 'FICHA' | 'FORMAL';
+export type LayoutPdf = 'ATUAL' | 'EXECUTIVO' | 'CARTOES' | 'FICHA' | 'FORMAL' | 'PREMIUM';
 export type EfeitoPdf = 'LISO' | 'DEGRADE';
-export type EstiloPdf = { layout: LayoutPdf; corPrincipal: string; corDestaque: string; efeito: EfeitoPdf; sigla: string };
+export type EstiloPdf = { layout: LayoutPdf; corPrincipal: string; corDestaque: string; efeito: EfeitoPdf; sigla: string; corEscura?: string | null; corFundo?: string | null };
 
 /** Cores de cada layout novo, como nas prévias (usadas quando o administrador escolhe o layout). */
 export const CORES_PADRAO: Record<Exclude<LayoutPdf, 'ATUAL'>, { corPrincipal: string; corDestaque: string }> = {
@@ -27,6 +29,7 @@ export const CORES_PADRAO: Record<Exclude<LayoutPdf, 'ATUAL'>, { corPrincipal: s
   CARTOES: { corPrincipal: '#3730A3', corDestaque: '#A21CAF' },
   FICHA: { corPrincipal: '#1E2328', corDestaque: '#B7D63A' },
   FORMAL: { corPrincipal: '#3A3F44', corDestaque: '#B08D57' },
+  PREMIUM: { corPrincipal: '#16365C', corDestaque: '#C5A572' },
 };
 
 export function gerarPdfComEstilo(p: DadosProposta, estilo: EstiloPdf): Promise<Buffer> {
@@ -34,6 +37,7 @@ export function gerarPdfComEstilo(p: DadosProposta, estilo: EstiloPdf): Promise<
   if (estilo.layout === 'CARTOES') return gerarCartoes(p, estilo);
   if (estilo.layout === 'FICHA') return gerarFicha(p, estilo);
   if (estilo.layout === 'FORMAL') return gerarFormal(p, estilo);
+  if (estilo.layout === 'PREMIUM') return gerarPremium(p, estilo);
   return gerarPdf(p);
 }
 

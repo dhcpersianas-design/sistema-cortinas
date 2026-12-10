@@ -14,10 +14,12 @@ import { gerarPdfConfigurado, lerConfigPdf, previaProposta } from '../orcamentos
 const cor = z.string().trim().toUpperCase().regex(/^#[0-9A-F]{6}$/, 'Cor inválida. Use o seletor de cores.');
 const corpoConfig = z.object({
   sigla: z.string().trim().toUpperCase().max(6, 'O selo tem no máximo 6 letras.').regex(/^[A-Z0-9&]*$/, 'O selo aceita só letras e números.'),
-  layout: z.enum(['ATUAL', 'EXECUTIVO', 'CARTOES', 'FICHA', 'FORMAL']),
+  layout: z.enum(['ATUAL', 'EXECUTIVO', 'CARTOES', 'FICHA', 'FORMAL', 'PREMIUM']),
   corPrincipal: cor,
   corDestaque: cor,
   efeito: z.enum(['LISO', 'DEGRADE']),
+  corEscura: cor.nullish().transform((v) => v ?? null),
+  corFundo: cor.nullish().transform((v) => v ?? null),
 });
 
 export async function rotasConfigPdf(app: FastifyInstance) {
@@ -33,7 +35,7 @@ export async function rotasConfigPdf(app: FastifyInstance) {
     await lerConfigPdf(app.db, lojaId); // garante a linha da loja
     const v = c.data;
     await app.db.execute(sql`UPDATE config_pdf SET sigla = ${v.sigla}, layout = ${v.layout}, cor_principal = ${v.corPrincipal},
-      cor_destaque = ${v.corDestaque}, efeito = ${v.efeito}, atualizado_em = NOW() WHERE loja_id = ${lojaId}`);
+      cor_destaque = ${v.corDestaque}, efeito = ${v.efeito}, cor_escura = ${v.corEscura}, cor_fundo = ${v.corFundo}, atualizado_em = NOW() WHERE loja_id = ${lojaId}`);
     return resposta(lojaId);
   });
 

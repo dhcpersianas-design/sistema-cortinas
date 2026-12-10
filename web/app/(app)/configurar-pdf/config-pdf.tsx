@@ -19,11 +19,11 @@ import { CabecalhoPagina, Pilulas, Numero, Vazio } from '@/components/pagina';
  * (A 2ª empresa independente, outro CNPJ e cadastros próprios, é entrega à parte.)
  */
 
-type Layout = 'ATUAL' | 'EXECUTIVO' | 'CARTOES' | 'FICHA' | 'FORMAL';
+type Layout = 'ATUAL' | 'EXECUTIVO' | 'CARTOES' | 'FICHA' | 'FORMAL' | 'PREMIUM';
 type Efeito = 'LISO' | 'DEGRADE';
-type Config = { sigla: string; layout: Layout; corPrincipal: string; corDestaque: string; efeito: Efeito };
+type Config = { sigla: string; layout: Layout; corPrincipal: string; corDestaque: string; efeito: Efeito; corEscura?: string | null; corFundo?: string | null };
 type Loja = { nome: string; cnpj: string | null; telefone: string | null; email: string | null; instagram: string | null };
-type Resposta = { config: Config; loja: Loja; coresPadrao: Record<'EXECUTIVO' | 'CARTOES' | 'FICHA' | 'FORMAL', { corPrincipal: string; corDestaque: string }> };
+type Resposta = { config: Config; loja: Loja; coresPadrao: Record<'EXECUTIVO' | 'CARTOES' | 'FICHA' | 'FORMAL' | 'PREMIUM', { corPrincipal: string; corDestaque: string }> };
 
 const LAYOUTS: { id: Layout; nome: string; descricao: string }[] = [
   { id: 'ATUAL', nome: 'Atual', descricao: 'O PDF de sempre, com a logo' },
@@ -31,6 +31,14 @@ const LAYOUTS: { id: Layout; nome: string; descricao: string }[] = [
   { id: 'CARTOES', nome: 'Cartões', descricao: 'Topo e total em cartões, item com desenho' },
   { id: 'FICHA', nome: 'Ficha técnica', descricao: 'Faixa lateral, tabela enxuta: produto, fixação, medidas e valor' },
   { id: 'FORMAL', nome: 'Proposta formal', descricao: 'Faixas cinza e tabelas finas: produtos, serviços, pagamento e assinatura' },
+  { id: 'PREMIUM', nome: 'Proposta Premium', descricao: 'Logo e dados da empresa no topo, tabela completa, resumo financeiro e termo de aceite' },
+];
+
+/** Predefinições de cores do layout Premium (neutras: qualquer empresa pode usar). Escura e fundo vazios = calculadas da principal. */
+const PREDEFINICOES: { nome: string; cores: Pick<Config, 'corPrincipal' | 'corDestaque' | 'corEscura' | 'corFundo'> }[] = [
+  { nome: 'Azul-marinho e dourado', cores: { corPrincipal: '#16365C', corDestaque: '#C5A572', corEscura: null, corFundo: null } },
+  { nome: 'Terracota e grafite', cores: { corPrincipal: '#B5412A', corDestaque: '#E8603C', corEscura: '#2A2522', corFundo: '#F7F1EA' } },
+  { nome: 'Grafite e lima', cores: { corPrincipal: '#1E2328', corDestaque: '#B7D63A', corEscura: '#1E2328', corFundo: '#F3F5EE' } },
 ];
 
 /** Sugestões rápidas de cor (o seletor aceita qualquer cor). */
@@ -110,7 +118,14 @@ export function ConfigPdf() {
                 </button>
               ))}
             </div>
-            {!novos && <p className="text-xs text-muted-foreground">O layout Atual mantém as cores da logo. Para escolher cores, use Executivo, Cartões, Ficha técnica ou Proposta formal.</p>}
+            {cfg.layout === 'PREMIUM' && (
+              <p className="rounded-lg border bg-muted/40 p-2 text-xs text-muted-foreground">
+                <strong>Logo deste layout:</strong> envie em <strong>Empresas</strong>. Tamanho ideal: <strong>900 × 300 px</strong> (horizontal, PNG com fundo transparente) — aparece sozinha, sem repetir o nome.
+                Se preferir só o símbolo, use <strong>400 × 400 px</strong> (quadrada): o nome da empresa é escrito ao lado. Sem logo, o PDF mostra um selo com as letras abaixo.
+                Nome, CNPJ, telefone, e-mail, site e endereço vêm do cadastro da empresa; as duas cores abaixo (principal e destaque) mudam todo o PDF, e o fundo claro das caixas é calculado a partir da cor principal.
+              </p>
+            )}
+            {!novos && <p className="text-xs text-muted-foreground">O layout Atual mantém as cores da logo. Para escolher cores, use Executivo, Cartões, Ficha técnica, Proposta formal ou Premium.</p>}
           </div>
 
           {novos && (
@@ -119,8 +134,29 @@ export function ConfigPdf() {
                 <SeletorCor rotulo="Cor principal" dica="Topo, total e títulos" valor={cfg.corPrincipal} onMudar={(c) => mudar({ corPrincipal: c })} />
                 <SeletorCor rotulo="Cor de destaque" dica="Detalhes, selos e fim do degradê" valor={cfg.corDestaque} onMudar={(c) => mudar({ corDestaque: c })} />
               </div>
+              {cfg.layout === 'PREMIUM' && (
+                <div className="space-y-3">
+                  <div className="space-y-1.5">
+                    <Label>Predefinições de cores (1 toque)</Label>
+                    <div className="flex flex-wrap gap-2">
+                      {PREDEFINICOES.map((pd) => (
+                        <Button key={pd.nome} type="button" variant="outline" size="sm" className="max-sm:h-10" onClick={() => mudar(pd.cores)}>
+                          <span className="size-4 rounded-full border" style={{ background: `linear-gradient(135deg, ${pd.cores.corPrincipal} 50%, ${pd.cores.corDestaque} 50%)` }} aria-hidden />{pd.nome}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <SeletorCor rotulo="Cor escura" dica="Cabeçalho da tabela, título ORÇAMENTO e termo de aceite" valor={cfg.corEscura || cfg.corPrincipal} onMudar={(c) => mudar({ corEscura: c })} />
+                    <SeletorCor rotulo="Cor de fundo" dica="Faixa do topo, caixas e fundo da folha" valor={cfg.corFundo || '#EEF1F5'} onMudar={(c) => mudar({ corFundo: c })} />
+                  </div>
+                  {(cfg.corEscura || cfg.corFundo) && (
+                    <Button type="button" variant="ghost" size="sm" onClick={() => mudar({ corEscura: null, corFundo: null })}><RotateCcw className="size-4" />Escura e fundo automáticos (calculados da cor principal)</Button>
+                  )}
+                </div>
+              )}
               {padrao && (padrao.corPrincipal !== cfg.corPrincipal || padrao.corDestaque !== cfg.corDestaque) && (
-                <Button type="button" variant="ghost" size="sm" onClick={() => mudar(padrao)}><RotateCcw className="size-4" />Voltar às cores do modelo</Button>
+                <Button type="button" variant="ghost" size="sm" onClick={() => mudar({ ...padrao, corEscura: null, corFundo: null })}><RotateCcw className="size-4" />Voltar às cores do modelo</Button>
               )}
 
               <div className="space-y-2">

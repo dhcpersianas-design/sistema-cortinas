@@ -24,6 +24,7 @@
     "fastify-plugin": "^5.1.0",
     "pdfkit": "^0.17.2",
     "pg": "^8.16.3",
+    "pngjs": "^7.0.0",
     "qrcode": "^1.5.4",
     "zod": "^4.1.12"
   },
@@ -31,6 +32,7 @@
     "@types/node": "^22.20.7",
     "@types/pdfkit": "^0.17.7",
     "@types/pg": "^8.15.6",
+    "@types/pngjs": "^6.0.5",
     "tsx": "^4.20.6",
     "typescript": "^5.9.3",
     "vitest": "^2.1.9"

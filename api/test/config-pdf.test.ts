@@ -43,7 +43,7 @@ describe('configurar PDF', () => {
   it('salva layout, cores e selo (em maiúsculas) e efeito', async () => {
     const r = await salvar(cartoes);
     expect(r.statusCode).toBe(200);
-    expect(r.json().config).toEqual({ sigla: 'DHC', layout: 'CARTOES', corPrincipal: '#3730A3', corDestaque: '#A21CAF', efeito: 'DEGRADE' });
+    expect(r.json().config).toEqual({ sigla: 'DHC', layout: 'CARTOES', corPrincipal: '#3730A3', corDestaque: '#A21CAF', efeito: 'DEGRADE', corEscura: null, corFundo: null });
   });
 
   it('recusa cor inválida, layout desconhecido e selo grande', async () => {
@@ -110,6 +110,29 @@ describe('PDF da proposta com estilo', () => {
     const r = await salvar({ ...cartoes, layout: 'FORMAL' });
     expect(r.statusCode).toBe(200);
     expect(r.json().config.layout).toBe('FORMAL');
+    await salvar({ ...cartoes, layout: 'ATUAL' });
+  });
+
+  it('Proposta Premium: 1 e 15 itens geram PDF (várias páginas) e o layout é aceito ao salvar', async () => {
+    const est = { ...cfg, layout: 'PREMIUM' as const, efeito: 'LISO' as const, corPrincipal: '#16365C', corDestaque: '#C5A572' };
+    const um = dados(); um.ambientes = [um.ambientes[0]!];
+    const pdf1 = await gerarPdfConfigurado(um, est);
+    expect(pdf1.subarray(0, 5).toString()).toBe('%PDF-');
+    const muitos = dados();
+    const it = muitos.ambientes.flatMap((a) => a.itens);
+    muitos.ambientes = Array.from({ length: 5 }, (_, i) => ({ nome: `Amb ${i}`, subtotal: 'R$ 0,00', itens: it.slice(0, 3) }));
+    const pdf15 = await gerarPdfConfigurado(muitos, est);
+    expect(pdf15.length).toBeGreaterThan(pdf1.length);
+    const r = await salvar({ ...cartoes, layout: 'PREMIUM' });
+    expect(r.statusCode).toBe(200);
+    expect(r.json().config.layout).toBe('PREMIUM');
+    // 4 cores: escura e fundo opcionais, salvas e devolvidas; vazias voltam a ser calculadas
+    const quatro = await salvar({ ...cartoes, layout: 'PREMIUM', corEscura: '#2a2522', corFundo: '#F7F1EA' });
+    expect(quatro.json().config).toMatchObject({ corEscura: '#2A2522', corFundo: '#F7F1EA' });
+    const pdfQuatro = await gerarPdfConfigurado(um, { ...est, corEscura: '#2A2522', corFundo: '#F7F1EA' });
+    expect(pdfQuatro.subarray(0, 5).toString()).toBe('%PDF-');
+    expect((await salvar({ ...cartoes, layout: 'PREMIUM' })).json().config).toMatchObject({ corEscura: null, corFundo: null });
+    expect((await salvar({ ...cartoes, layout: 'PREMIUM', corFundo: 'azul' })).statusCode).toBe(400);
     await salvar({ ...cartoes, layout: 'ATUAL' });
   });
 

@@ -146,5 +146,6 @@
  *   0.0.73 Ajuste para celular: tela inicial não estoura mais para o lado, campos com 16 px (sem zoom no iPhone), toque com no mínimo 40 px, janelas cobrem os botões flutuantes, Equipe sem texto sobreposto. Só visual.
  *   0.0.74 Configurar PDF: o botão Salvar configuração ficava escondido atrás da barra do celular e do menu lateral; agora aparece acima deles. Só visual.
  *   0.0.75 Nome do PDF do orçamento: DHC-Cliente-Ref-orc-2026-0008-versão 17; a contagem do código ORC-AAAA-NNNN recomeça em 0001 a cada ano (só orçamentos novos).
+ *   0.0.76 Novo layout de PDF "Proposta Premium" (Configurar PDF): cabeçalho com logo, tabela de itens, resumo financeiro e termo de aceite, 4 cores trocáveis (principal, destaque, escura, fundo) e 3 predefinições neutras. Layouts antigos não mudam.
  */
-export const VERSAO_SISTEMA = '0.0.75';
+export const VERSAO_SISTEMA = '0.0.76';
