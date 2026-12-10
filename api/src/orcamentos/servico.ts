@@ -401,8 +401,13 @@ function diferencas(base: Awaited<ReturnType<typeof lerDocumento>> | null, novo:
 
 async function proximoCodigo(db: Exec, lojaId: string): Promise<string> {
   return proximoNumero(db, lojaId, 'ORC', async () => {
-    const [r] = await linhas<{ n: string }>(db, sql`SELECT nextval('orcamento_numero_seq')::text AS n`);
-    return `ORC-${new Date().getFullYear()}-${r!.n.padStart(4, '0')}`;
+    // Empresa original: ORC-AAAA-NNNN, com a contagem recomeçando em 0001 a cada ano (contador por empresa e ano).
+    const ano = new Date().getFullYear();
+    const [r] = await linhas<{ n: string }>(db, sql`
+      INSERT INTO contadores_orcamento_ano (loja_id, ano, ultimo) VALUES (${lojaId}, ${ano}, 1)
+      ON CONFLICT (loja_id, ano) DO UPDATE SET ultimo = contadores_orcamento_ano.ultimo + 1
+      RETURNING ultimo::text AS n`);
+    return `ORC-${ano}-${r!.n.padStart(4, '0')}`;
   });
 }
 
