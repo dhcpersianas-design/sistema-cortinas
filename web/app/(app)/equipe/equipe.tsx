@@ -107,7 +107,8 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="text-xl font-semibold">Equipe</h1>
-        {manual && <Button asChild variant="outline" size="sm" className="ml-auto"><a href="/api/manual-robo" target="_blank" rel="noopener noreferrer" title={`Manual do robô orçamentista ${manual.versao} (Sistema ${manual.sistema})`}>Manual do robô ({manual.versao})</a></Button>}
+        {/* Botão "Manual do robô" desativado (Gabriel, 09/12/2026: manuais saíram do sistema)
+        {manual && <Button asChild variant="outline" size="sm" className="ml-auto"><a href="/api/manual-robo" target="_blank" rel="noopener noreferrer" title={`Manual do robô orçamentista ${manual.versao} (Sistema ${manual.sistema})`}>Manual do robô ({manual.versao})</a></Button>} */}
         {/* Botão 'Permissões do Gerente Geral' desativado (Gerente Geral aposentado, 09/12/2026). */}
       </div>
       {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}

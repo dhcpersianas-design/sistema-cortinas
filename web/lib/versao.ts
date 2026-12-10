@@ -134,5 +134,6 @@
  *          altera cadastros (produtos, preços, regras, fornecedores, Empresas, Equipe), não vê custo/margem e não envia pelo WhatsApp (salva/baixa o PDF).
  *          Modelo de cortina ou persiana criado por ele fica "Aguardando aprovação do administrador" até o botão Aprovar (vai para o Log).
  *          Gerente Geral aposentado (quem era Gerente virou Funcionário); some a tela "Permissões do Gerente Geral". Manual do robô v1.2.
+ *   0.0.65 Manuais removidos do sistema: botão "Manual do robô" saiu do card Equipe e o PDF não é mais servido (arquivos guardados, só desativados).
  */
-export const VERSAO_SISTEMA = '0.0.64';
+export const VERSAO_SISTEMA = '0.0.65';
