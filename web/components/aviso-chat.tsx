@@ -158,7 +158,7 @@ export function AvisoChat() {
           <button
             type="button" onClick={() => setAberto(!aberto)} aria-expanded={aberto} aria-label={aberto ? 'Fechar chat' : total > 0 ? `Abrir chat, ${total} não lidas` : 'Abrir chat'}
             className={cn(
-              'fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-50 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl transition-transform hover:scale-105 active:scale-95',
+              'fixed bottom-[calc(1rem+var(--barra-inferior)+env(safe-area-inset-bottom))] right-4 z-50 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl transition-transform hover:scale-105 active:scale-95',
               aberto && 'max-md:hidden', pulsar && 'animate-bounce',
             )}
           >
