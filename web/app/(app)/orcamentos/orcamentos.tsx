@@ -170,7 +170,7 @@ export function Orcamentos({ admin, verCusto, podeEnviar = true, podeWhatsapp = 
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">Orçamentos</h1>
-        <Button onClick={() => setNovo((v) => !v)}>Novo orçamento</Button>
+        <Button className="h-11 border-0 bg-gradient-to-r from-[#ec5242] to-[#f2915a] text-white hover:opacity-90" onClick={() => setNovo((v) => !v)}>+ Novo orçamento</Button>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-xs">
         {offline && <Badge className="border-amber-500/50 text-amber-700 dark:text-amber-400">Sem internet: dados do aparelho</Badge>}
@@ -181,17 +181,19 @@ export function Orcamentos({ admin, verCusto, podeEnviar = true, podeWhatsapp = 
 
       {novo && <EscolherCliente inicial={clienteInicial} onEscolher={criar} onCancelar={() => setNovo(false)} />}
 
-      <Legenda />
+      <details className="group">
+        <summary className="inline-flex min-h-10 cursor-pointer items-center text-xs text-muted-foreground underline-offset-2 hover:underline">Legenda das cores</summary>
+        <div className="mt-2"><Legenda /></div>
+      </details>
 
-      <div className="flex flex-wrap gap-2">
-        <Input className="max-w-xs" type="search" placeholder="Buscar por cliente, código ou obra" aria-label="Buscar orçamentos" value={q} onChange={(e) => setQ(e.target.value)} {...propsBusca} />
-        <select className={`${classeSelect} max-w-60`} value={filtro} onChange={(e) => setFiltro(e.target.value as FiltroSituacao)} aria-label="Mostrar">
-          <option value="ATIVOS">Mais importantes primeiro</option>
-          {SITUACOES.filter((s) => !s.arquivado).map((s) => <option key={s.valor} value={s.valor}>Só {s.nome.toLowerCase()}</option>)}
-          <option value="ARQUIVADOS">Arquivados (não fechou)</option>
-          <option value="TODOS">Todos, inclusive arquivados</option>
-        </select>
+      {/* Fase 3 do visual novo (Ver. 0.0.69): filtros em pílulas (mesmos valores do seletor antigo) e busca em linha própria. */}
+      <div role="group" aria-label="Mostrar" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        {([['ATIVOS', 'Mais importantes primeiro'], ...SITUACOES.filter((s) => !s.arquivado).map((s) => [s.valor, s.nome] as const), ['ARQUIVADOS', 'Arquivados'], ['TODOS', 'Todos']] as const).map(([v, nome]) => (
+          <button key={v} type="button" aria-pressed={filtro === v} onClick={() => setFiltro(v as FiltroSituacao)}
+            className={`inline-flex min-h-10 shrink-0 items-center rounded-full border px-4 text-xs font-semibold transition-colors ${filtro === v ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:bg-muted'}`}>{nome}</button>
+        ))}
       </div>
+      <Input className="h-11 w-full rounded-xl" type="search" placeholder="Buscar por cliente, código ou obra" aria-label="Buscar orçamentos" value={q} onChange={(e) => setQ(e.target.value)} {...propsBusca} />
 
       {lista === null ? <p className="text-sm text-muted-foreground">Carregando…</p> : lista.length === 0 ? (
         <p className="text-sm text-muted-foreground">{filtro === 'ARQUIVADOS' ? 'Nenhum orçamento arquivado.' : 'Nenhum orçamento encontrado.'}</p>
@@ -200,8 +202,8 @@ export function Orcamentos({ admin, verCusto, podeEnviar = true, podeWhatsapp = 
           {lista.map((o) => (
             <div key={o.id} className="relative">
             <button type="button" data-teclado-item className="block w-full rounded-xl text-left" onClick={() => irPara(o.id)}>
-              <Card className="transition-colors hover:bg-muted">
-                <CardContent className="flex flex-wrap items-center justify-between gap-2 p-4">
+              <Card className="rounded-2xl transition-colors hover:bg-muted">
+                <CardContent className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 p-4">
                   <div className="flex min-w-0 items-start gap-3">
                     <span className="mt-0.5"><Bolinha situacao={o.situacao} etapa={o.etapa} /></span>
                     <div className="min-w-0">
@@ -215,10 +217,10 @@ export function Orcamentos({ admin, verCusto, podeEnviar = true, podeWhatsapp = 
                       {detalheSituacao(o) && <p className="text-xs text-muted-foreground">{detalheSituacao(o)}</p>}
                     </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 pl-6 sm:pl-0">
+                  <div className="flex w-full flex-wrap items-center justify-between gap-2 pl-8 sm:w-auto sm:justify-end sm:pl-0">
                     {o.pendente && <Badge className="border-amber-500/50 text-amber-700 dark:text-amber-400">No aparelho</Badge>}
                     {o.semaforo && o.semaforo !== 'PENDENTE' && <Badge className={corSemaforo(o.semaforo)}>{o.semaforo.toLowerCase()}</Badge>}
-                    <span className="font-semibold">{moeda(o.total)}</span>
+                    <span className="text-base font-semibold">{moeda(o.total)}</span>
                   </div>
                 </CardContent>
               </Card>
