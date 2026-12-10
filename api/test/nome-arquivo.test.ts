@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contentDisposition, nomeArquivoProposta, siglaEmpresa } from '../src/orcamentos/nome-arquivo.js';
+import { nomeArquivoSeguro, contentDisposition, nomeArquivoProposta, siglaEmpresa } from '../src/orcamentos/nome-arquivo.js';
 
 describe('nome do PDF do orçamento', () => {
   it('monta DHC-Cliente-Ref-orc-ano-NNNN-versão N', () => {
@@ -20,5 +20,15 @@ describe('nome do PDF do orçamento', () => {
     const h = contentDisposition('inline', 'DHC-João-Ref-orc-2026-0008-versão 17');
     expect(h).toContain('filename="DHC-Joao-Ref-orc-2026-0008-versao 17.pdf"');
     expect(h).toContain("filename*=UTF-8''DHC-Jo%C3%A3o-Ref-orc-2026-0008-vers%C3%A3o%2017.pdf");
+  });
+});
+
+describe('nome seguro e sigla', () => {
+  it('tira acento para o compartilhar do celular', () => {
+    expect(nomeArquivoSeguro('DHC-João-Ref-orc-2026-0054-versão 1.pdf')).toBe('DHC-Joao-Ref-orc-2026-0054-versao 1.pdf');
+  });
+  it('junta letras soltas na sigla', () => {
+    expect(siglaEmpresa('D.H.C Persianas')).toBe('DHC');
+    expect(siglaEmpresa('D H C')).toBe('DHC');
   });
 });

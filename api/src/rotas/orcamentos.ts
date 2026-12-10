@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { contentDisposition, nomeDoPdf } from '../orcamentos/nome-arquivo.js';
+import { contentDisposition, nomeArquivoSeguro, nomeDoPdf } from '../orcamentos/nome-arquivo.js';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { exigir } from '../auth/plugin.js';
@@ -320,6 +320,8 @@ export async function rotasOrcamentos(app: FastifyInstance) {
       mensagem,
       whatsapp: linkWhatsapp(doc.clienteTelefone),
       arquivo: `${await nomeDoPdf(app.db, doc.id)}.pdf`,
+      // Para o compartilhar do celular (WhatsApp estraga acento no nome do arquivo); o download/link mantém "versão".
+      arquivoCompartilhar: `${nomeArquivoSeguro(await nomeDoPdf(app.db, doc.id))}.pdf`,
       pdf: `/api/orcamentos/${doc.id}/proposta.pdf`,
     };
   });

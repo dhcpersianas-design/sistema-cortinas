@@ -6,6 +6,10 @@ export function siglaEmpresa(nome: string): string {
   const limpo = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 ]/g, ' ').trim();
   const palavras = limpo.split(/\s+/).filter(Boolean);
   if (!palavras.length) return 'EMPRESA';
+  // "D.H.C Persianas" / "D H C": letras soltas no começo formam a sigla (DHC), não só o "D".
+  let n = 0;
+  while (n < palavras.length && palavras[n]!.length === 1) n++;
+  if (n >= 2) return palavras.slice(0, n).join('').toUpperCase().slice(0, 4);
   if (palavras[0]!.length <= 4) return palavras[0]!.toUpperCase();
   const ini = palavras.filter((p) => !/^(de|da|do|das|dos|e)$/i.test(p)).slice(0, 4).map((p) => p[0]!).join('');
   return ini.toUpperCase();
@@ -30,6 +34,11 @@ export function contentDisposition(tipo: 'inline' | 'attachment', nomeSemExtensa
   const ascii = nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
   const utf8 = encodeURIComponent(nome).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
   return `${tipo}; filename="${ascii}"; filename*=UTF-8''${utf8}`;
+}
+
+/** Nome só com ASCII (versão -> versao), para o "compartilhar" do celular: o WhatsApp do Android lê o nome do arquivo compartilhado como Latin-1 e estraga o acento (versÃ£o). */
+export function nomeArquivoSeguro(nome: string): string {
+  return nome.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]/g, '_');
 }
 
 export async function nomeDoPdf(db: Pick<Banco, 'execute'>, orcamentoId: string): Promise<string> {

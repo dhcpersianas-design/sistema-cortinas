@@ -162,11 +162,16 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
   async function whatsapp() {
     setErro(null); setOk(null);
     try {
-      const r = await chamar<{ whatsapp: string | null; arquivo: string; pdf: string }>(`/api/orcamentos/${id}/mensagem-whatsapp`, 'POST', {});
+      const r = await chamar<{ whatsapp: string | null; arquivo: string; arquivoCompartilhar?: string; pdf: string }>(`/api/orcamentos/${id}/mensagem-whatsapp`, 'POST', {});
       const resp = await fetch(`${r.pdf}${detalhar ? '?detalhar=1' : ''}`, { credentials: 'same-origin' });
       if (!resp.ok) throw new ErroApi((await resp.json().catch(() => ({}))).erro ?? 'Não foi possível gerar o PDF.', resp.status, {});
-      const arquivo = new File([await resp.blob()], r.arquivo, { type: 'application/pdf' });
-      await compartilhar({ arquivo, whatsapp: r.whatsapp });
+      const blob = await resp.blob();
+      const arquivo = new File([blob], r.arquivo, { type: 'application/pdf' });
+      // Celular: o compartilhar usa o nome sem acento (o WhatsApp do Android estraga "versão"); no PC baixa com acento.
+      const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+      const paraCompartilhar = new File([blob], r.arquivoCompartilhar ?? r.arquivo, { type: 'application/pdf' });
+      if (typeof nav.share === 'function' && nav.canShare?.({ files: [paraCompartilhar] })) await compartilhar({ arquivo: paraCompartilhar, whatsapp: r.whatsapp });
+      else await compartilhar({ arquivo, whatsapp: r.whatsapp });
     } catch (e) { setErro(e instanceof ErroApi ? e.message : 'Sem internet: o envio precisa de conexão.'); }
   }
 
