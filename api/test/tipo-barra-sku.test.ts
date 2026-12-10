@@ -98,6 +98,8 @@ describe('PDF da proposta', () => {
       larguraTrilho: '2.00', alturaPronta: '2.00', numFolhas: 2, confeccao: 'WAVE', tecido: { sku: 'TEC-001' }, skus: { trilho: 'TRI-002' } } }] });
     const pdf = await req(ana, 'GET', `/api/orcamentos/${id}/proposta.pdf`);
     expect(pdf.statusCode).toBe(200);
+    // Nome do arquivo: <empresa>-<cliente>-Ref-orc-<ano>-NNNN-versão 1 (UTF-8, RFC 5987)
+    expect(String(pdf.headers['content-disposition'])).toMatch(/-Ref-orc-\d{4}-\d{4}-vers%C3%A3o%201\.pdf$/);
     const fonte = (await import('node:fs')).readFileSync(new URL('../src/orcamentos/proposta.ts', import.meta.url), 'utf-8');
     expect(fonte).not.toMatch(/\.text\('RASCUNHO/);
     expect((await pool.query('SELECT status FROM orcamentos WHERE id = $1', [id])).rows[0].status).toBe('RASCUNHO');

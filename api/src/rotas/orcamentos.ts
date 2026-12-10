@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import { contentDisposition, nomeDoPdf } from '../orcamentos/nome-arquivo.js';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { exigir } from '../auth/plugin.js';
@@ -258,14 +259,14 @@ export async function rotasOrcamentos(app: FastifyInstance) {
   });
 
   // ---------------------------------------------------------------- proposta (PDF)
-  async function enviarPdf(res: FastifyReply, id: string, detalhar: boolean, nomeArquivo: string) {
+  async function enviarPdf(res: FastifyReply, id: string, detalhar: boolean) {
     const dados = await montarProposta(app.db, id, detalhar);
     if (!dados) return res.code(404).send({ erro: 'Orçamento não encontrado.' });
     // Empresa e layout escolhidos em "Configurar PDF" (padrão: o PDF de sempre).
     const [o] = (await app.db.execute(sql`SELECT loja_id AS "lojaId" FROM orcamentos WHERE id = ${id}`)).rows as { lojaId: string }[];
     const pdf = await gerarPdfDaLoja(app.db, o!.lojaId, dados);
     return res.header('content-type', 'application/pdf')
-      .header('content-disposition', `inline; filename="${nomeArquivo}.pdf"`)
+      .header('content-disposition', contentDisposition('inline', await nomeDoPdf(app.db, id)))
       .header('cache-control', 'no-store')
       .send(pdf);
   }
@@ -275,7 +276,7 @@ export async function rotasOrcamentos(app: FastifyInstance) {
     const doc = await documento(req, req.params.id);
     if (!doc) return res.code(404).send({ erro: 'Orçamento não encontrado.' });
     if (doc.liberacao.pendente) return res.code(409).send({ erro: 'Precisa da senha do administrador antes de gerar a proposta.', exigeLiberacao: true });
-    return enviarPdf(res, doc.id, req.query.detalhar === '1', `proposta-${doc.codigo}-v${doc.versao}`);
+    return enviarPdf(res, doc.id, req.query.detalhar === '1');
   });
 
   /**
@@ -318,7 +319,7 @@ export async function rotasOrcamentos(app: FastifyInstance) {
     return {
       mensagem,
       whatsapp: linkWhatsapp(doc.clienteTelefone),
-      arquivo: `proposta-${doc.codigo}-v${doc.versao}.pdf`,
+      arquivo: `${await nomeDoPdf(app.db, doc.id)}.pdf`,
       pdf: `/api/orcamentos/${doc.id}/proposta.pdf`,
     };
   });
@@ -335,7 +336,7 @@ export async function rotasOrcamentos(app: FastifyInstance) {
       RETURNING l.orcamento_id AS "orcamentoId", l.detalhar, o.codigo_sequencial AS codigo, o.versao`);
     const l = rows[0];
     if (!l) return res.code(404).send({ erro: 'Link vencido ou inválido. Peça um novo ao vendedor.' });
-    return enviarPdf(res, l.orcamentoId, l.detalhar, `proposta-${l.codigo}-v${l.versao}`);
+    return enviarPdf(res, l.orcamentoId, l.detalhar);
   });
 }
 
