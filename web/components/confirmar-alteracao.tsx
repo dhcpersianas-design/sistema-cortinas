@@ -19,7 +19,7 @@ export function ConfirmarAlteracao({ titulo, children, aoContinuar, aoCancelar, 
   const [texto, setTexto] = useState('');
   const ok = texto.trim().toUpperCase() === ALTERACAO_EM_MASSA.palavra;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="confirmar-titulo"
+    <div className="fixed inset-0 z-[55] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="confirmar-titulo"
       onKeyDown={(e) => { if (e.key === 'Escape') aoCancelar(); }}>
       <form className="flex max-h-[90vh] w-full max-w-lg flex-col gap-3 overflow-y-auto rounded-lg border bg-card p-4 shadow-lg"
         onSubmit={(e) => { e.preventDefault(); if (ok && !ocupado) aoContinuar(texto.trim().toUpperCase()); }}>

@@ -199,3 +199,19 @@ select, input, textarea { accent-color: var(--primary); }
 :root { --menu-lateral: 0px; }
 @media (max-width: 1023px) { html.com-barra-resumo { --barra-extra: 4rem; } }
 @media (min-width: 1024px) { :root { --barra-inferior: 0px; --menu-lateral: 16rem; } }
+
+/* ---------- Ajuste para celular (Ver. 0.0.73) ---------- */
+/* Grade sem colunas definidas deixa o conteúdo largo empurrar a tela para o lado: filhos podem encolher. */
+@layer base { :where(.grid) > * { min-width: 0; } }
+/* iPhone dá zoom ao tocar em campo com letra menor que 16 px: no celular todo campo tem 16 px. */
+@media (max-width: 1023px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']):not(.sr-only),
+  select, textarea { font-size: 16px; }
+}
+/* Toque (dedo): botões e campos com no mínimo 40 px de altura. */
+@media (pointer: coarse) {
+  button:not(.min-h-0), a.inline-flex.items-center.justify-center, select,
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']):not(.sr-only) { min-height: 2.5rem; }
+}
+/* Links dentro de tabelas (SKU): área de toque maior sem mudar a altura da linha. */
+@media (pointer: coarse) { td a.underline { display: inline-block; padding-block: 0.8rem; margin-block: -0.8rem; } }
