@@ -144,5 +144,6 @@
  *   0.0.71 Fase 4 do visual novo (demais telas): peças comuns (components/pagina.tsx); Clientes, Fornecedores, Catálogo, Financeiro, Equipe, Agenda, Instalações, Pós-venda, Compras, Relatórios, Serviços terceirizados, Social, Empresas, Configurar PDF, Logs, Backups, Mensagens rápidas e login; cantos maiores. Só visual.
  *   0.0.72 Novo layout de PDF "Proposta formal" (Configurar PDF): faixas cinza, tabelas de Produtos e Serviços, pagamento e assinatura. Layouts existentes não mudam.
  *   0.0.73 Ajuste para celular: tela inicial não estoura mais para o lado, campos com 16 px (sem zoom no iPhone), toque com no mínimo 40 px, janelas cobrem os botões flutuantes, Equipe sem texto sobreposto. Só visual.
+ *   0.0.74 Configurar PDF: o botão Salvar configuração ficava escondido atrás da barra do celular e do menu lateral; agora aparece acima deles. Só visual.
  */
-export const VERSAO_SISTEMA = '0.0.73';
+export const VERSAO_SISTEMA = '0.0.74';
