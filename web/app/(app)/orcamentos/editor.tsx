@@ -291,7 +291,7 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="ghost" size="sm" onClick={voltar}>← Orçamentos</Button>
+        <Button variant="ghost" size="sm" className="min-h-10" onClick={voltar}>← Orçamentos</Button>
         <h1 className="text-xl font-semibold">{doc.codigo ?? 'Novo orçamento'}{doc.versao ? ` · v${doc.versao}` : ''}</h1>
         <Badge>{STATUS[doc.status] ?? doc.status}</Badge>
         {doc.pendente && <Badge className="border-amber-500/50 text-amber-700 dark:text-amber-400">Guardado no aparelho</Badge>}
@@ -302,6 +302,8 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
         {doc.clienteNome}{doc.titulo ? ` · ${doc.titulo}` : ''}{doc.vendedorNome ? ` · vendedor ${doc.vendedorNome}` : ''}
       </p>
 
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="space-y-4 lg:col-start-1">
       <Mensagens erro={erro ?? doc.erroSync} ok={ok} avisos={avisos} />
       {naoGravado && (
         <p className="rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground">
@@ -334,7 +336,7 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
       )}
       {ultimaVersao && ['ENVIADO', 'AGUARDANDO_MEDICAO', 'EM_NEGOCIACAO', 'RASCUNHO'].includes(doc.status) && !doc.aditivo && !doc.condicoes.medidasConferidas && doc.codigo && (
         <p className="text-sm">
-          <a className="underline" href={`/agenda?novo=1&cliente=${doc.clienteId}&nome=${encodeURIComponent(doc.clienteNome)}&orcamento=${doc.id}`}>Marcar a visita de medição</a>
+          <a className="inline-flex min-h-10 items-center underline" href={`/agenda?novo=1&cliente=${doc.clienteId}&nome=${encodeURIComponent(doc.clienteNome)}&orcamento=${doc.id}`}>Marcar a visita de medição</a>
           <span className="text-muted-foreground"> · as medidas e fotos tiradas na obra aparecem aqui para usar nos itens.</span>
         </p>
       )}
@@ -366,7 +368,7 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
             <div key={amb} className="space-y-2">
               <div className="flex items-center justify-between">
                 <h3 className="font-semibold">{amb}</h3>
-                {editavel && <Button size="sm" variant="ghost" onClick={() => { setAmbienteNovo(amb); setForm('novo'); }}>+ item em {amb}</Button>}
+                {editavel && <Button size="sm" variant="ghost" className="min-h-10" onClick={() => { setAmbienteNovo(amb); setForm('novo'); }}>+ item em {amb}</Button>}
               </div>
               {itens.map((i) => (
                 <div key={i.id} className="rounded-md border p-3">
@@ -402,11 +404,11 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
                         </div>
                       )}
                       <div className="mt-2 flex flex-wrap gap-2">
-                        <Button size="sm" variant="outline" onClick={() => setAbertos((s) => { const n = new Set(s); if (n.has(i.id)) n.delete(i.id); else n.add(i.id); return n; })}>
+                        <Button size="sm" variant="outline" className="min-h-10" onClick={() => setAbertos((s) => { const n = new Set(s); if (n.has(i.id)) n.delete(i.id); else n.add(i.id); return n; })}>
                           {abertos.has(i.id) ? 'Ocultar componentes' : `Componentes (${i.componentes?.length ?? 0})`}
                         </Button>
-                        {editavel && <Button size="sm" variant="outline" onClick={() => setForm(i.id)}>Editar</Button>}
-                        {editavel && <Button size="sm" variant="ghost" className="text-destructive" onClick={() => removerItem(i)}>Remover</Button>}
+                        {editavel && <Button size="sm" variant="outline" className="min-h-10" onClick={() => setForm(i.id)}>Editar</Button>}
+                        {editavel && <Button size="sm" variant="ghost" className="min-h-10 text-destructive" onClick={() => removerItem(i)}>Remover</Button>}
                       </div>
                       {abertos.has(i.id) && (
                         <div className="mt-3">
@@ -430,6 +432,8 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
         </CardContent>
       </Card>
 
+      </div>
+      <aside id="resumo-orcamento" className="scroll-mt-4 space-y-4 lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
       {/* Totais e semáforo */}
       <Card>
         <CardHeader><CardTitle>Total</CardTitle></CardHeader>
@@ -469,67 +473,6 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
       </Card>
 
       {doc.teto && doc.itens.length > 0 && <TetoNegociacao teto={doc.teto} desatualizado={!!doc.provisorio} />}
-
-      {/* Condições */}
-      <Card>
-        <CardHeader><CardTitle>Condições da proposta</CardTitle></CardHeader>
-        <CardContent>
-          <form onSubmit={salvarCondicoes} onChange={mudouCondicao} className="grid gap-4 sm:grid-cols-2" key={`${doc.id}-${doc.atualizadoEm}`}>
-            <fieldset disabled={!editavel} className="contents">
-              <Campo nome="titulo" rotulo="Projeto / obra" valor={doc.titulo} largo />
-              {!tabelaAntiga ? (
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="descontoValor">Desconto à vista no PIX</Label>
-                  <input type="hidden" name="descontoTipo" value="PERCENTUAL" />
-                  <Input id="descontoValor" name="descontoValor" inputMode="decimal" placeholder={`${doc.teto?.pix?.padraoPct ?? 5} (padrão)`}
-                    defaultValue={Number(doc.condicoes.descontoValor) > 0 ? doc.condicoes.descontoValor.replace('.', ',') : ''} />
-                  <span className="text-xs text-muted-foreground">Em %. Vazio = {doc.teto?.pix?.padraoPct ?? 5}% (padrão; só em produtos e confecção, instalação integral). Até {doc.teto?.pix?.tetoPct ?? 7}% (teto) passa direto; acima de {doc.teto?.pix?.tetoPct ?? 7}% precisa da senha do administrador.</span>
-                </div>
-              ) : (
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="descontoTipo">Desconto extra no PIX</Label>
-                <div className="flex gap-2">
-                  <select id="descontoTipo" name="descontoTipo" defaultValue={doc.condicoes.descontoTipo} className={`${classeSelect} w-24`}>
-                    <option value="PERCENTUAL">%</option><option value="VALOR">R$</option>
-                  </select>
-                  <Input name="descontoValor" inputMode="decimal" defaultValue={doc.condicoes.descontoValor.replace('.', ',')} />
-                </div>
-                <span className="text-xs text-muted-foreground">O desconto do PIX já entra sozinho (o máximo com margem saudável). Só digite se quiser dar mais.</span>
-              </div>
-              )}
-              <Campo nome="acrescimo" rotulo="Acréscimo (R$)" valor={doc.condicoes.acrescimo.replace('.', ',')} />
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="formaPagamento">Forma de pagamento</Label>
-                <select id="formaPagamento" name="formaPagamento" defaultValue={doc.condicoes.formaPagamento ?? ''} className={classeSelect}>
-                  <option value="">A combinar</option>
-                  {FORMAS.map(([v, r]) => <option key={v} value={v}>{r}</option>)}
-                </select>
-              </div>
-              <CampoParcelas forma={pg.forma} parcelas={pg.parcelas} cheio={valorCheio(t?.subtotal, pg.acrescimo)} regra={regraCartao}
-                onParcelas={(n) => setPg((x) => ({ ...x, parcelas: n }))} />
-              <Campo nome="validadeAte" rotulo="Validade" valor={doc.condicoes.validadeAte} tipo="date" />
-              <Campo nome="prazoEntregaDias" rotulo="Prazo de entrega (dias úteis)" valor={doc.condicoes.prazoEntregaDias == null ? '' : String(doc.condicoes.prazoEntregaDias)} tipo="number" />
-              <Campo nome="condicoesPagamentoTexto" rotulo="Condições de pagamento (texto)" valor={doc.condicoes.condicoesPagamentoTexto} largo dica="Ex.: 50% de sinal e 50% na instalação" />
-              <Campo nome="garantiaTexto" rotulo="Garantia" valor={doc.condicoes.garantiaTexto} largo dica="Em branco: prazo por item (persianas 12 meses; rolo, double vision e painel 2 anos; motor 5 anos). Cortina não tem garantia." />
-              <Area nome="observacoesCliente" rotulo="Observações para o cliente (vão no PDF)" valor={doc.condicoes.observacoesCliente} />
-              <Area nome="observacoesInternas" rotulo="Observações internas (não vão no PDF)" valor={doc.condicoes.observacoesInternas} />
-              <label className="flex items-center gap-2 text-sm sm:col-span-2">
-                <input type="checkbox" name="oferecerLink" defaultChecked={!!doc.condicoes.oferecerLink} />
-                Oferecer também pagamento por link de pagamento no PDF (mesmas parcelas sem juros; acima disso a taxa do link vai embutida). Exige CPF e endereço completo no cadastro do cliente; sem eles o botão do cartão não sai no PDF.
-              </label>
-              <label className="flex items-center gap-2 text-sm sm:col-span-2">
-                <input type="checkbox" name="mostrarMedidasPdf" defaultChecked={doc.condicoes.mostrarMedidasPdf !== false} />
-                Mostrar medidas (largura × altura) no PDF do cliente. Desligado (padrão nos novos), a medida some da linha de cada item. Quando o cliente fecha (aprovado), a cópia do pedido sempre mostra as medidas. Cálculo e ficha de produção não mudam.
-              </label>
-              <label className="flex items-center gap-2 text-sm sm:col-span-2">
-                <input type="checkbox" name="medidasConferidas" defaultChecked={doc.condicoes.medidasConferidas} />
-                Medidas conferidas no local (tira o aviso &quot;sujeitos a conferência técnica&quot; do PDF)
-              </label>
-              {editavel && <div className="sm:col-span-2"><Button type="submit">Salvar condições</Button></div>}
-            </fieldset>
-          </form>
-        </CardContent>
-      </Card>
 
       {/* Ações */}
       <Card>
@@ -615,6 +558,74 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
         </CardContent>
       </Card>
 
+      </aside>
+      <div className="space-y-4 lg:col-start-1">
+      {/* Condições */}
+      <Card>
+        <details className="group">
+          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between px-6 py-4 [&::-webkit-details-marker]:hidden">
+            <CardTitle>Condições da proposta</CardTitle>
+            <span className="text-muted-foreground transition-transform group-open:rotate-180" aria-hidden>⌄</span>
+          </summary>
+        <CardContent>
+          <form onSubmit={salvarCondicoes} onChange={mudouCondicao} className="grid gap-4 sm:grid-cols-2" key={`${doc.id}-${doc.atualizadoEm}`}>
+            <fieldset disabled={!editavel} className="contents">
+              <Campo nome="titulo" rotulo="Projeto / obra" valor={doc.titulo} largo />
+              {!tabelaAntiga ? (
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="descontoValor">Desconto à vista no PIX</Label>
+                  <input type="hidden" name="descontoTipo" value="PERCENTUAL" />
+                  <Input id="descontoValor" name="descontoValor" inputMode="decimal" placeholder={`${doc.teto?.pix?.padraoPct ?? 5} (padrão)`}
+                    defaultValue={Number(doc.condicoes.descontoValor) > 0 ? doc.condicoes.descontoValor.replace('.', ',') : ''} />
+                  <span className="text-xs text-muted-foreground">Em %. Vazio = {doc.teto?.pix?.padraoPct ?? 5}% (padrão; só em produtos e confecção, instalação integral). Até {doc.teto?.pix?.tetoPct ?? 7}% (teto) passa direto; acima de {doc.teto?.pix?.tetoPct ?? 7}% precisa da senha do administrador.</span>
+                </div>
+              ) : (
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="descontoTipo">Desconto extra no PIX</Label>
+                <div className="flex gap-2">
+                  <select id="descontoTipo" name="descontoTipo" defaultValue={doc.condicoes.descontoTipo} className={`${classeSelect} w-24`}>
+                    <option value="PERCENTUAL">%</option><option value="VALOR">R$</option>
+                  </select>
+                  <Input name="descontoValor" inputMode="decimal" defaultValue={doc.condicoes.descontoValor.replace('.', ',')} />
+                </div>
+                <span className="text-xs text-muted-foreground">O desconto do PIX já entra sozinho (o máximo com margem saudável). Só digite se quiser dar mais.</span>
+              </div>
+              )}
+              <Campo nome="acrescimo" rotulo="Acréscimo (R$)" valor={doc.condicoes.acrescimo.replace('.', ',')} />
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="formaPagamento">Forma de pagamento</Label>
+                <select id="formaPagamento" name="formaPagamento" defaultValue={doc.condicoes.formaPagamento ?? ''} className={classeSelect}>
+                  <option value="">A combinar</option>
+                  {FORMAS.map(([v, r]) => <option key={v} value={v}>{r}</option>)}
+                </select>
+              </div>
+              <CampoParcelas forma={pg.forma} parcelas={pg.parcelas} cheio={valorCheio(t?.subtotal, pg.acrescimo)} regra={regraCartao}
+                onParcelas={(n) => setPg((x) => ({ ...x, parcelas: n }))} />
+              <Campo nome="validadeAte" rotulo="Validade" valor={doc.condicoes.validadeAte} tipo="date" />
+              <Campo nome="prazoEntregaDias" rotulo="Prazo de entrega (dias úteis)" valor={doc.condicoes.prazoEntregaDias == null ? '' : String(doc.condicoes.prazoEntregaDias)} tipo="number" />
+              <Campo nome="condicoesPagamentoTexto" rotulo="Condições de pagamento (texto)" valor={doc.condicoes.condicoesPagamentoTexto} largo dica="Ex.: 50% de sinal e 50% na instalação" />
+              <Campo nome="garantiaTexto" rotulo="Garantia" valor={doc.condicoes.garantiaTexto} largo dica="Em branco: prazo por item (persianas 12 meses; rolo, double vision e painel 2 anos; motor 5 anos). Cortina não tem garantia." />
+              <Area nome="observacoesCliente" rotulo="Observações para o cliente (vão no PDF)" valor={doc.condicoes.observacoesCliente} />
+              <Area nome="observacoesInternas" rotulo="Observações internas (não vão no PDF)" valor={doc.condicoes.observacoesInternas} />
+              <label className="flex items-center gap-2 text-sm sm:col-span-2">
+                <input type="checkbox" name="oferecerLink" defaultChecked={!!doc.condicoes.oferecerLink} />
+                Oferecer também pagamento por link de pagamento no PDF (mesmas parcelas sem juros; acima disso a taxa do link vai embutida). Exige CPF e endereço completo no cadastro do cliente; sem eles o botão do cartão não sai no PDF.
+              </label>
+              <label className="flex items-center gap-2 text-sm sm:col-span-2">
+                <input type="checkbox" name="mostrarMedidasPdf" defaultChecked={doc.condicoes.mostrarMedidasPdf !== false} />
+                Mostrar medidas (largura × altura) no PDF do cliente. Desligado (padrão nos novos), a medida some da linha de cada item. Quando o cliente fecha (aprovado), a cópia do pedido sempre mostra as medidas. Cálculo e ficha de produção não mudam.
+              </label>
+              <label className="flex items-center gap-2 text-sm sm:col-span-2">
+                <input type="checkbox" name="medidasConferidas" defaultChecked={doc.condicoes.medidasConferidas} />
+                Medidas conferidas no local (tira o aviso &quot;sujeitos a conferência técnica&quot; do PDF)
+              </label>
+              {editavel && <div className="sm:col-span-2"><Button type="submit">Salvar condições</Button></div>}
+            </fieldset>
+          </form>
+        </CardContent>
+        </details>
+      </Card>
+
       {excluindo && exclusao && (
         <ConfirmarExclusao codigo={doc.codigo ?? ''} pedidoNumero={doc.pedidoNumero ?? null} exigeSenha={exclusao.exigeSenha}
           aoCancelar={() => setExcluindo(false)}
@@ -629,7 +640,7 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
         <Card>
           <CardHeader><CardTitle>Versões e histórico</CardTitle></CardHeader>
           <CardContent className="space-y-3 text-sm">
-            {!historico ? <Button variant="outline" size="sm" onClick={abrirHistorico}>Ver versões e alterações</Button> : (
+            {!historico ? <Button variant="outline" size="sm" className="min-h-10" onClick={abrirHistorico}>Ver versões e alterações</Button> : (
               <>
                 <div className="flex flex-wrap gap-2">
                   {historico.versoes.map((v) => (
@@ -651,7 +662,35 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
           </CardContent>
         </Card>
       )}
+      </div>
+      </div>
+
+      {/* Fase 3 do visual novo (Ver. 0.0.69): no celular, barra fixa com o total e o semáforo; o botão leva ao resumo (Negociação e ações). */}
+      {doc.itens.length > 0 && (
+        <BarraResumo total={moeda(t?.totalPix ?? t?.total)} semaforo={t?.semaforo} rotulo={doc.provisorio && !verCustoDoc ? 'Conferir' : nomeSemaforo(t?.semaforo)} />
+      )}
     </div>
+  );
+}
+
+/** Barra fixa do celular (some no PC, onde o resumo fica ao lado). Sobe os botões flutuantes enquanto está na tela (--barra-extra). */
+function BarraResumo({ total, semaforo, rotulo }: { total: string; semaforo?: string | null; rotulo: string }) {
+  useEffect(() => {
+    document.documentElement.classList.add('com-barra-resumo');
+    return () => document.documentElement.classList.remove('com-barra-resumo');
+  }, []);
+  return (
+    <>
+      <div className="h-16 lg:hidden" aria-hidden />
+      <div className="fixed inset-x-0 bottom-[var(--barra-inferior)] z-30 flex items-center gap-3 border-t bg-card px-4 py-2 shadow-[0_-6px_18px_-8px_rgb(0_0_0/0.25)] lg:hidden">
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] text-muted-foreground">Total à vista no PIX</p>
+          <p className="truncate text-lg font-semibold text-orange-600 dark:text-orange-400">{total}</p>
+        </div>
+        <Badge className={corSemaforo(semaforo ?? undefined)}>{rotulo}</Badge>
+        <Button className="h-11 min-w-28" onClick={() => document.getElementById('resumo-orcamento')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Resumo ▼</Button>
+      </div>
+    </>
   );
 }
 

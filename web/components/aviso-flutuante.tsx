@@ -32,7 +32,7 @@ export function AvisoFlutuante() {
   }, [msg]);
   if (!msg) return null;
   return (
-    <div role="status" aria-live="polite" style={{ bottom: 'calc(1rem + var(--barra-inferior) + env(safe-area-inset-bottom))' }}
+    <div role="status" aria-live="polite" style={{ bottom: 'calc(1rem + var(--barra-inferior) + var(--barra-extra, 0px) + env(safe-area-inset-bottom))' }}
       className="fixed right-4 z-50 flex max-w-xs items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 shadow-lg dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200">
       <span aria-hidden>✓</span>
       <span className="flex-1">{msg}</span>

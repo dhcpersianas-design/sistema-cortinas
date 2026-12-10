@@ -197,4 +197,5 @@ select, input, textarea { accent-color: var(--primary); }
 /* Altura da barra inferior do menu no celular (0 no PC); os botões flutuantes sobem por cima dela. */
 :root { --barra-inferior: 4.5rem; }
 :root { --menu-lateral: 0px; }
+@media (max-width: 1023px) { html.com-barra-resumo { --barra-extra: 4rem; } }
 @media (min-width: 1024px) { :root { --barra-inferior: 0px; --menu-lateral: 16rem; } }

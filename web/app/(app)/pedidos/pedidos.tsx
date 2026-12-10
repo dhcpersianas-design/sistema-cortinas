@@ -77,19 +77,19 @@ export function Pedidos({ admin }: { admin: boolean }) {
         <h1 className="flex-1 text-xl font-semibold">Pedidos</h1>
       </div>
       <p className="text-sm text-muted-foreground">Pedido nasce quando o cliente aprova o orçamento (botão &quot;Cliente aprovou&quot; no orçamento enviado).</p>
-      <div className="flex flex-wrap gap-2">
-        <Input className="w-64" type="search" placeholder="Buscar cliente, número ou projeto" aria-label="Buscar pedidos" value={q} onChange={(e) => setQ(e.target.value)} {...propsBusca} />
-        <select className={`${classeSelect} w-56`} value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="ABERTOS">Em andamento</option>
-          <option value="">Todos</option>
-          {Object.entries(STATUS_PEDIDO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
+      {/* Fase 3 do visual novo (Ver. 0.0.70): filtros em pílulas e barra de progresso das etapas em cada pedido. */}
+      <div role="group" aria-label="Mostrar" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        {([['ABERTOS', 'Em andamento'], ['', 'Todos'], ...Object.entries(STATUS_PEDIDO)] as [string, string][]).map(([v, nome]) => (
+          <button key={v || 'todos'} type="button" aria-pressed={status === v} onClick={() => setStatus(v)}
+            className={`inline-flex min-h-10 shrink-0 items-center rounded-full border px-4 text-xs font-semibold transition-colors ${status === v ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:bg-muted'}`}>{nome}</button>
+        ))}
       </div>
+      <Input className="h-11 w-full rounded-xl" type="search" placeholder="Buscar cliente, número ou projeto" aria-label="Buscar pedidos" value={q} onChange={(e) => setQ(e.target.value)} {...propsBusca} />
       <Mensagens erro={erro} />
       {lista && lista.length === 0 && <p className="text-sm text-muted-foreground">Nenhum pedido.</p>}
       <div ref={listaRef} className="space-y-2">
         {lista?.map((p) => (
-          <button key={p.id} type="button" data-teclado-item onClick={() => irPara(p.id)} className="block w-full rounded-md border bg-card p-3 text-left hover:bg-muted">
+          <button key={p.id} type="button" data-teclado-item onClick={() => irPara(p.id)} className="block w-full rounded-2xl border bg-card p-4 text-left transition-colors hover:bg-muted">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{p.numero}</span>
               <Badge className={corStatus(p.status)}>{STATUS_PEDIDO[p.status] ?? p.status}</Badge>
@@ -102,6 +102,11 @@ export function Pedidos({ admin }: { admin: boolean }) {
               {p.clienteNome}{p.titulo ? ` · ${p.titulo}` : ''}{admin ? ` · ${p.vendedorNome}` : ''}
               {p.instalacaoAgendada ? ` · instalação ${dataHoraBR(p.instalacaoAgendada)}` : p.previsaoEntrega ? ` · entrega ${dataBR(p.previsaoEntrega)}` : ''}
             </div>
+            {ETAPAS.includes(p.status) && (
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Etapa do pedido" aria-valuemin={0} aria-valuemax={ETAPAS.length} aria-valuenow={ETAPAS.indexOf(p.status) + 1}>
+                <div className="h-full rounded-full bg-gradient-to-r from-[#ec5242] to-[#f2915a]" style={{ width: `${((ETAPAS.indexOf(p.status) + 1) / ETAPAS.length) * 100}%` }} />
+              </div>
+            )}
           </button>
         ))}
       </div>
@@ -118,6 +123,7 @@ function DetalhePedido({ id, admin, onVoltar }: { id: string; admin: boolean; on
   const [avisos, setAvisos] = useState<string[]>([]);
   const [ocupado, setOcupado] = useState(false);
   const [painel, setPainel] = useState<string | null>(null);
+  const [aba, setAba] = useState('resumo');
   const [instaladores, setInstaladores] = useState<{ id: string; nomeFantasia: string }[]>([]);
 
   const carregar = useCallback(async () => {
@@ -161,13 +167,15 @@ function DetalhePedido({ id, admin, onVoltar }: { id: string; admin: boolean; on
 
   const tem = (a: string) => p.acoes.includes(a);
   const idxEtapa = ETAPAS.indexOf(p.status);
+  const abas: [string, string][] = [['resumo', 'Resumo'], ['itens', 'Itens'], ...(admin && p.compras.length > 0 ? [['compras', 'Compras'] as [string, string]] : []),
+    ...(p.financeiro ? [['financeiro', 'Financeiro'] as [string, string]] : []), ['documentos', 'Documentos'], ['historico', 'Histórico']];
   const grupos = new Map<string, Pedido['itens']>();
   for (const i of p.itens) grupos.set(i.ambiente, [...(grupos.get(i.ambiente) ?? []), i]);
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="ghost" size="sm" onClick={onVoltar}>← Pedidos</Button>
+        <Button variant="ghost" size="sm" className="min-h-10" onClick={onVoltar}>← Pedidos</Button>
         <h1 className="text-xl font-semibold">{p.numero}</h1>
         <Badge className={corStatus(p.status)}>{p.statusNome}</Badge>
       </div>
@@ -177,9 +185,9 @@ function DetalhePedido({ id, admin, onVoltar }: { id: string; admin: boolean; on
       </p>
 
       {p.status !== 'CANCELADO' && (
-        <ol className="flex flex-wrap gap-1 text-xs">
+        <ol className="flex gap-1.5 overflow-x-auto pb-1 text-xs">
           {ETAPAS.map((e, i) => (
-            <li key={e} className={`rounded px-2 py-1 ${i < idxEtapa ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : i === idxEtapa ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
+            <li key={e} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 font-medium ${i < idxEtapa ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : i === idxEtapa ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
               {STATUS_PEDIDO[e]}
             </li>
           ))}
@@ -188,6 +196,15 @@ function DetalhePedido({ id, admin, onVoltar }: { id: string; admin: boolean; on
 
       <Mensagens erro={erro} ok={ok} avisos={avisos} />
 
+      {/* Fase 3 do visual novo (Ver. 0.0.70): abas no lugar da página longa. Cada aba mostra os mesmos blocos de antes. */}
+      <div role="tablist" aria-label="Seções do pedido" className="-mx-1 flex gap-1 overflow-x-auto border-b px-1">
+        {abas.map(([k, nome]) => (
+          <button key={k} type="button" role="tab" aria-selected={aba === k} onClick={() => setAba(k)}
+            className={`min-h-11 shrink-0 border-b-2 px-4 text-sm font-semibold ${aba === k ? 'border-[#ec5242] text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{nome}</button>
+        ))}
+      </div>
+      {aba === 'resumo' && (
+      <div className="space-y-4">
       {/* Próximo passo */}
       <Card>
         <CardHeader><CardTitle>Próximo passo</CardTitle></CardHeader>
@@ -285,7 +302,25 @@ function DetalhePedido({ id, admin, onVoltar }: { id: string; admin: boolean; on
           )}
         </CardContent>
       </Card>
-
+      {/* Valores */}
+      <Card>
+        <CardHeader><CardTitle>Valores</CardTitle></CardHeader>
+        <CardContent className="grid gap-1 text-sm sm:grid-cols-2">
+          <Linha r="Total do pedido" v={moeda(p.valorTotal)} forte />
+          {p.valorOriginal && p.valorOriginal !== p.valorTotal && <Linha r="Valor na aprovação" v={moeda(p.valorOriginal)} />}
+          <Linha r="Forma combinada" v={FORMAS.find(([k]) => k === p.formaPagamento)?.[1] ?? 'A definir'} />
+          {p.sinalValor && <Linha r={`Sinal (${dataBR(p.sinalRecebidoEm)})`} v={moeda(p.sinalValor)} />}
+          {p.liberadoSemSinal && <Linha r="Sinal" v="Liberado sem sinal" />}
+          <Linha r="Saldo a receber" v={moeda(p.saldo)} forte />
+          {p.custoPrevisto && <Linha r="Custo previsto" v={moeda(p.custoPrevisto)} />}
+          {p.custoReal != null && p.custoPrevisto && Number(p.custoReal) > 0 && <Linha r="Custo real (recebido até agora)" v={moeda(p.custoReal)} />}
+          {p.previsaoEntrega && <Linha r="Entrega prevista" v={`${dataBR(p.previsaoEntrega)} (dias úteis)`} />}
+        </CardContent>
+      </Card>
+      </div>
+      )}
+      {aba === 'itens' && (
+      <div className="space-y-4">
       {/* Itens */}
       <Card>
         <CardHeader><CardTitle>Itens</CardTitle></CardHeader>
@@ -303,28 +338,33 @@ function DetalhePedido({ id, admin, onVoltar }: { id: string; admin: boolean; on
           ))}
         </CardContent>
       </Card>
-
-      {/* Valores */}
-      <Card>
-        <CardHeader><CardTitle>Valores</CardTitle></CardHeader>
-        <CardContent className="grid gap-1 text-sm sm:grid-cols-2">
-          <Linha r="Total do pedido" v={moeda(p.valorTotal)} forte />
-          {p.valorOriginal && p.valorOriginal !== p.valorTotal && <Linha r="Valor na aprovação" v={moeda(p.valorOriginal)} />}
-          <Linha r="Forma combinada" v={FORMAS.find(([k]) => k === p.formaPagamento)?.[1] ?? 'A definir'} />
-          {p.sinalValor && <Linha r={`Sinal (${dataBR(p.sinalRecebidoEm)})`} v={moeda(p.sinalValor)} />}
-          {p.liberadoSemSinal && <Linha r="Sinal" v="Liberado sem sinal" />}
-          <Linha r="Saldo a receber" v={moeda(p.saldo)} forte />
-          {p.custoPrevisto && <Linha r="Custo previsto" v={moeda(p.custoPrevisto)} />}
-          {p.custoReal != null && p.custoPrevisto && Number(p.custoReal) > 0 && <Linha r="Custo real (recebido até agora)" v={moeda(p.custoReal)} />}
-          {p.previsaoEntrega && <Linha r="Entrega prevista" v={`${dataBR(p.previsaoEntrega)} (dias úteis)`} />}
-        </CardContent>
-      </Card>
-
+      </div>
+      )}
+      {aba === 'compras' && (
+      <div className="space-y-4">
+      {/* Compras */}
+      {admin && p.compras.length > 0 && (
+        <Card>
+          <CardHeader><CardTitle>Compras e produção</CardTitle></CardHeader>
+          <CardContent className="space-y-2">
+            {p.compras.map((o) => (
+              <CartaoOrdem key={o.id} ordem={o} onMudou={carregar} onErro={(m, okMsg) => { setErro(m); setOk(okMsg ?? null); }} />
+            ))}
+          </CardContent>
+        </Card>
+      )}
+      </div>
+      )}
+      {aba === 'financeiro' && (
+      <div className="space-y-4">
       {p.financeiro && (
         <FinanceiroPedido pedidoId={id} fin={p.financeiro} saldo={p.saldo} forma={p.formaPagamento} cancelado={p.status === 'CANCELADO'}
           onMudou={(m) => { setOk(m); setErro(null); carregar(); }} onErro={(m) => { setErro(m); setOk(null); }} />
       )}
-
+      </div>
+      )}
+      {aba === 'documentos' && (
+      <div className="space-y-4">
       {/* Documentos */}
       <Card>
         <CardHeader><CardTitle>Documentos</CardTitle></CardHeader>
@@ -337,19 +377,6 @@ function DetalhePedido({ id, admin, onVoltar }: { id: string; admin: boolean; on
           {p.aceite && <Button asChild variant="outline"><a href={`/api/pedidos/${id}/termo-aceite.pdf`} target="_blank" rel="noopener">Termo de aceite assinado</a></Button>}
         </CardContent>
       </Card>
-
-      {/* Compras */}
-      {admin && p.compras.length > 0 && (
-        <Card>
-          <CardHeader><CardTitle>Compras e produção</CardTitle></CardHeader>
-          <CardContent className="space-y-2">
-            {p.compras.map((o) => (
-              <CartaoOrdem key={o.id} ordem={o} onMudou={carregar} onErro={(m, okMsg) => { setErro(m); setOk(okMsg ?? null); }} />
-            ))}
-          </CardContent>
-        </Card>
-      )}
-
       {/* Nota fiscal */}
       {tem('REGISTRAR_NF') && (
         <Card>
@@ -369,7 +396,6 @@ function DetalhePedido({ id, admin, onVoltar }: { id: string; admin: boolean; on
           </CardContent>
         </Card>
       )}
-
       {/* Aceite */}
       {p.aceite && (
         <Card>
@@ -381,7 +407,10 @@ function DetalhePedido({ id, admin, onVoltar }: { id: string; admin: boolean; on
           </CardContent>
         </Card>
       )}
-
+      </div>
+      )}
+      {aba === 'historico' && (
+      <div className="space-y-4">
       {/* Aditivos e histórico */}
       <Card>
         <CardHeader><CardTitle>Aditivos e histórico</CardTitle></CardHeader>
@@ -409,6 +438,8 @@ function DetalhePedido({ id, admin, onVoltar }: { id: string; admin: boolean; on
           </ul>
         </CardContent>
       </Card>
+      </div>
+      )}
     </div>
   );
 }
