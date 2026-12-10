@@ -292,7 +292,7 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="ghost" size="sm" className="min-h-10" onClick={voltar}>← Orçamentos</Button>
-        <h1 className="text-xl font-semibold">{doc.codigo ?? 'Novo orçamento'}{doc.versao ? ` · v${doc.versao}` : ''}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{doc.codigo ?? 'Novo orçamento'}{doc.versao ? ` · v${doc.versao}` : ''}</h1>
         <Badge>{STATUS[doc.status] ?? doc.status}</Badge>
         {doc.pendente && <Badge className="border-amber-500/50 text-amber-700 dark:text-amber-400">Guardado no aparelho</Badge>}
         {doc.provisorio && !doc.pendente && salvando && <Badge className="text-muted-foreground">Salvando…</Badge>}

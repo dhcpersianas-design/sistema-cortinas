@@ -96,7 +96,7 @@ export function Calendario({ podeEditar, podePublicar }: { podeEditar: boolean; 
     <div className="entrar space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Calendário de postagens</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Calendário de postagens</h1>
           <p className="text-sm text-muted-foreground">Organize o que vai para o Instagram, o Facebook e o status do WhatsApp. Precisa de internet.</p>
         </div>
         <div className="flex flex-wrap gap-2">

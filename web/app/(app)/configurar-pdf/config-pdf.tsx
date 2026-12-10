@@ -86,7 +86,7 @@ export function ConfigPdf() {
     <div className="space-y-5 pb-24">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h1 className="text-xl font-semibold">Configurar PDF da proposta</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Configurar PDF da proposta</h1>
           <p className="text-sm text-muted-foreground">
             {[r.loja.nome, r.loja.cnpj && `CNPJ ${r.loja.cnpj}`].filter(Boolean).join(' · ')}
           </p>

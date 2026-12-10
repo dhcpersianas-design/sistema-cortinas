@@ -159,7 +159,7 @@ export function MensagensRapidas({ usuarioId }: { usuarioId: string }) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">Mensagens rápidas</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Mensagens rápidas</h1>
           <p className="text-sm text-muted-foreground">Para o cliente que chega no WhatsApp quando você está ocupado. Envie na ordem dos números.</p>
         </div>
         {dados?.editar && !editando && (

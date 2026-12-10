@@ -234,7 +234,7 @@ export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: Empresa
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="flex items-center gap-2 text-xl font-semibold"><Building2 className="size-5" aria-hidden /> Empresas</h1>
+      <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight"><Building2 className="size-5" aria-hidden /> Empresas</h1>
       {msg && <p role={msg.tipo === 'erro' ? 'alert' : 'status'} className={`text-sm ${msg.tipo === 'erro' ? 'text-destructive' : 'text-primary'}`}>{msg.texto}</p>}
 
       <Card>

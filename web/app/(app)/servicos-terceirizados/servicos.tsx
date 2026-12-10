@@ -119,7 +119,7 @@ export function ServicosTerceirizados() {
     <div className="entrar space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Serviços terceirizados</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Serviços terceirizados</h1>
           <p className="text-sm text-muted-foreground">Instalações de persianas feitas para outra empresa.</p>
         </div>
         <div className="flex flex-wrap gap-2">

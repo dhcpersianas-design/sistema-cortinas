@@ -74,7 +74,7 @@ export function Pedidos({ admin }: { admin: boolean }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="flex-1 text-xl font-semibold">Pedidos</h1>
+        <h1 className="flex-1 text-2xl font-semibold tracking-tight">Pedidos</h1>
       </div>
       <p className="text-sm text-muted-foreground">Pedido nasce quando o cliente aprova o orçamento (botão &quot;Cliente aprovou&quot; no orçamento enviado).</p>
       {/* Fase 3 do visual novo (Ver. 0.0.70): filtros em pílulas e barra de progresso das etapas em cada pedido. */}
@@ -176,7 +176,7 @@ function DetalhePedido({ id, admin, onVoltar }: { id: string; admin: boolean; on
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="ghost" size="sm" className="min-h-10" onClick={onVoltar}>← Pedidos</Button>
-        <h1 className="text-xl font-semibold">{p.numero}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{p.numero}</h1>
         <Badge className={corStatus(p.status)}>{p.statusNome}</Badge>
       </div>
       <p className="text-sm text-muted-foreground">

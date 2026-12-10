@@ -86,7 +86,7 @@ export function Instalacoes({ admin }: { admin: boolean }) {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Instalações</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Instalações</h1>
       {offline && (
         <p className="rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm">
           Sem internet: mostrando as instalações guardadas no aparelho{baixadoEm ? ` (baixadas em ${dataHoraBR(baixadoEm)})` : ''}. O aceite funciona normalmente.
@@ -203,7 +203,7 @@ function Aceite({ id, onVoltar, onFeito }: { id: string; onVoltar: () => void; o
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="ghost" size="sm" onClick={onVoltar}>← Instalações</Button>
-        <h1 className="text-xl font-semibold">{inst.clienteNome}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{inst.clienteNome}</h1>
         <Badge>{inst.numero}</Badge>
       </div>
 

@@ -27,7 +27,7 @@ export function Compras() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Compras e produção</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Compras e produção</h1>
       <p className="text-sm text-muted-foreground">
         As ordens nascem sozinhas quando o sinal do pedido é confirmado, uma por fornecedor (tecidos, costureira, fábrica de persianas...).
         Marque &quot;enviada&quot; quando mandar ao fornecedor e &quot;chegou&quot; quando receber: o pedido anda sozinho.

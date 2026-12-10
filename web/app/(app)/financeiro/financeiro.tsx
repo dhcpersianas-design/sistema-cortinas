@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { CabecalhoPagina, Numero, Painel, Pilulas } from '@/components/pagina';
 import { classeSelect, Mensagens } from '@/components/cadastro/campos';
 import { api } from '@/lib/cliente';
 import { moeda } from '../orcamentos/formato';
@@ -26,13 +27,8 @@ export function Financeiro() {
   const [aba, setAba] = useState<(typeof ABAS)[number][0]>('resumo');
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Financeiro</h1>
-      <div className="flex gap-1 overflow-x-auto border-b">
-        {ABAS.map(([k, n]) => (
-          <button key={k} onClick={() => setAba(k)}
-            className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm ${aba === k ? 'border-primary font-medium' : 'border-transparent text-muted-foreground'}`}>{n}</button>
-        ))}
-      </div>
+      <CabecalhoPagina titulo="Financeiro" descricao="Contas a receber, a pagar, caixa e limite do MEI" />
+      <Pilulas rotulo="Seção do financeiro" valor={aba} onChange={setAba} opcoes={ABAS} />
       {aba === 'resumo' && <PainelResumo irPara={setAba} />}
       {aba === 'receber' && <Lista tipo="RECEITA" />}
       {aba === 'pagar' && <Lista tipo="DESPESA" />}
@@ -63,34 +59,39 @@ function PainelResumo({ irPara }: { irPara: (a: 'receber' | 'pagar' | 'config') 
   if (!r) return erro ? <Mensagens erro={erro} /> : <p className="text-sm text-muted-foreground">Carregando…</p>;
   const f = r.faixas;
   const Bloco = ({ titulo, k, onClick }: { titulo: string; k: 'receber' | 'pagar'; onClick: () => void }) => (
-    <Card className="cursor-pointer transition-colors hover:bg-muted/50" onClick={onClick}>
-      <CardHeader><CardTitle>{titulo}</CardTitle></CardHeader>
-      <CardContent className="grid gap-2 text-sm sm:grid-cols-2">
-        <Valor r="Vencido" v={f[`${k}Vencido`]!} alerta={Number(f[`${k}Vencido`]) > 0} />
-        <Valor r="Vence hoje" v={f[`${k}Hoje`]!} />
-        <Valor r="Próximos 7 dias" v={f[`${k}7`]!} />
+    <Painel titulo={titulo} className="cursor-pointer transition-colors hover:bg-muted/50"
+      acao={<button type="button" onClick={onClick} className="min-h-10 px-1 text-xs font-medium text-muted-foreground underline-offset-2 hover:underline">Ver lista</button>}>
+      <div className="grid gap-3 text-sm" onClick={onClick}>
+        <p className="text-3xl font-semibold tabular-nums tracking-tight">{moeda(f[`${k}Total`]!)}<span className="ml-2 text-xs font-normal text-muted-foreground">em aberto</span></p>
+        <div className="grid grid-cols-3 gap-2">
+          <Numero rotulo="Vencido" valor={moeda(f[`${k}Vencido`]!)} tom={Number(f[`${k}Vencido`]) > 0 ? 'alerta' : undefined} />
+          <Numero rotulo="Hoje" valor={moeda(f[`${k}Hoje`]!)} />
+          <Numero rotulo="7 dias" valor={moeda(f[`${k}7`]!)} />
+        </div>
         <Valor r="Próximos 30 dias" v={f[`${k}30`]!} />
-        <div className="border-t sm:col-span-2 pt-2"><Valor r="Total em aberto" v={f[`${k}Total`]!} forte /></div>
-      </CardContent>
-    </Card>
+      </div>
+    </Painel>
   );
   return (
     <div className="space-y-4">
-      {r.pendencias.map((p) => <p key={p} className="cursor-pointer rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm" onClick={() => irPara('config')}>{p}</p>)}
-      <Card><CardContent className="pt-4"><BarraMei mei={r.mei} /></CardContent></Card>
+      {r.pendencias.map((p) => <p key={p} className="cursor-pointer rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm" onClick={() => irPara('config')}>{p}</p>)}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Numero rotulo="Caixa e banco" valor={moeda(r.saldo)} tom={Number(r.saldo) < 0 ? 'alerta' : undefined} apoio={`A cair da maquininha: ${moeda(f.maquininha!)}`} />
+        <Numero rotulo={`MEI ${r.mei.ano}`} valor={`${Number(r.mei.usadoPct).toFixed(0)}% do limite`} tom={r.mei.nivel === 'ESTOUROU' ? 'alerta' : r.mei.nivel === 'ALERTA' ? 'aviso' : undefined} apoio={`Ainda cabe ${moeda(r.mei.restante)}`} />
+      </div>
+      <Painel><BarraMei mei={r.mei} /></Painel>
       <div className="grid gap-3 sm:grid-cols-2">
         <Bloco titulo="A receber dos clientes" k="receber" onClick={() => irPara('receber')} />
         <Bloco titulo="A pagar" k="pagar" onClick={() => irPara('pagar')} />
       </div>
-      <Card>
-        <CardHeader><CardTitle>Dinheiro em caixa e banco</CardTitle></CardHeader>
-        <CardContent className="space-y-1 text-sm">
+      <Painel titulo="Dinheiro em caixa e banco">
+        <div className="space-y-1 text-sm">
           {r.contas.filter((c) => c.ativo).map((c) => <Valor key={c.id} r={c.nome} v={c.saldo} />)}
           <Valor r="A cair da maquininha" v={f.maquininha!} />
           <div className="border-t pt-1"><Valor r="Total em caixa e banco" v={r.saldo} forte alerta={Number(r.saldo) < 0} /></div>
           <p className="text-xs text-muted-foreground">Calculado pelo saldo inicial de cada conta (Configurar) mais tudo o que foi recebido e pago no sistema.</p>
-        </CardContent>
-      </Card>
+        </div>
+      </Painel>
       {r.instaladosComSaldo.length > 0 && (
         <Card>
           <CardHeader><CardTitle>Já instalados e com saldo em aberto</CardTitle></CardHeader>

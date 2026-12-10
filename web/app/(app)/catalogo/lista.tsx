@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useBuscaComLista } from '@/lib/teclado';
 import Link from 'next/link';
+import { CabecalhoPagina, CampoBusca, Vazio } from '@/components/pagina';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -72,21 +73,19 @@ export function ListaCatalogo({ verCusto, editar }: { verCusto: boolean; editar:
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">Catálogo</h1>
-        {editar && (
-          <div className="flex flex-wrap gap-2">
+      {/* Fase 4 do visual novo (Ver. 0.0.71) */}
+      <CabecalhoPagina titulo="Catálogo" descricao={produtos ? `${filtrados.length} de ${produtos.length} produtos` : undefined} acoes={editar && (
+          <>
             <Button asChild variant="outline"><Link href="/catalogo/modelos">Modelos de cortina</Link></Button>
             <Button asChild variant="outline"><Link href="/catalogo/modelos-persiana">Modelos de persiana</Link></Button>
             <Button asChild variant="outline"><Link href="/catalogo/categorias">Categorias e markup</Link></Button>
             <Button asChild variant="outline"><Link href="/catalogo/instalacao">Regras de instalação</Link></Button>
             <Button asChild variant="outline"><Link href="/catalogo/importar">Importar preços</Link></Button>
             <Button asChild><Link href="/catalogo/novo">Novo produto</Link></Button>
-          </div>
-        )}
-      </div>
+          </>
+        )} />
       <div className="grid gap-2 sm:grid-cols-[1fr_14rem_12rem_11rem_auto]">
-        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar produto (nome, código ou cor)" aria-label="Buscar produtos" {...propsBusca} />
+        <CampoBusca value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar produto (nome, código ou cor)" aria-label="Buscar produtos" {...propsBusca} />
         <select value={categoria} onChange={(e) => setCategoria(e.target.value)} className={classeSelect} aria-label="Categoria">
           <option value="">Todas as categorias</option>
           {categorias.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
@@ -104,9 +103,9 @@ export function ListaCatalogo({ verCusto, editar }: { verCusto: boolean; editar:
       </div>
       <Mensagens erro={erro} />
       {produtos === null ? <p className="text-sm text-muted-foreground">Carregando…</p> : filtrados.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{produtos.length ? 'Nenhum produto encontrado.' : 'Nenhum produto cadastrado ainda.'}</p>
+        <Vazio>{produtos.length ? 'Nenhum produto encontrado.' : 'Nenhum produto cadastrado ainda.'}</Vazio>
       ) : (
-        <div ref={listaRef} className="overflow-x-auto rounded-lg border bg-card">
+        <div ref={listaRef} className="overflow-x-auto rounded-2xl border bg-card shadow-sm">
           <table className="w-full text-sm">
             <thead className="bg-muted text-left">
               <tr>

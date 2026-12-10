@@ -55,7 +55,7 @@ export function Logs({ inicial }: { inicial: RespostaLogs }) {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-xl font-semibold">Logs e auditoria</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Logs e auditoria</h1>
         <p className="text-sm text-muted-foreground">
           Quem fez o quê e quando. Os registros ficam guardados por {r.dias} dias e ninguém consegue alterar ou apagar.
           {!r.podeExportar && ' Você só consulta.'}

@@ -141,5 +141,6 @@
  *   0.0.68 Fase 2 do visual novo: painel inicial no lugar dos cards (números do dia, agenda de hoje, orçamentos quentes, pedidos, alertas de chat/MEI/medições e Favoritos); financeiro só para o Presidente.
  *   0.0.69 Fase 3 do visual novo (orçamentos): lista com filtros em pílulas; editor com resumo fixo à direita (PC) e barra de total no celular. Só visual.
  *   0.0.70 Fase 3 do visual novo (pedidos): lista com pílulas e barra de progresso; detalhe com abas (Resumo, Itens, Compras, Financeiro, Documentos, Histórico). Só visual.
+ *   0.0.71 Fase 4 do visual novo (em andamento): peças comuns (components/pagina.tsx), Clientes, Fornecedores, Catálogo, Financeiro (resumo), Equipe; cantos maiores em cartões e campos. Só visual.
  */
-export const VERSAO_SISTEMA = '0.0.70';
+export const VERSAO_SISTEMA = '0.0.71';

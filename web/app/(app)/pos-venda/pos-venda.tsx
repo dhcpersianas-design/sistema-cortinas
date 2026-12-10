@@ -28,7 +28,7 @@ export function PosVenda() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Pós-venda</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Pós-venda</h1>
       <p className="text-sm text-muted-foreground">Depois da instalação, o sistema lembra de falar com o cliente. Anote como foi e a nota que ele deu.</p>
       <select className={`${classeSelect} w-48`} value={status} onChange={(e) => setStatus(e.target.value)}>
         <option value="PENDENTE">A fazer</option><option value="FEITO">Feitos</option><option value="TODOS">Todos</option>

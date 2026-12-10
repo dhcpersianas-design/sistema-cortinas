@@ -80,7 +80,7 @@ export function Relatorios() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Relatórios</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Relatórios</h1>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {lista.map((r) => (
           <button key={r.id} onClick={() => setTipo(r.id)}

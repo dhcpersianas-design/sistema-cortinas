@@ -227,7 +227,7 @@ export function TelaMedicao({ id, admin, vendedores, onVoltar, onMudou }: {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="ghost" size="sm" onClick={onVoltar}>← Agenda</Button>
-        <h1 className="text-xl font-semibold">{m.clienteNome}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{m.clienteNome}</h1>
         <Badge>{m.numero}</Badge>
         <Badge className={corMedicao(m.status)}>{m.statusNome}</Badge>
       </div>

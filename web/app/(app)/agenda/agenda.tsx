@@ -146,7 +146,7 @@ export function Agenda({ admin }: { admin: boolean }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="flex-1 text-xl font-semibold">Agenda e medição</h1>
+        <h1 className="flex-1 text-2xl font-semibold tracking-tight">Agenda e medição</h1>
         <Button onClick={() => setPrefill({ clienteId: '', clienteNome: '' })}>Marcar medição</Button>
       </div>
       {offline && (
