@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { classeSelect, Mensagens } from '@/components/cadastro/campos';
 import { api } from '@/lib/cliente';
 import { CartaoOrdem, STATUS_ORDEM, type Ordem } from '../pedidos/ordens';
+import { CabecalhoPagina, Pilulas, Numero, Vazio } from '@/components/pagina';
 
 /** Todas as ordens de compra (por fornecedor), da mais urgente para a mais antiga. */
 export function Compras() {
@@ -27,17 +28,12 @@ export function Compras() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Compras e produção</h1>
-      <p className="text-sm text-muted-foreground">
-        As ordens nascem sozinhas quando o sinal do pedido é confirmado, uma por fornecedor (tecidos, costureira, fábrica de persianas...).
-        Marque &quot;enviada&quot; quando mandar ao fornecedor e &quot;chegou&quot; quando receber: o pedido anda sozinho.
-      </p>
-      <select className={`${classeSelect} w-56`} value={status} onChange={(e) => setStatus(e.target.value)}>
-        <option value="">Todas</option>
-        {Object.entries(STATUS_ORDEM).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-      </select>
+      <CabecalhoPagina titulo="Compras e produção"
+        descricao={<>As ordens nascem sozinhas quando o sinal do pedido é confirmado, uma por fornecedor (tecidos, costureira, fábrica de persianas...). Marque &quot;enviada&quot; quando mandar ao fornecedor e &quot;chegou&quot; quando receber: o pedido anda sozinho.</>} />
+      <Pilulas rotulo="Situação das ordens" valor={status} onChange={setStatus}
+        opcoes={[['', 'Todas'], ...Object.entries(STATUS_ORDEM).map(([k, v]) => [k, v] as const)]} />
       <Mensagens erro={erro} ok={ok} />
-      {ordens && ordens.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma ordem nesta situação.</p>}
+      {ordens && ordens.length === 0 && <Vazio>Nenhuma ordem nesta situação.</Vazio>}
       {[...porFornecedor.entries()].map(([forn, lista]) => (
         <section key={forn} className="space-y-2">
           <h2 className="font-medium">{forn} <span className="text-sm text-muted-foreground">({lista.length})</span></h2>

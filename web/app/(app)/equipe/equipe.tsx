@@ -5,6 +5,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { CabecalhoPagina, Painel } from '@/components/pagina';
+import { Avatar } from '../chat/avatar';
 import { api } from '@/lib/cliente';
 import { NOMES_PERFIL, PERFIS_ATIVOS, type Perfil } from '@/lib/perfis';
 
@@ -105,8 +107,9 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-xl font-semibold">Equipe</h1>
+      {/* Fase 4 do visual novo (Ver. 0.0.71): cabeçalho novo, avatar com online/offline e blocos arredondados. */}
+      <CabecalhoPagina titulo="Equipe" descricao={`${membros.filter((m) => m.ativo).length} ${membros.filter((m) => m.ativo).length === 1 ? 'pessoa ativa' : 'pessoas ativas'} · ${membros.filter((m) => m.online).length} online agora`} />
+      <div className="hidden">
         {/* Botão "Manual do robô" desativado (Gabriel, 09/12/2026: manuais saíram do sistema)
         {manual && <Button asChild variant="outline" size="sm" className="ml-auto"><a href="/api/manual-robo" target="_blank" rel="noopener noreferrer" title={`Manual do robô orçamentista ${manual.versao} (Sistema ${manual.sistema})`}>Manual do robô ({manual.versao})</a></Button>} */}
         {/* Botão 'Permissões do Gerente Geral' desativado (Gerente Geral aposentado, 09/12/2026). */}
@@ -116,9 +119,9 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
 
       <div className="flex flex-col gap-2">
         {membros.map((m) => (
-          <Card key={m.id} className={m.ativo ? '' : 'opacity-60'}>
+          <Card key={m.id} className={`rounded-2xl ${m.ativo ? '' : 'opacity-60'}`}>
             <CardContent className="flex flex-wrap items-center gap-3 pt-5">
-              <Bolinha online={m.online} />
+              <Avatar nome={m.nome} usuarioId={m.id} online={m.online} tamanho={44} />
               <div className="min-w-0 flex-1">
                 <div className="font-medium">{m.nome} {!m.ativo && <span className="text-sm text-muted-foreground">(inativo)</span>}</div>
                 <div className="truncate text-sm text-muted-foreground">
@@ -156,9 +159,8 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
         ))}
       </div>
 
-      <Card>
-        <CardHeader><CardTitle>Novo usuário</CardTitle></CardHeader>
-        <CardContent>
+      <Painel titulo="Novo usuário">
+        <div>
           <form onSubmit={criar} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-2"><Label htmlFor="nome">Nome</Label><Input id="nome" name="nome" required /></div>
             <div className="flex flex-col gap-2"><Label htmlFor="cargo">Cargo (opcional, só texto; quem manda no acesso é o Perfil)</Label><Input id="cargo" name="cargo" maxLength={80} placeholder="Ex.: estagiária" /></div>
@@ -192,12 +194,11 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
             </p>
             <div className="sm:col-span-2"><Button type="submit">Cadastrar usuário</Button></div>
           </form>
-        </CardContent>
-      </Card>
+        </div>
+      </Painel>
 
-      <Card>
-        <CardHeader><CardTitle>Acessos dos últimos 14 dias</CardTitle></CardHeader>
-        <CardContent className="flex flex-col gap-3">
+      <Painel titulo="Acessos dos últimos 14 dias">
+        <div className="flex flex-col gap-3">
           <div><Button variant="outline" size="sm" onClick={verAcessos}>{acessos ? 'Atualizar' : 'Ver acessos'}</Button></div>
           {acessos && (acessos.length === 0
             ? <p className="text-sm text-muted-foreground">Nenhum acesso no período.</p>
@@ -212,8 +213,8 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
               </ul>
             ))}
           <p className="text-xs text-muted-foreground">Registros com mais de 14 dias são apagados automaticamente.</p>
-        </CardContent>
-      </Card>
+        </div>
+      </Painel>
     </div>
   );
 }

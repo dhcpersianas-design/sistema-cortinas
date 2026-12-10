@@ -3,9 +3,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { useBuscaComLista } from '@/lib/teclado';
 import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent } from '@/components/ui/card';
+import { CabecalhoPagina, CampoBusca, LinhaLista, Vazio } from '@/components/pagina';
+import { Avatar } from '../chat/avatar';
 import { Mensagens } from '@/components/cadastro/campos';
 import {
   baixarPacote, buscar, contarPendentes, enviarFila, lerRecusados, limparRecusados, type Cliente,
@@ -96,11 +96,9 @@ export function Clientes({ admin }: { admin: boolean }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">Clientes</h1>
-        <Button onClick={() => irPara({ c: 'novo' })}>Novo cliente</Button>
-      </div>
-      {barraStatus}
+      {/* Fase 4 do visual novo (Ver. 0.0.71): cabeçalho, busca com lupa e linhas com avatar. Mesmos dados e regras de antes. */}
+      <CabecalhoPagina titulo="Clientes" descricao={lista ? `${lista.length} ${lista.length === 1 ? 'cliente' : 'clientes'}${q ? ' na busca' : ''}` : undefined}
+        acoes={<Button onClick={() => irPara({ c: 'novo' })}>Novo cliente</Button>} status={barraStatus} />
       {recusados.length > 0 && (
         <div className="flex flex-col gap-2 rounded-md border border-destructive/40 p-3 text-sm">
           <strong>Alterações feitas sem internet que o sistema recusou:</strong>
@@ -108,30 +106,21 @@ export function Clientes({ admin }: { admin: boolean }) {
           <Button variant="outline" size="sm" className="self-start" onClick={async () => { await limparRecusados(); setRecusados([]); }}>Entendi</Button>
         </div>
       )}
-      <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} {...propsBusca}
+      <CampoBusca value={q} onChange={(e) => setQ(e.target.value)} {...propsBusca}
         placeholder="Buscar por nome, telefone, CPF, cidade ou produto (ex.: linho, wave)" aria-label="Buscar clientes" />
       <Mensagens erro={erro} />
       {lista === null ? (
         <p className="text-sm text-muted-foreground">Carregando…</p>
       ) : lista.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{q ? 'Nenhum cliente encontrado.' : 'Nenhum cliente cadastrado ainda.'}</p>
+        <Vazio>{q ? 'Nenhum cliente encontrado.' : 'Nenhum cliente cadastrado ainda.'}</Vazio>
       ) : (
         <div ref={listaRef} className="flex flex-col gap-2">
           {lista.map((c) => (
-            <Card key={c.id} data-teclado-item className="cursor-pointer transition-colors hover:bg-muted" onClick={() => irPara({ c: c.id })}>
-              <CardContent className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 pt-3">
-                <div className="min-w-0 flex-1">
-                  <div className="font-medium">
-                    {c.nomeCompleto} {c.pendente && <Badge className="ml-1 border-amber-500/50">não enviado</Badge>}
-                    {c.ativo === false && <Badge className="ml-1 text-muted-foreground">inativo</Badge>}
-                  </div>
-                  <div className="truncate text-sm text-muted-foreground">
-                    {[c.telefoneFormatado, [c.bairro, c.cidade].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}
-                  </div>
-                </div>
-                {admin && c.vendedorResponsavelNome && <span className="text-xs text-muted-foreground">{c.vendedorResponsavelNome}</span>}
-              </CardContent>
-            </Card>
+            <LinhaLista key={c.id} data-teclado-item onClick={() => irPara({ c: c.id })}
+              inicio={<Avatar nome={c.nomeCompleto} tamanho={40} />}
+              titulo={<>{c.nomeCompleto} {c.pendente && <Badge className="border-amber-500/50">não enviado</Badge>}{c.ativo === false && <Badge className="text-muted-foreground">inativo</Badge>}</>}
+              linhas={[c.telefoneFormatado, [c.bairro, c.cidade].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}
+              fim={admin && c.vendedorResponsavelNome ? <span className="hidden text-xs text-muted-foreground sm:inline">{c.vendedorResponsavelNome}</span> : undefined} />
           ))}
         </div>
       )}

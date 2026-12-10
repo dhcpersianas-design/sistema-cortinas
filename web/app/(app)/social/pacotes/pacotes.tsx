@@ -8,6 +8,7 @@ import { Mensagens } from '@/components/cadastro/campos';
 import { avisar } from '@/components/aviso-flutuante';
 import { cn } from '@/lib/utils';
 import { api, copiar, corStatus, dataBR, nomeFormato, nomeRede, nomeStatus, tamanhoBR, urlArquivo, type Postagem } from '../comum';
+import { CabecalhoPagina } from '@/components/pagina';
 
 /**
  * SOCIAL MÍDIA — PACOTES PARA O PRESIDENTE (Gabriel, 09/12/2026): tudo o que ele precisa para subir no feed
@@ -41,10 +42,7 @@ export function Pacotes({ podePublicar }: { podePublicar: boolean }) {
 
   return (
     <div className="entrar space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Pacotes para o Presidente</h1>
-        <p className="text-sm text-muted-foreground">Postagens prontas: baixe os arquivos, copie a legenda e suba no horário indicado. Depois toque em "Publicado".</p>
-      </div>
+      <CabecalhoPagina titulo="Pacotes para o Presidente" descricao="Postagens prontas: baixe os arquivos, copie a legenda e suba no horário indicado. Depois toque em &quot;Publicado&quot;." />
       <Mensagens erro={erro} />
       {lista.length === 0 && <p className="text-sm text-muted-foreground">Nenhum pacote esperando publicação.</p>}
       <div className="grid gap-4 lg:grid-cols-2">

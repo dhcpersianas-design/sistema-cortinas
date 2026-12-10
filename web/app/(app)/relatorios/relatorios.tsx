@@ -7,6 +7,7 @@ import { classeSelect, Mensagens } from '@/components/cadastro/campos';
 import { api } from '@/lib/cliente';
 import { hojeISO } from '../pedidos/formato';
 import { FORMAS_RECEB } from '../financeiro/comum';
+import { CabecalhoPagina, Pilulas, Numero, Vazio } from '@/components/pagina';
 
 type TipoColuna = 'texto' | 'moeda' | 'pct' | 'int' | 'data';
 type Linha = Record<string, string | number | null | boolean | undefined> & { _alerta?: boolean; _nivel?: number };
@@ -80,11 +81,11 @@ export function Relatorios() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-semibold">Relatórios</h1>
+      <CabecalhoPagina titulo="Relatórios" descricao="Escolha um relatório, ajuste o período e baixe." />
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {lista.map((r) => (
           <button key={r.id} onClick={() => setTipo(r.id)}
-            className={`rounded-md border p-3 text-left text-sm transition-colors ${tipo === r.id ? 'border-primary bg-primary/5' : 'hover:bg-muted'}`}>
+            className={`rounded-2xl border bg-card p-4 text-left text-sm shadow-sm transition-colors ${tipo === r.id ? 'border-primary bg-primary/5' : 'hover:bg-muted'}`}>
             <div className="font-medium">{r.titulo}</div>
             <div className="text-xs text-muted-foreground">{r.descricao}</div>
           </button>

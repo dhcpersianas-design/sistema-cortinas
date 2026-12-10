@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { useBuscaComLista } from '@/lib/teclado';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { CabecalhoPagina, CampoBusca, Vazio } from '@/components/pagina';
+import { Avatar } from '../chat/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -104,13 +106,11 @@ export function Fornecedores() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold">Fornecedores</h1>
-        <Button onClick={() => { setEditando('novo'); setOk(null); }}>Novo fornecedor</Button>
-      </div>
-      <p className="text-sm text-muted-foreground">Instaladores e costureiras terceirizados entram aqui. Eles não acessam o sistema: recebem a OS e a ficha de corte em PDF.</p>
+      {/* Fase 4 do visual novo (Ver. 0.0.71) */}
+      <CabecalhoPagina titulo="Fornecedores" descricao="Instaladores e costureiras terceirizados entram aqui. Eles não acessam o sistema: recebem a OS e a ficha de corte em PDF."
+        acoes={<Button onClick={() => { setEditando('novo'); setOk(null); }}>Novo fornecedor</Button>} />
       <div className="grid gap-2 sm:grid-cols-[1fr_14rem_auto]">
-        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome, CNPJ, telefone ou cidade" aria-label="Buscar fornecedores" {...propsBusca} />
+        <CampoBusca value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nome, CNPJ, telefone ou cidade" aria-label="Buscar fornecedores" {...propsBusca} />
         <select value={categoria} onChange={(e) => setCategoria(e.target.value)} className={classeSelect} aria-label="Categoria">
           <option value="">Todas as categorias</option>
           {Object.entries(CATEGORIAS).map(([k, r]) => <option key={k} value={k}>{r}</option>)}
@@ -119,12 +119,13 @@ export function Fornecedores() {
       </div>
       <Mensagens erro={erro} ok={ok} />
       {lista === null ? <p className="text-sm text-muted-foreground">Carregando…</p> : lista.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Nenhum fornecedor encontrado.</p>
+        <Vazio>Nenhum fornecedor encontrado.</Vazio>
       ) : (
         <div ref={listaRef} className="flex flex-col gap-2">
           {lista.map((f) => (
             <Card key={f.id} data-teclado-item className={f.ativo ? '' : 'opacity-60'}>
               <CardContent className="flex flex-wrap items-center gap-3 py-3 pt-3">
+                <Avatar nome={f.nomeFantasia} tamanho={40} />
                 <div className="min-w-0 flex-1">
                   <div className="font-medium">{f.nomeFantasia} {!f.ativo && <span className="text-sm text-muted-foreground">(inativo)</span>}</div>
                   <div className="truncate text-sm text-muted-foreground">

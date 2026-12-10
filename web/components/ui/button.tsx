@@ -13,7 +13,7 @@ const variantes = cva(
         ghost: 'hover:bg-muted',
         destructive: 'bg-destructive text-white hover:bg-destructive/90',
       },
-      size: { default: 'h-10 px-4', sm: 'h-8 px-3', lg: 'h-12 px-6 text-base' },
+      size: { default: 'h-10 px-4', sm: 'h-8 px-3 max-sm:h-10', lg: 'h-12 px-6 text-base' },
     },
     defaultVariants: { variant: 'default', size: 'default' },
   },

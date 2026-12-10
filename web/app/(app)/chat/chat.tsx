@@ -283,7 +283,7 @@ export function Chat({ inicial }: { inicial: Conversas | null }) {
   if (!dados) return <p className="text-sm text-muted-foreground">Não foi possível abrir o chat. Verifique a internet e tente de novo.</p>;
 
   return (
-    <div className="flex h-[calc(100dvh-8.5rem)] min-h-[460px] overflow-hidden rounded-xl border bg-card shadow-sm">
+    <div className="flex h-[calc(100dvh-8.5rem)] min-h-[460px] overflow-hidden rounded-2xl border bg-card shadow-sm">
       {/* Coluna esquerda: abas, busca, filtros e conversas */}
       <aside className={cn('flex w-full flex-col border-r md:w-[22rem] md:shrink-0', ativa && 'max-md:hidden')}>
         <div className="flex items-center gap-3 border-b px-4 py-3">
@@ -304,7 +304,7 @@ export function Chat({ inicial }: { inicial: Conversas | null }) {
           {([['tudo', 'Tudo'], ['canais', 'Canais'], ['pessoas', 'Pessoas']] as const).map(([k, nome]) => (
             <button
               key={k} type="button" role="tab" aria-selected={aba === k} onClick={() => setAba(k)}
-              className={cn('border-b-2 px-3 pb-2 text-sm font-medium transition-colors', aba === k ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}
+              className={cn('border-b-2 px-3 pb-2 max-md:min-h-10 text-sm font-medium transition-colors', aba === k ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}
             >
               {nome}{k === 'tudo' && totalNaoLidas > 0 && <span className="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 text-[10px] text-primary-foreground">{totalNaoLidas}</span>}
             </button>
@@ -337,7 +337,7 @@ export function Chat({ inicial }: { inicial: Conversas | null }) {
           <div className="flex gap-1.5 text-xs">
             {([['todos', 'Todas'], ['naoLidas', 'Não lidas'], ['prioridade', 'Prioridade']] as const).map(([k, nome]) => (
               <button key={k} type="button" aria-pressed={filtro === k} onClick={() => setFiltro(k)}
-                className={cn('rounded-full border px-3 py-1.5 font-medium', filtro === k ? 'border-primary bg-primary/10 text-foreground' : 'text-muted-foreground hover:bg-muted')}>
+                className={cn('rounded-full border px-3 py-1.5 max-md:min-h-10 font-medium', filtro === k ? 'border-primary bg-primary/10 text-foreground' : 'text-muted-foreground hover:bg-muted')}>
                 {nome}
               </button>
             ))}

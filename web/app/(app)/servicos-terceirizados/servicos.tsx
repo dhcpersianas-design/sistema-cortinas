@@ -10,6 +10,7 @@ import { Mensagens } from '@/components/cadastro/campos';
 import { avisar } from '@/components/aviso-flutuante';
 import { api } from '@/lib/cliente';
 import { dinheiro } from '@/lib/utils';
+import { CabecalhoPagina, Pilulas, Numero, Vazio } from '@/components/pagina';
 
 /**
  * SERVIÇOS TERCEIRIZADOS (Gabriel, 08/12/2026): instalações de persianas feitas para OUTRA empresa.
@@ -117,16 +118,11 @@ export function ServicosTerceirizados() {
 
   return (
     <div className="entrar space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Serviços terceirizados</h1>
-          <p className="text-sm text-muted-foreground">Instalações de persianas feitas para outra empresa.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <CabecalhoPagina titulo="Serviços terceirizados" descricao="Instalações de persianas feitas para outra empresa."
+        acoes={<>
           <Button onClick={() => { setErro(null); setForm(vazio()); }}><Plus className="size-4" /> Novo serviço</Button>
           <Link href="/servicos-terceirizados/tabela"><Button variant="outline"><Table2 className="size-4" /> Tabela de instalação</Button></Link>
-        </div>
-      </div>
+        </>} />
 
       <Mensagens erro={erro} />
 

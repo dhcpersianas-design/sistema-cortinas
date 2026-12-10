@@ -44,7 +44,7 @@ export function FichaCliente({ id, admin, onVoltar, onEditar, onAlterado }: Prop
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="ghost" size="sm" onClick={onVoltar}>← Clientes</Button>
-        <h1 className="flex-1 text-xl font-semibold">{c.nomeCompleto}</h1>
+        <h1 className="flex-1 text-2xl font-semibold tracking-tight">{c.nomeCompleto}</h1>
         {c.pendente && <Badge className="border-amber-500/50">não enviado</Badge>}
         {c.ativo === false && <Badge className="text-muted-foreground">inativo</Badge>}
       </div>

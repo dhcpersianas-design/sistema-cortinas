@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Mensagens, classeSelect } from '@/components/cadastro/campos';
 import { avisar } from '@/components/aviso-flutuante';
 import { api, enviarArquivo, tamanhoBR, urlArquivo, type Arquivo } from '../comum';
+import { CabecalhoPagina } from '@/components/pagina';
 
 /**
  * SOCIAL MÍDIA — BANCO DE CONTEÚDO (Gabriel, 09/12/2026): fotos, vídeos e carrosséis (.zip) com produto e ambiente.
@@ -60,10 +61,7 @@ export function Conteudo({ podeEditar, podeLimpar }: { podeEditar: boolean; pode
 
   return (
     <div className="entrar space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Banco de conteúdo</h1>
-        <p className="text-sm text-muted-foreground">Fotos, vídeos e carrosséis (.zip), organizados por produto e ambiente.</p>
-      </div>
+      <CabecalhoPagina titulo="Banco de conteúdo" descricao="Fotos, vídeos e carrosséis (.zip), organizados por produto e ambiente." />
       <Mensagens erro={erro} />
 
       {podeEditar && (

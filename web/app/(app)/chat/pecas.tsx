@@ -418,7 +418,7 @@ export function LinhaConversa({ item, marcada, compacta, onAbrir, onMudou }: {
           </span>
         </span>
       </button>
-      <button type="button" onClick={() => setMenu(!menu)} aria-label={`Opções de ${item.nome}`} aria-expanded={menu} className="mr-1 inline-flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted">
+      <button type="button" onClick={() => setMenu(!menu)} aria-label={`Opções de ${item.nome}`} aria-expanded={menu} className="mr-1 inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted">
         <span aria-hidden className="text-lg leading-none">⋯</span>
       </button>
       {menu && (

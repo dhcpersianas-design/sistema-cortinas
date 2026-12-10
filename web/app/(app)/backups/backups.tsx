@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { api } from '@/lib/cliente';
+import { CabecalhoPagina, Pilulas, Numero, Vazio } from '@/components/pagina';
 
 type Backup = { arquivo: string; bytes: number; criadoEm: string };
 export type InfoBackups = { ativo: boolean; manter: number; backups: Backup[] };
@@ -30,7 +31,7 @@ export function Backups({ inicial }: { inicial: InfoBackups }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-xl font-semibold">Backups do banco</h1>
+      <CabecalhoPagina titulo="Backups do banco" descricao="Cópias de segurança de todos os dados do sistema" />
       <Card>
         <CardHeader><CardTitle>Como funciona</CardTitle></CardHeader>
         <CardContent className="flex flex-col gap-2 text-sm">

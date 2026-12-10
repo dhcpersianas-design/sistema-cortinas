@@ -169,7 +169,7 @@ export function Orcamentos({ admin, verCusto, podeEnviar = true, podeWhatsapp = 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold">Orçamentos</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">Orçamentos</h1>
         <Button className="h-11 border-0 bg-gradient-to-r from-[#ec5242] to-[#f2915a] text-white hover:opacity-90" onClick={() => setNovo((v) => !v)}>+ Novo orçamento</Button>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-xs">
