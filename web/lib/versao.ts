@@ -138,5 +138,6 @@
  *   0.0.66 Migração 0065: mantém só a conta gabriel@ (ADMIN); as demais são excluídas (histórico preservado) e as sessões derrubadas;
  *          gabriellypazello@ é apagada de vez quando não tem vínculo. Sem gabriel@ ADMIN ativo, a migração não exclui ninguém.
  *   0.0.67 Fase 1 do visual novo: menu lateral esquerdo por categorias (gaveta e barra inferior no celular, busca no menu). Cards seguem na tela inicial até a fase 2.
+ *   0.0.68 Fase 2 do visual novo: painel inicial no lugar dos cards (números do dia, agenda de hoje, orçamentos quentes, pedidos, alertas de chat/MEI/medições e Favoritos); financeiro só para o Presidente.
  */
-export const VERSAO_SISTEMA = '0.0.67';
+export const VERSAO_SISTEMA = '0.0.68';
