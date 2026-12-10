@@ -14,7 +14,7 @@ import { gerarPdfConfigurado, lerConfigPdf, previaProposta } from '../orcamentos
 const cor = z.string().trim().toUpperCase().regex(/^#[0-9A-F]{6}$/, 'Cor inválida. Use o seletor de cores.');
 const corpoConfig = z.object({
   sigla: z.string().trim().toUpperCase().max(6, 'O selo tem no máximo 6 letras.').regex(/^[A-Z0-9&]*$/, 'O selo aceita só letras e números.'),
-  layout: z.enum(['ATUAL', 'EXECUTIVO', 'CARTOES', 'FICHA']),
+  layout: z.enum(['ATUAL', 'EXECUTIVO', 'CARTOES', 'FICHA', 'FORMAL']),
   corPrincipal: cor,
   corDestaque: cor,
   efeito: z.enum(['LISO', 'DEGRADE']),
