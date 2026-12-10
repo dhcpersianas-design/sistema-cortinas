@@ -21,7 +21,7 @@ import { gerarPdf, type DadosProposta, type IconeItem, type ItemProposta } from 
 
 export type LayoutPdf = 'ATUAL' | 'EXECUTIVO' | 'CARTOES' | 'FICHA' | 'FORMAL' | 'PREMIUM';
 export type EfeitoPdf = 'LISO' | 'DEGRADE';
-export type EstiloPdf = { layout: LayoutPdf; corPrincipal: string; corDestaque: string; efeito: EfeitoPdf; sigla: string };
+export type EstiloPdf = { layout: LayoutPdf; corPrincipal: string; corDestaque: string; efeito: EfeitoPdf; sigla: string; corEscura?: string | null; corFundo?: string | null };
 
 /** Cores de cada layout novo, como nas prévias (usadas quando o administrador escolhe o layout). */
 export const CORES_PADRAO: Record<Exclude<LayoutPdf, 'ATUAL'>, { corPrincipal: string; corDestaque: string }> = {

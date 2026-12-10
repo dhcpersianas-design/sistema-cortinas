@@ -1,4 +1,5 @@
 import PDFDocument from 'pdfkit';
+import { PNG } from 'pngjs';
 import { fileURLToPath } from 'node:url';
 import { dimensoesDaImagem } from '../empresas/identidade.js';
 import type { DadosProposta, ItemProposta } from './proposta.js';
@@ -39,6 +40,26 @@ function acabamento(it: ItemProposta): string {
   return [g(/^tecido/i), g(/^forro/i), g(/^cor/i), g(/^abertura/i), g(/^barra/i), g(/^acionamento/i), g(/^fixa/i), g(/^acabamento/i)].filter(Boolean).join(' / ');
 }
 
+/**
+ * Logo PNG com fundo chapado (os 4 cantos iguais e opacos): o fundo vira transparente para a logo se fundir à faixa do topo,
+ * qualquer que seja a cor de fundo escolhida. PNG com transparência, JPEG ou outro caso: devolve o arquivo como veio.
+ */
+function semFundo(b: Buffer): Buffer {
+  try {
+    const png = PNG.sync.read(b);
+    const { width: w, height: h, data: d } = png;
+    const px = (x: number, y: number) => { const i = (y * w + x) * 4; return [d[i]!, d[i + 1]!, d[i + 2]!, d[i + 3]!]; };
+    const cantos = [px(0, 0), px(w - 1, 0), px(0, h - 1), px(w - 1, h - 1)];
+    const [r0, g0, b0, a0] = cantos[0]!;
+    if (a0! < 250 || cantos.some((c) => c.some((v, k) => Math.abs(v - cantos[0]![k]!) > 3))) return b;
+    for (let i = 0; i < d.length; i += 4) {
+      const dist = Math.max(Math.abs(d[i]! - r0!), Math.abs(d[i + 1]! - g0!), Math.abs(d[i + 2]! - b0!));
+      if (dist <= 6) d[i + 3] = 0; else if (dist < 40) d[i + 3] = Math.round(255 * ((dist - 6) / 34));
+    }
+    return PNG.sync.write(png);
+  } catch { return b; }
+}
+
 export function gerarPremium(p: DadosProposta, e: EstiloPdf): Promise<Buffer> {
   const doc = new PDFDocument({
     size: 'A4', margin: 0, bufferPages: true, compress: true,
@@ -52,8 +73,14 @@ export function gerarPremium(p: DadosProposta, e: EstiloPdf): Promise<Buffer> {
   const W = doc.page.width, H = doc.page.height;
   const ML = 40, MR = W - 40, CW = MR - ML, LIM = H - 48;
   const pri = e.corPrincipal, des = e.corDestaque;
-  const claro = misturar(pri, '#FFFFFF', 0.94);   // fundo das faixas e caixas
-  const fio = misturar(pri, '#FFFFFF', 0.75);     // bordas
+  // Cores: principal (barras, selo e total), destaque (filetes), escura (cabeçalho da tabela, título e termo) e fundo
+  // (faixa do topo e caixas). Escura e fundo vazios = calculadas a partir da principal (visual azul-marinho e dourado).
+  const escura = e.corEscura || pri;
+  const claro = e.corFundo || misturar(pri, '#FFFFFF', 0.94);               // fundo das faixas e caixas
+  const fundoPagina = e.corFundo ? misturar(e.corFundo, '#FFFFFF', 0.6) : '#FFFFFF';
+  const fio = e.corFundo ? misturar(e.corFundo, '#000000', 0.13) : misturar(pri, '#FFFFFF', 0.75); // bordas
+  const sobreEscura = sobre(escura);
+  const termoBarra = !!e.corEscura && e.corEscura.toUpperCase() !== pri.toUpperCase();
   const sobrePri = sobre(pri);
   // Cor do valor do total: o destaque, se ler bem sobre a cor principal; senão branco/preto.
   const valorTotal = Math.abs(luminancia(des) - luminancia(pri)) > 0.25 ? des : sobrePri;
@@ -75,28 +102,33 @@ export function gerarPremium(p: DadosProposta, e: EstiloPdf): Promise<Buffer> {
   const caixa = (x: number, yy: number, w: number, h: number, fundo = '#FFFFFF') => {
     doc.save().roundedRect(x, yy, w, h, 6).fillAndStroke(fundo, fio).restore();
   };
+  const fundo = () => { if (fundoPagina !== '#FFFFFF') doc.save().rect(0, 0, W, H).fill(fundoPagina).restore(); };
   const novaPagina = () => {
-    doc.addPage(); y = 0;
+    doc.addPage(); y = 0; fundo();
     // cabeçalho compacto nas páginas seguintes
     doc.save().rect(0, 0, W, 44).fill(claro).restore();
     doc.save().rect(0, 44, W, 1.6).fill(des).restore();
-    t(p.loja.nome.toUpperCase(), ML, 17, 'IB', 11, pri, { width: 300, ellipsis: true });
-    t(`ORÇAMENTO Nº ${p.codigo}${p.versao > 1 ? ` v${p.versao}` : ''}`, MR - 240, 17, 'IB', 10, pri, { width: 240, align: 'right' });
+    t(p.loja.nome.toUpperCase(), ML, 17, 'IB', 11, escura, { width: 300, ellipsis: true });
+    t(`ORÇAMENTO Nº ${p.codigo}${p.versao > 1 ? ` v${p.versao}` : ''}`, MR - 240, 17, 'IB', 10, escura, { width: 240, align: 'right' });
     y = 62;
   };
   const garantir = (h: number) => { if (y + h > LIM) { novaPagina(); return true; } return false; };
 
   // ================= CABEÇALHO (página 1)
+  fundo();
   const HC = 112;
   doc.save().rect(0, 0, W, HC).fill(claro).restore();
   doc.save().rect(0, HC, W, 2.4).fill(des).restore();
   // ornamento central sobre o filete: dois traços duplos e um losango
   const cx = W / 2;
-  doc.save().rect(cx - 42, HC - 6, 82, 14).fill('#FFFFFF').restore();
+  doc.save().rect(cx - 42, HC - 7, 82, 16).fill(fundoPagina).restore();
   doc.save().lineWidth(0.9).strokeColor(des);
   for (const dy of [-2, 1.2]) { doc.moveTo(cx - 62, HC + dy + 0.5).lineTo(cx - 14, HC + dy + 0.5).stroke(); doc.moveTo(cx + 14, HC + dy + 0.5).lineTo(cx + 62, HC + dy + 0.5).stroke(); }
   doc.restore();
-  doc.save().moveTo(cx, HC - 6).lineTo(cx + 7, HC + 1.2).lineTo(cx, HC + 8.4).lineTo(cx - 7, HC + 1.2).closePath().lineWidth(1).fillAndStroke('#FFFFFF', des).restore();
+  // folha no centro
+  doc.save().lineWidth(0.9).strokeColor(des)
+    .moveTo(cx - 5, HC + 7).bezierCurveTo(cx - 8, HC - 3, cx, HC - 8, cx + 7, HC - 6).bezierCurveTo(cx + 8, HC + 3, cx + 2, HC + 8, cx - 5, HC + 7).stroke()
+    .moveTo(cx - 6, HC + 8).lineTo(cx + 3, HC - 2).stroke().restore();
 
   // logo: símbolo (cabe em 64 x 64, nome ao lado) ou logo horizontal já com o nome (até 232 x 64, sem repetir o nome)
   const LH = 62;
@@ -109,7 +141,7 @@ export function gerarPremium(p: DadosProposta, e: EstiloPdf): Promise<Buffer> {
       const maxW = logoTemNome ? 232 : 84;
       const esc = Math.min(maxW / img.width, LH / img.height);
       larguraLogo = img.width * esc;
-      doc.image(p.loja.logo, xLogo, 18 + (LH - img.height * esc) / 2, { width: larguraLogo });
+      doc.image(semFundo(p.loja.logo), xLogo, 18 + (LH - img.height * esc) / 2, { width: larguraLogo });
     } catch { larguraLogo = 0; logoTemNome = false; }
   }
   if (!larguraLogo) {
@@ -124,22 +156,30 @@ export function gerarPremium(p: DadosProposta, e: EstiloPdf): Promise<Buffer> {
   if (!logoTemNome) {
     let z = 24; doc.font('IB'); const nome = p.loja.nome.toUpperCase();
     while (z > 12 && doc.fontSize(z).widthOfString(nome) > wNome) z -= 1;
-    t(nome, xNome, 18 + (LH - z) / 2 - 2, 'IB', z, pri, { width: wNome + 10, ellipsis: true });
+    t(nome, xNome, 18 + (LH - z) / 2 - 2, 'IB', z, escura, { width: wNome + 10, ellipsis: true });
   }
   // contatos (1ª linha: telefone • e-mail • site; 2ª: endereço) — só o que a empresa tem cadastrado
   const contatos = [p.loja.telefone, p.loja.email, p.loja.site].filter(Boolean).join('   •   ');
   const WC = 330;
   let yc = 86;
   const cabe = (s: string) => { let z = 8.6; doc.font('I'); while (z > 6.5 && doc.fontSize(z).widthOfString(s) > WC) z -= 0.2; return z; };
-  if (contatos) { t(contatos, ML, yc, 'I', cabe(contatos), TXT, { lineBreak: false }); yc += 12; }
+  if (contatos) {
+    // separadores (•) na cor de destaque
+    const z = cabe(contatos); let xx = ML;
+    [p.loja.telefone, p.loja.email, p.loja.site].filter(Boolean).forEach((c2, k) => {
+      if (k) { t('•', xx + 7, yc, 'I', z, des, { lineBreak: false }); xx += 21; }
+      t(c2!, xx, yc, 'I', z, TXT, { lineBreak: false }); xx += doc.font('I').fontSize(z).widthOfString(c2!);
+    });
+    yc += 12;
+  }
   if (p.loja.endereco) t(p.loja.endereco, ML, yc, 'I', cabe(p.loja.endereco), TXT, { lineBreak: false });
 
   // direita: ORÇAMENTO, pílula, número, data/validade, consultor
-  t('ORÇAMENTO', MR - 220, 18, 'IB', 24, pri, { width: 220, align: 'right' });
+  t('ORÇAMENTO', MR - 220, 18, 'IB', 24, escura, { width: 220, align: 'right' });
   const pw = 118, ph = 17;
   doc.save().roundedRect(MR - pw, 49, pw, ph, 4); preenchePri(MR - pw, 49, pw, ph); doc.restore();
   t('PROPOSTA COMERCIAL', MR - pw, 49 + 4.6, 'IB', 7.6, sobrePri, { width: pw, align: 'center', characterSpacing: 0.3 });
-  t(`Nº ${p.codigo}${p.versao > 1 ? ` v${p.versao}` : ''}`, MR - 220, 73, 'IB', 11.5, pri, { width: 220, align: 'right' });
+  t(`Nº ${p.codigo}${p.versao > 1 ? ` v${p.versao}` : ''}`, MR - 220, 73, 'IB', 11.5, escura, { width: 220, align: 'right' });
   t(`Data: ${p.data}   |   Validade: ${p.validadeAte}`, MR - 220, 89, 'I', 8.4, TXT, { width: 220, align: 'right' });
   if (p.vendedor) t(`Consultor: ${p.vendedor}`, MR - 220, 100, 'I', 8.4, TXT, { width: 220, align: 'right' });
   y = HC + 20;
@@ -155,7 +195,7 @@ export function gerarPremium(p: DadosProposta, e: EstiloPdf): Promise<Buffer> {
   const hCli = Math.max(hCol(esq), colunas === 2 ? hCol(dir) : 0) + 20;
   garantir(24 + hCli + 20);
   barra('DADOS DO CLIENTE', ML, y, CW); y += 24;
-  caixa(ML, y + 0.5, CW, hCli); // moldura (a barra cobre o topo)
+  caixa(ML, y + 0.5, CW, hCli, fundoPagina); // moldura (a barra cobre o topo)
   const desenhaCampos = (l: [string, string][], x: number) => {
     let yy = y + 12;
     for (const [r, v] of l) {
@@ -196,11 +236,11 @@ export function gerarPremium(p: DadosProposta, e: EstiloPdf): Promise<Buffer> {
   const somaCols = cols.reduce((s, w) => s + w, 0); // = CW
   void somaCols;
   const cabTabela = () => {
-    doc.save().rect(ML, y, CW, 22); preenchePri(ML, y, CW, 22); doc.restore();
+    doc.save().rect(ML, y, CW, 22).fill(escura).restore();
     doc.save().rect(ML, y + 20, CW, 2).fill(des).restore();
     rot.forEach((r, i) => {
       const dir2 = i >= 7, centro = i === 0 || i === 4 || i === 5 || i === 6;
-      t(r, xs[i]! + (dir2 || centro ? 0 : 6), y + 7.2, 'IB', r.length > 10 ? 6.4 : 7.4, sobrePri, { width: cols[i]! - (dir2 ? 6 : 0), align: dir2 ? 'right' : centro ? 'center' : 'left' });
+      t(r, xs[i]! + (dir2 || centro ? 0 : 6), y + 7.2, 'IB', r.length > 10 ? 6.4 : 7.4, sobreEscura, { width: cols[i]! - (dir2 ? 6 : 0), align: dir2 ? 'right' : centro ? 'center' : 'left' });
     });
     y += 22;
   };
@@ -211,8 +251,8 @@ export function gerarPremium(p: DadosProposta, e: EstiloPdf): Promise<Buffer> {
     const wA = cols[1]! - 10, wP = cols[2]! - 10, wT = cols[3]! - 10;
     const h = Math.max(alt(l.amb, 'IM', 8.2, wA), alt(l.prod, 'I', 8.2, wP), alt(l.tec, 'I', 8.2, wT), alt(l.med, 'I', 8.2, cols[4]! - 6)) + 14;
     if (y + h > LIM - 6) { novaPagina(); cabTabela(); }
-    const fundo = k % 2 ? claro : '#FFFFFF';
-    doc.save().rect(ML, y, CW, h).fill(fundo).restore();
+    const fundoLinha = k % 2 ? claro : fundoPagina;
+    doc.save().rect(ML, y, CW, h).fill(fundoLinha).restore();
     // grade fina
     doc.save().lineWidth(0.6).strokeColor(fio);
     xs.forEach((x) => doc.moveTo(x, y).lineTo(x, y + h).stroke());
@@ -259,7 +299,7 @@ export function gerarPremium(p: DadosProposta, e: EstiloPdf): Promise<Buffer> {
   const hBox = Math.max(hEsq, hDir);
   garantir(hBox + 10);
   caixa(ML, y, wL, hBox, claro);
-  t('CONDIÇÕES DE PAGAMENTO & GARANTIA', ML + 14, y + 14, 'IB', 10.5, pri, { width: wL - 24 });
+  t('CONDIÇÕES DE PAGAMENTO & GARANTIA', ML + 14, y + 14, 'IB', 10.5, escura, { width: wL - 24 });
   let yb = y + 36;
   for (const b of bullets) {
     doc.font('IB').fontSize(8.6).fillColor(TXT).text(`• ${b.rot}: `, ML + 14, yb, { width: wL - 28, continued: true });
@@ -267,7 +307,7 @@ export function gerarPremium(p: DadosProposta, e: EstiloPdf): Promise<Buffer> {
     yb += hBul(b);
   }
   caixa(xR, y, wR, hBox, claro);
-  t('RESUMO FINANCEIRO', xR + 14, y + 14, 'IB', 10.5, pri, { width: wR - 24 });
+  t('RESUMO FINANCEIRO', xR + 14, y + 14, 'IB', 10.5, escura, { width: wR - 24 });
   let yr = y + 36;
   linhasRes.forEach(([r, v, forte], i) => {
     t(r, xR + 14, yr + 5, forte ? 'IB' : 'I', 8.8, TXT, { width: wR - 28 });
@@ -294,13 +334,18 @@ export function gerarPremium(p: DadosProposta, e: EstiloPdf): Promise<Buffer> {
   const hTermo = 98;
   garantir(hTermo + 10);
   caixa(ML, y, CW, hTermo, claro);
-  t('TERMO DE ACEITE / ASSINATURAS', ML + 14, y + 14, 'IB', 10.5, pri, { width: CW - 28 });
-  t('De acordo com os itens, modelos, tecidos e valores descritos acima, autorizo a produção do pedido.', ML + 14, y + 33, 'I', 8.8, TXT, { width: CW - 28 });
-  const ys = y + 66, wl = 190;
+  const yTxt = termoBarra ? y + 36 : y + 33;
+  if (termoBarra) {
+    doc.save().roundedRect(ML, y, CW, 26, 6).clip().rect(ML, y, CW, 26).fill(escura).rect(ML, y + 23.6, CW, 2.4).fill(des).restore();
+    t('TERMO DE ACEITE / ASSINATURAS', ML + 14, y + 8, 'IB', 10.5, sobreEscura, { width: CW - 28 });
+  } else t('TERMO DE ACEITE / ASSINATURAS', ML + 14, y + 14, 'IB', 10.5, escura, { width: CW - 28 });
+  t('De acordo com os itens, modelos, tecidos e valores descritos acima, autorizo a produção do pedido.', ML + 14, yTxt, 'I', 8.8, TXT, { width: CW - 28 });
+  const ys = y + 72, wl = 190;
   const assina = (x: number, nome: string, sub: string) => {
-    doc.save().moveTo(x, ys).lineTo(x + wl, ys).lineWidth(0.9).strokeColor(pri).stroke().restore();
-    t(nome, x - 10, ys + 5, 'IB', 8.8, TXT, { width: wl + 20, align: 'center', ellipsis: true });
-    if (sub) t(sub, x - 10, ys + 17, 'I', 7.8, CZ, { width: wl + 20, align: 'center', ellipsis: true });
+    doc.save().moveTo(x, ys).lineTo(x + wl, ys).lineWidth(0.9).strokeColor(escura).stroke().restore();
+    const ajusta = (s2: string, f: keyof typeof FT, z0: number) => { let z = z0; doc.font(f); while (z > 5.5 && doc.fontSize(z).widthOfString(s2) > wl + 40) z -= 0.2; return z; };
+    t(nome, x - 20, ys + 5, 'IB', ajusta(nome, 'IB', 8.8), TXT, { width: wl + 40, align: 'center' });
+    if (sub) t(sub, x - 20, ys + 17, 'I', ajusta(sub, 'I', 7.8), CZ, { width: wl + 40, align: 'center' });
   };
   assina(ML + 50, 'Assinatura do Cliente', p.cliente.nome);
   assina(MR - 50 - wl, `${p.loja.nome} - Responsável`, p.vendedor ? `${p.vendedor} (Consultor)` : '');

@@ -43,7 +43,7 @@ describe('configurar PDF', () => {
   it('salva layout, cores e selo (em maiúsculas) e efeito', async () => {
     const r = await salvar(cartoes);
     expect(r.statusCode).toBe(200);
-    expect(r.json().config).toEqual({ sigla: 'DHC', layout: 'CARTOES', corPrincipal: '#3730A3', corDestaque: '#A21CAF', efeito: 'DEGRADE' });
+    expect(r.json().config).toEqual({ sigla: 'DHC', layout: 'CARTOES', corPrincipal: '#3730A3', corDestaque: '#A21CAF', efeito: 'DEGRADE', corEscura: null, corFundo: null });
   });
 
   it('recusa cor inválida, layout desconhecido e selo grande', async () => {
@@ -126,6 +126,13 @@ describe('PDF da proposta com estilo', () => {
     const r = await salvar({ ...cartoes, layout: 'PREMIUM' });
     expect(r.statusCode).toBe(200);
     expect(r.json().config.layout).toBe('PREMIUM');
+    // 4 cores: escura e fundo opcionais, salvas e devolvidas; vazias voltam a ser calculadas
+    const quatro = await salvar({ ...cartoes, layout: 'PREMIUM', corEscura: '#2a2522', corFundo: '#F7F1EA' });
+    expect(quatro.json().config).toMatchObject({ corEscura: '#2A2522', corFundo: '#F7F1EA' });
+    const pdfQuatro = await gerarPdfConfigurado(um, { ...est, corEscura: '#2A2522', corFundo: '#F7F1EA' });
+    expect(pdfQuatro.subarray(0, 5).toString()).toBe('%PDF-');
+    expect((await salvar({ ...cartoes, layout: 'PREMIUM' })).json().config).toMatchObject({ corEscura: null, corFundo: null });
+    expect((await salvar({ ...cartoes, layout: 'PREMIUM', corFundo: 'azul' })).statusCode).toBe(400);
     await salvar({ ...cartoes, layout: 'ATUAL' });
   });
 

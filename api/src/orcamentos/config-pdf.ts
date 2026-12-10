@@ -7,12 +7,12 @@ import { gerarPdfComEstilo, type EfeitoPdf, type LayoutPdf } from './proposta-mo
  * Configuração do PDF da proposta de cada empresa (loja), tela "Configurar PDF" (Gabriel, 06/12/2026).
  * Nome, CNPJ e contatos vêm do cadastro da loja; aqui ficam só layout, cores, efeito e selo.
  */
-export type ConfigPdf = { sigla: string; layout: LayoutPdf; corPrincipal: string; corDestaque: string; efeito: EfeitoPdf };
+export type ConfigPdf = { sigla: string; layout: LayoutPdf; corPrincipal: string; corDestaque: string; efeito: EfeitoPdf; corEscura?: string | null; corFundo?: string | null };
 export type LojaPdf = { nome: string; cnpj: string | null; telefone: string | null; email: string | null; instagram: string | null; site?: string | null; endereco?: string | null; logo?: Buffer | null };
 
 export async function lerConfigPdf(db: Banco, lojaId: string): Promise<{ config: ConfigPdf; loja: LojaPdf }> {
   const [loja] = (await db.execute(sql`SELECT nome, cnpj, telefone, email, instagram, site, endereco, logo_dados AS logo FROM lojas WHERE id = ${lojaId}`)).rows as LojaPdf[];
-  const ler = async () => (await db.execute(sql`SELECT sigla, layout, cor_principal AS "corPrincipal", cor_destaque AS "corDestaque", efeito
+  const ler = async () => (await db.execute(sql`SELECT sigla, layout, cor_principal AS "corPrincipal", cor_destaque AS "corDestaque", efeito, cor_escura AS "corEscura", cor_fundo AS "corFundo"
     FROM config_pdf WHERE loja_id = ${lojaId}`)).rows as ConfigPdf[];
   let [c] = await ler();
   if (!c) {
