@@ -48,7 +48,8 @@ function gravarLocal(usuarioId: string, g: Guardado) {
 const maisNova = (a: PreferenciasMenu | null, b: PreferenciasMenu | null) =>
   !a ? b : !b ? a : Date.parse(a.atualizadoEm) >= Date.parse(b.atualizadoEm) ? a : b;
 
-export function MenuInicial({ modulos, usuarioId, inicial }: { modulos: ModuloMenu[]; usuarioId: string; inicial: PreferenciasMenu | null }) {
+/** modo 'painel' (Ver. 0.0.68): só os Favoritos ficam à vista; os demais menus vão para "Escolher favoritos" (onde está a estrela). */
+export function MenuInicial({ modulos, usuarioId, inicial, modo }: { modulos: ModuloMenu[]; usuarioId: string; inicial: PreferenciasMenu | null; modo?: 'painel' }) {
   const [prefs, setPrefs] = useState<PreferenciasMenu | null>(inicial);
   const [organizando, setOrganizando] = useState(false);
   const enviando = useRef(false);
@@ -123,7 +124,7 @@ export function MenuInicial({ modulos, usuarioId, inicial }: { modulos: ModuloMe
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="-mb-4 flex items-center justify-between gap-3">
+      <div className={cn('-mb-4 flex items-center justify-between gap-3', modo === 'painel' && 'hidden')}>
         <p className="text-xs text-muted-foreground">
           {organizando ? 'Arraste os menus ou use as setas. Toque em Pronto para terminar.' : 'Toque na estrela para fixar um menu nos Favoritos.'}
         </p>
@@ -157,16 +158,29 @@ export function MenuInicial({ modulos, usuarioId, inicial }: { modulos: ModuloMe
         )}
       </Secao>
 
-      {demais.length > 0 && (
-        <Secao titulo={favoritos.length ? 'Demais menus' : 'Menus'}>
+      {demais.length > 0 && (() => {
+        const grade = (
           <Grade ids={demais} organizando={organizando} onTrocar={(de, para) => mover('resto', de, para)}>
             {demais.map((id, i) => (
               <Card key={id} m={porId.get(id)!} favorito={false} organizando={organizando} indice={i} total={demais.length}
                 onEstrela={() => alternarFavorito(id)} onMover={(d) => mover('resto', i, i + d)} />
             ))}
           </Grade>
-        </Secao>
-      )}
+        );
+        if (modo === 'painel') {
+          return (
+            <details className="group rounded-xl border bg-card px-4 py-3">
+              <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 text-sm font-semibold">
+                <Star className="size-4 text-[var(--estrela)]" aria-hidden /> Escolher favoritos
+                <ChevronRight className="ml-auto size-4 transition-transform group-open:rotate-90" aria-hidden />
+              </summary>
+              <p className="mb-3 mt-2 text-xs text-muted-foreground">Toque na estrela de um menu para trazê-lo para os Favoritos.</p>
+              {grade}
+            </details>
+          );
+        }
+        return <Secao titulo={favoritos.length ? 'Demais menus' : 'Menus'}>{grade}</Secao>;
+      })()}
     </div>
   );
 }
