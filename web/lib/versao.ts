@@ -147,5 +147,6 @@
  *   0.0.74 Configurar PDF: o botão Salvar configuração ficava escondido atrás da barra do celular e do menu lateral; agora aparece acima deles. Só visual.
  *   0.0.75 Nome do PDF do orçamento: DHC-Cliente-Ref-orc-2026-0008-versão 17; a contagem do código ORC-AAAA-NNNN recomeça em 0001 a cada ano (só orçamentos novos).
  *   0.0.76 Novo layout de PDF "Proposta Premium" (Configurar PDF): cabeçalho com logo, tabela de itens, resumo financeiro e termo de aceite, 4 cores trocáveis (principal, destaque, escura, fundo) e 3 predefinições neutras. Layouts antigos não mudam.
+ *   0.0.77 Nome do PDF no WhatsApp do celular sem acento quebrado (versão sai como "versao" no compartilhar; download e link mantêm "versão"); sigla da empresa com letras soltas (D.H.C) sai DHC.
  */
-export const VERSAO_SISTEMA = '0.0.76';
+export const VERSAO_SISTEMA = '0.0.77';
