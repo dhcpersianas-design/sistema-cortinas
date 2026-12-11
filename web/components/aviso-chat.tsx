@@ -19,7 +19,7 @@ const JanelaBalao = dynamic(() => import('./janela-balao').then((m) => m.JanelaB
  * O servidor só entrega eventos de conversas que o perfil pode ver; o texto vem da mesma rota do chat.
  */
 type Aviso = { conversa: string; nome: string; autor: string; texto: string; qtd: number; mencao: boolean; chave: number };
-type Msg = { id: string; conversa: string; autor: string; texto: string; minha: boolean; anexo: boolean; mencionaMim: boolean };
+type Msg = { id: string; conversa: string; autor: string; texto: string; minha: boolean; anexo: boolean; arquivo?: { categoria: 'imagem' | 'pdf' | 'audio'; nome: string } | null; mencionaMim: boolean };
 
 const DURACAO = 8000;
 const curto = (t: string) => (t.length > 90 ? `${t.slice(0, 90)}…` : t);
@@ -58,7 +58,7 @@ export function AvisoChat() {
   }, []);
 
   const mostrar = useCallback((m: Msg) => {
-    const texto = m.texto.trim() ? curto(m.texto.trim()) : m.anexo ? '📷 Foto' : '';
+    const texto = m.texto.trim() ? curto(m.texto.trim()) : m.arquivo ? (m.arquivo.categoria === 'audio' ? '🎤 Mensagem de voz' : m.arquivo.categoria === 'pdf' ? `📄 ${m.arquivo.nome}` : '📷 Foto') : m.anexo ? '📷 Foto' : '';
     setAvisos((atual) => {
       const antigo = atual.find((x) => x.conversa === m.conversa);
       const novo: Aviso = {

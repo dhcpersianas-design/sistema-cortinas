@@ -1,3 +1,9 @@
+import { randomUUID } from 'node:crypto';
+import { createReadStream, createWriteStream } from 'node:fs';
+import { mkdir, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import type { FastifyInstance } from 'fastify';
 import { pode } from '../auth/permissoes.js';
 import { sql } from 'drizzle-orm';
@@ -22,6 +28,34 @@ const MAX_ANEXO = 2_500_000;
 const ehJpeg = (b: Buffer) => b.length > 4 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
 const uuid = z.uuid();
 
+/**
+ * Arquivos e áudios do chat (11/12/2026): PDF, JPG, PNG e áudio gravado no aparelho. O tipo vale pelo CONTEÚDO (primeiros bytes),
+ * nunca pelo nome ou pelo tipo que o navegador diz. Ficam em disco (CHAT_PASTA, padrão /dados/chat), nunca no banco nem no repositório.
+ */
+const pastaChat = () => process.env.CHAT_PASTA || '/dados/chat';
+const MB = 1024 * 1024;
+type TipoArquivo = { tipo: string; ext: string; categoria: 'imagem' | 'pdf' | 'audio'; max: number };
+export function detectarArquivo(b: Buffer, audio: boolean): TipoArquivo | null {
+  if (b.length < 12) return null;
+  if (!audio) {
+    if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return { tipo: 'image/jpeg', ext: 'jpg', categoria: 'imagem', max: 10 * MB };
+    if (b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return { tipo: 'image/png', ext: 'png', categoria: 'imagem', max: 10 * MB };
+    if (b.subarray(0, 5).toString('latin1') === '%PDF-') return { tipo: 'application/pdf', ext: 'pdf', categoria: 'pdf', max: 15 * MB };
+    return null;
+  }
+  if (b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3) return { tipo: 'audio/webm', ext: 'webm', categoria: 'audio', max: 10 * MB };
+  if (b.subarray(0, 4).toString('latin1') === 'OggS') return { tipo: 'audio/ogg', ext: 'ogg', categoria: 'audio', max: 10 * MB };
+  if (b.subarray(4, 8).toString('latin1') === 'ftyp') return { tipo: 'audio/mp4', ext: 'm4a', categoria: 'audio', max: 10 * MB };
+  return null;
+}
+const nomeSeguro = (nome: string, ext: string) => {
+  const base = nome.replace(/[\\/\u0000-\u001f"<>|?*:]/g, '_').replace(/\.[A-Za-z0-9]{1,5}$/, '').trim().slice(0, 120) || 'arquivo';
+  return `${base}.${ext}`;
+};
+const TIPOS_CAT: Record<string, 'imagem' | 'pdf' | 'audio'> = {
+  'image/jpeg': 'imagem', 'image/png': 'imagem', 'application/pdf': 'pdf', 'audio/webm': 'audio', 'audio/ogg': 'audio', 'audio/mp4': 'audio',
+};
+
 type Linha = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const linhas = async (db: Banco, q: ReturnType<typeof sql>): Promise<Linha[]> => (await db.execute(q)).rows as Linha[];
 
@@ -43,6 +77,26 @@ function acessoGuardada(u: UsuarioSessao, conversa: string): boolean {
   return ehDireta(conversa) ? participaDaDireta(conversa, u.id) : canaisDoPerfil(u.perfil).some((c) => c.id === conversa);
 }
 
+/**
+ * Funcionário novo NÃO vê o que foi dito antes de ele existir (Gabriel, 11/12/2026): só vale mensagem, arquivo e áudio
+ * enviados depois da criação do usuário. Vale em lista, leitura, busca, anexos e download direto.
+ */
+async function desde(db: Banco, u: UsuarioSessao): Promise<string> {
+  const [x] = await linhas(db, sql`SELECT criado_em FROM usuarios WHERE id = ${u.id}`);
+  return x?.criado_em ? new Date(x.criado_em).toISOString() : '1970-01-01T00:00:00Z';
+}
+const aPartirDe = (d: string) => sql`m.em >= ${d}::timestamptz`;
+
+/** Texto curto de um arquivo na lista de conversas ("tipo|nome|duração"). */
+function rotuloArquivo(arq: string | null): string {
+  if (!arq) return '';
+  const [tipo, nome, dur] = arq.split('|');
+  const cat = TIPOS_CAT[tipo ?? ''];
+  if (cat === 'imagem') return '📷 Foto';
+  if (cat === 'audio') { const s = Math.round(Number(dur) / 1000); return `🎤 Mensagem de voz ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+  return `📄 ${nome ?? 'Arquivo'}`;
+}
+
 const resumo = (t: string) => (t.length > 120 ? `${t.slice(0, 120)}…` : t);
 
 function mensagemParaTela(m: Linha, euId: string) {
@@ -51,14 +105,19 @@ function mensagemParaTela(m: Linha, euId: string) {
     texto: m.apagada_em ? '' : m.texto, em: new Date(m.em).toISOString(), minha: m.autor_id === euId,
     respostaA: m.resposta_a ? { id: String(m.resposta_a), autor: m.resp_autor, texto: m.resp_apagada ? '' : resumo(m.resp_texto ?? ''), apagada: !!m.resp_apagada } : null,
     respostas: Number(m.respostas ?? 0), mencionaMim: !m.apagada_em && (m.mencoes ?? []).includes(euId), anexo: !m.apagada_em && !!m.tem_anexo,
+    arquivo: !m.apagada_em && m.arq_id ? {
+      id: String(m.arq_id), nome: m.arq_nome as string, tipo: m.arq_tipo as string, categoria: TIPOS_CAT[m.arq_tipo as string] ?? 'pdf',
+      tamanho: Number(m.arq_tamanho), duracaoMs: m.arq_duracao == null ? null : Number(m.arq_duracao),
+    } : null,
     apagada: m.apagada_em ? { em: new Date(m.apagada_em).toISOString(), por: m.apagada_por as string } : null,
     resolvida: m.resolvida_em ? { em: new Date(m.resolvida_em).toISOString(), por: m.resolvida_por } : null,
   };
 }
 
-const COLUNAS = sql`m.*, r.autor_nome AS resp_autor, r.texto AS resp_texto, (r.apagada_em IS NOT NULL) AS resp_apagada,
+const COLUNAS = sql`m.*, ar.id AS arq_id, ar.nome AS arq_nome, ar.tipo AS arq_tipo, ar.tamanho AS arq_tamanho, ar.duracao_ms AS arq_duracao,
+  r.autor_nome AS resp_autor, r.texto AS resp_texto, (r.apagada_em IS NOT NULL) AS resp_apagada,
   (SELECT COUNT(*) FROM chat_mensagens x WHERE x.resposta_a = m.id) AS respostas`;
-const JUNCAO = sql`FROM chat_mensagens m LEFT JOIN chat_mensagens r ON r.id = m.resposta_a`;
+const JUNCAO = sql`FROM chat_mensagens m LEFT JOIN chat_mensagens r ON r.id = m.resposta_a LEFT JOIN chat_arquivos ar ON ar.mensagem_id = m.id`;
 
 async function buscarUma(db: Banco, id: string | number, euId: string) {
   const [m] = await linhas(db, sql`SELECT ${COLUNAS} ${JUNCAO} WHERE m.id = ${id}`);
@@ -70,6 +129,7 @@ const corpoEnviar = z.object({
   texto: z.string().trim().max(4000).default(''),
   respostaA: z.string().regex(/^\d+$/).optional(),
   anexo: z.object({ dados: z.string().max(3_600_000) }).optional(),
+  arquivoId: z.uuid().optional(),
 });
 
 export async function rotasChat(app: FastifyInstance) {
@@ -79,24 +139,25 @@ export async function rotasChat(app: FastifyInstance) {
   // Conversas: canais do perfil + colegas, com não lidas e última mensagem.
   app.get('/api/chat/conversas', pre, async (req) => {
     const u = req.usuario!;
+    const dsd = await desde(db, u);
     const canais = canaisDoPerfil(u.perfil).map((c) => c.id as string);
     const naoLidas = await linhas(db, sql`
       SELECT m.conversa, MAX(m.id) AS ultima_id,
         COUNT(*) FILTER (WHERE m.id > COALESCE(l.ate_id, 0) AND m.autor_id <> ${u.id} AND m.apagada_em IS NULL) AS nao_lidas,
         COUNT(*) FILTER (WHERE m.id > COALESCE(l.ate_id, 0) AND m.autor_id <> ${u.id} AND m.apagada_em IS NULL AND ${u.id}::uuid = ANY(m.mencoes)) AS mencoes
       FROM chat_mensagens m LEFT JOIN chat_leituras l ON l.usuario_id = ${u.id} AND l.conversa = m.conversa
-      WHERE m.loja_id = ${u.lojaId} AND (m.conversa IN (${sql.join(canais.map((c) => sql`${c}`), sql`, `)})
+      WHERE m.loja_id = ${u.lojaId} AND ${aPartirDe(dsd)} AND (m.conversa IN (${sql.join(canais.map((c) => sql`${c}`), sql`, `)})
         OR (m.conversa LIKE 'd:%' AND POSITION(${u.id} IN m.conversa) > 0))
       GROUP BY m.conversa`);
     const ids = naoLidas.map((n) => n.ultima_id);
     const ultimas = ids.length
-      ? await linhas(db, sql`SELECT id, conversa, autor_nome, texto, tem_anexo, apagada_em, em FROM chat_mensagens WHERE id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`)
+      ? await linhas(db, sql`SELECT id, conversa, autor_nome, texto, tem_anexo, apagada_em, em, (SELECT tipo || '|' || nome || '|' || COALESCE(duracao_ms, 0) FROM chat_arquivos WHERE mensagem_id = chat_mensagens.id) AS arq FROM chat_mensagens WHERE id IN (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`)
       : [];
     const info = new Map(naoLidas.map((n) => {
       const ult = ultimas.find((x) => String(x.id) === String(n.ultima_id))!;
       return [n.conversa as string, {
         naoLidas: Number(n.nao_lidas), mencoes: Number(n.mencoes), ultimaId: Number(n.ultima_id),
-        ultima: { autor: ult.autor_nome, texto: ult.apagada_em ? 'Mensagem apagada' : ult.texto || (ult.tem_anexo ? '📷 Foto' : ''), em: new Date(ult.em).toISOString() },
+        ultima: { autor: ult.autor_nome, texto: ult.apagada_em ? 'Mensagem apagada' : ult.texto || rotuloArquivo(ult.arq as string | null) || (ult.tem_anexo ? '📷 Foto' : ''), em: new Date(ult.em).toISOString() },
       }];
     }));
     const vazio = { naoLidas: 0, mencoes: 0, ultimaId: 0, ultima: null };
@@ -144,18 +205,19 @@ export async function rotasChat(app: FastifyInstance) {
     if (!q.success) return res.code(400).send({ erro: 'Pedido inválido.' });
     const conv = await resolver(db, u, q.data.conversa);
     if (!conv) return res.code(403).send({ erro: 'Acesso não autorizado para o seu perfil' });
+    const dsd = await desde(db, u);
     let rows: Linha[];
     if (q.data.raiz) {
-      rows = await linhas(db, sql`SELECT ${COLUNAS} ${JUNCAO} WHERE m.loja_id = ${u.lojaId} AND m.conversa = ${conv}
+      rows = await linhas(db, sql`SELECT ${COLUNAS} ${JUNCAO} WHERE m.loja_id = ${u.lojaId} AND m.conversa = ${conv} AND ${aPartirDe(dsd)}
         AND (m.id = ${q.data.raiz} OR m.resposta_a = ${q.data.raiz}) ORDER BY m.id`);
       return { mensagens: rows.map((m) => mensagemParaTela(m, u.id)), temMais: false };
     }
     if (q.data.depois) {
-      rows = await linhas(db, sql`SELECT ${COLUNAS} ${JUNCAO} WHERE m.loja_id = ${u.lojaId} AND m.conversa = ${conv}
+      rows = await linhas(db, sql`SELECT ${COLUNAS} ${JUNCAO} WHERE m.loja_id = ${u.lojaId} AND m.conversa = ${conv} AND ${aPartirDe(dsd)}
         AND m.id > ${q.data.depois} ORDER BY m.id LIMIT 200`);
       return { mensagens: rows.map((m) => mensagemParaTela(m, u.id)), temMais: false };
     }
-    rows = await linhas(db, sql`SELECT ${COLUNAS} ${JUNCAO} WHERE m.loja_id = ${u.lojaId} AND m.conversa = ${conv}
+    rows = await linhas(db, sql`SELECT ${COLUNAS} ${JUNCAO} WHERE m.loja_id = ${u.lojaId} AND m.conversa = ${conv} AND ${aPartirDe(dsd)}
       ${q.data.antes ? sql`AND m.id < ${q.data.antes}` : sql``} ORDER BY m.id DESC LIMIT ${q.data.limite + 1}`);
     const temMais = rows.length > q.data.limite;
     return { mensagens: rows.slice(0, q.data.limite).reverse().map((m) => mensagemParaTela(m, u.id)), temMais };
@@ -165,8 +227,8 @@ export async function rotasChat(app: FastifyInstance) {
     const u = req.usuario!;
     const c = corpoEnviar.safeParse(req.body);
     if (!c.success) return res.code(400).send({ erro: 'Mensagem inválida.' });
-    const { texto, anexo } = c.data;
-    if (!texto && !anexo) return res.code(400).send({ erro: 'Escreva uma mensagem ou anexe uma foto.' });
+    const { texto, anexo, arquivoId } = c.data;
+    if (!texto && !anexo && !arquivoId) return res.code(400).send({ erro: 'Escreva uma mensagem ou anexe um arquivo.' });
     const conv = await resolver(db, u, c.data.conversa);
     if (!conv) return res.code(403).send({ erro: 'Acesso não autorizado para o seu perfil' });
     if (!ehDireta(conv) && !podePostarNoCanal(u.perfil, conv, pode(u, 'chat.avisos'))) {
@@ -177,6 +239,10 @@ export async function rotasChat(app: FastifyInstance) {
     if (anexo) {
       foto = Buffer.from(anexo.dados, 'base64');
       if (!ehJpeg(foto) || foto.length > MAX_ANEXO) return res.code(400).send({ erro: 'Foto inválida ou grande demais.' });
+    }
+    if (arquivoId) {
+      const [arq] = await linhas(db, sql`SELECT 1 FROM chat_arquivos WHERE id = ${arquivoId} AND autor_id = ${u.id} AND loja_id = ${u.lojaId} AND conversa = ${conv} AND mensagem_id IS NULL`);
+      if (!arq) return res.code(400).send({ erro: 'Arquivo não encontrado. Envie o arquivo de novo.' });
     }
     let respostaA: string | null = null;
     if (c.data.respostaA) {
@@ -201,6 +267,7 @@ export async function rotasChat(app: FastifyInstance) {
         ${mencoes.length ? sql`ARRAY[${sql.join(mencoes.map((m) => sql`${m}`), sql`, `)}]::uuid[]` : sql`'{}'::uuid[]`}, ${!!foto})
       RETURNING id`);
     if (foto) await db.execute(sql`INSERT INTO chat_anexos (mensagem_id, tipo, dados) VALUES (${nova!.id}, 'image/jpeg', ${foto})`);
+    if (arquivoId) await db.execute(sql`UPDATE chat_arquivos SET mensagem_id = ${nova!.id} WHERE id = ${arquivoId}`);
     // Quem enviou já leu até aqui.
     await db.execute(sql`INSERT INTO chat_leituras (usuario_id, conversa, ate_id) VALUES (${u.id}, ${conv}, ${nova!.id})
       ON CONFLICT (usuario_id, conversa) DO UPDATE SET ate_id = GREATEST(chat_leituras.ate_id, EXCLUDED.ate_id)`);
@@ -216,12 +283,14 @@ export async function rotasChat(app: FastifyInstance) {
     const u = req.usuario!;
     const { id } = req.params as { id: string };
     if (!/^\d+$/.test(id)) return res.code(400).send({ erro: 'Pedido inválido.' });
-    const [m] = await linhas(db, sql`SELECT conversa, autor_id, apagada_em FROM chat_mensagens WHERE id = ${id} AND loja_id = ${u.lojaId}`);
-    if (!m || !acessoGuardada(u, m.conversa)) return res.code(404).send({ erro: 'Mensagem não encontrada.' });
+    const [m] = await linhas(db, sql`SELECT conversa, autor_id, apagada_em, em FROM chat_mensagens WHERE id = ${id} AND loja_id = ${u.lojaId}`);
+    if (!m || !acessoGuardada(u, m.conversa) || new Date(m.em) < new Date(await desde(db, u))) return res.code(404).send({ erro: 'Mensagem não encontrada.' });
     if (m.autor_id !== u.id && u.perfil !== 'ADMIN') return res.code(403).send({ erro: 'Você só pode apagar as suas mensagens.' });
     if (!m.apagada_em) {
       await db.execute(sql`UPDATE chat_mensagens SET texto = '', tem_anexo = FALSE, mencoes = '{}', apagada_em = NOW(), apagada_por = ${u.nome} WHERE id = ${id}`);
       await db.execute(sql`DELETE FROM chat_anexos WHERE mensagem_id = ${id}`);
+      const [arq] = await linhas(db, sql`DELETE FROM chat_arquivos WHERE mensagem_id = ${id} RETURNING caminho`);
+      if (arq) await rm(arq.caminho, { force: true }).catch(() => {}); // o arquivo some do disco de verdade
       publicar({ tipo: 'atualizada', lojaId: u.lojaId, conversa: m.conversa, dados: { id } });
     }
     return { mensagem: (await buscarUma(db, id, u.id))!.tela };
@@ -252,8 +321,8 @@ export async function rotasChat(app: FastifyInstance) {
     if (!/^\d+$/.test(id)) return res.code(400).send({ erro: 'Pedido inválido.' });
     const resolvida = z.object({ resolvida: z.boolean() }).safeParse(req.body);
     if (!resolvida.success) return res.code(400).send({ erro: 'Pedido inválido.' });
-    const [m] = await linhas(db, sql`SELECT conversa FROM chat_mensagens WHERE id = ${id} AND loja_id = ${u.lojaId}`);
-    if (!m || !acessoGuardada(u, m.conversa)) return res.code(404).send({ erro: 'Mensagem não encontrada.' });
+    const [m] = await linhas(db, sql`SELECT conversa, em FROM chat_mensagens WHERE id = ${id} AND loja_id = ${u.lojaId}`);
+    if (!m || !acessoGuardada(u, m.conversa) || new Date(m.em) < new Date(await desde(db, u))) return res.code(404).send({ erro: 'Mensagem não encontrada.' });
     await db.execute(resolvida.data.resolvida
       ? sql`UPDATE chat_mensagens SET resolvida_em = NOW(), resolvida_por = ${u.nome} WHERE id = ${id}`
       : sql`UPDATE chat_mensagens SET resolvida_em = NULL, resolvida_por = NULL WHERE id = ${id}`);
@@ -267,7 +336,7 @@ export async function rotasChat(app: FastifyInstance) {
     const { id } = req.params as { id: string };
     if (!/^\d+$/.test(id)) return res.code(400).send({ erro: 'Pedido inválido.' });
     const m = await buscarUma(db, id, u.id);
-    if (!m || m.bruta.loja_id !== u.lojaId || !acessoGuardada(u, m.bruta.conversa)) return res.code(404).send({ erro: 'Mensagem não encontrada.' });
+    if (!m || m.bruta.loja_id !== u.lojaId || !acessoGuardada(u, m.bruta.conversa) || new Date(m.bruta.em) < new Date(await desde(db, u))) return res.code(404).send({ erro: 'Mensagem não encontrada.' });
     return { mensagem: m.tela };
   });
 
@@ -307,9 +376,10 @@ export async function rotasChat(app: FastifyInstance) {
       if (!conv) return res.code(403).send({ erro: 'Acesso não autorizado para o seu perfil' });
     }
     const canais = canaisDoPerfil(u.perfil).map((c) => c.id as string);
+    const dsd = await desde(db, u);
     const padrao = `%${q.data.q.replace(/[\\%_]/g, '\\$&')}%`;
     const rows = await linhas(db, sql`SELECT ${COLUNAS} ${JUNCAO}
-      WHERE m.loja_id = ${u.lojaId} AND m.apagada_em IS NULL AND m.texto ILIKE ${padrao}
+      WHERE m.loja_id = ${u.lojaId} AND ${aPartirDe(dsd)} AND m.apagada_em IS NULL AND m.texto ILIKE ${padrao}
         AND ${conv ? sql`m.conversa = ${conv}` : sql`(m.conversa IN (${sql.join(canais.map((c) => sql`${c}`), sql`, `)})
           OR (m.conversa LIKE 'd:%' AND POSITION(${u.id} IN m.conversa) > 0))`}
         ${q.data.de ? sql`AND m.em >= (${q.data.de}::date)::timestamp AT TIME ZONE 'America/Sao_Paulo'` : sql``}
@@ -322,10 +392,106 @@ export async function rotasChat(app: FastifyInstance) {
     const u = req.usuario!;
     const { id } = req.params as { id: string };
     if (!/^\d+$/.test(id)) return res.code(404).send({ erro: 'Não encontrado.' });
-    const [a] = await linhas(db, sql`SELECT a.dados, a.tipo, m.conversa FROM chat_anexos a JOIN chat_mensagens m ON m.id = a.mensagem_id
+    const [a] = await linhas(db, sql`SELECT a.dados, a.tipo, m.conversa, m.em FROM chat_anexos a JOIN chat_mensagens m ON m.id = a.mensagem_id
       WHERE a.mensagem_id = ${id} AND m.loja_id = ${u.lojaId}`);
-    if (!a || !acessoGuardada(u, a.conversa)) return res.code(404).send({ erro: 'Não encontrado.' });
+    if (!a || !acessoGuardada(u, a.conversa) || new Date(a.em) < new Date(await desde(db, u))) return res.code(404).send({ erro: 'Não encontrado.' });
     return res.header('content-type', 'image/jpeg').header('cache-control', 'private, max-age=86400').header('x-content-type-options', 'nosniff').send(a.dados);
+  });
+
+  // Envio de arquivo/áudio: o corpo chega "cru" (sem multipart) e é gravado aos poucos no disco. Depois a tela manda a mensagem com o arquivoId.
+  app.addContentTypeParser('application/octet-stream', (_req, payload, done) => done(null, payload));
+  const consultaArquivo = z.object({
+    conversa: z.string().min(1).max(60), nome: z.string().trim().max(200).default('arquivo'),
+    audio: z.enum(['0', '1']).default('0'), duracao: z.coerce.number().int().min(0).max(3_600_000).optional(),
+  });
+  app.post('/api/chat/arquivos', { ...pre, bodyLimit: 16 * MB }, async (req, res) => {
+    const u = req.usuario!;
+    const q = consultaArquivo.safeParse(req.query);
+    if (!q.success) return res.code(400).send({ erro: 'Pedido inválido.' });
+    const conv = await resolver(db, u, q.data.conversa);
+    if (!conv) return res.code(403).send({ erro: 'Acesso não autorizado para o seu perfil' });
+    if (!ehDireta(conv) && !podePostarNoCanal(u.perfil, conv, pode(u, 'chat.avisos'))) return res.code(403).send({ erro: 'Só o Administrador pode postar neste canal.' });
+    const corpo = req.body as NodeJS.ReadableStream | undefined;
+    if (!corpo || typeof (corpo as { pipe?: unknown }).pipe !== 'function') return res.code(400).send({ erro: 'Arquivo não recebido.' });
+    // Limpa rascunhos esquecidos (arquivo enviado e mensagem nunca enviada) com mais de 1 dia.
+    for (const velho of await linhas(db, sql`DELETE FROM chat_arquivos WHERE mensagem_id IS NULL AND criado_em < NOW() - INTERVAL '1 day' RETURNING caminho`)) {
+      await rm(velho.caminho, { force: true }).catch(() => {});
+    }
+    const id = randomUUID();
+    const pasta = join(pastaChat(), u.lojaId);
+    await mkdir(pasta, { recursive: true });
+    const destino = join(pasta, id);
+    const ehAudio = q.data.audio === '1';
+    let total = 0; let inicio = Buffer.alloc(0); let motivo = null as string | null; let tipo: TipoArquivo | null = null;
+    // Em vez de derrubar a conexão ao achar problema, o resto do envio é descartado e a resposta de erro sai normalmente.
+    const conta = new Transform({
+      transform(parte: Buffer, _enc, cb) {
+        if (motivo) return cb();
+        total += parte.length;
+        if (inicio.length < 16) {
+          inicio = Buffer.concat([inicio, parte]).subarray(0, 16);
+          if (inicio.length >= 12 && !tipo) {
+            tipo = detectarArquivo(inicio, ehAudio);
+            if (!tipo) { motivo = ehAudio ? 'Áudio inválido.' : 'Tipo de arquivo não aceito. Envie PDF, JPG ou PNG.'; return cb(); }
+          }
+        }
+        if (tipo && total > tipo.max) { motivo = `Arquivo grande demais (máximo ${Math.round(tipo.max / MB)} MB).`; return cb(); }
+        cb(null, parte);
+      },
+    });
+    try {
+      await pipeline(corpo, conta, createWriteStream(destino));
+    } catch {
+      await rm(destino, { force: true });
+      return res.code(400).send({ erro: 'Não foi possível receber o arquivo. Tente de novo.' });
+    }
+    const final = tipo as TipoArquivo | null;
+    if (motivo || !final) {
+      await rm(destino, { force: true });
+      return res.code(motivo?.startsWith('Arquivo grande') ? 413 : 400).send({ erro: motivo ?? 'Tipo de arquivo não aceito. Envie PDF, JPG ou PNG.' });
+    }
+    const nome = ehAudio ? 'Mensagem de voz' : nomeSeguro(q.data.nome, final.ext);
+    await db.execute(sql`INSERT INTO chat_arquivos (id, loja_id, autor_id, conversa, nome, tipo, tamanho, duracao_ms, caminho)
+      VALUES (${id}, ${u.lojaId}, ${u.id}, ${conv}, ${nome}, ${final.tipo}, ${total}, ${ehAudio ? (q.data.duracao ?? null) : null}, ${destino})`);
+    return res.code(201).send({ arquivo: { id, nome, tipo: final.tipo, categoria: final.categoria, tamanho: total, duracaoMs: ehAudio ? q.data.duracao ?? null : null } });
+  });
+
+  // Descartar um rascunho (a pessoa tirou o anexo antes de enviar).
+  app.delete('/api/chat/arquivos/:id', pre, async (req, res) => {
+    const u = req.usuario!;
+    const { id } = req.params as { id: string };
+    if (!uuid.safeParse(id).success) return res.code(404).send({ erro: 'Não encontrado.' });
+    const [a] = await linhas(db, sql`DELETE FROM chat_arquivos WHERE id = ${id} AND autor_id = ${u.id} AND mensagem_id IS NULL RETURNING caminho`);
+    if (a) await rm(a.caminho, { force: true }).catch(() => {});
+    return { ok: true };
+  });
+
+  // Download/visualização. Confere a conversa e a data de criação do usuário a CADA pedido (nada de link aberto).
+  app.get('/api/chat/arquivos/:id', pre, async (req, res) => {
+    const u = req.usuario!;
+    const { id } = req.params as { id: string };
+    if (!uuid.safeParse(id).success) return res.code(404).send({ erro: 'Não encontrado.' });
+    const [a] = await linhas(db, sql`SELECT a.*, m.em AS msg_em, m.apagada_em FROM chat_arquivos a LEFT JOIN chat_mensagens m ON m.id = a.mensagem_id
+      WHERE a.id = ${id} AND a.loja_id = ${u.lojaId}`);
+    const ok = a && (a.mensagem_id
+      ? !a.apagada_em && acessoGuardada(u, a.conversa) && new Date(a.msg_em) >= new Date(await desde(db, u))
+      : a.autor_id === u.id);
+    if (!ok) return res.code(404).send({ erro: 'Não encontrado.' });
+    const tam = Number(a.tamanho);
+    let ini = 0; let fim = tam - 1; let status = 200;
+    const faixa = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ''));
+    if (faixa && (faixa[1] || faixa[2])) {
+      if (faixa[1]) { ini = Number(faixa[1]); if (faixa[2]) fim = Math.min(Number(faixa[2]), tam - 1); } else { ini = Math.max(0, tam - Number(faixa[2])); }
+      if (ini > fim || ini >= tam) return res.code(416).header('content-range', `bytes */${tam}`).send();
+      status = 206;
+    }
+    const baixar = (req.query as { baixar?: string }).baixar === '1';
+    res.code(status)
+      .header('content-type', a.tipo).header('content-length', fim - ini + 1).header('accept-ranges', 'bytes')
+      .header('cache-control', 'private, max-age=86400').header('x-content-type-options', 'nosniff')
+      .header('content-disposition', `${baixar ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(a.nome)}`);
+    if (status === 206) res.header('content-range', `bytes ${ini}-${fim}/${tam}`);
+    return res.send(createReadStream(a.caminho, { start: ini, end: fim }));
   });
 
   // Foto do funcionário (rosto no chat). O navegador reduz a imagem antes de enviar; aqui só entra JPEG pequeno.

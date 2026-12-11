@@ -283,7 +283,7 @@ export function Chat({ inicial }: { inicial: Conversas | null }) {
   if (!dados) return <p className="text-sm text-muted-foreground">Não foi possível abrir o chat. Verifique a internet e tente de novo.</p>;
 
   return (
-    <div className="flex h-[calc(100dvh-8.5rem)] min-h-[460px] overflow-hidden rounded-2xl border bg-card shadow-sm">
+    <div className="flex h-[calc(100dvh-8.5rem-var(--barra-inferior))] min-h-[420px] overflow-hidden rounded-2xl border bg-card shadow-sm">
       {/* Coluna esquerda: abas, busca, filtros e conversas */}
       <aside className={cn('flex w-full flex-col border-r md:w-[22rem] md:shrink-0', ativa && 'max-md:hidden')}>
         <div className="flex items-center gap-3 border-b px-4 py-3">

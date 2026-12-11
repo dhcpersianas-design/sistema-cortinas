@@ -1,11 +1,12 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { CheckCircle2, EyeOff, Hash, ImagePlus, Megaphone, MessageSquareReply, Pin, PinOff, Send, Smile, Trash2, X } from 'lucide-react';
+import { CheckCircle2, EyeOff, FileText, Hash, Megaphone, MessageSquareReply, Mic, Paperclip, Pin, PinOff, Send, Smile, Trash2, X } from 'lucide-react';
 import { api } from '@/lib/cliente';
 import { NOMES_PERFIL, type Perfil } from '@/lib/perfis';
 import { cn } from '@/lib/utils';
 import { avisar } from '@/components/aviso-flutuante';
-import { Avatar, reduzirImagem } from './avatar';
+import { Avatar } from './avatar';
+import { ACEITA, ArquivoDaMensagem, duracaoLegivel, enviarArquivo, tamanhoLegivel, useGravador, validarArquivo, type ArquivoMsg } from './anexos';
 
 /**
  * Peças do chat interno usadas na tela cheia (/chat), nos painéis do Administrador e no balão flutuante
@@ -22,7 +23,7 @@ export type Pessoa = Resumo & {
 export type Conversas = { eu: { id: string; nome: string; perfil: Perfil; fotoV: number | null }; canais: Canal[]; pessoas: Pessoa[] };
 export type Msg = {
   id: string; conversa: string; autorId: string; autor: string; perfil: Perfil; texto: string; em: string; minha: boolean;
-  respostaA: { id: string; autor: string; texto: string; apagada?: boolean } | null; respostas: number; mencionaMim: boolean; anexo: boolean;
+  respostaA: { id: string; autor: string; texto: string; apagada?: boolean } | null; respostas: number; mencionaMim: boolean; anexo: boolean; arquivo: ArquivoMsg | null;
   resolvida: { em: string; por: string } | null; apagada: { em: string; por: string } | null;
 };
 export type Item = Canal | Pessoa;
@@ -224,11 +225,12 @@ export function Mensagem({ m, nomes, fotoV, destacada, podeResponder, podeApagar
   onResponder: () => void; onVerRespostas?: () => void; onResolver: () => void; onApagar?: () => void; onIrPara: (id: string) => void;
 }) {
   const [confirmar, setConfirmar] = useState(false);
+  const [acoes, setAcoes] = useState(false); // celular/tablet: toque na mensagem mostra Responder/Resolver/Apagar (no computador aparece ao passar o mouse)
   return (
     <div id={`msg-${m.id}`} className={cn('group flex items-start gap-2', m.minha && 'flex-row-reverse')}>
       {!m.minha && <Avatar nome={m.autor} usuarioId={m.autorId} fotoV={fotoV} tamanho={28} />}
       <div className={cn('relative flex min-w-0 max-w-[85%] flex-col', m.minha ? 'items-end' : 'items-start')}>
-        <div className={cn(
+        <div onClick={(e) => { if (!(e.target as HTMLElement).closest('a,button,input,audio')) setAcoes((v) => !v); }} className={cn(
           'min-w-0 max-w-full rounded-2xl px-3 py-1.5 shadow-sm transition-colors',
           m.minha ? 'rounded-br-md bg-primary/15' : 'rounded-bl-md border bg-card',
           m.mencionaMim && 'ring-1 ring-primary/50', destacada && 'bg-amber-200/60 dark:bg-amber-400/30',
@@ -243,10 +245,11 @@ export function Mensagem({ m, nomes, fotoV, destacada, podeResponder, podeApagar
             <>
               {m.respostaA && !semAcoes && (
                 <button type="button" onClick={() => onIrPara(m.respostaA!.id)} className="mt-1 block max-w-full truncate rounded-md border-l-2 border-primary/60 bg-muted/60 px-2 py-1 text-left text-xs text-muted-foreground">
-                  <b>{m.respostaA.autor}</b>: {m.respostaA.apagada ? 'Mensagem apagada' : m.respostaA.texto || '📷 Foto'}
+                  <b>{m.respostaA.autor}</b>: {m.respostaA.apagada ? 'Mensagem apagada' : m.respostaA.texto || '📎 Anexo'}
                 </button>
               )}
               {m.texto && <p className="mt-0.5 whitespace-pre-wrap break-words text-sm"><TextoComMencoes texto={m.texto} nomes={nomes} /></p>}
+              {m.arquivo && <ArquivoDaMensagem a={m.arquivo} />}
               {m.anexo && (
                 <a href={`/api/chat/anexos/${m.id}`} target="_blank" rel="noreferrer" className="mt-1 inline-block">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -261,7 +264,7 @@ export function Mensagem({ m, nomes, fotoV, destacada, podeResponder, podeApagar
           </p>
         </div>
         {!semAcoes && !m.apagada && (
-          <div className="mt-0.5 flex flex-wrap items-center gap-0.5 text-xs text-muted-foreground md:absolute md:-top-4 md:right-2 md:z-10 md:mt-0 md:flex-nowrap md:rounded-md md:border md:bg-card md:opacity-0 md:shadow-sm md:transition-opacity md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+          <div className={cn('mt-0.5 flex flex-wrap items-center gap-0.5 text-xs text-muted-foreground md:absolute md:-top-4 md:right-2 md:z-10 md:mt-0 md:flex-nowrap md:rounded-md md:border md:bg-card md:opacity-0 md:shadow-sm md:transition-opacity md:group-hover:opacity-100 md:group-focus-within:opacity-100', !acoes && !confirmar && 'max-md:hidden', acoes && 'md:opacity-100')}>
             {podeResponder && <button type="button" onClick={onResponder} className="inline-flex h-8 items-center gap-1 rounded-md px-2 hover:bg-muted"><MessageSquareReply className="size-3.5" aria-hidden />Responder</button>}
             <button type="button" onClick={onResolver} className="inline-flex h-8 items-center gap-1 rounded-md px-2 hover:bg-muted"><CheckCircle2 className="size-3.5" aria-hidden />{m.resolvida ? 'Reabrir' : 'Resolver'}</button>
             {podeApagar && onApagar && !confirmar && (
@@ -287,17 +290,28 @@ export function Escrever({ conversa, pessoas, respostaA, citando, placeholder, o
   onCancelarCitacao?: () => void; onEnviada: (m: Msg) => void;
 }) {
   const [texto, setTexto] = useState('');
-  const [foto, setFoto] = useState<string | null>(null);
+  const [anexo, setAnexo] = useState<{ arquivo: File; previa: string | null } | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [progresso, setProgresso] = useState<number | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [emojis, setEmojis] = useState(false);
   const ultimoAviso = useRef(0);
   const campo = useRef<HTMLTextAreaElement>(null);
   const arquivo = useRef<HTMLInputElement>(null);
+  const cancelarEnvio = useRef<(() => void) | null>(null);
+  const gravador = useGravador();
   const sugestao = /(?:^|\s)@([\p{L}]*)$/u.exec(texto);
   const opcoes = sugestao ? pessoas.filter((p) => p.nome.toLowerCase().startsWith(sugestao[1]!.toLowerCase())).slice(0, 5) : [];
+  const temConteudo = !!texto.trim() || !!anexo;
 
   useEffect(() => { if (citando) campo.current?.focus(); }, [citando]);
+  // Mostra a miniatura da imagem escolhida; solta a memória ao trocar.
+  useEffect(() => () => { if (anexo?.previa) URL.revokeObjectURL(anexo.previa); }, [anexo]);
+  // Campo cresce com o texto (como no Telegram), até 6 linhas.
+  useEffect(() => {
+    const c = campo.current;
+    if (c) { c.style.height = 'auto'; c.style.height = `${Math.min(c.scrollHeight, 144)}px`; }
+  }, [texto]);
 
   function mudou(v: string) {
     setTexto(v); setErro(null);
@@ -306,23 +320,52 @@ export function Escrever({ conversa, pessoas, respostaA, citando, placeholder, o
       void api('/api/chat/digitando', { method: 'POST', corpo: { conversa } }).catch(() => {});
     }
   }
-  async function escolherFoto(f: File | undefined) {
-    if (!f) return;
-    try { setFoto(await reduzirImagem(f, 1280, false)); } catch (e) { setErro((e as Error).message); }
+  function escolher(f: File | undefined) {
     if (arquivo.current) arquivo.current.value = '';
+    if (!f) return;
+    const problema = validarArquivo(f);
+    if (problema) { setErro(problema); return; }
+    setErro(null);
+    setAnexo({ arquivo: f, previa: f.type.startsWith('image/') ? URL.createObjectURL(f) : null });
+  }
+  async function postar(arquivoId: string | undefined, textoMsg: string) {
+    const r = await api<{ mensagem: Msg }>('/api/chat/mensagens', { method: 'POST', corpo: { conversa, texto: textoMsg, respostaA, arquivoId } });
+    onEnviada(r.mensagem);
   }
   async function enviar() {
-    if ((!texto.trim() && !foto) || enviando) return;
+    if (!temConteudo || enviando) return;
     setEnviando(true); setErro(null);
     try {
-      const r = await api<{ mensagem: Msg }>('/api/chat/mensagens', { method: 'POST', corpo: { conversa, texto, respostaA, anexo: foto ? { dados: foto } : undefined } });
-      setTexto(''); setFoto(null); setEmojis(false); onEnviada(r.mensagem);
-    } catch (e) { setErro((e as Error).message); } finally { setEnviando(false); campo.current?.focus(); }
+      let arquivoId: string | undefined;
+      if (anexo) {
+        setProgresso(0);
+        const up = enviarArquivo(conversa, anexo.arquivo, { nome: anexo.arquivo.name, onProgresso: setProgresso });
+        cancelarEnvio.current = up.cancelar;
+        arquivoId = (await up.promessa).id;
+      }
+      await postar(arquivoId, texto);
+      setTexto(''); setAnexo(null); setEmojis(false);
+    } catch (e) { setErro((e as Error).message); } finally { setEnviando(false); setProgresso(null); cancelarEnvio.current = null; campo.current?.focus(); }
+  }
+  async function comecarGravar() {
+    setErro(null);
+    const problema = await gravador.iniciar();
+    if (problema) setErro(problema);
+  }
+  async function enviarAudio() {
+    const r = await gravador.parar();
+    if (!r) { setErro('Áudio muito curto. Segure um pouco mais para gravar.'); return; }
+    setEnviando(true); setErro(null); setProgresso(0);
+    try {
+      const up = enviarArquivo(conversa, r.blob, { audio: true, duracaoMs: r.ms, onProgresso: setProgresso });
+      cancelarEnvio.current = up.cancelar;
+      await postar((await up.promessa).id, '');
+    } catch (e) { setErro((e as Error).message); } finally { setEnviando(false); setProgresso(null); cancelarEnvio.current = null; }
   }
   return (
-    <div className="relative border-t bg-card p-2.5">
+    <div className="relative border-t bg-card px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:px-3">
       {opcoes.length > 0 && (
-        <ul className="absolute bottom-full left-3 z-20 mb-1 w-64 overflow-hidden rounded-lg border bg-card shadow-lg">
+        <ul className="absolute bottom-full left-3 z-20 mb-1 w-64 max-w-[calc(100%-1.5rem)] overflow-hidden rounded-lg border bg-card shadow-lg">
           {opcoes.map((p) => (
             <li key={p.id}>
               <button type="button" onMouseDown={(e) => e.preventDefault()}
@@ -336,44 +379,82 @@ export function Escrever({ conversa, pessoas, respostaA, citando, placeholder, o
       )}
       {citando && (
         <div className="mb-2 flex items-center gap-2 rounded-lg border-l-2 border-primary bg-muted/60 px-2 py-1.5 text-xs">
-          <span className="min-w-0 flex-1 truncate text-muted-foreground">Respondendo a <b>{citando.autor}</b>: {citando.texto || '📷 Foto'}</span>
+          <span className="min-w-0 flex-1 truncate text-muted-foreground">Respondendo a <b>{citando.autor}</b>: {citando.texto || '📎 Anexo'}</span>
           <button type="button" onClick={onCancelarCitacao} aria-label="Cancelar resposta" className="inline-flex size-7 items-center justify-center rounded-full hover:bg-muted"><X className="size-4" aria-hidden /></button>
         </div>
       )}
       {erro && <p className="mb-2 rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert">{erro}</p>}
-      {foto && (
-        <div className="mb-2 flex items-center gap-2">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`data:image/jpeg;base64,${foto}`} alt="Foto a enviar" className="size-16 rounded-md border object-cover" />
-          <button type="button" onClick={() => setFoto(null)} className="inline-flex h-9 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted"><Trash2 className="size-4" aria-hidden />Tirar foto</button>
+      {anexo && !gravador.gravando && (
+        <div className="mb-2 flex items-center gap-2.5 rounded-xl border bg-muted/40 p-2">
+          {anexo.previa ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={anexo.previa} alt="Pré-visualização" className="size-14 shrink-0 rounded-lg border object-cover" />
+          ) : (
+            <span className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-red-500 text-white"><FileText className="size-6" aria-hidden /></span>
+          )}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-medium">{anexo.arquivo.name}</span>
+            <span className="block text-xs text-muted-foreground">
+              {progresso !== null ? `Enviando… ${Math.round(progresso * 100)}%` : `${anexo.arquivo.type === 'application/pdf' || /\.pdf$/i.test(anexo.arquivo.name) ? 'PDF' : 'Imagem'} · ${tamanhoLegivel(anexo.arquivo.size)}`}
+            </span>
+            {progresso !== null && <span className="mt-1 block h-1 overflow-hidden rounded-full bg-border"><span className="block h-full bg-primary transition-all" style={{ width: `${progresso * 100}%` }} /></span>}
+          </span>
+          <button type="button" onClick={() => { if (enviando) cancelarEnvio.current?.(); else setAnexo(null); }} aria-label={enviando ? 'Cancelar envio' : 'Tirar anexo'} className="inline-flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-muted"><X className="size-4" aria-hidden /></button>
         </div>
       )}
-      {emojis && (
+      {emojis && !gravador.gravando && (
         <div className="mb-2 flex flex-wrap gap-1" role="group" aria-label="Emojis">
           {EMOJIS.map((e) => (
-            <button key={e} type="button" onClick={() => { setTexto((t) => t + e); campo.current?.focus(); }} className="inline-flex size-9 items-center justify-center rounded-md text-lg hover:bg-muted">{e}</button>
+            <button key={e} type="button" onClick={() => { setTexto((t) => t + e); campo.current?.focus(); }} className="inline-flex size-10 items-center justify-center rounded-md text-lg hover:bg-muted">{e}</button>
           ))}
         </div>
       )}
-      <div className="flex items-end gap-1.5">
-        <input ref={arquivo} type="file" accept="image/*" className="hidden" onChange={(e) => void escolherFoto(e.target.files?.[0])} />
-        <button type="button" onClick={() => arquivo.current?.click()} className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" aria-label="Anexar foto (medição ou instalação)">
-          <ImagePlus className="size-5" aria-hidden />
-        </button>
-        <button type="button" onClick={() => setEmojis(!emojis)} aria-pressed={emojis} className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" aria-label="Emojis">
-          <Smile className="size-5" aria-hidden />
-        </button>
-        <textarea
-          ref={campo} value={texto} rows={1} placeholder={placeholder ?? 'Escreva uma mensagem…'} aria-label="Mensagem"
-          onChange={(e) => mudou(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void enviar(); } }}
-          className="max-h-32 min-h-10 min-w-0 flex-1 resize-none rounded-2xl border border-input bg-background px-3 py-2 text-sm"
-        />
-        <button type="button" onClick={() => void enviar()} disabled={enviando || (!texto.trim() && !foto)}
-          className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-40" aria-label="Enviar">
-          <Send className="size-5" aria-hidden />
-        </button>
-      </div>
+      {gravador.gravando ? (
+        <div className="flex items-center gap-2" role="group" aria-label="Gravando áudio">
+          <button type="button" onClick={gravador.cancelar} aria-label="Cancelar gravação" title="Cancelar gravação" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-destructive hover:bg-destructive/10">
+            <Trash2 className="size-5" aria-hidden />
+          </button>
+          <p className="flex min-w-0 flex-1 items-center gap-2 text-sm" aria-live="polite">
+            <span className="size-3 shrink-0 animate-pulse rounded-full bg-destructive" aria-hidden />
+            <span className="tabular-nums font-medium">{duracaoLegivel(gravador.ms)}</span>
+            <span className="truncate text-muted-foreground">Gravando…</span>
+          </p>
+          <button type="button" onClick={() => void enviarAudio()} aria-label="Enviar áudio" title="Enviar áudio" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <Send className="size-5" aria-hidden />
+          </button>
+        </div>
+      ) : (
+        <div className="flex items-end gap-1">
+          <input ref={arquivo} type="file" accept={ACEITA} className="hidden" onChange={(e) => escolher(e.target.files?.[0])} />
+          <button type="button" onClick={() => arquivo.current?.click()} disabled={enviando} className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted disabled:opacity-40" aria-label="Anexar arquivo (PDF, JPG ou PNG)" title="Anexar PDF, JPG ou PNG">
+            <Paperclip className="size-5" aria-hidden />
+          </button>
+          <div className="flex min-w-0 flex-1 items-end rounded-3xl border border-input bg-background">
+            <textarea
+              ref={campo} value={texto} rows={1} placeholder={placeholder ?? 'Mensagem'} aria-label="Mensagem"
+              onChange={(e) => mudou(e.target.value)}
+              onPaste={(e) => { const f = [...e.clipboardData.files][0]; if (f) { e.preventDefault(); escolher(f); } }}
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && window.matchMedia('(pointer: fine)').matches) { e.preventDefault(); void enviar(); } }}
+              className="max-h-36 min-h-11 min-w-0 flex-1 resize-none bg-transparent px-4 py-2.5 text-base leading-6 outline-none md:text-sm"
+            />
+            <button type="button" onClick={() => setEmojis(!emojis)} aria-pressed={emojis} className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground" aria-label="Emojis">
+              <Smile className="size-5" aria-hidden />
+            </button>
+          </div>
+          {temConteudo ? (
+            <button type="button" onClick={() => void enviar()} disabled={enviando}
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-40" aria-label="Enviar">
+              <Send className="size-5" aria-hidden />
+            </button>
+          ) : (
+            <button type="button" onClick={() => void comecarGravar()} disabled={enviando}
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-40" aria-label="Gravar áudio" title="Gravar áudio">
+              <Mic className="size-5" aria-hidden />
+            </button>
+          )}
+        </div>
+      )}
+      {enviando && !anexo && progresso !== null && <p className="mt-1 text-center text-xs text-muted-foreground">Enviando áudio… {Math.round(progresso * 100)}%</p>}
     </div>
   );
 }
