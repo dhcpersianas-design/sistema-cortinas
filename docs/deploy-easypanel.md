@@ -49,7 +49,7 @@ Já definidas na imagem: `NODE_ENV=production`, `TZ=America/Sao_Paulo`, `BACKUP_
 
 ## Volume
 
-Montar um **Volume** em `/dados` no serviço "sistema" (guarda os backups entre atualizações).
+Montar um **Volume** em `/dados` no serviço "sistema" (guarda os backups entre atualizações). Também guarda os arquivos e áudios do chat (`/dados/chat`, variável opcional `CHAT_PASTA`) e do Social Mídia: faça backup do volume além do banco.
 
 ## Backup
 

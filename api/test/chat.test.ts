@@ -223,3 +223,111 @@ describe('chat interno: apagar, fixar e ocultar', () => {
     expect((await lista('aux')).pessoas.find((x) => x.usuarioId === id.age).oculta).toBe(true);
   });
 });
+
+/** Arquivos e áudios (11/12/2026): PDF/JPG/PNG validados pelo conteúdo, ficam em disco; funcionário novo não vê o passado. */
+describe('chat interno: arquivos, áudios e histórico de funcionário novo', () => {
+  const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(40, 1)]);
+  const PDF = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(40, 2)]);
+  const WEBM = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.alloc(40, 3)]);
+  const sobe = (k: string, corpo: Buffer, query: string) => app.inject({
+    method: 'POST', url: `/api/chat/arquivos?${query}`, headers: { cookie: c[k]!, 'content-type': 'application/octet-stream' }, payload: corpo,
+  });
+  const baixa = (k: string, arqId: string, extra: Record<string, string> = {}) =>
+    app.inject({ method: 'GET', url: `/api/chat/arquivos/${arqId}`, headers: { cookie: c[k]!, ...extra } });
+  let pasta: string;
+  beforeAll(async () => {
+    const { mkdtempSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    pasta = mkdtempSync(join(tmpdir(), 'chat-'));
+    process.env.CHAT_PASTA = pasta;
+  });
+
+  it('aceita PNG e PDF pelo conteúdo e entrega a mensagem com o arquivo', async () => {
+    const r = await sobe('ven', PNG, 'conversa=vendas&nome=medida.png');
+    expect(r.statusCode).toBe(201);
+    expect(r.json().arquivo).toMatchObject({ tipo: 'image/png', categoria: 'imagem', nome: 'medida.png', tamanho: PNG.length });
+    const m = await enviar('ven', 'vendas', 'olha', { arquivoId: r.json().arquivo.id });
+    expect(m.statusCode).toBe(201);
+    expect(m.json().mensagem.arquivo).toMatchObject({ id: r.json().arquivo.id, categoria: 'imagem' });
+    const p = await sobe('ven', PDF, 'conversa=vendas&nome=Proposta final.PDF');
+    expect(p.json().arquivo).toMatchObject({ tipo: 'application/pdf', categoria: 'pdf', nome: 'Proposta final.pdf' });
+    const m2 = await enviar('ven', 'vendas', '', { arquivoId: p.json().arquivo.id });
+    expect(m2.statusCode).toBe(201);
+    const lista = (await ch('ger', 'GET', '/api/chat/conversas')).json().canais.find((x: { id: string }) => x.id === 'vendas');
+    expect(lista.ultima.texto).toBe('📄 Proposta final.pdf');
+  });
+
+  it('o tipo vale pelo conteúdo: .exe, texto e arquivo disfarçado são recusados; áudio só com audio=1', async () => {
+    expect((await sobe('ven', Buffer.from('MZ'.padEnd(40, 'x')), 'conversa=vendas&nome=foto.jpg')).statusCode).toBe(400);
+    expect((await sobe('ven', Buffer.from('apenas texto, nada de pdf aqui'), 'conversa=vendas&nome=a.pdf')).statusCode).toBe(400);
+    expect((await sobe('ven', WEBM, 'conversa=vendas&nome=video.webm')).statusCode).toBe(400);
+    expect((await sobe('ven', PNG, 'conversa=vendas&audio=1')).statusCode).toBe(400);
+    const a = await sobe('ven', WEBM, 'conversa=vendas&audio=1&duracao=7300');
+    expect(a.statusCode).toBe(201);
+    expect(a.json().arquivo).toMatchObject({ tipo: 'audio/webm', categoria: 'audio', duracaoMs: 7300, nome: 'Mensagem de voz' });
+  });
+
+  it('recusa arquivo grande demais e canal sem acesso', async () => {
+    const grande = Buffer.concat([PNG, Buffer.alloc(10 * 1024 * 1024 + 10, 4)]);
+    expect((await sobe('ven', grande, 'conversa=vendas&nome=g.png')).statusCode).toBe(413);
+    expect((await sobe('ven', PNG, 'conversa=financeiro&nome=x.png')).statusCode).toBe(403);
+    expect((await sobe('ven', PNG, 'conversa=avisos&nome=x.png')).statusCode).toBe(403);
+  });
+
+  it('baixa só quem vê a conversa, com tipo certo, Range para áudio e anexo apagado some do disco', async () => {
+    const a = (await sobe('ven', WEBM, 'conversa=vendas&audio=1&duracao=1000')).json().arquivo;
+    expect((await baixa('fin', a.id)).statusCode).toBe(404);
+    expect((await baixa('ven', a.id)).statusCode).toBe(200);
+    const m = (await enviar('ven', 'vendas', '', { arquivoId: a.id })).json().mensagem;
+    const ok = await baixa('ger', a.id);
+    expect(ok.statusCode).toBe(200);
+    expect(ok.headers['content-type']).toBe('audio/webm');
+    expect(ok.headers['x-content-type-options']).toBe('nosniff');
+    expect(ok.rawPayload.length).toBe(WEBM.length);
+    const parte = await baixa('ger', a.id, { range: 'bytes=0-9' });
+    expect(parte.statusCode).toBe(206);
+    expect(parte.headers['content-range']).toBe(`bytes 0-9/${WEBM.length}`);
+    expect(parte.rawPayload.length).toBe(10);
+    expect((await baixa('fin', a.id)).statusCode).toBe(404);
+    const d = await ch('ven', 'DELETE', `/api/chat/mensagens/${m.id}`);
+    expect(d.statusCode).toBe(200);
+    expect(d.json().mensagem.arquivo).toBeNull();
+    expect((await baixa('ger', a.id)).statusCode).toBe(404);
+    const { readdirSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    expect(readdirSync(join(pasta, '00000000-0000-0000-0000-000000000001'))).not.toContain(a.id);
+  });
+
+  it('arquivo de outra pessoa ou de outra conversa não pode ser anexado à mensagem', async () => {
+    const a = (await sobe('ven', PNG, 'conversa=vendas&nome=a.png')).json().arquivo;
+    expect((await enviar('aux', 'vendas', 'meu', { arquivoId: a.id })).statusCode).toBe(400);
+    expect((await enviar('ven', 'geral', 'outro canal', { arquivoId: a.id })).statusCode).toBe(400);
+    expect((await enviar('ven', 'vendas', 'ok', { arquivoId: a.id })).statusCode).toBe(201);
+    expect((await enviar('ven', 'vendas', 'de novo', { arquivoId: a.id })).statusCode).toBe(400);
+  });
+
+  it('funcionário novo NÃO vê nada de antes da criação: lista, mensagens, busca, mensagem direta e URL do arquivo', async () => {
+    const antes = (await sobe('ven', PNG, 'conversa=geral&nome=antes.png')).json().arquivo;
+    const msgAntes = (await enviar('ven', 'geral', 'segredo-anterior', { arquivoId: antes.id })).json().mensagem;
+    await new Promise((r) => setTimeout(r, 30));
+    id.novo = await criarUsuario(pool, { email: 'novo@loja.com', perfil: 'VENDEDOR' });
+    c.novo = await entrar(app, 'novo@loja.com');
+    const msgs = (await ch('novo', 'GET', '/api/chat/mensagens?conversa=geral')).json().mensagens as { texto: string }[];
+    expect(msgs).toHaveLength(0);
+    expect((await ch('novo', 'GET', '/api/chat/mensagens?conversa=vendas')).json().mensagens).toHaveLength(0);
+    expect((await ch('novo', 'GET', `/api/chat/mensagem/${msgAntes.id}`)).statusCode).toBe(404);
+    expect((await ch('novo', 'GET', '/api/chat/busca?q=segredo')).json().mensagens).toHaveLength(0);
+    expect((await baixa('novo', antes.id)).statusCode).toBe(404);
+    expect((await ch('novo', 'DELETE', `/api/chat/mensagens/${msgAntes.id}`)).statusCode).toBe(404);
+    const geral = (await ch('novo', 'GET', '/api/chat/conversas')).json().canais.find((x: { id: string }) => x.id === 'geral');
+    expect(geral.ultima).toBeNull();
+    expect(geral.naoLidas).toBe(0);
+    const depois = (await sobe('ven', PNG, 'conversa=geral&nome=depois.png')).json().arquivo;
+    const msgDepois = (await enviar('ven', 'geral', 'bem-vindo', { arquivoId: depois.id })).json().mensagem;
+    const novas = (await ch('novo', 'GET', '/api/chat/mensagens?conversa=geral')).json().mensagens as { id: string }[];
+    expect(novas.map((m) => m.id)).toEqual([msgDepois.id]);
+    expect((await baixa('novo', depois.id)).statusCode).toBe(200);
+    expect((await baixa('ven', antes.id)).statusCode).toBe(200);
+  });
+});
