@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useListaTeclado } from '@/lib/teclado';
 import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
@@ -16,9 +16,9 @@ import { cn } from '@/lib/utils';
 import { dataHoraBR, isoParaLocal, localParaIso, STATUS_PEDIDO } from '../pedidos/formato';
 import { TelaMedicao } from './medicao';
 import { Aceite } from '../instalacoes/instalacoes';
-import { CabecalhoPagina, Pilulas } from '@/components/pagina';
+import { CabecalhoPagina } from '@/components/pagina';
 import {
-  COR_TIPO, GradeMes, GradeTempo, horaTxt, isoDia, NOME_TIPO, type Alerta, type EventoAgenda, type TipoEvento,
+  COR_TIPO, GradeMes, GradeTempo, horaTxt, isoDia, NOME_TIPO, nivelAlerta, type Alerta, type EventoAgenda, type TipoEvento,
 } from '@/components/agenda-grade';
 
 /**
@@ -113,6 +113,7 @@ export function Agenda({ admin }: { admin: boolean }) {
   const [visao, setVisao] = useState<Visao>('SEMANA');
   const [ref, setRef] = useState('');
   const [tipos, setTipos] = useState<Record<TipoEvento, boolean>>({ MEDICAO: true, INSTALACAO: true, REUNIAO: true });
+  const [mostrarCanceladas, setMostrarCanceladas] = useState(false);
   const [responsavel, setResponsavel] = useState('');
   const [vendedores, setVendedores] = useState<{ id: string; nome: string }[]>([]);
   const [dados, setDados] = useState<RespostaAgenda | null>(null);
@@ -232,7 +233,7 @@ export function Agenda({ admin }: { admin: boolean }) {
     return lista.sort((a, b) => a.inicio.localeCompare(b.inicio));
   }, [dados, offline, locais]);
 
-  const visiveis = eventos.filter((e) => tipos[e.tipo]);
+  const visiveis = eventos.filter((e) => tipos[e.tipo] && (mostrarCanceladas || e.situacao !== 'CANCELADO'));
   const doDia = visiveis.filter((e) => isoDia(new Date(e.inicio)) === hoje);
   const comAlerta = visiveis.filter((e) => e.situacao === 'ABERTO' && e.alertas.length > 0);
 
@@ -273,37 +274,49 @@ export function Agenda({ admin }: { admin: boolean }) {
       )}
 
       {/* Barra: navegação, visão, legenda/filtro por tipo e equipe */}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="outline" aria-label="Anterior" onClick={() => mover(-1)}>←</Button>
-        <Button size="sm" variant={ref === hoje ? 'default' : 'outline'} onClick={() => setRef(hoje)}>Hoje</Button>
-        <Button size="sm" variant="outline" aria-label="Próximo" onClick={() => mover(1)}>→</Button>
-        <h2 className="min-w-0 flex-1 text-base font-semibold first-letter:uppercase sm:text-lg">{titulo(visao, ref, dias)}</h2>
-        <Pilulas<Visao> rotulo="Visão da agenda" valor={visao} onChange={setVisao} opcoes={[['DIA', 'Dia'], ['SEMANA', 'Semana'], ['MES', 'Mês']]} />
+      <div className="space-y-3 rounded-2xl border bg-card p-3 shadow-sm sm:p-4">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className="flex items-center gap-1.5">
+            <Button size="sm" variant="outline" aria-label="Anterior" onClick={() => mover(-1)}>←</Button>
+            <Button size="sm" variant={ref === hoje ? 'default' : 'outline'} onClick={() => setRef(hoje)}>Hoje</Button>
+            <Button size="sm" variant="outline" aria-label="Próximo" onClick={() => mover(1)}>→</Button>
+          </div>
+          <h2 className="min-w-[9rem] flex-1 text-base font-semibold tracking-tight first-letter:uppercase sm:text-lg">{titulo(visao, ref, dias)}</h2>
+          <div role="group" aria-label="Visão da agenda" className="flex w-full rounded-full border bg-muted/40 p-0.5 sm:inline-flex sm:w-auto">
+            {([['DIA', 'Dia'], ['SEMANA', 'Semana'], ['MES', 'Mês']] as const).map(([v, nome]) => (
+              <button key={v} type="button" aria-pressed={visao === v} onClick={() => setVisao(v)}
+                className={cn('min-h-9 flex-1 rounded-full px-4 text-xs font-semibold transition-colors sm:flex-none', visao === v ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>{nome}</button>
+            ))}
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 sm:gap-x-4">
+            {(['MEDICAO', 'INSTALACAO', 'REUNIAO'] as TipoEvento[]).map((t) => (
+              <button key={t} type="button" aria-pressed={tipos[t]} onClick={() => setTipos({ ...tipos, [t]: !tipos[t] })}
+                className={cn('inline-flex min-h-8 items-center gap-1.5 rounded-md px-0.5 text-xs font-medium transition-opacity hover:opacity-100', !tipos[t] && 'opacity-40')}>
+                <span className={cn('h-2.5 w-2.5 rounded-full', COR_TIPO[t].ponto)} />{NOME_TIPO[t]}
+              </button>
+            ))}
+              <button type="button" aria-pressed={mostrarCanceladas} onClick={() => setMostrarCanceladas(!mostrarCanceladas)}
+                className={cn('inline-flex min-h-8 items-center gap-1.5 rounded-md px-0.5 text-xs font-medium transition-opacity hover:opacity-100', !mostrarCanceladas && 'opacity-40')}>
+                <span className="h-2.5 w-2.5 rounded-full border border-dashed border-muted-foreground" />Canceladas
+              </button>
+          </div>
+          {(dados || offline) && (
+            <p className="text-xs text-muted-foreground">
+              Hoje <strong className="text-foreground">{doDia.length}</strong>
+              <span className="mx-2 opacity-40">|</span>
+              Alertas <strong className={comAlerta.length ? 'text-red-600 dark:text-red-400' : 'text-foreground'}>{comAlerta.length}</strong>
+            </p>
+          )}
+          {admin && (
+            <select aria-label="Responsável" className={`${classeSelect} !h-9 w-full text-xs sm:ml-auto sm:w-52`} value={responsavel} onChange={(e) => setResponsavel(e.target.value)}>
+              <option value="">Toda a equipe</option>
+              {vendedores.map((v) => <option key={v.id} value={v.id}>{v.nome}</option>)}
+            </select>
+          )}
+        </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {(['MEDICAO', 'INSTALACAO', 'REUNIAO'] as TipoEvento[]).map((t) => (
-          <button key={t} type="button" aria-pressed={tipos[t]} onClick={() => setTipos({ ...tipos, [t]: !tipos[t] })}
-            className={cn('inline-flex min-h-9 items-center gap-2 rounded-full border px-3 text-xs font-semibold transition-opacity', COR_TIPO[t].pilula, !tipos[t] && 'opacity-40')}>
-            <span className={cn('h-2.5 w-2.5 rounded-full', COR_TIPO[t].ponto)} />{NOME_TIPO[t]}
-          </button>
-        ))}
-        <span className="hidden items-center gap-3 text-[11px] text-muted-foreground md:inline-flex">
-          <span>✓ concluído</span><span className="line-through">cancelado</span><span><span className="rounded px-1 ring-2 ring-red-500">⚠</span> atrasado/conflito</span><span><span className="rounded px-1 ring-2 ring-amber-500">⚠</span> atenção</span>
-        </span>
-        {admin && (
-          <select aria-label="Responsável" className={`${classeSelect} sm:ml-auto sm:w-56`} value={responsavel} onChange={(e) => setResponsavel(e.target.value)}>
-            <option value="">Toda a equipe</option>
-            {vendedores.map((v) => <option key={v.id} value={v.id}>{v.nome}</option>)}
-          </select>
-        )}
-      </div>
-
-      {(dados || offline) && (
-        <p className="text-sm text-muted-foreground">
-          Hoje: <strong className="text-foreground">{doDia.length}</strong> compromisso(s)
-          {comAlerta.length > 0 && <> · <strong className="text-red-600 dark:text-red-400">{comAlerta.length} com alerta</strong> neste período</>}
-        </p>
-      )}
 
       {visao === 'MES'
         ? <GradeMes dias={dias} mesAtual={aoMeioDia(ref).getMonth()} eventos={visiveis} hoje={hoje} onAbrir={abrirEvento} onDia={(d) => { setRef(d); setVisao('DIA'); }} />
@@ -311,65 +324,58 @@ export function Agenda({ admin }: { admin: boolean }) {
       {(dados || offline) && visiveis.length === 0 && <p className="text-sm text-muted-foreground">Nada marcado neste período.</p>}
 
       {!offline && (comAlerta.length > 0 || (pend && (pend.semVisita.length > 0 || pend.aConferir.length > 0 || pend.atrasadas.length > 0)) || semData.length > 0) && (
-        <Card>
-          <CardHeader><CardTitle>Precisa de atenção</CardTitle></CardHeader>
-          <CardContent className="space-y-3 text-sm">
+        <section aria-label="Precisa de atenção" className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+          <h3 className="border-b bg-muted/30 px-4 py-3 text-sm font-semibold">Precisa de atenção</h3>
+          <div className="divide-y text-sm">
             {comAlerta.length > 0 && (
-              <div>
-                <p className="font-medium">Alertas neste período ({comAlerta.length})</p>
+              <GrupoAlerta titulo="Alertas neste período" total={comAlerta.length}>
                 {comAlerta.map((e) => (
-                  <button key={e.chave} type="button" onClick={() => abrirEvento(e)} className="flex w-full flex-wrap items-center gap-2 border-t py-1 text-left hover:underline">
-                    <span className={cn('h-2.5 w-2.5 rounded-full', COR_TIPO[e.tipo].ponto)} />
-                    <span className="font-medium">{horaTxt(e.inicio)} {e.titulo}</span>
-                    <span className={e.alertas.some((a) => a.nivel === 'perigo') ? 'text-red-600 dark:text-red-400' : 'text-amber-700 dark:text-amber-400'}>{e.alertas[0]!.texto}</span>
-                  </button>
+                  <LinhaAlerta key={e.chave} onClick={() => abrirEvento(e)} ponto={COR_TIPO[e.tipo].ponto} titulo={`${horaTxt(e.inicio)} · ${e.titulo}`}
+                    detalhe={e.alertas[0]!.texto} nivel={nivelAlerta(e)} />
                 ))}
-              </div>
+              </GrupoAlerta>
             )}
             {pend && pend.aConferir.length > 0 && (
-              <div>
-                <p className="font-medium">Medidas tiradas, falta conferir ({pend.aConferir.length})</p>
+              <GrupoAlerta titulo="Medidas tiradas, falta conferir" total={pend.aConferir.length}>
                 {pend.aConferir.map((m) => (
-                  <button key={m.id} type="button" onClick={() => irPara(`m=${m.id}`)} className="flex w-full flex-wrap gap-2 border-t py-1 text-left hover:underline">
-                    <span className="font-medium">{m.clienteNome}</span><span className="text-muted-foreground">{m.numero} · {m.pedidoNumero ?? m.orcamentoCodigo ?? 'sem orçamento'}</span>
-                  </button>
+                  <LinhaAlerta key={m.id} onClick={() => irPara(`m=${m.id}`)} ponto={COR_TIPO.MEDICAO.ponto} titulo={m.clienteNome} detalhe={`${m.numero} · ${m.pedidoNumero ?? m.orcamentoCodigo ?? 'sem orçamento'}`} nivel="aviso" />
                 ))}
-              </div>
+              </GrupoAlerta>
             )}
             {pend && pend.atrasadas.length > 0 && (
-              <div>
-                <p className="font-medium">Visitas que passaram da data sem registro ({pend.atrasadas.length})</p>
+              <GrupoAlerta titulo="Visitas que passaram da data sem registro" total={pend.atrasadas.length}>
                 {pend.atrasadas.map((m) => (
-                  <button key={m.id} type="button" onClick={() => irPara(`m=${m.id}`)} className="flex w-full flex-wrap gap-2 border-t py-1 text-left hover:underline">
-                    <span className="font-medium">{m.clienteNome}</span><span className="text-muted-foreground">{dataHoraBR(m.dataAgendada)} · {m.numero}</span>
-                  </button>
+                  <LinhaAlerta key={m.id} onClick={() => irPara(`m=${m.id}`)} ponto={COR_TIPO.MEDICAO.ponto} titulo={m.clienteNome} detalhe={`${dataHoraBR(m.dataAgendada)} · ${m.numero}`} nivel="perigo" />
                 ))}
-              </div>
+              </GrupoAlerta>
             )}
             {pend && pend.semVisita.length > 0 && (
-              <div>
-                <p className="font-medium">Esperando medição, sem visita marcada ({pend.semVisita.length})</p>
-                {pend.semVisita.map((s) => (
-                  <div key={s.id} className="flex flex-wrap items-center gap-2 border-t py-1">
-                    <span className="font-medium">{s.clienteNome}</span>
-                    <span className="text-muted-foreground">{s.tipo === 'PEDIDO' ? `Pedido ${s.codigo} (venda fechada)` : `Orçamento ${s.codigo}`}{admin ? ` · ${s.vendedorNome}` : ''}</span>
-                    <Button size="sm" variant="outline" className="ml-auto" onClick={() => setPrefill({ clienteId: s.clienteId, clienteNome: s.clienteNome, orcamentoId: s.orcamentoId })}>Marcar</Button>
+              <GrupoAlerta titulo="Esperando medição, sem visita marcada" total={pend.semVisita.length}>
+                {pend.semVisita.map((x) => (
+                  <div key={x.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5">
+                    <span className={cn('h-2 w-2 shrink-0 rounded-full', COR_TIPO.MEDICAO.ponto)} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{x.clienteNome}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{x.tipo === 'PEDIDO' ? `Pedido ${x.codigo} (venda fechada)` : `Orçamento ${x.codigo}`}{admin ? ` · ${x.vendedorNome}` : ''}</span>
+                    </span>
+                    <Button size="sm" variant="outline" onClick={() => setPrefill({ clienteId: x.clienteId, clienteNome: x.clienteNome, orcamentoId: x.orcamentoId })}>Marcar</Button>
                   </div>
                 ))}
-              </div>
+              </GrupoAlerta>
             )}
             {semData.length > 0 && (
-              <div>
-                <p className="font-medium">Pedidos para instalar, sem data marcada ({semData.length})</p>
+              <GrupoAlerta titulo="Pedidos para instalar, sem data marcada" total={semData.length}>
                 {semData.map((a) => (
-                  <a key={a.id} href={`/pedidos?p=${a.id}`} className="flex flex-wrap gap-2 border-t py-1 hover:underline">
-                    <span className="font-medium">{a.numero}</span><span>{a.clienteNome}</span><Badge>{STATUS_PEDIDO[a.status] ?? a.status}</Badge>
+                  <a key={a.id} href={`/pedidos?p=${a.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 transition-colors hover:bg-muted/50">
+                    <span className={cn('h-2 w-2 shrink-0 rounded-full', COR_TIPO.INSTALACAO.ponto)} />
+                    <span className="min-w-0 flex-1"><span className="block truncate font-medium">{a.clienteNome}</span><span className="block text-xs text-muted-foreground">{a.numero}</span></span>
+                    <Badge>{STATUS_PEDIDO[a.status] ?? a.status}</Badge>
                   </a>
                 ))}
-              </div>
+              </GrupoAlerta>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       )}
       {!offline && <p className="text-xs text-muted-foreground">As instalações são marcadas no pedido (tela Pedidos) e aparecem aqui junto com as medições e reuniões.</p>}
 
@@ -379,6 +385,29 @@ export function Agenda({ admin }: { admin: boolean }) {
           onMudou={(av) => { setDetalhe(null); setAvisos(av); setRecarregar((n) => n + 1); }} />
       )}
     </div>
+  );
+}
+
+function GrupoAlerta({ titulo, total, children }: { titulo: string; total: number; children: ReactNode }) {
+  return (
+    <div>
+      <p className="flex items-center justify-between px-4 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <span>{titulo}</span><span className="rounded-full bg-muted px-2 py-0.5 tabular-nums">{total}</span>
+      </p>
+      <div className="pb-1">{children}</div>
+    </div>
+  );
+}
+function LinhaAlerta({ ponto, titulo, detalhe, nivel, onClick }: { ponto: string; titulo: string; detalhe: string; nivel: 'perigo' | 'aviso' | null; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-muted/50">
+      <span className={cn('h-2 w-2 shrink-0 rounded-full', ponto)} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium">{titulo}</span>
+        <span className="block text-xs text-muted-foreground">{detalhe}</span>
+      </span>
+      <span className={cn('shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold', nivel === 'perigo' ? 'bg-red-500/10 text-red-700 dark:text-red-300' : 'bg-amber-500/15 text-amber-800 dark:text-amber-300')}>{nivel === 'perigo' ? 'Urgente' : 'Atenção'}</span>
+    </button>
   );
 }
 
@@ -414,7 +443,7 @@ function Detalhe({ e, offline, dados, onFechar, onEditar, onMudou }: {
           <Button size="sm" variant="ghost" aria-label="Fechar" onClick={onFechar}>✕</Button>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Badge className={COR_TIPO[e.tipo].pilula}>{e.situacaoNome}</Badge>
+          <Badge className={cn('bg-transparent', COR_TIPO[e.tipo].pilula)}>{e.situacaoNome}</Badge>
         </div>
         {e.alertas.length > 0 && e.situacao === 'ABERTO' && (
           <ul className="space-y-1">
@@ -423,17 +452,17 @@ function Detalhe({ e, offline, dados, onFechar, onEditar, onMudou }: {
             ))}
           </ul>
         )}
-        <div className="space-y-1">
-          <p><strong>{dataHoraBR(e.inicio)}</strong> · até {horaTxt(new Date(fimDe(e)).toISOString())}</p>
-          {e.responsavel && <p>Responsável: {e.responsavel}</p>}
-          {e.extra.instalador && <p>Instalador: {e.extra.instalador}</p>}
-          {e.extra.cliente && <p>Cliente: {e.extra.cliente}</p>}
-          {e.extra.endereco && <p>{e.extra.endereco} {mapa && <a className="underline" href={mapa} target="_blank" rel="noopener">mapa</a>}</p>}
-          {e.extra.local && <p>Local: {e.extra.local}</p>}
-          {e.extra.telefone && <p><a className="underline" href={`tel:${e.extra.telefone}`}>{e.extra.telefone}</a></p>}
-          {e.extra.obs && <p className="text-muted-foreground">{e.extra.obs}</p>}
-          {e.extra.motivo && <p className="text-muted-foreground">Motivo do cancelamento: {e.extra.motivo}</p>}
-        </div>
+        <dl className="grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-2 border-y py-3">
+          <dt className="text-muted-foreground">Quando</dt><dd className="font-medium">{dataHoraBR(e.inicio)} <span className="font-normal text-muted-foreground">até {horaTxt(new Date(fimDe(e)).toISOString())}</span></dd>
+          {e.responsavel && <><dt className="text-muted-foreground">Responsável</dt><dd>{e.responsavel}</dd></>}
+          {e.extra.instalador && <><dt className="text-muted-foreground">Instalador</dt><dd>{e.extra.instalador}</dd></>}
+          {e.extra.cliente && <><dt className="text-muted-foreground">Cliente</dt><dd>{e.extra.cliente}</dd></>}
+          {e.extra.endereco && <><dt className="text-muted-foreground">Endereço</dt><dd>{e.extra.endereco} {mapa && <a className="whitespace-nowrap text-primary underline" href={mapa} target="_blank" rel="noopener">ver mapa</a>}</dd></>}
+          {e.extra.local && <><dt className="text-muted-foreground">Local</dt><dd>{e.extra.local}</dd></>}
+          {e.extra.telefone && <><dt className="text-muted-foreground">Telefone</dt><dd><a className="text-primary underline" href={`tel:${e.extra.telefone}`}>{e.extra.telefone}</a></dd></>}
+          {e.extra.obs && <><dt className="text-muted-foreground">Observações</dt><dd>{e.extra.obs}</dd></>}
+          {e.extra.motivo && <><dt className="text-muted-foreground">Cancelada</dt><dd>{e.extra.motivo}</dd></>}
+        </dl>
         {erro && <p className="rounded-lg border border-red-500/50 bg-red-500/10 px-2 py-1 text-red-700 dark:text-red-300">{erro}</p>}
 
         {cancelando ? (

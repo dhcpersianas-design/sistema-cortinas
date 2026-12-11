@@ -5,8 +5,9 @@ import { cn } from '@/lib/utils';
 /**
  * Grades da agenda única (Dia/Semana em horários e Mês). Só desenho: a tela da agenda monta os eventos,
  * calcula os alertas e decide o que acontece no clique.
- * Cores de identificação: Medição = rosa, Instalação = laranja, Reunião = roxo; concluído = verde, cancelado = cinza riscado.
- * Alertas: borda vermelha (atrasado/conflito), borda amarela (a conferir/aviso).
+ * Visual sóbrio: cartão claro com faixa lateral na cor do tipo (Medição = rosa, Instalação = laranja, Reunião = roxo),
+ * texto sempre na cor normal do tema (bom contraste no claro e no escuro). Concluído = ✓, cancelado = tracejado e riscado,
+ * alerta = selo discreto no canto (vermelho: atrasado/conflito; âmbar: atenção).
  */
 
 export type TipoEvento = 'MEDICAO' | 'INSTALACAO' | 'REUNIAO';
@@ -19,22 +20,28 @@ export type EventoAgenda = {
 };
 
 export const NOME_TIPO: Record<TipoEvento, string> = { MEDICAO: 'Medição', INSTALACAO: 'Instalação', REUNIAO: 'Reunião' };
-export const COR_TIPO: Record<TipoEvento, { bloco: string; ponto: string; pilula: string }> = {
-  MEDICAO: { bloco: 'border-l-rose-500 bg-rose-500/15 text-rose-950 dark:text-rose-100', ponto: 'bg-rose-500', pilula: 'border-rose-500/60 bg-rose-500/10 text-rose-700 dark:text-rose-300' },
-  INSTALACAO: { bloco: 'border-l-orange-500 bg-orange-500/15 text-orange-950 dark:text-orange-100', ponto: 'bg-orange-500', pilula: 'border-orange-500/60 bg-orange-500/10 text-orange-700 dark:text-orange-300' },
-  REUNIAO: { bloco: 'border-l-violet-500 bg-violet-500/15 text-violet-950 dark:text-violet-100', ponto: 'bg-violet-500', pilula: 'border-violet-500/60 bg-violet-500/10 text-violet-700 dark:text-violet-300' },
+export const COR_TIPO: Record<TipoEvento, { faixa: string; ponto: string; pilula: string }> = {
+  MEDICAO: { faixa: 'border-l-rose-500', ponto: 'bg-rose-500', pilula: 'border-rose-500/40 text-rose-700 dark:text-rose-300' },
+  INSTALACAO: { faixa: 'border-l-orange-500', ponto: 'bg-orange-500', pilula: 'border-orange-500/40 text-orange-700 dark:text-orange-300' },
+  REUNIAO: { faixa: 'border-l-violet-500', ponto: 'bg-violet-500', pilula: 'border-violet-500/40 text-violet-700 dark:text-violet-300' },
 };
 
+/** Maior gravidade entre os alertas abertos do evento (ou null). */
+export function nivelAlerta(e: EventoAgenda): 'perigo' | 'aviso' | null {
+  if (e.situacao !== 'ABERTO' || e.alertas.length === 0) return null;
+  return e.alertas.some((a) => a.nivel === 'perigo') ? 'perigo' : 'aviso';
+}
+
 export function classeBloco(e: EventoAgenda) {
-  if (e.situacao === 'CANCELADO') return 'border-l-muted-foreground bg-muted text-muted-foreground line-through opacity-70';
-  if (e.situacao === 'CONCLUIDO') return `${COR_TIPO[e.tipo].bloco} !border-l-emerald-500 opacity-80`;
-  return COR_TIPO[e.tipo].bloco;
+  if (e.situacao === 'CANCELADO') return 'border-dashed border-border bg-muted/40 text-muted-foreground line-through';
+  return cn('border-border bg-card text-foreground shadow-sm hover:shadow-md', e.situacao === 'CONCLUIDO' && 'bg-muted/40');
 }
-export function classeAlerta(e: EventoAgenda) {
-  if (e.situacao !== 'ABERTO' || e.alertas.length === 0) return '';
-  return e.alertas.some((a) => a.nivel === 'perigo') ? 'ring-2 ring-red-500' : 'ring-2 ring-amber-500';
+function Selo({ e }: { e: EventoAgenda }) {
+  const n = nivelAlerta(e);
+  if (e.situacao === 'CONCLUIDO') return <span aria-label="concluído" className="shrink-0 text-emerald-600 dark:text-emerald-400">✓</span>;
+  if (!n) return null;
+  return <span aria-label="alerta" className={cn('inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full text-[9px] font-bold leading-none text-white', n === 'perigo' ? 'bg-red-600' : 'bg-amber-500')}>!</span>;
 }
-const simbolo = (e: EventoAgenda) => (e.situacao === 'CONCLUIDO' ? '✓ ' : e.situacao === 'ABERTO' && e.alertas.length ? '⚠ ' : '');
 
 const p2 = (n: number) => String(n).padStart(2, '0');
 export const isoDia = (dt: Date) => `${dt.getFullYear()}-${p2(dt.getMonth() + 1)}-${p2(dt.getDate())}`;
@@ -47,7 +54,8 @@ const nomeDia = (iso: string, fmt: 'curto' | 'longo') => {
     : d.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
 };
 
-const ALTURA_HORA = 48;
+const ALTURA_HORA = 56;
+const GUTTER = '3.25rem';
 
 /** Distribui eventos que se sobrepõem lado a lado. */
 function colunas(lista: EventoAgenda[]) {
@@ -89,40 +97,66 @@ export function GradeTempo({ dias, eventos, hoje, onAbrir, onDia }: {
     const i = dias.indexOf(hoje);
     if (el && i > 0 && el.scrollWidth > el.clientWidth) el.scrollLeft = Math.max(0, (i / dias.length) * el.scrollWidth - 60);
   }, [dias, hoje]);
+  const colunasCss = `${GUTTER} repeat(${dias.length}, minmax(0, 1fr))`;
 
   return (
-    <div ref={rolagem} className="overflow-x-auto rounded-2xl border bg-card">
-      <div style={{ minWidth: unico ? undefined : 760 }}>
-        <div className="grid border-b" style={{ gridTemplateColumns: `3rem repeat(${dias.length}, minmax(0, 1fr))` }}>
+    <div ref={rolagem} className="overflow-x-auto rounded-2xl border bg-card shadow-sm">
+      <div style={{ minWidth: unico ? undefined : 780 }}>
+        <div className="grid border-b bg-muted/30" style={{ gridTemplateColumns: colunasCss }}>
           <div />
-          {dias.map((d) => (
-            <button key={d} type="button" onClick={() => onDia?.(d)} disabled={!onDia} className={cn('border-l px-1 py-2 text-center text-xs', d === hoje && 'bg-primary/10 font-semibold text-primary')}>
-              <span className="block first-letter:uppercase">{unico ? nomeDia(d, 'longo') : nomeDia(d, 'curto')}</span>
-              {!unico && <span className="block text-base font-semibold leading-tight">{Number(d.slice(8))}</span>}
-            </button>
-          ))}
+          {dias.map((d) => {
+            const eHoje = d === hoje;
+            return (
+              <button key={d} type="button" onClick={() => onDia?.(d)} disabled={!onDia}
+                className={cn('flex flex-col items-center gap-0.5 border-l py-2.5 text-xs transition-colors', onDia && 'hover:bg-muted/60')}>
+                <span className={cn('font-medium uppercase tracking-wide', eHoje ? 'text-primary' : 'text-muted-foreground')}>
+                  {unico ? nomeDia(d, 'longo') : nomeDia(d, 'curto')}
+                </span>
+                {!unico && (
+                  <span className={cn('flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold', eHoje ? 'bg-primary text-primary-foreground' : 'text-foreground')}>
+                    {Number(d.slice(8))}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
-        <div className="grid" style={{ gridTemplateColumns: `3rem repeat(${dias.length}, minmax(0, 1fr))` }}>
-          <div>{horas.map((h) => <div key={h} style={{ height: ALTURA_HORA }} className="pr-1 text-right text-[11px] text-muted-foreground"><span className="relative -top-2">{p2(h)}h</span></div>)}</div>
+        <div className="grid" style={{ gridTemplateColumns: colunasCss }}>
+          <div className="relative">
+            {horas.map((h) => (
+              <div key={h} style={{ height: ALTURA_HORA }} className="pr-2 pt-1 text-right text-[11px] tabular-nums text-muted-foreground">{p2(h)}:00</div>
+            ))}
+          </div>
           {dias.map((d) => {
             const lista = porDia.get(d) ?? [];
             const pos = colunas(lista);
             return (
-              <div key={d} className={cn('relative border-l', d === hoje && 'bg-primary/5')} style={{ height: horas.length * ALTURA_HORA }}>
-                {horas.map((h) => <div key={h} style={{ height: ALTURA_HORA }} className="border-t border-border/60" />)}
+              <div key={d} className={cn('relative border-l', d === hoje && 'bg-primary/[0.04]')} style={{ height: horas.length * ALTURA_HORA }}>
+                {horas.map((h) => <div key={h} style={{ height: ALTURA_HORA }} className="border-t border-border/70" />)}
                 {d === hoje && posAgora > 0 && posAgora < horas.length * ALTURA_HORA && (
-                  <div className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-red-500" style={{ top: posAgora }}><span className="absolute -left-1 -top-[5px] h-2 w-2 rounded-full bg-red-500" /></div>
+                  <div className="pointer-events-none absolute inset-x-0 z-10 border-t border-red-500" style={{ top: posAgora }}>
+                    <span className="absolute -left-1 -top-[4px] h-2 w-2 rounded-full bg-red-500" />
+                  </div>
                 )}
                 {lista.map((e) => {
                   const p = pos.get(e.chave)!;
                   const topo = (horaDecimal(e.inicio) - ini) * ALTURA_HORA;
                   const alt = Math.max(e.duracaoH, 0.75) * ALTURA_HORA;
+                  const cascata = p.total > 1 && !unico; // semana: sobrepostos em cascata (lado a lado ficaria ilegível)
+                  const estreito = false;
                   return (
                     <button key={e.chave} type="button" onClick={() => onAbrir(e)} title={`${horaTxt(e.inicio)} ${NOME_TIPO[e.tipo]} · ${e.titulo}`}
-                      className={cn('absolute overflow-hidden rounded-md border-l-4 px-1.5 py-1 text-left text-[11px] leading-tight shadow-sm transition-shadow hover:z-20 hover:shadow-md focus-visible:z-20', classeBloco(e), classeAlerta(e))}
-                      style={{ top: topo + 1, height: alt - 2, left: `calc(${(p.col / p.total) * 100}% + 2px)`, width: `calc(${100 / p.total}% - 4px)` }}>
-                      <span className="block font-semibold">{simbolo(e)}{horaTxt(e.inicio)} {e.titulo}</span>
-                      {alt > 52 && <span className="block truncate opacity-80">{NOME_TIPO[e.tipo]} · {e.subtitulo}</span>}
+                      className={cn('absolute flex flex-col gap-0.5 overflow-hidden rounded-lg border py-1 pl-3.5 pr-2 text-left text-xs leading-tight transition-shadow duration-150 hover:z-20 focus-visible:z-20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary', classeBloco(e))}
+                      style={cascata
+                        ? { top: topo + 2, height: alt - 4, left: p.col * 16 + 3, width: `calc(100% - ${p.col * 16 + 6}px)`, zIndex: p.col + 1 }
+                        : { top: topo + 2, height: alt - 4, left: `calc(${(p.col / p.total) * 100}% + 3px)`, width: `calc(${100 / p.total}% - 6px)` }}>
+                      <span aria-hidden className={cn('absolute inset-y-1.5 left-1.5 w-[3px] rounded-full', e.situacao === 'CANCELADO' ? 'bg-muted-foreground/40' : COR_TIPO[e.tipo].ponto)} />
+                      <span className="flex items-center gap-1">
+                        <span className="min-w-0 flex-1 truncate font-semibold">{e.titulo}</span>
+                        <Selo e={e} />
+                      </span>
+                      <span className="truncate text-[11px] text-muted-foreground">{horaTxt(e.inicio)}{estreito ? '' : ` · ${NOME_TIPO[e.tipo]}`}</span>
+                      {alt > 64 && !estreito && <span className="truncate text-[11px] text-muted-foreground">{e.subtitulo}</span>}
                     </button>
                   );
                 })}
@@ -141,31 +175,37 @@ export function GradeMes({ dias, mesAtual, eventos, hoje, onAbrir, onDia }: {
   const porDia = new Map<string, EventoAgenda[]>();
   for (const e of eventos) { const k = isoDia(new Date(e.inicio)); porDia.set(k, [...(porDia.get(k) ?? []), e]); }
   return (
-    <div className="overflow-hidden rounded-2xl border bg-card">
-      <div className="grid grid-cols-7 border-b text-center text-xs font-semibold text-muted-foreground">
-        {dias.slice(0, 7).map((d) => <div key={d} className="py-2 capitalize">{nomeDia(d, 'curto')}</div>)}
+    <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+      <div className="grid grid-cols-7 border-b bg-muted/30 text-center text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        {dias.slice(0, 7).map((d) => <div key={d} className="py-2.5">{nomeDia(d, 'curto')}</div>)}
       </div>
       <div className="grid grid-cols-7">
-        {dias.map((d) => {
+        {dias.map((d, i) => {
           const lista = (porDia.get(d) ?? []).sort((a, b) => a.inicio.localeCompare(b.inicio));
           const fora = Number(d.slice(5, 7)) - 1 !== mesAtual;
-          const perigo = lista.some((e) => e.situacao === 'ABERTO' && e.alertas.some((a) => a.nivel === 'perigo'));
+          const nivel = lista.some((e) => nivelAlerta(e) === 'perigo') ? 'perigo' : lista.some((e) => nivelAlerta(e) === 'aviso') ? 'aviso' : null;
           return (
-            <div key={d} className={cn('min-h-[5.5rem] border-b border-l p-1 sm:min-h-28', fora && 'bg-muted/40 text-muted-foreground', d === hoje && 'bg-primary/10')}>
-              <button type="button" onClick={() => onDia(d)} className={cn('mb-1 flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs font-semibold hover:bg-muted', d === hoje && 'bg-primary text-primary-foreground hover:bg-primary')}>
-                {Number(d.slice(8))}{perigo && <span className="ml-0.5 text-red-500">●</span>}
+            <div key={d} className={cn('flex min-h-[4.75rem] min-w-0 flex-col gap-1 border-l p-1.5 sm:min-h-[7.5rem] sm:p-2', i >= 7 && 'border-t', i % 7 === 0 && 'border-l-0', fora && 'bg-muted/30', d === hoje && 'bg-primary/[0.05]')}>
+              <button type="button" onClick={() => onDia(d)} aria-label={`Abrir o dia ${Number(d.slice(8))}`}
+                className={cn('flex h-6 min-w-6 items-center justify-center gap-1 self-start rounded-full px-1.5 text-xs font-semibold tabular-nums transition-colors hover:bg-muted', fora && 'text-muted-foreground', d === hoje && 'bg-primary text-primary-foreground hover:bg-primary')}>
+                {Number(d.slice(8))}
+                {nivel && <span className={cn('h-1.5 w-1.5 rounded-full', nivel === 'perigo' ? 'bg-red-500' : 'bg-amber-500')} />}
               </button>
-              {/* Celular: bolinhas coloridas; telas maiores: faixas com a hora. */}
-              <div className="flex flex-wrap gap-1 sm:hidden">
-                {lista.slice(0, 6).map((e) => <button key={e.chave} type="button" aria-label={`${horaTxt(e.inicio)} ${e.titulo}`} onClick={() => onDia(d)} className={cn('h-2.5 w-2.5 rounded-full', e.situacao === 'CANCELADO' ? 'bg-muted-foreground/50' : COR_TIPO[e.tipo].ponto)} />)}
+              {/* Celular: bolinhas na cor do tipo; telas maiores: linhas com a hora. */}
+              <div className="flex flex-wrap gap-1 px-0.5 sm:hidden">
+                {lista.slice(0, 6).map((e) => <button key={e.chave} type="button" aria-label={`${horaTxt(e.inicio)} ${e.titulo}`} onClick={() => onDia(d)} className={cn('h-2 w-2 rounded-full', e.situacao === 'CANCELADO' ? 'bg-muted-foreground/40' : COR_TIPO[e.tipo].ponto)} />)}
               </div>
-              <div className="hidden space-y-0.5 sm:block">
+              <div className="hidden min-w-0 flex-col gap-0.5 sm:flex">
                 {lista.slice(0, 3).map((e) => (
-                  <button key={e.chave} type="button" onClick={() => onAbrir(e)} className={cn('block w-full truncate rounded border-l-4 px-1 py-0.5 text-left text-[11px]', classeBloco(e), classeAlerta(e))}>
-                    {simbolo(e)}{horaTxt(e.inicio)} {e.titulo}
+                  <button key={e.chave} type="button" onClick={() => onAbrir(e)} title={`${horaTxt(e.inicio)} ${e.titulo}`}
+                    className={cn('flex w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left text-[11px] transition-colors hover:bg-muted', e.situacao === 'CANCELADO' && 'text-muted-foreground line-through')}>
+                    <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', e.situacao === 'CANCELADO' ? 'bg-muted-foreground/40' : COR_TIPO[e.tipo].ponto)} />
+                    <span className="shrink-0 tabular-nums text-muted-foreground">{horaTxt(e.inicio)}</span>
+                    <span className="min-w-0 flex-1 truncate font-medium">{e.titulo}</span>
+                    <Selo e={e} />
                   </button>
                 ))}
-                {lista.length > 3 && <button type="button" onClick={() => onDia(d)} className="text-[11px] font-semibold text-primary hover:underline">+{lista.length - 3} mais</button>}
+                {lista.length > 3 && <button type="button" onClick={() => onDia(d)} className="px-1.5 text-left text-[11px] font-semibold text-primary hover:underline">+{lista.length - 3} mais</button>}
               </div>
             </div>
           );
