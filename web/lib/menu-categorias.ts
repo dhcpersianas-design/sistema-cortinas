@@ -37,8 +37,9 @@ export const CATEGORIAS: CategoriaMenu[] = [
   },
   {
     id: 'agenda', titulo: 'Agenda e obra', icone: 'agenda', itens: [
-      { titulo: 'Agenda e medição', href: '/agenda', permissao: 'medicoes.proprias' },
-      { titulo: 'Instalações', href: '/instalacoes', permissao: 'pedidos.proprios' },
+      { titulo: 'Agenda', href: '/agenda', permissao: 'medicoes.proprias' },
+      // DESATIVADO (0.0.79): Instalações agora fazem parte da Agenda única.
+      // { titulo: 'Instalações', href: '/instalacoes', permissao: 'pedidos.proprios' },
       { titulo: 'Pós-venda', href: '/pos-venda', permissao: 'pedidos.proprios' },
     ],
   },

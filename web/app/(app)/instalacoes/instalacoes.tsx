@@ -31,9 +31,10 @@ function telefone(t: string) {
 }
 
 function irPara(id: string | null) {
-  window.history.pushState(null, '', id ? `/instalacoes?p=${id}` : '/instalacoes');
+  window.history.pushState(null, '', id ? `/agenda?i=${id}` : '/agenda');
 }
 
+/** DESATIVADO (Ver. 0.0.79): a lista de instalações virou a Agenda única (/agenda). Mantido só como referência; não é usado. */
 export function Instalacoes({ admin }: { admin: boolean }) {
   const sp = useSearchParams();
   const aberto = sp.get('p');
@@ -141,7 +142,7 @@ export function Instalacoes({ admin }: { admin: boolean }) {
 
 // ------------------------------------------------------------------ aceite na obra
 
-function Aceite({ id, onVoltar, onFeito }: { id: string; onVoltar: () => void; onFeito: () => void }) {
+export function Aceite({ id, onVoltar, onFeito }: { id: string; onVoltar: () => void; onFeito: () => void }) {
   const [inst, setInst] = useState<Instalacao | null | undefined>(undefined);
   const [conferido, setConferido] = useState<Record<string, boolean>>({});
   const [nome, setNome] = useState('');
@@ -166,15 +167,15 @@ function Aceite({ id, onVoltar, onFeito }: { id: string; onVoltar: () => void; o
   if (!inst) {
     return (
       <div className="space-y-3">
-        <Button variant="ghost" size="sm" onClick={onVoltar}>← Instalações</Button>
-        <Mensagens erro="Instalação não encontrada no aparelho. Com internet, abra Instalações para baixar a agenda." />
+        <Button variant="ghost" size="sm" onClick={onVoltar}>← Agenda</Button>
+        <Mensagens erro="Instalação não encontrada no aparelho. Com internet, abra a Agenda para baixar as instalações." />
       </div>
     );
   }
   if (feito || jaPendente) {
     return (
       <div className="space-y-3">
-        <Button variant="ghost" size="sm" onClick={onVoltar}>← Instalações</Button>
+        <Button variant="ghost" size="sm" onClick={onVoltar}>← Agenda</Button>
         <Mensagens ok={feito?.offline || jaPendente ? 'Aceite guardado no aparelho.' : 'Aceite registrado. Pedido concluído.'} avisos={feito?.avisos ?? ['Será enviado quando a internet voltar.']} />
         {!feito?.offline && !jaPendente && <Button asChild variant="outline"><a href={`/api/pedidos/${id}/termo-aceite.pdf`} target="_blank" rel="noopener">Ver termo assinado (PDF)</a></Button>}
       </div>
@@ -203,7 +204,7 @@ function Aceite({ id, onVoltar, onFeito }: { id: string; onVoltar: () => void; o
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="ghost" size="sm" onClick={onVoltar}>← Instalações</Button>
+        <Button variant="ghost" size="sm" onClick={onVoltar}>← Agenda</Button>
         <h1 className="text-2xl font-semibold tracking-tight">{inst.clienteNome}</h1>
         <Badge>{inst.numero}</Badge>
       </div>

@@ -256,7 +256,7 @@ function DetalhePedido({ id, admin, onVoltar }: { id: string; admin: boolean; on
           )}
 
           <div className="flex flex-wrap gap-2">
-            {tem('ACEITE') && ['PRONTO_ESTOQUE', 'INSTALACAO_AGENDADA'].includes(p.status) && <Button asChild><a href={`/instalacoes?p=${id}`}>Aceite do cliente na obra</a></Button>}
+            {tem('ACEITE') && ['PRONTO_ESTOQUE', 'INSTALACAO_AGENDADA'].includes(p.status) && <Button asChild><a href={`/agenda?i=${id}`}>Aceite do cliente na obra</a></Button>}
             {tem('AGENDAR') && <Button variant="outline" onClick={() => setPainel(painel === 'AGENDAR' ? null : 'AGENDAR')}>{p.instalacaoAgendada ? 'Reagendar instalação' : 'Agendar instalação'}</Button>}
             {tem('DESMARCAR') && <Button variant="ghost" disabled={ocupado} onClick={() => acao(`/api/pedidos/${id}/desmarcar`, {}, 'Instalação desmarcada.')}>Desmarcar</Button>}
             {tem('ABRIR_ADITIVO') && p.status !== 'CONFERENCIA_MEDIDAS' && <Button variant="outline" onClick={() => setPainel(painel === 'ADITIVO' ? null : 'ADITIVO')}>Cliente pediu mudança (aditivo)</Button>}

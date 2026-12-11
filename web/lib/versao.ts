@@ -149,5 +149,6 @@
  *   0.0.76 Novo layout de PDF "Proposta Premium" (Configurar PDF): cabeçalho com logo, tabela de itens, resumo financeiro e termo de aceite, 4 cores trocáveis (principal, destaque, escura, fundo) e 3 predefinições neutras. Layouts antigos não mudam.
  *   0.0.77 Nome do PDF no WhatsApp do celular sem acento quebrado (versão sai como "versao" no compartilhar; download e link mantêm "versão"); sigla da empresa com letras soltas (D.H.C) sai DHC.
  *   0.0.78 Chat interno estilo Telegram: envio de PDF, JPG e PNG (miniatura da imagem, cartão do PDF com nome e tamanho), mensagem de voz com gravação e player com barra de progresso, campo de escrever ajustado para celular, tablet e computador; funcionário novo não vê conversas, arquivos e áudios de antes de ser criado. Arquivos ficam em /dados/chat.
+ *   0.0.79 Agenda única: medições, instalações e reuniões numa agenda só (Dia, Semana e Mês, horários, cores por tipo e alertas de atrasado, conflito, a conferir e sem data). Reunião é compromisso novo (marcar, editar, concluir, cancelar; cliente opcional). Instalações passaram para dentro da Agenda (aceite na obra continua offline); endereços antigos redirecionam.
  */
-export const VERSAO_SISTEMA = '0.0.78';
+export const VERSAO_SISTEMA = '0.0.79';
