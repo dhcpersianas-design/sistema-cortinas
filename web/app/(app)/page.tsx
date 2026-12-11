@@ -19,11 +19,12 @@ const MODULOS: Modulo[] = [
   { id: 'social-conteudo', titulo: 'Banco de conteúdo', descricao: 'Fotos, vídeos e carrosséis (.zip) por produto e ambiente', permissao: 'social.ver', href: '/social/conteudo', icone: 'social-conteudo' },
   { id: 'social-campanhas', titulo: 'Campanhas e metas', descricao: 'Metas das campanhas e resultados anotados à mão', permissao: 'social.ver', href: '/social/campanhas', icone: 'social-campanhas' },
   { id: 'mensagens-rapidas', titulo: 'Mensagens rápidas', descricao: 'Mensagens prontas e numeradas para o cliente do WhatsApp: copiar ou enviar com 1 toque (funciona offline)', permissao: 'orcamentos.proprios', href: '/mensagens-rapidas', icone: 'mensagens-rapidas' },
-  { id: 'agenda', titulo: 'Agenda e medição', descricao: 'Visitas de medição e instalações da semana; medir na obra com fotos do vão (funciona offline)', permissao: 'medicoes.proprias', href: '/agenda', icone: 'agenda' },
+  { id: 'agenda', titulo: 'Agenda', descricao: 'Medições, instalações e reuniões numa agenda só (dia, semana e mês); medir e colher aceite na obra funciona offline', permissao: 'medicoes.proprias', href: '/agenda', icone: 'agenda' },
   { id: 'clientes', titulo: 'Clientes', descricao: 'Cadastro, histórico e pesquisa por nome, telefone ou produto (funciona offline)', permissao: 'clientes.ver', href: '/clientes', icone: 'clientes' },
   { id: 'pedidos', titulo: 'Pedidos', descricao: 'Orçamento aprovado vira pedido: medição, aditivo, sinal e andamento', permissao: 'pedidos.proprios', href: '/pedidos', icone: 'pedidos' },
   { id: 'compras', titulo: 'Compras e produção', descricao: 'Ordens por fornecedor, ficha de corte e pedido de fábrica', permissao: 'compras.gerenciar', href: '/compras', icone: 'compras' },
-  { id: 'instalacoes', titulo: 'Instalações', descricao: 'Agenda, OS e aceite do cliente na obra (funciona offline)', permissao: 'pedidos.proprios', href: '/instalacoes', icone: 'instalacoes' },
+  // DESATIVADO (0.0.79): Instalações agora fazem parte da Agenda única.
+  // { id: 'instalacoes', titulo: 'Instalações', descricao: 'Agenda, OS e aceite do cliente na obra (funciona offline)', permissao: 'pedidos.proprios', href: '/instalacoes', icone: 'instalacoes' },
   { id: 'pos-venda', titulo: 'Pós-venda', descricao: 'Ligar para o cliente depois da instalação e anotar a avaliação', permissao: 'pedidos.proprios', href: '/pos-venda', icone: 'pos-venda' },
   { id: 'catalogo', titulo: 'Catálogo', descricao: 'Produtos, preços e tabela de barras do trilho', permissao: 'catalogo.editar', href: '/catalogo', icone: 'catalogo' },
   { id: 'modelos', titulo: 'Modelos de cortina', descricao: 'Cortinas prontas: tecidos, trilho, acessórios e mão de obra para puxar no orçamento', permissao: 'modelos.criar', href: '/catalogo/modelos', icone: 'modelos' },
@@ -55,7 +56,8 @@ function saudacao() {
 type OrcLinha = { id: string; codigo: string; versao: number; clienteNome: string; total: string; situacao: string; quente?: boolean; status: string; validadeAte: string | null };
 type Medicao = { id: string; dataAgendada: string; clienteNome: string; endereco: string | null };
 type Instalacao = { id: string; numero: string; data: string; clienteNome: string; endereco: string | null; status: string };
-type Agenda = { medicoes: Medicao[]; instalacoes: Instalacao[]; pendencias: { atrasadas: Medicao[]; aConferir: Medicao[] } };
+type Reuniao = { id: string; dataInicio: string; titulo: string; local: string | null; status: string };
+type Agenda = { medicoes: Medicao[]; instalacoes: Instalacao[]; reunioes?: Reuniao[]; pendencias: { atrasadas: Medicao[]; aConferir: Medicao[] } };
 type PedidoLinha = { id: string; numero: string; clienteNome: string; status: string; atrasado: boolean; previsaoEntrega: string | null; instalacaoAgendada: string | null };
 type Resumo = { faixas: Record<string, string>; mei: { mensagem: string | null; nivel: string; usadoPct: string; vendido: string; recebido: string; limite: string; ano: string } };
 
@@ -134,6 +136,7 @@ export default async function Painel() {
   const itensHoje = [
     ...(agenda?.medicoes ?? []).filter((m) => dia(m.dataAgendada) === hoje).map((m) => ({ id: `m${m.id}`, hora: hhmm(m.dataAgendada), t: m.clienteNome, s: `${m.endereco ?? 'Sem endereço'} · Medição`, tipo: 'Medição', ordem: m.dataAgendada })),
     ...(agenda?.instalacoes ?? []).filter((i) => dia(i.data) === hoje).map((i) => ({ id: `i${i.id}`, hora: hhmm(i.data), t: i.clienteNome, s: `${i.endereco ?? 'Sem endereço'} · Instalação ${i.numero}`, tipo: 'Instalação', ordem: i.data })),
+    ...(agenda?.reunioes ?? []).filter((r) => r.status !== 'CANCELADA' && dia(r.dataInicio) === hoje).map((r) => ({ id: `r${r.id}`, hora: hhmm(r.dataInicio), t: r.titulo, s: `${r.local ?? 'Reunião'} · Reunião`, tipo: 'Reunião', ordem: r.dataInicio })),
   ].sort((a, b) => a.ordem.localeCompare(b.ordem));
   const atrasadas = agenda?.pendencias.atrasadas ?? [];
   const aConferir = agenda?.pendencias.aConferir ?? [];
