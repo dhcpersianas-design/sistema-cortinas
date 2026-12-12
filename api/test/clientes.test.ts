@@ -92,7 +92,7 @@ describe('CRM de clientes', () => {
   it('WhatsApp repetido bloqueia, como o CPF (mesmo escrito de outro jeito)', async () => {
     const r = await req(ana, 'POST', '/api/clientes', { nomeCompleto: 'Esposa do João', telefoneWhatsapp: '+55 (11) 98765-4321' });
     expect(r.statusCode).toBe(409);
-    expect(r.json()).toMatchObject({ erro: 'Já existe cliente com este WhatsApp.', clienteId: idJoao });
+    expect(r.json()).toMatchObject({ erro: 'Já existe cliente com este WhatsApp: João da Conceição.', clienteId: idJoao });
     const r2 = await req(beto, 'POST', '/api/clientes', { nomeCompleto: 'Outro', telefoneWhatsapp: '11987654321' });
     expect(r2.statusCode).toBe(409);
     expect(r2.json().erro).toMatch(/outro vendedor/);
