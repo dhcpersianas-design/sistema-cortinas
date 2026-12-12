@@ -40,10 +40,13 @@ function uuidDe(texto: string): string {
   const h = createHash('sha256').update(texto).digest('hex');
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-${((parseInt(h[16]!, 16) & 0x3) | 0x8).toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
-function chaveIdempotencia(req: FastifyRequest, uso: string): string | undefined {
+function chaveIdempotencia(req: FastifyRequest, uso: string, extra = ''): string | undefined {
   const k = String(req.headers['idempotency-key'] ?? '').trim();
-  return k ? uuidDe(`${uso}:${req.routeOptions.url}:${(req.params as { ref?: string }).ref ?? ''}:${k.slice(0, 200)}`) : undefined;
+  const prm = req.params as { ref?: string; itemId?: string };
+  // O itemId (e o conteúdo do pedido, em `extra`) entram na chave: a mesma mensagem do n8n pode mexer em vários itens.
+  return k ? uuidDe(`${uso}:${req.routeOptions.url}:${prm.ref ?? ''}:${prm.itemId ?? ''}:${extra}:${k.slice(0, 200)}`) : undefined;
 }
+const hashCorpo = (corpo: unknown) => createHash('sha256').update(JSON.stringify(corpo ?? null)).digest('hex').slice(0, 16);
 
 /** Remove títulos internos entre colchetes ([...]) de textos que podem chegar ao cliente. */
 const semInterno = (s: string | null | undefined) => (s ?? '').replace(/\s*\[[^\]]*\]/g, '').trim();
@@ -64,6 +67,10 @@ export async function rotasIntegracao(app: FastifyInstance) {
     });
 
     function falhar(res: FastifyReply, e: unknown) {
+      // Falhas 4xx da integração ficam no log do container da API (sem corpo nem token) para facilitar o diagnóstico.
+      if (e instanceof ErroIntegracao || e instanceof ErroOrcamento || e instanceof ErroEntrada) {
+        app.log.warn({ rota: res.request.routeOptions.url, metodo: res.request.method, status: 'status' in e ? e.status : 400, erro: e.message }, 'integracao: pedido recusado');
+      }
       if (e instanceof ErroIntegracao) return res.code(e.status).send({ sucesso: false, erro: e.message, ...e.extra });
       if (e instanceof ErroOrcamento) return res.code(e.status).send({ sucesso: false, erro: e.message, ...e.extra });
       if (e instanceof ErroEntrada) return res.code(400).send({ sucesso: false, erro: e.message });
@@ -87,18 +94,23 @@ export async function rotasIntegracao(app: FastifyInstance) {
         if (q.whatsapp) {
           const tel = normalizarTelefone(q.whatsapp);
           if (!tel) throw new ErroIntegracao('WhatsApp inválido: use DDD + número, só dígitos (ex.: 41999998888).');
-          [linha] = await app.db.select().from(clientes).where(and(eq(clientes.lojaId, lojaId), eq(clientes.telefoneWhatsapp, tel), eq(clientes.ativo, true)));
+          [linha] = await app.db.select().from(clientes).where(and(eq(clientes.lojaId, lojaId), eq(clientes.telefoneWhatsapp, tel)));
         }
         if (!linha && q.busca) {
           const dig = soDigitos(q.busca);
-          [linha] = await app.db.select().from(clientes).where(and(eq(clientes.lojaId, lojaId), eq(clientes.ativo, true),
-            dig.length === 11 || dig.length === 14 ? eq(clientes.cpfCnpj, dig) : sql`${clientes.nomeBusca} LIKE f_busca(${termoLike(q.busca)})`)).limit(1);
+          [linha] = await app.db.select().from(clientes).where(and(eq(clientes.lojaId, lojaId),
+            dig.length === 11 || dig.length === 14 ? eq(clientes.cpfCnpj, dig) : sql`${clientes.nomeBusca} LIKE f_busca(${termoLike(q.busca)})`))
+            .orderBy(sql`${clientes.ativo} DESC`).limit(1);
         }
         if (!q.whatsapp && !q.busca) throw new ErroIntegracao('Informe o WhatsApp do cliente.');
         if (!linha) return { encontrado: false, cliente: null };
-        return { encontrado: true, cliente: await clientePublico(linha) };
+        // Cliente inativo: existe, mas não pode receber orçamento. O robô não reativa; quem decide é o supervisor.
+        return { encontrado: true, cliente: await clientePublico(linha), ...(linha.ativo ? {} : { ativo: false, aviso: avisoInativo(linha.nomeCompleto) }) };
       } catch (e) { return falhar(res, e); }
     });
+
+    const avisoInativo = (nome: string) =>
+      `O cliente "${nome}" já existe, mas está INATIVO e não pode receber orçamento. Não cadastre de novo: acione o supervisor para reativar.`;
 
     async function clientePublico(c: typeof clientes.$inferSelect) {
       const { rows } = await app.db.execute(sql`
@@ -108,7 +120,7 @@ export async function rotasIntegracao(app: FastifyInstance) {
         .sort((a, b) => String(b.dataCriacao).localeCompare(String(a.dataCriacao))).slice(0, 5);
       const enderecoCompleto = Boolean(c.cep && c.logradouro && c.numero && c.bairro && c.cidade && c.uf);
       return {
-        id: c.id, nome_completo: c.nomeCompleto, whatsapp: formatarTelefone(c.telefoneWhatsapp),
+        id: c.id, ativo: c.ativo, nome_completo: c.nomeCompleto, whatsapp: formatarTelefone(c.telefoneWhatsapp),
         cpf_cnpj: c.cpfCnpj ? formatarDocumento(c.cpfCnpj) : null, tipo_imovel: c.tipoImovel, como_conheceu: c.origemLead,
         endereco: { cep: c.cep, rua: c.logradouro, numero: c.numero, complemento: c.complemento, bairro: c.bairro, cidade: c.cidade, uf: c.uf, acesso_instalacao: c.obsAcessoInstalacao },
         cadastro_completo_para_link: Boolean(c.cpfCnpj) && enderecoCompleto,
@@ -136,6 +148,7 @@ export async function rotasIntegracao(app: FastifyInstance) {
         const robo = u(req);
         // WhatsApp é único por empresa: quem já existe é devolvido, sem duplicar.
         const [ja] = await app.db.select().from(clientes).where(and(eq(clientes.lojaId, robo.lojaId), eq(clientes.telefoneWhatsapp, tel)));
+        if (ja && !ja.ativo) throw new ErroIntegracao(avisoInativo(ja.nomeCompleto), 409, { cliente_inativo: true, cliente_id: ja.id });
         if (ja) return res.code(200).send({ criado: false, cliente: await clientePublico(ja) });
         if (b.cpf_cnpj) {
           const [outro] = await app.db.select({ id: clientes.id }).from(clientes).where(and(eq(clientes.lojaId, robo.lojaId), eq(clientes.cpfCnpj, b.cpf_cnpj.digitos)));
@@ -229,6 +242,8 @@ export async function rotasIntegracao(app: FastifyInstance) {
           observacoes_cliente: z.string().trim().max(4000).optional(),
           observacoes_internas: z.string().trim().max(4000).optional(),
         }), req.body);
+        const [cli] = await app.db.select({ ativo: clientes.ativo, nome: clientes.nomeCompleto }).from(clientes).where(and(eq(clientes.id, b.cliente_id), eq(clientes.lojaId, u(req).lojaId)));
+        if (cli && !cli.ativo) throw new ErroIntegracao(avisoInativo(cli.nome), 409, { cliente_inativo: true });
         const id = chaveIdempotencia(req, 'orc') ?? novoId();
         const ja = await app.db.execute(sql`SELECT 1 FROM orcamentos WHERE id = ${id}`);
         if (!ja.rows.length) {
@@ -246,7 +261,7 @@ export async function rotasIntegracao(app: FastifyInstance) {
     r.post<{ Params: { ref: string } }>('/api/integracao/orcamentos/:ref/itens', { preHandler: soAgente }, async (req, res) => {
       try {
         const p = validar(argsAdicionar, req.body);
-        const chave = chaveIdempotencia(req, 'item');
+        const chave = chaveIdempotencia(req, 'item', hashCorpo(req.body));
         const doc0 = await documentoDe(req, req.params.ref);
         return await emFila(doc0.c.grupoId, async () => {
           const doc = await lerNoEscopo(app.db, u(req), doc0.c.id);
@@ -275,7 +290,7 @@ export async function rotasIntegracao(app: FastifyInstance) {
           const { ctx, produtos } = await contexto(app.db, doc.c.lojaId, doc.c.tabelaComercial === 1);
           const novo = await montarItem(ctx, antigo.id, juntarEdicao(pedidoDoItem(antigo), ed), antigo);
           await gravarItens(app.db, u(req), doc, itens.map((i) => (i.id === antigo.id ? novo : i)), produtos,
-            { acao: 'ITEM_EDITADO_WHATSAPP', descricao: `${novo.ambiente}: ${ed.motivo_alteracao}`, detalhes: { itemId: antigo.id } }, chaveIdempotencia(req, 'editar'));
+            { acao: 'ITEM_EDITADO_WHATSAPP', descricao: `${novo.ambiente}: ${ed.motivo_alteracao}`, detalhes: { itemId: antigo.id } }, chaveIdempotencia(req, 'editar', hashCorpo(req.body)));
           return await resposta(app.db, doc.c.id, { extra: { item_id: antigo.id } });
         });
       } catch (e) { return falhar(res, e); }
@@ -295,7 +310,7 @@ export async function rotasIntegracao(app: FastifyInstance) {
           if (!alvo) throw new ErroIntegracao('Item não encontrado neste orçamento. Leia o orçamento para ver os item_id.', 404);
           const { produtos } = await contexto(app.db, doc.c.lojaId, doc.c.tabelaComercial === 1);
           await gravarItens(app.db, u(req), doc, itens.filter((i) => i.id !== alvo.id), produtos,
-            { acao: 'ITEM_REMOVIDO_WHATSAPP', descricao: `${alvo.ambiente}: ${b.motivo_remocao}`, detalhes: { itemId: alvo.id } }, chaveIdempotencia(req, 'remover'));
+            { acao: 'ITEM_REMOVIDO_WHATSAPP', descricao: `${alvo.ambiente}: ${b.motivo_remocao}`, detalhes: { itemId: alvo.id } }, chaveIdempotencia(req, 'remover', hashCorpo(req.query)));
           return await resposta(app.db, doc.c.id);
         });
       } catch (e) { return falhar(res, e); }
