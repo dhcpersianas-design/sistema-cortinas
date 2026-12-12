@@ -151,5 +151,7 @@
  *   0.0.78 Chat interno estilo Telegram: envio de PDF, JPG e PNG (miniatura da imagem, cartão do PDF com nome e tamanho), mensagem de voz com gravação e player com barra de progresso, campo de escrever ajustado para celular, tablet e computador; funcionário novo não vê conversas, arquivos e áudios de antes de ser criado. Arquivos ficam em /dados/chat.
  *   0.0.79 Agenda única: medições, instalações e reuniões numa agenda só (Dia, Semana e Mês, horários, cores por tipo e alertas de atrasado, conflito, a conferir e sem data). Reunião é compromisso novo (marcar, editar, concluir, cancelar; cliente opcional). Instalações passaram para dentro da Agenda (aceite na obra continua offline); endereços antigos redirecionam.
  *   0.0.80 Clientes: a busca também acha cadastros inativos (com etiqueta) e o aviso de WhatsApp/CPF repetido diz o nome do cliente existente e se está inativo.
+
+ *   0.0.81 Clientes: o Presidente pode EXCLUIR o cliente de vez (senha de exclusão); com histórico mostra o resumo do que será apagado (orçamentos, pedidos, medições, reuniões, combustível) e pede o nome do cliente; o já pago/recebido fica no financeiro. Entra no log e sai da cópia offline.
  */
-export const VERSAO_SISTEMA = '0.0.80';
+export const VERSAO_SISTEMA = '0.0.81';

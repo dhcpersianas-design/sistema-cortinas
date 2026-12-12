@@ -21,7 +21,7 @@ beforeAll(async () => {
 });
 afterAll(async () => { await app.close(); await pool.end(); });
 
-const req = (cookie: string, method: 'GET' | 'POST' | 'PATCH', url: string, payload?: object) =>
+const req = (cookie: string, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) =>
   app.inject({ method, url, headers: { cookie }, payload });
 
 const joao = {
@@ -183,6 +183,23 @@ describe('CRM de clientes', () => {
     // Na busca por texto o inativo aparece (senão some da busca mas bloqueia o cadastro repetido).
     const achado = (await req(beto, 'GET', `/api/clientes?q=${encodeURIComponent(clientes[0].nomeCompleto.slice(0, 4))}`)).json().clientes;
     expect(achado.some((c: { id: string }) => c.id === clientes[0].id)).toBe(true);
+  });
+
+  it('exclusão: só ADMIN com senha; sem vínculo apaga, com histórico pede confirmação e apaga em cascata', async () => {
+    const livre = (await req(admin, 'POST', '/api/clientes', { nomeCompleto: 'Cadastro Errado', telefoneWhatsapp: '(11) 90000-0001' })).json().cliente;
+    expect((await req(ana, 'DELETE', `/api/clientes/${livre.id}`, { senha: '1234' })).statusCode).toBe(403);
+    expect((await req(admin, 'DELETE', `/api/clientes/${livre.id}`, { senha: 'errada' })).statusCode).toBe(403);
+    expect((await req(admin, 'DELETE', `/api/clientes/${livre.id}`, { senha: '1234' })).statusCode).toBe(200);
+    expect((await req(admin, 'GET', `/api/clientes/${livre.id}`)).statusCode).toBe(404);
+
+    const preso = (await req(admin, 'POST', '/api/clientes', { nomeCompleto: 'Com Reuniao', telefoneWhatsapp: '(11) 90000-0002' })).json().cliente;
+    await pool.query(`INSERT INTO reunioes (loja_id, titulo, cliente_id, responsavel_id, data_inicio) VALUES ($1, 'x', $2, $3, NOW())`, [LOJA, preso.id, idAna]);
+    const r = await req(admin, 'DELETE', `/api/clientes/${preso.id}`, { senha: '1234' });
+    expect(r.statusCode).toBe(409);
+    expect(r.json().exigeNome).toBe(true);
+    expect((await req(admin, 'DELETE', `/api/clientes/${preso.id}`, { senha: '1234', nomeConfirmacao: 'outro nome' })).statusCode).toBe(409);
+    expect((await req(admin, 'DELETE', `/api/clientes/${preso.id}`, { senha: '1234', nomeConfirmacao: ' com reuniao ' })).statusCode).toBe(200);
+    expect((await pool.query('SELECT 1 FROM reunioes WHERE cliente_id = $1', [preso.id])).rowCount).toBe(0);
   });
 
   it('sem login: 401', async () => {

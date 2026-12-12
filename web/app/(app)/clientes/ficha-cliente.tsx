@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Mensagens } from '@/components/cadastro/campos';
-import { abrirFicha, editarCliente, type Ficha } from '@/lib/clientes-offline';
+import { abrirFicha, editarCliente, excluirCliente, ErroApi, type Ficha } from '@/lib/clientes-offline';
 import { dinheiro } from '@/lib/utils';
 import { formatarData } from '@/lib/texto';
 
@@ -14,9 +14,9 @@ const PAGAMENTO: Record<string, string> = {
 };
 const rotulo = (s: string) => s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, ' ');
 
-type Props = { id: string; admin: boolean; onVoltar: () => void; onEditar: () => void; onAlterado: () => void };
+type Props = { id: string; admin: boolean; presidente?: boolean; onVoltar: () => void; onEditar: () => void; onAlterado: () => void };
 
-export function FichaCliente({ id, admin, onVoltar, onEditar, onAlterado }: Props) {
+export function FichaCliente({ id, admin, presidente = false, onVoltar, onEditar, onAlterado }: Props) {
   const [ficha, setFicha] = useState<Ficha | null | undefined>(undefined);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -40,6 +40,21 @@ export function FichaCliente({ id, admin, onVoltar, onEditar, onAlterado }: Prop
     } catch (e) { setErro((e as Error).message); }
   }
 
+  async function excluir() {
+    const senha = window.prompt(`Excluir "${c.nomeCompleto}" de vez? Não tem volta.\nDigite a senha de exclusão:`);
+    if (senha === null) return;
+    try {
+      try { await excluirCliente(c.id, senha); } catch (e) {
+        // Cliente com histórico: mostra o que será apagado e pede o nome para confirmar.
+        if (!(e instanceof ErroApi) || !e.dados.exigeNome) throw e;
+        const nome = window.prompt(`ATENÇÃO. ${e.message}\n\nNome do cliente: ${c.nomeCompleto}`);
+        if (nome === null) return;
+        await excluirCliente(c.id, senha, nome);
+      }
+      onAlterado(); onVoltar();
+    } catch (e) { setErro((e as Error).message); }
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -55,6 +70,7 @@ export function FichaCliente({ id, admin, onVoltar, onEditar, onAlterado }: Prop
         <Button variant="outline" onClick={onEditar}>Editar</Button>
         <Button asChild variant="outline"><a href={`/orcamentos?cliente=${c.id}`}>Novo orçamento</a></Button>
         {admin && !c.pendente && <Button variant="outline" onClick={alternarAtivo}>{c.ativo === false ? 'Reativar' : 'Inativar'}</Button>}
+        {presidente && !c.pendente && <Button variant="outline" className="text-destructive" onClick={excluir}>Excluir cliente</Button>}
       </div>
 
       <Card>
