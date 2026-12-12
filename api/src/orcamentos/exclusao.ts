@@ -71,7 +71,7 @@ export async function exclusaoDoOrcamento(db: Exec, u: UsuarioSessao, grupoId: s
   return g ? regraExclusao(u, g) : { pode: false, exigeSenha: false, explicacao: null };
 }
 
-function senhaConfere(digitada: string | undefined, certa: string): boolean {
+export function senhaConfere(digitada: string | undefined, certa: string): boolean {
   // Compara o hash (mesmo tamanho) para não vazar nada pelo tempo de resposta.
   const h = (s: string) => createHash('sha256').update(s).digest();
   return typeof digitada === 'string' && timingSafeEqual(h(digitada), h(certa));
@@ -174,4 +174,50 @@ export function agendarLimpezaOrcamentos(opcoes: {
   t.unref();
   setTimeout(rodar, 2 * 60_000).unref();
   return () => clearInterval(t);
+}
+
+
+/** O que está ligado a um cliente (para o resumo da exclusão definitiva). */
+export async function vinculosDoCliente(db: Exec, clienteId: string) {
+  const [r] = await linhas<Record<string, number>>(db, sql`
+    SELECT (SELECT COUNT(DISTINCT grupo_id) FROM orcamentos WHERE cliente_id = ${clienteId})::int AS orcamentos,
+           (SELECT COUNT(*) FROM pedidos WHERE cliente_id = ${clienteId})::int AS pedidos,
+           (SELECT COUNT(*) FROM lancamentos_financeiros WHERE cliente_id = ${clienteId} AND status <> 'LIQUIDADO')::int AS financeiro_aberto,
+           (SELECT COUNT(*) FROM lancamentos_financeiros WHERE cliente_id = ${clienteId} AND status = 'LIQUIDADO')::int AS financeiro_pago,
+           (SELECT COUNT(*) FROM medicoes WHERE cliente_id = ${clienteId})::int AS medicoes,
+           (SELECT COUNT(*) FROM reunioes WHERE cliente_id = ${clienteId})::int AS reunioes,
+           (SELECT COUNT(*) FROM viagens_combustivel WHERE cliente_id = ${clienteId})::int AS combustivel`);
+  return r ?? {};
+}
+
+/**
+ * Exclusão definitiva do cliente COM o histórico (Gabriel, 12/12/2026), só o Presidente.
+ * Apaga orçamentos (todas as versões), pedidos, medições/instalações, reuniões e viagens de combustível.
+ * O que já foi pago/recebido fica no financeiro sem vínculo; o previsto sai. Cada projeto deixa
+ * sua linha em orcamentos_excluidos.
+ */
+export async function excluirClienteComHistorico(db: Banco, u: UsuarioSessao, clienteId: string) {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT id FROM clientes WHERE id = ${clienteId} FOR UPDATE`);
+    const grupos = await linhas<{ grupoId: string }>(tx, sql`SELECT DISTINCT grupo_id AS "grupoId" FROM orcamentos WHERE cliente_id = ${clienteId}`);
+    for (const { grupoId } of grupos) {
+      const g = await lerGrupo(tx, grupoId, true);
+      if (g) await apagarGrupo(tx, g, 'PEDIDO_ADMIN', u.id);
+    }
+    // Pedidos que sobraram ligados ao cliente (sem orçamento do mesmo grupo).
+    const resto = await linhas<{ id: string }>(tx, sql`SELECT id FROM pedidos WHERE cliente_id = ${clienteId}`);
+    if (resto.length) {
+      const pids = sql.join(resto.map((p) => sql`${p.id}::uuid`), sql`, `);
+      await tx.execute(sql`UPDATE orcamentos SET aditivo_pedido_id = NULL WHERE aditivo_pedido_id IN (${pids})`);
+      await tx.execute(sql`DELETE FROM lancamentos_financeiros WHERE pedido_id IN (${pids}) AND status <> 'LIQUIDADO'`);
+      await tx.execute(sql`UPDATE lancamentos_financeiros SET pedido_id = NULL WHERE pedido_id IN (${pids})`);
+      await tx.execute(sql`DELETE FROM pedidos WHERE id IN (${pids})`);
+    }
+    await tx.execute(sql`DELETE FROM lancamentos_financeiros WHERE cliente_id = ${clienteId} AND status <> 'LIQUIDADO'`);
+    await tx.execute(sql`UPDATE lancamentos_financeiros SET cliente_id = NULL WHERE cliente_id = ${clienteId}`);
+    await tx.execute(sql`DELETE FROM medicoes WHERE cliente_id = ${clienteId}`);
+    await tx.execute(sql`DELETE FROM reunioes WHERE cliente_id = ${clienteId}`);
+    await tx.execute(sql`DELETE FROM viagens_combustivel WHERE cliente_id = ${clienteId}`);
+    await tx.execute(sql`DELETE FROM clientes WHERE id = ${clienteId} AND loja_id = ${u.lojaId}`);
+  });
 }

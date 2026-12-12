@@ -44,6 +44,12 @@ async function chamar<T>(caminho: string, method = 'GET', corpo?: unknown): Prom
   return dados as T;
 }
 
+/** Exclusão definitiva (só Presidente, com a senha de exclusão). Exige internet; tira também a cópia do aparelho. */
+export async function excluirCliente(id: string, senha: string, nomeConfirmacao?: string): Promise<void> {
+  await chamar<{ excluido: boolean }>(`/api/clientes/${id}`, 'DELETE', { senha, nomeConfirmacao });
+  await apagar('clientes', id);
+}
+
 /** Falha de rede (sem internet), diferente de erro devolvido pela API. */
 const semRede = (e: unknown) => !(e instanceof ErroApi);
 

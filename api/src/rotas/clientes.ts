@@ -3,6 +3,8 @@ import { and, asc, eq, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { clientes, usuarios } from '../db/schema.js';
 import { exigir } from '../auth/plugin.js';
+import { registrar } from '../auditoria/servico.js';
+import { excluirClienteComHistorico, senhaConfere, vinculosDoCliente } from '../orcamentos/exclusao.js';
 import { pode } from '../auth/permissoes.js';
 import {
   documentoOpcional, emailOpcional, endereco, mensagemErro, telefoneObrigatorio, telefoneOpcional, termoLike, textoOpcional,
@@ -273,6 +275,62 @@ export async function rotasClientes(app: FastifyInstance) {
     }
     const cliente = await buscarUm(req, atual.id);
     return { cliente, avisos: [] };
+  });
+
+  /**
+   * Exclusão definitiva (Gabriel, 12/12/2026): só o Presidente (ADMIN), com a senha de exclusão
+   * (SENHA_EXCLUSAO_PEDIDO). Sem vínculo: apaga direto. Com histórico: devolve o resumo do que será
+   * apagado (409 exigeNome) e só exclui em cascata quando vier o nome do cliente digitado.
+   */
+  app.delete<{ Params: { id: string } }>('/api/clientes/:id', {
+    preHandler: exigir('clientes.editar'),
+    config: { rateLimit: { max: app.config.limiteLoginPorMinuto, timeWindow: '1 minute' } },
+  }, async (req, res) => {
+    const u = req.usuario!;
+    if (u.perfil !== 'ADMIN') return res.code(403).send({ erro: 'Só o administrador exclui clientes.' });
+    if (!z.uuid().safeParse(req.params.id).success) return res.code(404).send({ erro: 'Cliente não encontrado.' });
+    const corpo = z.object({ senha: z.string().max(200).optional(), nomeConfirmacao: z.string().max(300).optional() }).safeParse(req.body ?? {});
+    if (!corpo.success) return res.code(400).send({ erro: mensagemErro(corpo.error) });
+    const atual = await buscarUm(req, req.params.id);
+    if (!atual) return res.code(404).send({ erro: 'Cliente não encontrado.' });
+    if (!senhaConfere(corpo.data.senha, app.config.senhaExclusaoPedido ?? '1234')) {
+      return res.code(403).send({ erro: 'Senha de exclusão incorreta.' });
+    }
+    const id = atual.id;
+    const v = await vinculosDoCliente(app.db, id);
+    const NOMES: Record<string, string> = {
+      orcamentos: 'orçamento(s)', pedidos: 'pedido(s) (com compras, produção e pós-venda)',
+      financeiro_aberto: 'lançamento(s) financeiro(s) em aberto', medicoes: 'medição(ões)/instalação(ões)',
+      reunioes: 'reunião(ões)', combustivel: 'viagem(ns) de combustível',
+    };
+    const itens = Object.entries(v).filter(([k, n]) => Number(n) > 0 && k !== 'financeiro_pago');
+    const resumo = itens.map(([k, n]) => `${n} ${NOMES[k] ?? k}`);
+    const pagos = Number(v.financeiro_pago ?? 0);
+    if (pagos) resumo.push(`${pagos} lançamento(s) já pago(s)/recebido(s) ficam no financeiro, sem o nome do cliente`);
+    const norm = (t: string) => t.trim().replace(/\s+/g, ' ').toLowerCase();
+    if (itens.length) {
+      if (!corpo.data.nomeConfirmacao || norm(corpo.data.nomeConfirmacao) !== norm(atual.nomeCompleto)) {
+        return res.code(409).send({
+          erro: `Excluir apaga também: ${resumo.join('; ')}. Digite o nome do cliente para confirmar.`,
+          exigeNome: true, nome: atual.nomeCompleto, vinculos: v, resumo,
+        });
+      }
+      try { await excluirClienteComHistorico(app.db, u, id); } catch (e) {
+        app.log.error(e);
+        return res.code(409).send({ erro: 'Não foi possível excluir: algum registro ligado ao cliente não pôde ser removido. Nada foi apagado.' });
+      }
+    } else {
+      try {
+        await app.db.delete(clientes).where(and(eq(clientes.id, id), eq(clientes.lojaId, u.lojaId)));
+      } catch {
+        return res.code(409).send({ erro: 'Este cliente tem registros ligados a ele. Nada foi apagado.' });
+      }
+    }
+    await registrar(app.db, {
+      tipo: 'CLIENTE', acao: 'Cliente excluído', alvo: `Cliente ${atual.nomeCompleto}`,
+      detalhes: { nome: atual.nomeCompleto, documento: atual.cpfCnpj ?? null, apagado: resumo.length ? resumo.join('; ') : 'só o cadastro' }, usuario: u, ip: req.ip,
+    }, app.log);
+    return { excluido: true, id };
   });
 
   // Lista curta de vendedores ativos para o ADMIN escolher o responsável.

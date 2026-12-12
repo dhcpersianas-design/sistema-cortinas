@@ -7,7 +7,7 @@ export default async function PaginaClientes() {
   const u = await exigirUsuario('clientes.ver');
   return (
     <Suspense>
-      <Clientes admin={u.permissoes.includes('clientes.transferir')} />
+      <Clientes admin={u.permissoes.includes('clientes.transferir')} presidente={u.perfil === 'ADMIN'} />
     </Suspense>
   );
 }

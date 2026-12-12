@@ -19,7 +19,7 @@ function irPara(params: Record<string, string> | null) {
   window.history.pushState(null, '', url);
 }
 
-export function Clientes({ admin }: { admin: boolean }) {
+export function Clientes({ admin, presidente = false }: { admin: boolean; presidente?: boolean }) {
   const sp = useSearchParams();
   const aberto = sp.get('c');
   const editando = sp.get('editar') === '1';
@@ -88,7 +88,7 @@ export function Clientes({ admin }: { admin: boolean }) {
     return (
       <div className="flex flex-col gap-4">
         {barraStatus}
-        <FichaCliente id={aberto} admin={admin} onVoltar={() => irPara(null)} onEditar={() => irPara({ c: aberto, editar: '1' })}
+        <FichaCliente id={aberto} admin={admin} presidente={presidente} onVoltar={() => irPara(null)} onEditar={() => irPara({ c: aberto, editar: '1' })}
           onAlterado={() => setVersao((v) => v + 1)} />
       </div>
     );
