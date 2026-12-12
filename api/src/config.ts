@@ -20,6 +20,24 @@ export interface Config {
   senhaExclusaoPedido?: string;
   /** Meses sem atualização até o orçamento (que não virou pedido) ser excluído sozinho. 0 desliga. */
   excluirOrcamentosAposMeses?: number;
+  /**
+   * Integração com o vendedor do WhatsApp (n8n + Chatwoot + Groq), rotas /api/integracao/*. Sem os hashes dos tokens
+   * e a conta do robô, as rotas respondem 503 (integração desligada).
+   */
+  integracao?: ConfigIntegracao;
+}
+
+export interface ConfigIntegracao {
+  /** SHA-256 (hex) do token do agente (Workflow 1 e REVISAR): monta rascunho, nunca envia nem libera. */
+  tokenAgenteHash?: string;
+  /** SHA-256 (hex) do token de controle (Workflow 2, APROVAR/DESC pela Nota Privada do Presidente). */
+  tokenControleHash?: string;
+  /** Conta Funcionário (MASTER_VENDAS) dedicada ao robô (ex.: robo@). */
+  usuarioId?: string;
+  /** Conta ADMIN (Presidente) em nome de quem o token de controle libera margem/PIX e envia a proposta. */
+  adminId?: string;
+  /** Chamadas por minuto por token. */
+  limitePorMinuto?: number;
 }
 
 export function lerConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -36,5 +54,12 @@ export function lerConfig(env: NodeJS.ProcessEnv = process.env): Config {
     backupHora: Number(env.BACKUP_HORA ?? 3),
     senhaExclusaoPedido: env.SENHA_EXCLUSAO_PEDIDO || '1234',
     excluirOrcamentosAposMeses: Number(env.ORCAMENTOS_EXCLUIR_APOS_MESES ?? 6),
+    integracao: {
+      tokenAgenteHash: env.INTEGRACAO_TOKEN_AGENTE_HASH?.trim().toLowerCase() || undefined,
+      tokenControleHash: env.INTEGRACAO_TOKEN_CONTROLE_HASH?.trim().toLowerCase() || undefined,
+      usuarioId: env.INTEGRACAO_USUARIO_ID?.trim() || undefined,
+      adminId: env.INTEGRACAO_ADMIN_ID?.trim() || undefined,
+      limitePorMinuto: Number(env.INTEGRACAO_LIMITE_POR_MINUTO ?? 120),
+    },
   };
 }

@@ -86,3 +86,8 @@ pelo webhook do GitHub). As migrações novas rodam sozinhas no início.
 
 Estimativa (não medida na VPS): ~250 MB (Next + API) + ~100 MB (PostgreSQL). O build da imagem usa ~1,5 GB por
 alguns minutos; evite fazer deploy em horário de uso intenso.
+
+## Vendedor do WhatsApp (opcional)
+
+Variáveis `INTEGRACAO_*` (tokens do n8n e contas do robô e do Presidente): passo a passo em
+[`integracao-whatsapp.md`](integracao-whatsapp.md). Sem elas, `/api/integracao/*` responde 503 e nada mais muda.

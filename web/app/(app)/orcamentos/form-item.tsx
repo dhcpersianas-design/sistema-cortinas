@@ -7,11 +7,11 @@ import { classeSelect } from '@/components/cadastro/campos';
 import { SeletorProduto, type OpcaoMenu } from '@/components/seletor-produto';
 import { opcaoProduto, sufixoStatus } from '@/lib/opcao-produto';
 import {
-  ALERTA_VAO_INTEIRO, ALTURAS_COMANDO, BARRAS_CORTINA, ROTULO_VAO_INTEIRO, ehTipoBarra, BARRA_PADRAO, CORES_COMPONENTES, MODELOS_ACIONAMENTO, ROTULO_REGRA_EXTRA, acionamentosDoModelo, adicionaisCompativeis, bandosDoModelo, calcularItem, entradaDoModeloPersiana, regrasDoModelo, rotuloBando,
+  ALERTA_VAO_INTEIRO, ALTURAS_COMANDO, BARRAS_CORTINA, ROTULO_VAO_INTEIRO, ehTipoBarra, BARRA_PADRAO, CORES_COMPONENTES, MODELOS_ACIONAMENTO, ROTULO_REGRA_EXTRA, acionamentosDoModelo, adicionaisCompativeis, bandosDoModelo, calcularItem, entradaDoModeloCortina, entradaDoModeloPersiana, regrasDoModelo, rotuloBando,
   temBando, temGuiaLateral, textoAdicional, textoDisponibilidade, type Catalogo, type EntradaItem,
 } from '@sistema/motor-calculo/navegador';
 import { SeletorCor, lerCores } from './seletor-cor';
-import { modeloParaItem, type ExtraPersiana, type Item, type ModeloCortina, type ModeloPersiana, type ProdutoCatalogo } from '@/lib/orcamentos-offline';
+import { type ExtraPersiana, type Item, type ModeloCortina, type ModeloPersiana, type ProdutoCatalogo } from '@/lib/orcamentos-offline';
 import { coresDoProdutoTela } from '@/lib/cores-tela';
 import { api } from '@/lib/cliente';
 import { avisar } from '@/components/aviso-flutuante';
@@ -241,26 +241,20 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
       if (!larguraTrilho || !alturaPronta) return null;
       const m = modeloAtual;
       if (m) {
-        // Modelo pronto: fator digitado vale mais que o do modelo; em branco, o do modelo ou o padrão da loja.
-        const fator = s('fator') ? s('fator').replace(',', '.') : m.tecidoFator ?? undefined;
-        const fatorSec = s('fatorForro') ? s('fatorForro').replace(',', '.') : m.secundarioFator ?? undefined;
-        return {
+        // Modelo pronto: a entrada sai do motor (a mesma regra da integração com o WhatsApp).
+        // Fator digitado vale mais que o do modelo; em branco, o do modelo ou o padrão da loja.
+        return entradaDoModeloCortina(m, {
           larguraTrilho, alturaPronta,
           numFolhas: Number(s('numFolhas')) as 1 | 2,
-          barra: s('barra') || BARRA_PADRAO,
-          ...(s('tipoBarra') ? { tipoBarra: s('tipoBarra') } : {}),
-          confeccao: m.confeccao,
-          tecido: { sku: m.tecidoSku, ...(fator ? { fator: String(fator) } : {}) },
-          ...(m.secundarioSku ? { forro: { sku: m.secundarioSku, ...(fatorSec ? { fator: String(fatorSec) } : {}) } } : {}),
-          ...(m.secundarioSku && f.get('secundarioMesmaBarra') === 'on' ? { secundarioMesmaBarra: true } : {}),
-          skus: {
-            ...(cortinaMotor ? {} : { trilho: m.trilhoSku }),
-            ...(cortinaMotor && s('controle') ? { controle: s('controle') } : {}),
-          },
-          ...(cortinaMotor ? { trilhoMotorizado: s('trilhoMotorizado'), ...(m.secundarioSku && (m.trilhoSecundarioSku || s('trilhoMotorizadoForro')) ? { trilhoMotorizadoForro: s('trilhoMotorizadoForro') || m.trilhoSecundarioSku } : {}), qtdControles: s('controle') ? 1 : 0 } : {}),
-          modelo: modeloId === 'COPIA' && e.modelo ? e.modelo : modeloParaItem(m),
+          barra: s('barra') || undefined,
+          tipoBarra: s('tipoBarra') || undefined,
+          fator: s('fator') || undefined,
+          fatorForro: s('fatorForro') || undefined,
+          secundarioMesmaBarra: f.get('secundarioMesmaBarra') === 'on',
+          motor: cortinaMotor ? { trilhoMotorizado: s('trilhoMotorizado'), trilhoMotorizadoForro: s('trilhoMotorizadoForro') || undefined, controle: s('controle') || undefined } : null,
+          modeloItem: modeloId === 'COPIA' && e.modelo ? e.modelo : undefined,
           ...comCores([m.tecidoSku, m.secundarioSku, cortinaMotor ? undefined : m.trilhoSku]),
-        };
+        }) as unknown as Record<string, unknown>;
       }
       const forro = s('forro');
       return {
