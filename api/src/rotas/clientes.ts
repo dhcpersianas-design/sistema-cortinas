@@ -102,12 +102,12 @@ export async function rotasClientes(app: FastifyInstance) {
     ];
     for (const c of checagens) {
       if (!c.valor) continue;
-      const [outro] = await app.db.select({ id: clientes.id, vendedor: clientes.vendedorResponsavelId }).from(clientes)
+      const [outro] = await app.db.select({ id: clientes.id, vendedor: clientes.vendedorResponsavelId, nome: clientes.nomeCompleto, ativo: clientes.ativo }).from(clientes)
         .where(and(eq(clientes.lojaId, req.usuario!.lojaId), eq(c.coluna, c.valor), ignorarId ? sql`${clientes.id} <> ${ignorarId}` : undefined));
       if (!outro) continue;
       const visivel = pode(req.usuario!, 'clientes.todos') || outro.vendedor === req.usuario!.id;
       return visivel
-        ? { erro: `Já existe cliente com este ${c.rotulo}.`, clienteId: outro.id }
+        ? { erro: `Já existe cliente com este ${c.rotulo}: ${outro.nome}${outro.ativo ? '' : ' (cadastro INATIVO — procure pelo nome e reative-o)'}.`, clienteId: outro.id }
         : { erro: `Este ${c.rotulo} já está cadastrado para outro vendedor. Peça ao administrador para transferir o cliente para você.` };
     }
     return null;
@@ -119,7 +119,8 @@ export async function rotasClientes(app: FastifyInstance) {
     if (!f.success) return res.code(400).send({ erro: mensagemErro(f.error) });
     const { q, inativos, limite } = f.data;
     const condicoes: (SQL | undefined)[] = [escopo(req)];
-    if (inativos !== '1') condicoes.push(eq(clientes.ativo, true));
+    // Na busca por texto os inativos também aparecem (com a etiqueta "inativo"): senão o cliente some da busca mas bloqueia o cadastro (WhatsApp/CPF único).
+    if (inativos !== '1' && !q) condicoes.push(eq(clientes.ativo, true));
     let ordem: SQL = sql`${clientes.nomeBusca} ASC`;
     if (q) {
       const termo = sql`f_busca(${q})`;

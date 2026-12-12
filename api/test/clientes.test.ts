@@ -180,6 +180,9 @@ describe('CRM de clientes', () => {
     await req(admin, 'PATCH', `/api/clientes/${clientes[0].id}`, { ativo: false });
     expect((await req(beto, 'GET', '/api/clientes')).json().clientes).toHaveLength(0);
     expect((await req(beto, 'GET', '/api/clientes?inativos=1')).json().clientes).toHaveLength(1);
+    // Na busca por texto o inativo aparece (senão some da busca mas bloqueia o cadastro repetido).
+    const achado = (await req(beto, 'GET', `/api/clientes?q=${encodeURIComponent(clientes[0].nomeCompleto.slice(0, 4))}`)).json().clientes;
+    expect(achado.some((c: { id: string }) => c.id === clientes[0].id)).toBe(true);
   });
 
   it('sem login: 401', async () => {

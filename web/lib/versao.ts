@@ -150,5 +150,6 @@
  *   0.0.77 Nome do PDF no WhatsApp do celular sem acento quebrado (versão sai como "versao" no compartilhar; download e link mantêm "versão"); sigla da empresa com letras soltas (D.H.C) sai DHC.
  *   0.0.78 Chat interno estilo Telegram: envio de PDF, JPG e PNG (miniatura da imagem, cartão do PDF com nome e tamanho), mensagem de voz com gravação e player com barra de progresso, campo de escrever ajustado para celular, tablet e computador; funcionário novo não vê conversas, arquivos e áudios de antes de ser criado. Arquivos ficam em /dados/chat.
  *   0.0.79 Agenda única: medições, instalações e reuniões numa agenda só (Dia, Semana e Mês, horários, cores por tipo e alertas de atrasado, conflito, a conferir e sem data). Reunião é compromisso novo (marcar, editar, concluir, cancelar; cliente opcional). Instalações passaram para dentro da Agenda (aceite na obra continua offline); endereços antigos redirecionam.
+ *   0.0.80 Clientes: a busca também acha cadastros inativos (com etiqueta) e o aviso de WhatsApp/CPF repetido diz o nome do cliente existente e se está inativo.
  */
-export const VERSAO_SISTEMA = '0.0.79';
+export const VERSAO_SISTEMA = '0.0.80';
