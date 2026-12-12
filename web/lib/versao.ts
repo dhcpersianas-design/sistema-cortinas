@@ -153,5 +153,6 @@
  *   0.0.80 Clientes: a busca também acha cadastros inativos (com etiqueta) e o aviso de WhatsApp/CPF repetido diz o nome do cliente existente e se está inativo.
 
  *   0.0.81 Clientes: o Presidente pode EXCLUIR o cliente de vez (senha de exclusão); com histórico mostra o resumo do que será apagado (orçamentos, pedidos, medições, reuniões, combustível) e pede o nome do cliente; o já pago/recebido fica no financeiro. Entra no log e sai da cópia offline.
+ *   0.0.82 Robô do WhatsApp: cliente inativo agora recebe resposta clara (existe, está inativo, acionar supervisor) em buscar/cadastrar/criar orçamento; chave de repetição inclui o item e o conteúdo (várias edições na mesma mensagem não são ignoradas); recusas ficam no log da API. Sem mudança de cálculo.
  */
-export const VERSAO_SISTEMA = '0.0.81';
+export const VERSAO_SISTEMA = '0.0.82';

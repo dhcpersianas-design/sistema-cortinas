@@ -172,6 +172,40 @@ describe('fluxo do agente', () => {
     expect((await agente('DELETE', `/api/integracao/orcamentos/${orcId}/itens/${cortina}`)).statusCode).toBe(400);
   });
 
+  it('mesma Idempotency-Key em várias edições/itens da mesma mensagem não engole nenhuma', async () => {
+    const h = { 'idempotency-key': 'msg-888' };
+    const mk = (sku: string) => ({ tipo_item: 'servico', ambiente: 'Sala', dados_servico: { servico_sku: sku, quantidade: 1 } });
+    const a = await agente('POST', `/api/integracao/orcamentos/${orcId}/itens`, mk('INS-021'), h);
+    const b = await agente('POST', `/api/integracao/orcamentos/${orcId}/itens`, { ...mk('INS-021'), ambiente: 'Quarto' }, h);
+    expect(a.statusCode, a.body).toBe(201);
+    expect(b.statusCode, b.body).toBe(201);
+    expect(b.json().item_id).not.toBe(a.json().item_id);
+    const ra = await agente('DELETE', `/api/integracao/orcamentos/${orcId}/itens/${a.json().item_id}`, { motivo_remocao: 'Teste um' }, h);
+    const rb = await agente('DELETE', `/api/integracao/orcamentos/${orcId}/itens/${b.json().item_id}`, { motivo_remocao: 'Teste dois' }, h);
+    expect(ra.statusCode, ra.body).toBe(200);
+    expect(rb.statusCode, rb.body).toBe(200);
+    const final = (await agente('GET', `/api/integracao/orcamentos/${orcId}`)).json();
+    expect(final.itens.some((i: { item_id: string }) => [a.json().item_id, b.json().item_id].includes(i.item_id))).toBe(false);
+  });
+
+  it('cliente inativo: busca informa, cadastro e orçamento dão resposta clara (409), sem reativar', async () => {
+    const c = await agente('POST', '/api/integracao/clientes', { nome_completo: 'Joana Inativa', whatsapp: '41977776666' });
+    expect(c.statusCode, c.body).toBe(201);
+    const id = c.json().cliente.id;
+    await pool.query('UPDATE clientes SET ativo = false WHERE id = $1', [id]);
+    const busca = (await agente('GET', '/api/integracao/clientes?whatsapp=41977776666')).json();
+    expect(busca).toMatchObject({ encontrado: true, ativo: false, cliente: { id, ativo: false } });
+    expect(busca.aviso).toMatch(/INATIVO.*supervisor/);
+    const cad = await agente('POST', '/api/integracao/clientes', { nome_completo: 'Joana', whatsapp: '41977776666' });
+    expect(cad.statusCode).toBe(409);
+    expect(cad.json().erro).toMatch(/Joana Inativa/);
+    const orc = await agente('POST', '/api/integracao/orcamentos', { cliente_id: id });
+    expect(orc.statusCode).toBe(409);
+    expect(orc.json()).toMatchObject({ sucesso: false, cliente_inativo: true });
+    const { rows } = await pool.query('SELECT ativo FROM clientes WHERE id = $1', [id]);
+    expect(rows[0].ativo).toBe(false);
+  });
+
   it('PDF de rascunho sai sem congelar', async () => {
     const r = await agente('GET', `/api/integracao/orcamentos/${orcId}/pdf?rascunho=true&mostrar_medidas=false`);
     expect(r.statusCode).toBe(200);
