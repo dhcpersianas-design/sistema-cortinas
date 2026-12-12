@@ -154,5 +154,6 @@
 
  *   0.0.81 Clientes: o Presidente pode EXCLUIR o cliente de vez (senha de exclusão); com histórico mostra o resumo do que será apagado (orçamentos, pedidos, medições, reuniões, combustível) e pede o nome do cliente; o já pago/recebido fica no financeiro. Entra no log e sai da cópia offline.
  *   0.0.82 Robô do WhatsApp: cliente inativo agora recebe resposta clara (existe, está inativo, acionar supervisor) em buscar/cadastrar/criar orçamento; chave de repetição inclui o item e o conteúdo (várias edições na mesma mensagem não são ignoradas); recusas ficam no log da API. Sem mudança de cálculo.
+ *   0.0.83 Robô do WhatsApp: persiana exige só largura, altura e produto (cor, lado e acionamento têm padrão ou são ignorados); cortina sem pedido do cliente é sempre WAVE; null e texto vazio valem como não informado.
  */
-export const VERSAO_SISTEMA = '0.0.82';
+export const VERSAO_SISTEMA = '0.0.83';

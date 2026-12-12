@@ -140,8 +140,10 @@ describe('fluxo do agente', () => {
 
   it('erro do motor ou dado faltando volta 400 com mensagem para o agente perguntar', async () => {
     const sem = await agente('POST', `/api/integracao/orcamentos/${orcId}/itens`, { tipo_item: 'persiana', ambiente: 'Suite', largura_m: 1, altura_m: 1, modelo_id: 'PER-001', acionamento: 'Manual' });
-    expect(sem.statusCode).toBe(400);
-    expect(sem.json().erro).toMatch(/lado do comando/i);
+    // Regra do Gabriel (12/12/2026): persiana só exige largura, altura e produto; lado e cor vazios/null não bloqueiam.
+    expect(sem.statusCode).toBe(201);
+    const nulos = await agente('POST', `/api/integracao/orcamentos/${orcId}/itens`, { tipo_item: 'persiana', ambiente: 'Sala', largura_m: 1, altura_m: 1, modelo_id: 'PER-001', cor: null, acionamento: null, dados_persiana: { lado_comando: null, enrolamento: '' } });
+    expect(nulos.statusCode).toBe(201);
     const sku = await agente('POST', `/api/integracao/orcamentos/${orcId}/itens`, { tipo_item: 'cortina', ambiente: 'Suite', largura_m: 2, altura_m: 2, dados_cortina: { confeccao: 'Wave', tecido_principal_sku: 'NAO-EXISTE', trilho_sku: 'TRI-002' } });
     expect(sku.statusCode).toBe(400);
     expect(sku.json().erro).toMatch(/NAO-EXISTE/);

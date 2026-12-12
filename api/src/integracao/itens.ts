@@ -104,8 +104,21 @@ export const argsEditar = z.object(camposItem).partial().extend({
 export type PedidoItem = z.infer<typeof argsAdicionar>;
 export type EdicaoItem = z.infer<typeof argsEditar>;
 
+/** Robô (n8n/Groq) manda null, "" e objetos vazios nos campos que não sabe: tudo isso vale como "não informado". */
+function limparVazios(v: unknown): unknown {
+  if (v === null || v === undefined) return undefined;
+  if (typeof v === 'string') return v.trim() === '' ? undefined : v;
+  if (Array.isArray(v)) return v.map(limparVazios);
+  if (typeof v === 'object') {
+    const o: Record<string, unknown> = {};
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) { const l = limparVazios(x); if (l !== undefined) o[k] = l; }
+    return o;
+  }
+  return v;
+}
+
 export function validar<T extends z.ZodTypeAny>(esquema: T, corpo: unknown): z.infer<T> {
-  const r = esquema.safeParse(corpo ?? {});
+  const r = esquema.safeParse(limparVazios(corpo) ?? {});
   if (!r.success) throw new ErroIntegracao(mensagemErro(r.error));
   return r.data;
 }
@@ -168,9 +181,8 @@ function corDo(ctx: ContextoItens, sku: string | undefined, cor: string | undefi
   const p = produto(ctx, sku, 'Produto');
   if (coresDoProduto(p).length === 0) return;
   const achada = acharCor(p, cor);
-  if (!achada) {
-    throw new ErroIntegracao(`A cor "${cor}" não existe para ${p.nome}. Cores disponíveis: ${coresDoProduto(p).map((c) => c.nome).join(', ')}.`);
-  }
+  // Regra do Gabriel (12/12/2026): cor é irrelevante para o robô; cor que não existe no cadastro é ignorada, nunca bloqueia.
+  if (!achada) return;
   cores[sku] = achada.nome;
 }
 
@@ -216,7 +228,8 @@ function entradaCortina(ctx: ContextoItens, p: PedidoItem, m: ModeloCortina | nu
       motor, modeloItem: copia, cores,
     }) as unknown as Record<string, unknown>;
   }
-  if (!c.confeccao) throw new ErroIntegracao('Falta o modelo/prega da cortina (Wave, Prega macho ou Franzido).');
+  // Regra do Gabriel (12/12/2026): sem pedido do cliente, a cortina é sempre WAVE.
+  const confeccao = c.confeccao ?? (antiga?.['confeccao'] as string | undefined) ?? 'WAVE';
   if (!c.tecido_principal_sku) throw new ErroIntegracao('Falta o tecido da cortina (dados_cortina.tecido_principal_sku) ou um modelo pronto (modelo_id).');
   if (!c.trilho_sku) throw new ErroIntegracao('Falta o trilho (dados_cortina.trilho_sku) ou um modelo pronto (modelo_id).');
   produto(ctx, c.tecido_principal_sku, 'Tecido');
@@ -237,7 +250,7 @@ function entradaCortina(ctx: ContextoItens, p: PedidoItem, m: ModeloCortina | nu
   const modeloAntigo = antiga?.['modelo'];
   return {
     larguraTrilho, alturaPronta, numFolhas, barra: barra ?? '0.20', ...(tipoBarra ? { tipoBarra } : {}),
-    confeccao: c.confeccao,
+    confeccao,
     tecido: { sku: c.tecido_principal_sku, ...(c.fator_franzimento != null ? { fator: String(c.fator_franzimento) } : {}) },
     ...(c.forro_sku ? { forro: { sku: c.forro_sku } } : {}),
     skus: {
@@ -281,9 +294,9 @@ function entradaPersiana(ctx: ContextoItens, p: PedidoItem, m: ModeloPersiana | 
     if (!sku) throw new ErroIntegracao('Falta a persiana: informe modelo_id com o id do modelo pronto ou o SKU da persiana do catálogo.');
     const prod = produto(ctx, sku, 'Persiana');
     const mesma = antiga?.['sku'] === prod.sku;
-    if (!dp.lado_comando && !(mesma && antiga?.['ladoComando'])) throw new ErroIntegracao('Falta o lado do comando (Direito ou Esquerdo). Pergunte ao cliente.');
-    const acionamento = p.acionamento ?? (mesma ? antiga?.['acionamento'] as string : undefined);
-    if (!acionamento) throw new ErroIntegracao('Falta o acionamento (Manual ou Motorizada). Pergunte ao cliente.');
+    // Regra do Gabriel (12/12/2026): persiana exige só largura, altura e produto; lado e acionamento têm padrão.
+    const acionamento = p.acionamento ?? (mesma ? antiga?.['acionamento'] as string : undefined) ?? 'MANUAL';
+    const ladoPadrao = !dp.lado_comando && !(mesma && antiga?.['ladoComando']) ? 'DIREITO' : undefined;
     // Mesmo produto: o que o robô não sabe editar (opcionais, itens extras, folgas, bandô escolhido) fica como estava.
     const manter = mesma
       ? Object.fromEntries(Object.entries(antiga!).filter(([k]) => ['adicionais', 'extras', 'skuBando', 'modeloAcionamento', 'fixacao', 'skus', 'folgaBandoM', 'possuiCalhaInferior', 'incluirRedutorPeso', 'qtdControles', 'modelo', 'ladoComando', 'sentidoEnrolamento', 'alturaComandoM', 'corComponentes', 'possuiBando', 'possuiGuiaLateral', 'qtdHubs', 'numPecas'].includes(k)))
@@ -293,7 +306,7 @@ function entradaPersiana(ctx: ContextoItens, p: PedidoItem, m: ModeloPersiana | 
       sku: prod.sku,
       medida: medidaPersiana(dp.tipo_medida ?? 'PRODUCAO', largura, altura),
       acionamento,
-      ...(dp.lado_comando ? { ladoComando: dp.lado_comando } : {}),
+      ...(dp.lado_comando ? { ladoComando: dp.lado_comando } : ladoPadrao ? { ladoComando: ladoPadrao } : {}),
       sentidoEnrolamento: dp.enrolamento ?? manter['sentidoEnrolamento'] ?? 'NORMAL',
       ...(acionamento === 'MOTORIZADO' && manter['qtdControles'] == null ? { qtdControles: 1 } : {}),
     };
