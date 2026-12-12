@@ -154,18 +154,8 @@ export async function carregarCatalogo(): Promise<CatalogoCarregado> {
 
 // ------------------------------------------------------------------ modelos prontos de cortina
 
-export type AcessorioModeloCortina = { sku: string; aplica: 'PRIMARIO' | 'SECUNDARIO' | 'CORTINA'; regra: string; quantidade?: string };
-export type ModeloCortina = {
-  id: string; nome: string;
-  /** Título de identificação (só interno: nunca vai para o item, a proposta ou o cliente). */
-  titulo?: string | null;
-  confeccao: 'WAVE' | 'PREGA' | 'FRANZIDO';
-  tecidoSku: string; tecidoFator: string | null; secundarioSku: string | null; secundarioFator: string | null;
-  trilhoSku: string; trilhoSecundarioSku?: string | null; acessorios: AcessorioModeloCortina[];
-  maoObraSku: string | null; instalacaoSku: string | null; ativo: boolean;
-  /** Aprovação do administrador (Master Vendas cria PENDENTE; só APROVADO aparece no seletor do orçamento). */
-  aprovacao?: 'APROVADO' | 'PENDENTE';
-};
+export type { AcessorioModeloCortina, ModeloCortina } from '@sistema/motor-calculo/navegador';
+import type { ModeloCortina } from '@sistema/motor-calculo/navegador';
 
 /** Modelos prontos (Gabriel, 28/11/2026). Com internet vêm da API; sem, da cópia no aparelho. */
 export async function carregarModelosCortina(): Promise<ModeloCortina[]> {
@@ -196,18 +186,8 @@ export async function carregarModelosPersiana(): Promise<ModeloPersiana[]> {
   }
 }
 
-/**
- * Cópia do modelo que vai dentro do item (o cálculo usa ela, mesmo se o modelo mudar depois).
- * O título de identificação fica de fora de propósito: é só interno e não pode chegar à proposta.
- */
-export function modeloParaItem(m: ModeloCortina) {
-  return {
-    id: m.id, nome: m.nome,
-    acessorios: m.acessorios.map((a) => ({ sku: a.sku, aplica: a.aplica, regra: a.regra, ...(a.quantidade ? { quantidade: String(a.quantidade) } : {}) })),
-    ...(m.maoObraSku ? { maoObra: m.maoObraSku } : {}),
-    ...(m.instalacaoSku ? { instalacao: m.instalacaoSku } : {}),
-  };
-}
+/** Cópia do modelo que vai dentro do item: regra única no motor (sem o título interno). */
+export { modeloCortinaParaItem as modeloParaItem } from '@sistema/motor-calculo/navegador';
 
 /** Recalcula no aparelho (provisório). Lança erro do motor se a entrada é inválida. */
 export function calcularLocal(o: Orcamento, catalogo: Catalogo, verCusto: boolean): Orcamento {

@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ALERTA_VAO_INTEIRO, opcoesParcelas, sugerirControles, type Ajuste, type Catalogo, type RegraCartao } from '@sistema/motor-calculo/navegador';
+import { ALERTA_VAO_INTEIRO, controlesDaCasa as controlesCasaMotor, distribuirControlesCasa, ehItemMotorizado, opcoesDeControle, opcoesParcelas, type Ajuste, type Catalogo, type RegraCartao } from '@sistema/motor-calculo/navegador';
 import { Button } from '@/components/ui/button';
 import { classeBotaoPdf, classeBotaoWhatsapp, IconePdf, IconeWhatsapp } from '@/components/icones-acao';
 import { Badge } from '@/components/ui/badge';
@@ -224,43 +224,18 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
     const itens = existe ? doc!.itens.map((i) => (i.id === item.id ? item : i)) : [...doc!.itens, item];
     aplicar({ ...doc!, itens }, { mensagem: existe ? 'Item atualizado.' : 'Item incluído.' }).then((foi) => { if (foi) setForm(null); });
   }
-  type EntradaPersiana = { acionamento?: string; qtdControles?: number; numPecas?: number; skus?: Record<string, string> };
-  /** Peça motorizada: persiana motorizada ou cortina com trilho motorizado (os dois usam controle remoto). */
-  function ehMotorizado(i: Item) {
-    if (i.tipo === 'PERSIANA') return (i.entrada as EntradaPersiana).acionamento === 'MOTORIZADO';
-    return i.tipo === 'CORTINA' && Boolean((i.entrada as { trilhoMotorizado?: string }).trilhoMotorizado);
-  }
-  /** Controles da casa toda: soma as peças motorizadas do orçamento; cada canal aciona 1 peça (Gabriel, 27/11/2026). */
+  /** Peça motorizada e controles da casa toda: regra única do motor (a mesma da integração com o WhatsApp). */
+  function ehMotorizado(i: Item) { return ehItemMotorizado(i); }
   function controlesDaCasa(itens: Item[]) {
-    const motorizadas = itens.filter(ehMotorizado);
-    if (motorizadas.length === 0) return null;
-    const pecas = motorizadas.reduce((s, i) => s + ((i.entrada as EntradaPersiana).numPecas ?? 1), 0);
-    const opcoes = produtos.filter((p) => Number(p.metadata?.canais) > 0).map((p) => ({ sku: p.sku, canais: Number(p.metadata.canais) }));
-    const sugestao = sugerirControles(pecas, opcoes);
-    const atual = motorizadas.flatMap((i) => {
-      const e = i.entrada as EntradaPersiana;
-      const q = e.qtdControles ?? 1;
-      return q > 0 ? [{ sku: e.skus?.controle ?? 'MOT-002', quantidade: q }] : [];
-    });
-    const chave = (l: { sku: string; quantidade: number }[]) => l.map((x) => `${x.sku}x${x.quantidade}`).sort().join(',');
+    const info = controlesCasaMotor(itens, opcoesDeControle(produtos));
+    if (!info) return null;
     const nome = (sku: string) => produtos.find((p) => p.sku === sku)?.nome ?? sku;
-    return {
-      pecas, motorizadas, sugestao, atual, nome,
-      igual: chave(atual) === chave(sugestao.map((x) => ({ sku: x.sku, quantidade: x.quantidade }))),
-    };
+    return { ...info, nome };
   }
-  /** Põe os controles sugeridos nas primeiras persianas motorizadas do orçamento; as outras ficam sem. */
+  /** Põe os controles sugeridos nas primeiras peças motorizadas do orçamento; as outras ficam sem. */
   function aplicarSugestaoControles() {
-    const info = controlesDaCasa(doc!.itens);
-    if (!info) return;
-    const fila = info.sugestao.flatMap((x) => [{ sku: x.sku, quantidade: x.quantidade }]);
-    let n = 0;
-    const itens = doc!.itens.map((i) => {
-      if (!info.motorizadas.some((m) => m.id === i.id)) return i;
-      const e = i.entrada as EntradaPersiana;
-      const c = fila[n++];
-      return { ...i, entrada: { ...e, qtdControles: c?.quantidade ?? 0, skus: { ...e.skus, ...(c ? { controle: c.sku } : {}) } } };
-    });
+    if (!controlesDaCasa(doc!.itens)) return;
+    const itens = distribuirControlesCasa(doc!.itens, opcoesDeControle(produtos));
     aplicar({ ...doc!, itens }, { mensagem: 'Controles remotos ajustados.' });
   }
 
