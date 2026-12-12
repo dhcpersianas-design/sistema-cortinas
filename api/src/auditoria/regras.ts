@@ -37,6 +37,11 @@ const STATUS_SOCIAL: Record<string, string> = {
 };
 
 export const REGRAS: Record<string, Regra> = {
+  // Vendedor do WhatsApp (12/12/2026): o detalhe de cada item fica na auditoria do orçamento.
+  'POST /api/integracao/clientes': { tipo: 'CLIENTE', acao: 'Cliente cadastrado pelo atendimento do WhatsApp', alvo: 'cliente' },
+  'POST /api/integracao/orcamentos': { tipo: 'ORCAMENTO', acao: 'Orçamento aberto pelo atendimento do WhatsApp' },
+  'PATCH /api/integracao/orcamentos/:ref/condicoes': { tipo: 'LIBERACAO', acao: 'Condições alteradas pela Nota Privada (WhatsApp)', corpo: ['desconto_pix_pct', 'prazo_entrega_dias', 'validade', 'liberacao_administrador'] },
+  'POST /api/integracao/orcamentos/:ref/enviar': { tipo: 'PROPOSTA', acao: 'Proposta aprovada na Nota Privada e enviada pelo WhatsApp' },
   // Social Mídia: nunca grava a legenda nem os arquivos, só o que foi feito.
   'POST /api/social/postagens': { tipo: 'SOCIAL', acao: 'Postagem criada', corpo: ['titulo', 'rede', 'dataPostagem'] },
   'PUT /api/social/postagens/:id': { tipo: 'SOCIAL', acao: 'Postagem editada', corpo: ['titulo', 'rede', 'dataPostagem'] },

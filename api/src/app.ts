@@ -33,6 +33,7 @@ import { rotasServicosTerceirizados } from './rotas/servicos-terceirizados.js';
 import { rotasTabelaInstalacaoTerceirizada } from './rotas/tabela-instalacao-terceirizada.js';
 import { rotasConfigPdf } from './rotas/config-pdf.js';
 import { rotasEmpresas } from './rotas/empresas.js';
+import { rotasIntegracao } from './rotas/integracao.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -93,5 +94,7 @@ export async function criarApp(config: Config, opcoes: { log?: boolean } = {}): 
   // await app.register(rotasManualRobo);
   await app.register(rotasChat);
   await app.register(rotasSocial);
+  // Vendedor do WhatsApp (n8n + Chatwoot + Groq): token Bearer próprio, fora do cookie de sessão.
+  await app.register(rotasIntegracao);
   return app;
 }
