@@ -65,7 +65,7 @@ export async function baixarPacote(): Promise<number> {
 
 /** Busca no aparelho: mesma ideia da API (sem acento; nome, telefone, CPF, e-mail, bairro, cidade). */
 export async function buscarLocal(q: string, limite = 50): Promise<Cliente[]> {
-  const lista = (await todos<Cliente>('clientes')).filter((c) => c.ativo !== false);
+  const lista = await todos<Cliente>('clientes'); // inclui inativos: na busca aparecem com a etiqueta "inativo"
   const termo = semAcento(q.trim());
   const dig = q.replace(/\D/g, '');
   const achou = !termo ? lista : lista.filter((c) =>

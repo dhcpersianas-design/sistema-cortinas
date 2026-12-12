@@ -92,7 +92,7 @@ describe('CRM de clientes', () => {
   it('WhatsApp repetido bloqueia, como o CPF (mesmo escrito de outro jeito)', async () => {
     const r = await req(ana, 'POST', '/api/clientes', { nomeCompleto: 'Esposa do João', telefoneWhatsapp: '+55 (11) 98765-4321' });
     expect(r.statusCode).toBe(409);
-    expect(r.json()).toMatchObject({ erro: 'Já existe cliente com este WhatsApp.', clienteId: idJoao });
+    expect(r.json()).toMatchObject({ erro: 'Já existe cliente com este WhatsApp: João da Conceição.', clienteId: idJoao });
     const r2 = await req(beto, 'POST', '/api/clientes', { nomeCompleto: 'Outro', telefoneWhatsapp: '11987654321' });
     expect(r2.statusCode).toBe(409);
     expect(r2.json().erro).toMatch(/outro vendedor/);
@@ -180,6 +180,9 @@ describe('CRM de clientes', () => {
     await req(admin, 'PATCH', `/api/clientes/${clientes[0].id}`, { ativo: false });
     expect((await req(beto, 'GET', '/api/clientes')).json().clientes).toHaveLength(0);
     expect((await req(beto, 'GET', '/api/clientes?inativos=1')).json().clientes).toHaveLength(1);
+    // Na busca por texto o inativo aparece (senão some da busca mas bloqueia o cadastro repetido).
+    const achado = (await req(beto, 'GET', `/api/clientes?q=${encodeURIComponent(clientes[0].nomeCompleto.slice(0, 4))}`)).json().clientes;
+    expect(achado.some((c: { id: string }) => c.id === clientes[0].id)).toBe(true);
   });
 
   it('sem login: 401', async () => {
