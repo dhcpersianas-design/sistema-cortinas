@@ -140,6 +140,8 @@ export const REGRAS: Record<string, Regra> = {
   'PUT /api/empresa/obs-internas': { tipo: 'EMPRESA', acao: 'Observações internas da empresa alteradas' },
   'PUT /api/empresa/logo': { tipo: 'EMPRESA', acao: 'Logo da empresa alterado' },
   'DELETE /api/empresa/logo': { tipo: 'EMPRESA', acao: 'Logo da empresa removido' },
+  'PUT /api/app-icone': { tipo: 'EMPRESA', acao: 'Ícone do app do celular alterado' },
+  'DELETE /api/app-icone': { tipo: 'EMPRESA', acao: 'Ícone do app do celular restaurado ao padrão' },
   'POST /api/empresas': { tipo: 'EMPRESA', acao: 'Empresa criada' },
   'PUT /api/config-pdf': { tipo: 'EMPRESA', acao: 'Layout do PDF alterado' },
   'POST /api/servicos-terceirizados': { tipo: 'FINANCEIRO', acao: 'Serviço terceirizado criado' },

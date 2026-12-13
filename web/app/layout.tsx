@@ -12,6 +12,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE),
   title: 'Sistema de Gestão',
   description: 'Orçamentos, produção e gestão',
+  icons: { apple: '/icone-app/apple' },
   appleWebApp: { capable: true, title: 'Sistema', statusBarStyle: 'default' },
   openGraph: {
     title: 'Sistema de Gestão', description: 'Orçamentos, produção e gestão', siteName: 'Sistema de Gestão',

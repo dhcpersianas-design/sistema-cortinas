@@ -33,6 +33,7 @@ import { rotasServicosTerceirizados } from './rotas/servicos-terceirizados.js';
 import { rotasTabelaInstalacaoTerceirizada } from './rotas/tabela-instalacao-terceirizada.js';
 import { rotasConfigPdf } from './rotas/config-pdf.js';
 import { rotasEmpresas } from './rotas/empresas.js';
+import { rotasAppIcone } from './rotas/app-icone.js';
 import { rotasIntegracao } from './rotas/integracao.js';
 
 declare module 'fastify' {
@@ -70,6 +71,7 @@ export async function criarApp(config: Config, opcoes: { log?: boolean } = {}): 
   await app.register(rotasAuth);
   await app.register(rotasUsuarios);
   await app.register(rotasEmpresas);
+  await app.register(rotasAppIcone);
   await app.register(rotasCatalogo);
   await app.register(rotasModelosCortina);
   await app.register(rotasModelosPersiana);
