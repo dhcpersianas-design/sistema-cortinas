@@ -5,6 +5,7 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { exigir } from '../auth/plugin.js';
 import { pode } from '../auth/permissoes.js';
+import { registrarVisualizacaoCusto } from '../auditoria/servico.js';
 import { conferirSenha, HASH_FALSO } from '../auth/senha.js';
 import { mensagemErro } from '../cadastros/campos.js';
 import { linkWhatsapp } from '../cadastros/validacao.js';
@@ -137,6 +138,7 @@ export async function rotasOrcamentos(app: FastifyInstance) {
     if (!uuid.safeParse(req.params.id).success) return res.code(404).send({ erro: 'Orçamento não encontrado.' });
     const doc = await documento(req, req.params.id);
     if (!doc) return res.code(404).send({ erro: 'Orçamento não encontrado.' });
+    if (pode(req.usuario!, 'custos.ver')) await registrarVisualizacaoCusto(app.db, req.usuario!, `Orçamento ${doc.codigo}`, req.ip, app.log);
     const transicoes = doc.versaoMaisNovaId === doc.id && !doc.aditivo ? TRANSICOES[doc.status] ?? [] : [];
     return {
       orcamento: doc, transicoes, podeAprovar: pode(req.usuario!, 'orcamentos.enviar') && transicoes.includes('PERDIDO') && doc.status !== 'RASCUNHO' && !doc.pedidoId,

@@ -99,7 +99,8 @@ export function permissoesDe(u: SujeitoPermissao): Set<Permissao> {
   if (u.perfil === 'ADMIN') return new Set(PERMISSOES);
   if (u.perfil === 'GERENTE') return permissoesDoGerente();
   const p = new Set<Permissao>(POR_PERFIL[u.perfil]);
-  if (u.perfil === 'VENDEDOR' && u.podeVerCustos) p.add('custos.ver');
+  // 0.0.92 (Gabriel, 13/12/2026): a chave "Pode ver custos de fábrica" (somente leitura) vale também para o Funcionário.
+  if ((u.perfil === 'VENDEDOR' || u.perfil === 'MASTER_VENDAS') && u.podeVerCustos) p.add('custos.ver');
   return p;
 }
 
