@@ -78,6 +78,11 @@ function colunas(lista: EventoAgenda[]) {
   return resultado;
 }
 
+// Só visual: sábado e domingo ganham rótulo laranja em negrito e fundo leve na coluna inteira.
+function ehFimDeSemana(iso: string) { const w = new Date(`${iso}T12:00:00`).getDay(); return w === 0 || w === 6; }
+const FDS_FUNDO = 'bg-orange-500/[0.07] dark:bg-orange-400/[0.10]';
+const FDS_TEXTO = 'font-bold text-orange-600 dark:text-orange-400';
+
 export function GradeTempo({ dias, eventos, hoje, onAbrir, onDia }: {
   dias: string[]; eventos: EventoAgenda[]; hoje: string; onAbrir: (e: EventoAgenda) => void; onDia?: (iso: string) => void;
 }) {
@@ -108,8 +113,8 @@ export function GradeTempo({ dias, eventos, hoje, onAbrir, onDia }: {
             const eHoje = d === hoje;
             return (
               <button key={d} type="button" onClick={() => onDia?.(d)} disabled={!onDia}
-                className={cn('flex flex-col items-center gap-0.5 border-l py-2.5 text-xs transition-colors', onDia && 'hover:bg-muted/60')}>
-                <span className={cn('font-medium uppercase tracking-wide', eHoje ? 'text-primary' : 'text-muted-foreground')}>
+                className={cn('flex flex-col items-center gap-0.5 border-l py-2.5 text-xs transition-colors', onDia && 'hover:bg-muted/60', ehFimDeSemana(d) && FDS_FUNDO)}>
+                <span className={cn('font-medium uppercase tracking-wide', ehFimDeSemana(d) ? FDS_TEXTO : eHoje ? 'text-primary' : 'text-muted-foreground')}>
                   {unico ? nomeDia(d, 'longo') : nomeDia(d, 'curto')}
                 </span>
                 {!unico && (
@@ -131,7 +136,7 @@ export function GradeTempo({ dias, eventos, hoje, onAbrir, onDia }: {
             const lista = porDia.get(d) ?? [];
             const pos = colunas(lista);
             return (
-              <div key={d} className={cn('relative border-l', d === hoje && 'bg-primary/[0.04]')} style={{ height: horas.length * ALTURA_HORA }}>
+              <div key={d} className={cn('relative border-l', ehFimDeSemana(d) && FDS_FUNDO, d === hoje && 'bg-primary/[0.04]')} style={{ height: horas.length * ALTURA_HORA }}>
                 {horas.map((h) => <div key={h} style={{ height: ALTURA_HORA }} className="border-t border-border/70" />)}
                 {d === hoje && posAgora > 0 && posAgora < horas.length * ALTURA_HORA && (
                   <div className="pointer-events-none absolute inset-x-0 z-10 border-t border-red-500" style={{ top: posAgora }}>
@@ -177,7 +182,7 @@ export function GradeMes({ dias, mesAtual, eventos, hoje, onAbrir, onDia }: {
   return (
     <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
       <div className="grid grid-cols-7 border-b bg-muted/30 text-center text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        {dias.slice(0, 7).map((d) => <div key={d} className="py-2.5">{nomeDia(d, 'curto')}</div>)}
+        {dias.slice(0, 7).map((d) => <div key={d} className={cn('py-2.5', ehFimDeSemana(d) && [FDS_FUNDO, FDS_TEXTO])}>{nomeDia(d, 'curto')}</div>)}
       </div>
       <div className="grid grid-cols-7">
         {dias.map((d, i) => {
@@ -185,7 +190,7 @@ export function GradeMes({ dias, mesAtual, eventos, hoje, onAbrir, onDia }: {
           const fora = Number(d.slice(5, 7)) - 1 !== mesAtual;
           const nivel = lista.some((e) => nivelAlerta(e) === 'perigo') ? 'perigo' : lista.some((e) => nivelAlerta(e) === 'aviso') ? 'aviso' : null;
           return (
-            <div key={d} className={cn('flex min-h-[4.75rem] min-w-0 flex-col gap-1 border-l p-1.5 sm:min-h-[7.5rem] sm:p-2', i >= 7 && 'border-t', i % 7 === 0 && 'border-l-0', fora && 'bg-muted/30', d === hoje && 'bg-primary/[0.05]')}>
+            <div key={d} className={cn('flex min-h-[4.75rem] min-w-0 flex-col gap-1 border-l p-1.5 sm:min-h-[7.5rem] sm:p-2', i >= 7 && 'border-t', i % 7 === 0 && 'border-l-0', fora && 'bg-muted/30', ehFimDeSemana(d) && FDS_FUNDO, d === hoje && 'bg-primary/[0.05]')}>
               <button type="button" onClick={() => onDia(d)} aria-label={`Abrir o dia ${Number(d.slice(8))}`}
                 className={cn('flex h-6 min-w-6 items-center justify-center gap-1 self-start rounded-full px-1.5 text-xs font-semibold tabular-nums transition-colors hover:bg-muted', fora && 'text-muted-foreground', d === hoje && 'bg-primary text-primary-foreground hover:bg-primary')}>
                 {Number(d.slice(8))}

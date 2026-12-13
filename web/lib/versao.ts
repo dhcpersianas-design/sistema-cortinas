@@ -165,6 +165,7 @@
  *   0.0.90 Funcionário com acesso total ao menu Social mídia (calendário, pacotes, banco de conteúdo, campanhas, marcar Publicado, limpar antigos) e ao canal Social do chat; Agenda e obra já eram totais. Custo, margem, preços, cadastros e configuração seguem bloqueados.
  *   0.0.91 Social Mídia: "Marcar como Publicado" em um clique, de qualquer status (sem exigir a sequência); corrigido o botão do detalhe da postagem, que voltava para "Em produção". Botão flutuante da Muse removido (card em Empresas escondido).
  *   0.0.92 A chave "Pode ver custos de fábrica" (Equipe) passa a valer para o Funcionário, só leitura; quem não é o Presidente e vê custo fica no log de auditoria (1 registro por hora por alvo).
+ *   0.0.94 Agenda: sábado e domingo em laranja negrito com fundo leve na coluna (só visual).
  *   0.0.93 Equipe: botão "Permissões" em cada integrante (ver custos, desconto máximo, comissão), vale também para quem já estava cadastrado; mudança vai ao log.
  */
-export const VERSAO_SISTEMA = '0.0.93';
+export const VERSAO_SISTEMA = '0.0.94';
