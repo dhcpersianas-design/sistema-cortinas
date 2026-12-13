@@ -23,7 +23,7 @@ export const pluginAutenticacao = fp(async (app: FastifyInstance) => {
   app.addHook('onRequest', async (req) => {
     await atualizarSeVelho(app.db); // interruptores do Gerente Geral: valem na próxima ação
     const token = req.cookies[COOKIE_SESSAO];
-    req.usuario = token ? await lerSessao(app.db, token, app.config.sessaoDias) : null;
+    req.usuario = token ? await lerSessao(app.db, token, app.config.sessaoDias, !!app.config.trocaEmpresaAtiva) : null;
   });
   app.addHook('preHandler', async (req, res) => {
     if (req.usuario?.perfil !== 'GERENTE' || METODOS_LEITURA.has(req.method)) return;

@@ -30,7 +30,7 @@ export type UsuarioSessao = {
 };
 
 /** Devolve o usuário da sessão válida (não expirada, usuário ativo) e renova o prazo. */
-export async function lerSessao(db: Banco, token: string, dias: number): Promise<UsuarioSessao | null> {
+export async function lerSessao(db: Banco, token: string, dias: number, trocaEmpresa = false): Promise<UsuarioSessao | null> {
   const id = hashToken(token);
   const [linha] = await db
     .select({
@@ -55,7 +55,8 @@ export async function lerSessao(db: Banco, token: string, dias: number): Promise
   const { ultimoUsoEm: _, ultimoAcessoEm: __, lojaAtivaId, ...resto } = linha;
   // Só o administrador troca de empresa; o vendedor fica sempre na empresa do cadastro dele.
   let lojaId = resto.lojaOrigemId;
-  if (ehAdminOuGerente(resto) && lojaAtivaId && lojaAtivaId !== lojaId) {
+  // Separação de logins (13/12/2026): a troca de empresa fica desligada; o login vale só para a empresa do cadastro.
+  if (trocaEmpresa && ehAdminOuGerente(resto) && lojaAtivaId && lojaAtivaId !== lojaId) {
     const [l] = await db.select({ id: lojas.id }).from(lojas).where(and(eq(lojas.id, lojaAtivaId), eq(lojas.ativo, true)));
     if (l) lojaId = l.id;
   }

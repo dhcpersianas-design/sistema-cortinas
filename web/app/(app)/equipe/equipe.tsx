@@ -1,4 +1,5 @@
 'use client';
+import { MULTIEMPRESA_ATIVA } from '@/lib/multiempresa';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -137,7 +138,7 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
                     {PERFIS_ATIVOS.map((k) => <option key={k} value={k}>{NOMES_PERFIL[k]}</option>)}
                   </select>
                 )}
-              {(m.perfil === 'ADMIN' || m.perfil === 'GERENTE') && empresas.length > 1 && <Badge className="text-muted-foreground">todas as empresas</Badge>}
+              {MULTIEMPRESA_ATIVA && (m.perfil === 'ADMIN' || m.perfil === 'GERENTE') && empresas.length > 1 && <Badge className="text-muted-foreground">todas as empresas</Badge>}
               {m.perfil === 'VENDEDOR' && (
                 <>
                   <Badge className="text-muted-foreground">desconto até {m.descontoMaxPct}%</Badge>
@@ -178,7 +179,7 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
               <Label htmlFor="descontoMaxPct">Desconto máximo (%)</Label>
               <Input id="descontoMaxPct" name="descontoMaxPct" inputMode="decimal" defaultValue="10" />
             </div>
-            {empresas.length > 1 && (
+            {MULTIEMPRESA_ATIVA && empresas.length > 1 && (
               <div className="flex flex-col gap-2">
                 <Label htmlFor="lojaId">Empresa (fixa depois de cadastrar)</Label>
                 <select id="lojaId" name="lojaId" defaultValue={empresaAtualId} className="h-11 w-full min-w-0 rounded-md border border-input bg-card px-3 sm:h-10 sm:text-sm">

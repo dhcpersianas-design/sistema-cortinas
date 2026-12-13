@@ -1,4 +1,5 @@
 'use client';
+import { MULTIEMPRESA_ATIVA } from '@/lib/multiempresa';
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Building2, ImagePlus, Palette, Trash2 } from 'lucide-react';
@@ -261,7 +262,7 @@ export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: Empresa
 
       <CoresSistema key={empresa.id} empresa={empresa} aoSalvar={setEmpresa} aviso={aviso} />
 
-      {todas.length > 1 && (
+      {MULTIEMPRESA_ATIVA && todas.length > 1 && (
         <Card>
           <CardHeader><CardTitle>Trocar de empresa</CardTitle></CardHeader>
           <CardContent className="flex flex-col gap-2">
@@ -276,6 +277,7 @@ export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: Empresa
         </Card>
       )}
 
+      {MULTIEMPRESA_ATIVA && (
       <Card>
         <CardHeader><CardTitle>Criar empresa nova</CardTitle></CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -302,6 +304,7 @@ export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: Empresa
           )}
         </CardContent>
       </Card>
+      )}
     </div>
   );
 }
