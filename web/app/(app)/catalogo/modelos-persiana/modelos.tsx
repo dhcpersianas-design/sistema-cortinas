@@ -16,6 +16,7 @@ import { dinheiro } from '@/lib/utils';
 import { semAcento } from '@/lib/texto';
 import { carregarCatalogo, type ModeloPersiana, type ProdutoCatalogo } from '@/lib/orcamentos-offline';
 import { coresDoProdutoTela } from '@/lib/cores-tela';
+import { FaixaAuditoria } from '@/components/faixa-auditoria';
 import {
   ALTURAS_COMANDO, CORES_COMPONENTES, MODELOS_ACIONAMENTO, ROTULO_REGRA_EXTRA, acionamentosDoModelo, adicionaisCompativeis, bandosDoModelo, calcularItem,
   entradaDoModeloPersiana, rotuloBando, temBando, temGuiaLateral, textoAdicional, type Catalogo, type EntradaItem, type RegraExtraPersiana,
@@ -132,6 +133,7 @@ export function ModelosPersiana({ aprovador = true }: { aprovador?: boolean }) {
 
   return (
     <div className="flex flex-col gap-4">
+      <FaixaAuditoria />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">Modelos de persiana</h1>

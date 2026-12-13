@@ -9,11 +9,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { CabecalhoPagina, Painel } from '@/components/pagina';
 import { Avatar } from '../chat/avatar';
 import { api } from '@/lib/cliente';
+import { AuditoriaEquipe } from '@/components/auditoria-equipe';
 import { NOMES_PERFIL, PERFIS_ATIVOS, type Perfil } from '@/lib/perfis';
 
 export type Membro = {
   id: string; nome: string; login: string | null; cargo: string | null; perfil: Perfil; podeVerCustos: boolean | null;
-  descontoMaxPct: string | null; comissaoPadrao?: string | null; ativo: boolean | null; ultimoLoginEm: string | null; lojaId: string; empresa: string; online: boolean;
+  descontoMaxPct: string | null; comissaoPadrao?: string | null; ativo: boolean | null; ultimoLoginEm: string | null; lojaId: string; empresa: string; online: boolean; auditoriaRestanteSeg?: number;
 };
 type Acesso = { id: number; nome: string; login: string | null; em: string; empresa: string | null };
 
@@ -179,6 +180,9 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
                   <Button variant="outline" size="sm" onClick={() => alterar(m.id, { ativo: !m.ativo })}>{m.ativo ? 'Desativar' : 'Reativar'}</Button>
                   <Button variant="outline" size="sm" className="text-destructive" onClick={() => excluir(m)}>Excluir</Button>
                 </div>
+              )}
+              {m.perfil === 'MASTER_VENDAS' && m.ativo && m.id !== meuId && (
+                <AuditoriaEquipe id={m.id} nome={m.nome} restanteInicial={m.auditoriaRestanteSeg ?? 0} />
               )}
               {permAberto === m.id && m.id !== meuId && (
                 <div className="flex w-full flex-col gap-3 rounded-xl border bg-muted/30 p-4" role="group" aria-label={`Permissões de ${m.nome}`}>

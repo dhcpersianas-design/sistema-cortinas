@@ -24,6 +24,8 @@ export const lojas = pgTable('lojas', {
   instagram: varchar('instagram', { length: 60 }),
   site: varchar('site', { length: 200 }),
   endereco: varchar('endereco', { length: 250 }),
+  /** Segredo do código de 6 dígitos dos modelos (0.0.98). Nunca sai da API. */
+  segredoModelos: text('segredo_modelos'),
   logoDados: bytea('logo_dados'),
   logoTipo: varchar('logo_tipo', { length: 20 }),
   logoOrigem: varchar('logo_origem', { length: 10 }),
@@ -66,6 +68,8 @@ export const usuarios = pgTable('usuarios', {
   perfil: perfilUsuario('perfil').notNull(),
   comissaoPadrao: numeric('comissao_padrao', { precision: 5, scale: 2 }).default('0.00'),
   podeVerCustos: boolean('pode_ver_custos').default(false),
+  /** 0.0.98: Modo Auditoria do Funcionário vale até este horário (código de 6 dígitos digitado). */
+  auditoriaAte: timestamp('auditoria_ate', { withTimezone: true }),
   descontoMaxPct: numeric('desconto_max_pct', { precision: 5, scale: 2 }).default('10.00'),
   ativo: boolean('ativo').default(true),
   criadoEm: timestamp('criado_em', { withTimezone: true }).defaultNow(),

@@ -26,7 +26,7 @@ export function usuarioPublico(u: UsuarioSessao) {
   return {
     id: u.id, nome: u.nome, email: u.email, perfil: u.perfil,
     podeVerCustos: permissoesDe(u).has('custos.ver') || Boolean(u.podeVerCustos),
-    descontoMaxPct: u.descontoMaxPct, deveTrocarSenha: u.deveTrocarSenha,
+    descontoMaxPct: u.descontoMaxPct, deveTrocarSenha: u.deveTrocarSenha, modoAuditoria: u.modoAuditoria,
     permissoes: [...permissoesDe(u)].sort(),
   };
 }
@@ -74,7 +74,7 @@ export async function rotasAuth(app: FastifyInstance) {
     await registrar(app.db, { tipo: 'ACESSO', acao: 'Login', usuario: { id: u.id, nome: u.nome, perfil: u.perfil, lojaId: u.lojaId }, ip: req.ip }, app.log);
     await limparAuditoria(app.db).catch((e) => app.log.error(e));
     res.setCookie(COOKIE_SESSAO, token, opcoesCookie(expiraEm));
-    const sessao = { ...u, lojaOrigemId: u.lojaId };
+    const sessao = { ...u, lojaOrigemId: u.lojaId, modoAuditoria: false };
     return { usuario: usuarioPublico(sessao), ...(await contextoEmpresa(app.db, sessao, !!app.config.trocaEmpresaAtiva)) };
   });
 

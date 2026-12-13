@@ -27,6 +27,8 @@ export type UsuarioSessao = {
   id: string; lojaId: string; lojaOrigemId: string; nome: string; email: string;
   perfil: Perfil; podeVerCustos: boolean | null; descontoMaxPct: string | null;
   deveTrocarSenha: boolean;
+  /** 0.0.98: Modo Auditoria ativo (Funcionário digitou o código de 6 dígitos há menos de 5 min). */
+  modoAuditoria: boolean;
 };
 
 /** Devolve o usuário da sessão válida (não expirada, usuário ativo) e renova o prazo. */
@@ -36,7 +38,7 @@ export async function lerSessao(db: Banco, token: string, dias: number, trocaEmp
     .select({
       id: usuarios.id, lojaOrigemId: usuarios.lojaId, lojaAtivaId: sessoes.lojaAtivaId, nome: usuarios.nome, email: usuarios.email,
       perfil: usuarios.perfil, podeVerCustos: usuarios.podeVerCustos, descontoMaxPct: usuarios.descontoMaxPct,
-      deveTrocarSenha: usuarios.deveTrocarSenha, ultimoUsoEm: sessoes.ultimoUsoEm, ultimoAcessoEm: usuarios.ultimoAcessoEm,
+      deveTrocarSenha: usuarios.deveTrocarSenha, modoAuditoria: sql<boolean>`COALESCE(${usuarios.auditoriaAte} > NOW(), false)`, ultimoUsoEm: sessoes.ultimoUsoEm, ultimoAcessoEm: usuarios.ultimoAcessoEm,
     })
     .from(sessoes)
     .innerJoin(usuarios, eq(usuarios.id, sessoes.usuarioId))

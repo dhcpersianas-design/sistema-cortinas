@@ -171,5 +171,9 @@
  *   0.0.96 Ajuda: novo item "Atualizações desde 0.0.79 (v3.1, complemento)" com o PDF complementar ao Manual v3.0 (que continua no menu). Só documentação.
  *   0.0.97 Busca rápida do catálogo: botão flutuante (ícone do card Catálogo, acima do chat) em todas as telas para quem vê o catálogo; janela grande só de
  *          leitura com busca, lista espaçada, ficha técnica do produto e botão Copiar. Mesma regra de custo e mesmo registro "Catálogo consultado" no log.
+ *   0.0.98 Senha provisória de 6 dígitos (troca a cada 5 min, só o Presidente vê, no painel inicial com contador e Copiar) e Modo Auditoria do Funcionário:
+ *          o Presidente digita a senha no campo do funcionário em Equipe e clica Ativar (ou o funcionário digita) e ele assume por 5 min as permissões do
+ *          Presidente, menos excluir produto/serviço e alterar nome, preço de venda ou custo (Configurar, Equipe, Empresas, Backups e WhatsApp seguem bloqueados).
+ *          Sem o Modo Auditoria o Funcionário só VÊ os modelos; editar/excluir pede a senha (1 min sem liberar volta ao início). Tudo marcado no log.
  */
-export const VERSAO_SISTEMA = '0.0.97';
+export const VERSAO_SISTEMA = '0.0.98';

@@ -44,6 +44,8 @@ const colunasPublicas = {
   podeVerCustos: usuarios.podeVerCustos, descontoMaxPct: usuarios.descontoMaxPct,
   comissaoPadrao: usuarios.comissaoPadrao, ativo: usuarios.ativo, ultimoLoginEm: usuarios.ultimoLoginEm,
   deveTrocarSenha: usuarios.deveTrocarSenha, lojaId: usuarios.lojaId, empresa: lojas.nome,
+  /** 0.0.98: segundos que faltam do Modo Auditoria (0 = inativo). */
+  auditoriaRestanteSeg: sql<number>`GREATEST(0, COALESCE(EXTRACT(EPOCH FROM (${usuarios.auditoriaAte} - NOW())), 0))::int`,
   online: sql<boolean>`COALESCE(${usuarios.ultimoAcessoEm} > NOW() - make_interval(mins => ${ONLINE_MINUTOS}), false)`,
 };
 
