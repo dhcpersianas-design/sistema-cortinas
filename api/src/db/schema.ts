@@ -38,6 +38,9 @@ export const lojas = pgTable('lojas', {
   infinitepayTag: text('infinitepay_tag'),
   pagamentoPdfDesde: timestamp('pagamento_pdf_desde', { withTimezone: true }),
   logoAtualizadoEm: timestamp('logo_atualizado_em', { withTimezone: true }),
+  appIcone512: bytea('app_icone512'),
+  appIcone192: bytea('app_icone192'),
+  appIconeVersao: integer('app_icone_versao').notNull().default(0),
   criadaEm: timestamp('criada_em', { withTimezone: true }).notNull().defaultNow(),
   ativo: boolean('ativo').default(true),
 });
