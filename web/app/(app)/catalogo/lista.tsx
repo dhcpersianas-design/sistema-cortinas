@@ -44,7 +44,7 @@ export function ListaCatalogo({ verCusto, editar }: { verCusto: boolean; editar:
   const [ordem, setOrdem] = useState<'nome' | 'categoria' | 'sku'>('nome');
 
   useEffect(() => {
-    api<{ produtos: ProdutoLista[] }>(`/api/catalogo/produtos${editar ? '?inativos=1' : ''}`)
+    api<{ produtos: ProdutoLista[] }>(`/api/catalogo/produtos?consulta=1${editar ? '&inativos=1' : ''}`)
       .then((r) => setProdutos(r.produtos)).catch((e) => setErro((e as Error).message));
   }, [editar]);
 

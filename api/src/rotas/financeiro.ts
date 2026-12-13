@@ -51,6 +51,8 @@ export const PARAMETROS_EDITAVEIS: Record<string, { rotulo: string; dica: string
 
 export async function rotasFinanceiro(app: FastifyInstance) {
   const admin = { preHandler: exigir('financeiro.gerenciar') };
+  /** 0.0.95: aba Configurar, só o Presidente (`financeiro.configurar`). */
+  const config = { preHandler: exigir('financeiro.configurar') };
 
   function falhar(res: FastifyReply, e: unknown) {
     if (e instanceof ErroFinanceiro || e instanceof ErroPedido) return res.code(e.status).send({ erro: e.message });
@@ -347,7 +349,15 @@ export async function rotasFinanceiro(app: FastifyInstance) {
   });
 
   // ---------------------------------------------------------------- configurações
-  app.get('/api/financeiro/config', admin, async (req) => {
+  /** 0.0.95: o que as telas A receber/A pagar precisam (contas para baixar, plano de contas), sem saldo inicial, taxas nem parâmetros. */
+  app.get('/api/financeiro/opcoes', admin, async (req) => {
+    const lojaId = req.usuario!.lojaId;
+    const { rows: contas } = await app.db.execute(sql`SELECT id, nome, tipo, ativo FROM contas_financeiras WHERE loja_id = ${lojaId} ORDER BY nome`);
+    const { rows: plano } = await app.db.execute(sql`SELECT id, codigo, nome, grupo_dre AS grupo FROM plano_contas WHERE loja_id = ${lojaId} ORDER BY codigo`);
+    return { contas, planoContas: plano };
+  });
+
+  app.get('/api/financeiro/config', config, async (req) => {
     const lojaId = req.usuario!.lojaId;
     const { rows: taxas } = await app.db.execute(sql`
       SELECT id, forma_pagamento AS forma, parcelas, bandeira, taxa_mdr_pct AS mdr, taxa_antecip_pct AS antecipacao, dias_repasse AS "diasRepasse"
@@ -368,7 +378,7 @@ export async function rotasFinanceiro(app: FastifyInstance) {
     return { taxas, contas: await saldosContas(lojaId), recorrentes, planoContas: plano, parametros };
   });
 
-  app.put('/api/financeiro/taxas', admin, async (req, res) => {
+  app.put('/api/financeiro/taxas', config, async (req, res) => {
     const e = corpoOu400(z.object({ taxas: z.array(z.object({
       id: z.coerce.number().int(), mdr: pctTxt, antecipacao: pctTxt, diasRepasse: z.coerce.number().int().min(0).max(120),
     })).max(100) }), req, res);
@@ -382,7 +392,7 @@ export async function rotasFinanceiro(app: FastifyInstance) {
     return { ok: true };
   });
 
-  app.post('/api/financeiro/taxas', admin, async (req, res) => {
+  app.post('/api/financeiro/taxas', config, async (req, res) => {
     const e = corpoOu400(z.object({
       forma: z.enum(FORMAS_RECEBIMENTO), parcelas: z.coerce.number().int().min(1).max(24), bandeira: z.enum(BANDEIRAS).default('VISA_MASTER'),
     }), req, res);
@@ -406,14 +416,14 @@ export async function rotasFinanceiro(app: FastifyInstance) {
     }),
     ativo: z.boolean().default(true),
   });
-  app.post('/api/financeiro/contas', admin, async (req, res) => {
+  app.post('/api/financeiro/contas', config, async (req, res) => {
     const e = corpoOu400(contaEntrada, req, res);
     if (!e) return;
     await app.db.execute(sql`INSERT INTO contas_financeiras (loja_id, nome, tipo, saldo_inicial, ativo)
       VALUES (${req.usuario!.lojaId}, ${e.nome}, ${e.tipo}, ${e.saldoInicial}, ${e.ativo})`);
     return res.code(201).send({ ok: true });
   });
-  app.put<{ Params: { id: string } }>('/api/financeiro/contas/:id', admin, async (req, res) => {
+  app.put<{ Params: { id: string } }>('/api/financeiro/contas/:id', config, async (req, res) => {
     if (!uuid.safeParse(req.params.id).success) return res.code(404).send({ erro: 'Conta não encontrada.' });
     const e = corpoOu400(contaEntrada, req, res);
     if (!e) return;
@@ -436,7 +446,7 @@ export async function rotasFinanceiro(app: FastifyInstance) {
     const [pc] = (await app.db.execute<{ grupo: string }>(sql`SELECT grupo_dre AS grupo FROM plano_contas WHERE id = ${id} AND loja_id = ${lojaId}`)).rows;
     return pc && pc.grupo !== 'RECEITA';
   }
-  app.post('/api/financeiro/recorrentes', admin, async (req, res) => {
+  app.post('/api/financeiro/recorrentes', config, async (req, res) => {
     const e = corpoOu400(recorrenteEntrada, req, res);
     if (!e) return;
     if (!await validarContaDespesa(req.usuario!.lojaId, e.planoContaId)) return res.code(400).send({ erro: 'Escolha uma conta de despesa.' });
@@ -445,7 +455,7 @@ export async function rotasFinanceiro(app: FastifyInstance) {
               date_trunc('month', COALESCE(${e.inicio ?? null}::date, CURRENT_DATE))::date, ${e.ativo})`);
     return res.code(201).send({ ok: true });
   });
-  app.put<{ Params: { id: string } }>('/api/financeiro/recorrentes/:id', admin, async (req, res) => {
+  app.put<{ Params: { id: string } }>('/api/financeiro/recorrentes/:id', config, async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return res.code(404).send({ erro: 'Despesa fixa não encontrada.' });
     const e = corpoOu400(recorrenteEntrada, req, res);
@@ -471,7 +481,7 @@ export async function rotasFinanceiro(app: FastifyInstance) {
     return { ok: true };
   });
 
-  app.put('/api/financeiro/parametros', admin, async (req, res) => {
+  app.put('/api/financeiro/parametros', config, async (req, res) => {
     const e = corpoOu400(z.object({ valores: z.record(z.string(), z.union([z.string(), z.number()])) }), req, res);
     if (!e) return;
     const lojaId = req.usuario!.lojaId;

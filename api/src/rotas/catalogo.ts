@@ -8,7 +8,7 @@ import {
 import { exigir } from '../auth/plugin.js';
 import { hojeLoja } from '../pedidos/dias-uteis.js';
 import { pode } from '../auth/permissoes.js';
-import { registrarVisualizacaoCusto } from '../auditoria/servico.js';
+import { registrarConsultaCatalogo, registrarVisualizacaoCusto } from '../auditoria/servico.js';
 import { parametro } from '../catalogo/parametros.js';
 import { mensagemErro, termoLike, textoOpcional } from '../cadastros/campos.js';
 import { aplicar, desfazer, lerArquivo, listarImportacoes, planilhaPrecos, analisar } from '../catalogo/importacao.js';
@@ -183,6 +183,7 @@ export async function rotasCatalogo(app: FastifyInstance) {
   app.get('/api/catalogo/produtos', { preHandler: exigir('catalogo.ver') }, async (req, res) => {
     const f = filtros.safeParse(req.query);
     if (!f.success) return res.code(400).send({ erro: mensagemErro(f.error) });
+    if ((req.query as { consulta?: string }).consulta === '1') await registrarConsultaCatalogo(app.db, req.usuario!, req.ip, app.log);
     const cond: (SQL | undefined)[] = [eq(produtos.lojaId, req.usuario!.lojaId)];
     if (f.data.inativos !== '1' || !pode(req.usuario!, 'catalogo.editar')) cond.push(eq(produtos.ativo, true));
     if (f.data.categoriaId) cond.push(eq(produtos.categoriaId, f.data.categoriaId));

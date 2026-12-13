@@ -48,7 +48,7 @@ export const INTERRUPTORES: readonly Interruptor[] = [
     ajuda: 'Ordens de compra, ficha de corte, OS de instalação e cadastro de fornecedores.',
     perms: ['compras.gerenciar', 'producao.gerenciar', 'instalacao.gerenciar', 'fornecedores.ver', 'fornecedores.editar'] },
   { chave: 'financeiro', grupo: 'financeiro', nome: 'Financeiro e relatórios', padrao: true,
-    ajuda: 'Contas a pagar e a receber, DRE e relatórios.', perms: ['financeiro.gerenciar', 'relatorios.ver'] },
+    ajuda: 'Contas a pagar e a receber, DRE e relatórios.', perms: ['financeiro.gerenciar', 'relatorios.ver', 'financeiro.configurar'] },
   { chave: 'terceirizados', grupo: 'financeiro', nome: 'Serviços terceirizados', padrao: true,
     ajuda: 'Instalações feitas para outra empresa e a tabela de valores.', perms: ['terceirizados.gerenciar'] },
   { chave: 'cat_consultar', grupo: 'precos', nome: 'Consultar catálogo e tabelas de preço', padrao: true,

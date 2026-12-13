@@ -27,7 +27,7 @@ export const CATEGORIAS: CategoriaMenu[] = [
       { titulo: 'Novo produto', href: '/catalogo/novo', permissao: 'catalogo.editar' },
       // Serviço é um produto da categoria "Serviços": abre o mesmo cadastro (escolha a categoria Serviços).
       { titulo: 'Novo serviço', href: '/catalogo/novo', permissao: 'catalogo.editar' },
-      { titulo: 'Catálogo', href: '/catalogo', permissao: 'catalogo.editar' },
+      { titulo: 'Catálogo', href: '/catalogo', permissao: 'catalogo.ver' },
       { titulo: 'Novo fornecedor', href: '/fornecedores', permissao: 'fornecedores.ver' },
       { titulo: 'Modelos de cortina', href: '/catalogo/modelos', permissao: 'modelos.criar' },
       { titulo: 'Modelos de persiana', href: '/catalogo/modelos-persiana', permissao: 'modelos.criar' },

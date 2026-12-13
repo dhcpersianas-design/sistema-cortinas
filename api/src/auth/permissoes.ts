@@ -28,6 +28,8 @@ export const PERMISSOES = [
   'fornecedores.ver', 'fornecedores.editar',
   'compras.gerenciar', 'producao.gerenciar', 'instalacao.gerenciar',
   'financeiro.gerenciar', 'relatorios.ver',
+  /** 0.0.95: aba Configurar do Financeiro (taxas, contas/saldos, despesas fixas, parâmetros). Só o Presidente. */
+  'financeiro.configurar',
   'usuarios.gerenciar', 'parametros.editar', 'backups.gerenciar',
   'logs.ver', 'logs.exportar',
   'chat.usar', 'chat.avisos',
@@ -66,6 +68,9 @@ const POR_PERFIL: Record<Exclude<Perfil, 'ADMIN'>, readonly Permissao[]> = {
     'fornecedores.ver', 'compras.gerenciar', 'producao.gerenciar', 'instalacao.gerenciar', 'proposta.pdf', 'orcamentos.excluir', 'modelos.criar',
     // 0.0.90 (Gabriel, 13/12/2026): acesso TOTAL ao menu Social Mídia (inclui marcar Publicado e limpar antigos).
     'social.ver', 'social.editar', 'social.publicar',
+    // 0.0.95 (Gabriel, 13/12/2026): a Funcionária é assessora do Presidente: Financeiro, Serviços terceirizados e Relatórios com acesso total,
+    // MENOS a aba Configurar (`financeiro.configurar`, só ADMIN). Catálogo só leitura (catalogo.ver) com consulta no log.
+    'financeiro.gerenciar', 'relatorios.ver', 'terceirizados.gerenciar',
   ],
   VENDEDOR: [
     'chat.usar', 'clientes.ver', 'clientes.editar', 'orcamentos.proprios', 'orcamentos.enviar', 'whatsapp.enviar', 'medicoes.proprias', 'pedidos.proprios',
