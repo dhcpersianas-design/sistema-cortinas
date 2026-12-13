@@ -26,7 +26,7 @@ const MODULOS: Modulo[] = [
   // DESATIVADO (0.0.79): Instalações agora fazem parte da Agenda única.
   // { id: 'instalacoes', titulo: 'Instalações', descricao: 'Agenda, OS e aceite do cliente na obra (funciona offline)', permissao: 'pedidos.proprios', href: '/instalacoes', icone: 'instalacoes' },
   { id: 'pos-venda', titulo: 'Pós-venda', descricao: 'Ligar para o cliente depois da instalação e anotar a avaliação', permissao: 'pedidos.proprios', href: '/pos-venda', icone: 'pos-venda' },
-  { id: 'catalogo', titulo: 'Catálogo', descricao: 'Produtos, preços e tabela de barras do trilho', permissao: 'catalogo.editar', href: '/catalogo', icone: 'catalogo' },
+  { id: 'catalogo', titulo: 'Catálogo', descricao: 'Produtos, preços e tabela de barras do trilho', permissao: 'catalogo.ver', href: '/catalogo', icone: 'catalogo' },
   { id: 'modelos', titulo: 'Modelos de cortina', descricao: 'Cortinas prontas: tecidos, trilho, acessórios e mão de obra para puxar no orçamento', permissao: 'modelos.criar', href: '/catalogo/modelos', icone: 'modelos' },
   { id: 'modelos-persiana', titulo: 'Modelos de persiana', descricao: 'Persianas prontas: produto, comando, cores, bandô e itens obrigatórios para puxar no orçamento', permissao: 'modelos.criar', href: '/catalogo/modelos-persiana', icone: 'modelosPersiana' },
   { id: 'fornecedores', titulo: 'Fornecedores', descricao: 'Fábricas, ateliês e instaladores terceirizados', permissao: 'fornecedores.ver', href: '/fornecedores', icone: 'fornecedores' },

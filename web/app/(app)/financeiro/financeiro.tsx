@@ -11,7 +11,7 @@ import { api } from '@/lib/cliente';
 import { moeda } from '../orcamentos/formato';
 import { hojeISO } from '../pedidos/formato';
 import { dataCurta, FormBaixa, FormReceber, nomeForma, ORIGEM, situacao, type Lancamento } from './comum';
-import { Configuracoes, type Config } from './configuracoes';
+import { Configuracoes } from './configuracoes';
 
 type Mei = { ano: string; limite: string; vendido: string; recebido: string; usadoPct: string; restante: string; nivel: 'OK' | 'ALERTA' | 'ESTOUROU'; mensagem: string | null; alertaPct: string };
 type Resumo = {
@@ -22,17 +22,21 @@ type Resumo = {
 };
 
 const ABAS = [['resumo', 'Resumo'], ['receber', 'A receber'], ['pagar', 'A pagar'], ['config', 'Configurar']] as const;
+/** O que as telas A receber/A pagar precisam (sem saldo inicial, taxas nem parâmetros, que são da aba Configurar). */
+type Opcoes = { contas: { id: string; nome: string; tipo: string; ativo: boolean }[]; planoContas: { id: number; codigo: string; nome: string; grupo: string }[] };
 
-export function Financeiro() {
+/** `podeConfigurar`: só o Presidente (0.0.95). Sem ele a aba Configurar nem aparece. */
+export function Financeiro({ podeConfigurar = false }: { podeConfigurar?: boolean }) {
   const [aba, setAba] = useState<(typeof ABAS)[number][0]>('resumo');
+  const abas = podeConfigurar ? ABAS : ABAS.filter((a) => a[0] !== 'config');
   return (
     <div className="space-y-4">
       <CabecalhoPagina titulo="Financeiro" descricao="Contas a receber, a pagar, caixa e limite do MEI" />
-      <Pilulas rotulo="Seção do financeiro" valor={aba} onChange={setAba} opcoes={ABAS} />
-      {aba === 'resumo' && <PainelResumo irPara={setAba} />}
+      <Pilulas rotulo="Seção do financeiro" valor={aba} onChange={setAba} opcoes={abas} />
+      {aba === 'resumo' && <PainelResumo irPara={(a) => (a === 'config' && !podeConfigurar ? undefined : setAba(a))} />}
       {aba === 'receber' && <Lista tipo="RECEITA" />}
       {aba === 'pagar' && <Lista tipo="DESPESA" />}
-      {aba === 'config' && <Configuracoes />}
+      {aba === 'config' && podeConfigurar && <Configuracoes />}
     </div>
   );
 }
@@ -134,7 +138,7 @@ function Lista({ tipo }: { tipo: 'RECEITA' | 'DESPESA' }) {
   const [de, setDe] = useState('');
   const [ate, setAte] = useState('');
   const [dados, setDados] = useState<{ lancamentos: Lancamento[]; total: string } | null>(null);
-  const [config, setConfig] = useState<Config | null>(null);
+  const [config, setConfig] = useState<Opcoes | null>(null);
   const [aberto, setAberto] = useState<{ id: string; modo: 'baixa' | 'receber' | 'editar' } | null>(null);
   const [novo, setNovo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -145,7 +149,7 @@ function Lista({ tipo }: { tipo: 'RECEITA' | 'DESPESA' }) {
     try { setDados(await api(`/api/financeiro/lancamentos?${p}`)); } catch (e) { setErro((e as Error).message); }
   }, [tipo, situacaoF, q, de, ate]);
   useEffect(() => { const t = setTimeout(carregar, q ? 300 : 0); return () => clearTimeout(t); }, [carregar, q]);
-  useEffect(() => { api<Config>('/api/financeiro/config').then(setConfig).catch(() => null); }, []);
+  useEffect(() => { api<Opcoes>('/api/financeiro/opcoes').then(setConfig).catch(() => null); }, []);
 
   const feito = (m: string) => { setOk(m); setErro(null); setAberto(null); setNovo(false); carregar(); };
   const falha = (m: string) => { setErro(m); setOk(null); };
@@ -220,11 +224,11 @@ function Lista({ tipo }: { tipo: 'RECEITA' | 'DESPESA' }) {
   );
 }
 
-function contasDoTipo(config: Config, tipo: 'RECEITA' | 'DESPESA') {
+function contasDoTipo(config: Opcoes, tipo: 'RECEITA' | 'DESPESA') {
   return config.planoContas.filter((c) => (tipo === 'RECEITA' ? c.grupo === 'RECEITA' : c.grupo !== 'RECEITA'));
 }
 
-function NovoLancamento({ tipo, config, onFeito, onErro }: { tipo: 'RECEITA' | 'DESPESA'; config: Config; onFeito: (m: string) => void; onErro: (m: string) => void }) {
+function NovoLancamento({ tipo, config, onFeito, onErro }: { tipo: 'RECEITA' | 'DESPESA'; config: Opcoes; onFeito: (m: string) => void; onErro: (m: string) => void }) {
   const [fornecedores, setFornecedores] = useState<{ id: string; nomeFantasia: string }[]>([]);
   const [pago, setPago] = useState(false);
   useEffect(() => { if (tipo === 'DESPESA') api<{ fornecedores: { id: string; nomeFantasia: string }[] }>('/api/fornecedores').then((r) => setFornecedores(r.fornecedores)).catch(() => null); }, [tipo]);
@@ -265,7 +269,7 @@ function NovoLancamento({ tipo, config, onFeito, onErro }: { tipo: 'RECEITA' | '
   );
 }
 
-function EditarLancamento({ l, config, onFeito, onErro, onCancelar }: { l: Lancamento; config: Config; onFeito: (m: string) => void; onErro: (m: string) => void; onCancelar: () => void }) {
+function EditarLancamento({ l, config, onFeito, onErro, onCancelar }: { l: Lancamento; config: Opcoes; onFeito: (m: string) => void; onErro: (m: string) => void; onCancelar: () => void }) {
   return (
     <form className="grid gap-2 rounded-md border bg-muted/30 p-3 text-sm sm:grid-cols-4" onSubmit={async (e) => {
       e.preventDefault();

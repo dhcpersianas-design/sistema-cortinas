@@ -128,3 +128,19 @@ export async function registrarVisualizacaoCusto(
   } catch (erro) { log?.error(erro); return; }
   await registrar(db, { tipo: 'ORCAMENTO', acao: 'Custo visualizado', alvo, usuario, ip }, log);
 }
+
+/**
+ * Registra que alguém que NÃO é o Presidente consultou o Catálogo (0.0.95, só leitura). No máximo 1 registro por pessoa a cada hora.
+ * Só a tela do Catálogo pede (?consulta=1); o seletor do orçamento não gera registro.
+ */
+export async function registrarConsultaCatalogo(
+  db: Banco, usuario: UsuarioSessao, ip?: string, log?: { error: (m: unknown) => void },
+): Promise<void> {
+  if (usuario.perfil === 'ADMIN') return;
+  try {
+    const { rows } = await db.execute(sql`
+      SELECT 1 FROM auditoria_log WHERE usuario_id = ${usuario.id} AND acao = 'Catálogo consultado' AND em > NOW() - INTERVAL '1 hour' LIMIT 1`);
+    if (rows.length) return;
+  } catch (erro) { log?.error(erro); return; }
+  await registrar(db, { tipo: 'ORCAMENTO', acao: 'Catálogo consultado', alvo: 'Catálogo', usuario, ip }, log);
+}
