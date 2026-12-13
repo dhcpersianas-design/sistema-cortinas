@@ -178,7 +178,7 @@ export async function rotasSocial(app: FastifyInstance) {
     const ehPresidente = pode(u, 'social.publicar');
     if (novo === 'PUBLICADO') {
       if (!ehPresidente) return res.code(403).send({ erro: 'Só o Presidente marca como Publicado.' });
-      if (p.status !== 'ENVIADO') return res.code(409).send({ erro: 'Só dá para publicar o que foi enviado ao Presidente.' });
+      // Gabriel (13/12/2026): publicar vale de qualquer status, sem exigir sequência nem pacote completo (a publicação acontece fora do sistema).
     }
     if (p.status === 'PUBLICADO' && !ehPresidente) return res.code(403).send({ erro: 'Postagem já publicada: só o Presidente altera.' });
     if (novo === 'ENVIADO') {

@@ -182,21 +182,21 @@ function Editor({ inicial, campanhas, podeEditar, podePublicar, onFechar, onSalv
     titulo: f.titulo, rede: f.rede, formato: f.formato, dataPostagem: f.dataPostagem || null, horario: f.horario || null, legenda: f.legenda,
     observacao: f.observacao, campanhaId: f.campanhaId || null, arquivos: f.arquivos.map((a) => a.id),
   });
-  async function salvar(): Promise<string | null> {
+  async function salvar(silencioso = false): Promise<string | null> {
     setSalvando(true); onErro(null);
     try {
       if (f.id) {
         const r = await api<{ postagem: { id: string }; voltouParaProducao: boolean }>(`/api/social/postagens/${f.id}`, { method: 'PUT', corpo: corpo() });
-        avisar(r.voltouParaProducao ? 'Salvo. Como já estava com o Presidente, voltou para "Em produção".' : 'Postagem salva.');
+        if (!silencioso) avisar(r.voltouParaProducao ? 'Salvo. Como já estava com o Presidente, voltou para "Em produção".' : 'Postagem salva.');
         return r.postagem.id;
       }
       const r = await api<{ postagem: { id: string } }>('/api/social/postagens', { method: 'POST', corpo: corpo() });
-      avisar('Postagem criada.');
+      if (!silencioso) avisar('Postagem criada.');
       return r.postagem.id;
     } catch (e) { onErro((e as Error).message); return null; } finally { setSalvando(false); }
   }
   async function mudarStatus(status: Status) {
-    const id = await salvar();
+    const id = await salvar(status === 'PUBLICADO');
     if (!id) return;
     try {
       await api(`/api/social/postagens/${id}/status`, { method: 'POST', corpo: { status } });
@@ -288,7 +288,7 @@ function Editor({ inicial, campanhas, podeEditar, podePublicar, onFechar, onSalv
           {!lerSo && podeAvancar && f.status !== 'PUBLICADO' && proximo.id !== 'PUBLICADO' && (
             <Button variant="outline" disabled={salvando} onClick={() => void mudarStatus(proximo.id)}>Marcar como "{proximo.nome}"</Button>
           )}
-          {!lerSo && f.id && f.status === 'ENVIADO' && podePublicar && <Button variant="outline" disabled={salvando} onClick={() => void mudarStatus('PUBLICADO')}>Marcar como "Publicado"</Button>}
+          {!lerSo && f.id && f.status !== 'PUBLICADO' && podePublicar && <Button disabled={salvando} onClick={() => void mudarStatus('PUBLICADO')}>Marcar como "Publicado"</Button>}
           {!lerSo && f.id && f.status && atual > 0 && <Button variant="ghost" disabled={salvando} onClick={() => void mudarStatus(STATUS[atual - 1]!.id)}>Voltar para "{STATUS[atual - 1]!.nome}"</Button>}
           {f.legenda && <Button variant="ghost" onClick={async () => avisar((await copiar(f.legenda)) ? 'Legenda copiada.' : 'Não deu para copiar.')}>Copiar legenda</Button>}
           <Button variant="ghost" onClick={onFechar}>Fechar</Button>
