@@ -113,3 +113,12 @@ describe('Master Vendas: modelos aguardam aprovação do administrador', () => {
     expect((await req(master, 'DELETE', `/api/catalogo/modelos-cortina/${c.json().id}`)).statusCode).toBe(200);
   });
 });
+
+describe('Funcionário e Social Mídia (0.0.90)', () => {
+  it('tem acesso total ao Social e segue sem custo/preço', async () => {
+    const { permissoesDe } = await import('../src/auth/permissoes.js');
+    const p = [...permissoesDe({ perfil: 'MASTER_VENDAS', podeVerCustos: null })];
+    for (const x of ['social.ver', 'social.editar', 'social.publicar', 'medicoes.todas', 'instalacao.gerenciar']) expect(p, x).toContain(x);
+    for (const x of ['custos.ver', 'precos.editar', 'catalogo.editar', 'parametros.editar', 'whatsapp.enviar']) expect(p, x).not.toContain(x);
+  });
+});
