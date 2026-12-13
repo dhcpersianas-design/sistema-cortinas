@@ -5,7 +5,7 @@ import { pode } from '../auth/permissoes.js';
 
 /**
  * Reuniões da agenda única (Gabriel, 11/12/2026). Compromisso com data, hora e duração; cliente é opcional.
- * Quem pode: o ADMIN (Presidente) vê e mexe em todas e escolhe o responsável; o Funcionário só nas dele
+ * Quem pode: o ADMIN (Presidente) vê e mexe em todas e escolhe o responsável; o Funcionário (tem medicoes.todas desde o início) também vê e mexe em todas e escolhe o responsável (confirmado 0.0.90)
  * (as que ele marcou ou de que é o responsável). Usa as mesmas permissões da agenda ('medicoes.*').
  */
 
