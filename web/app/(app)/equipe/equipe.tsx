@@ -13,7 +13,7 @@ import { NOMES_PERFIL, PERFIS_ATIVOS, type Perfil } from '@/lib/perfis';
 
 export type Membro = {
   id: string; nome: string; login: string | null; cargo: string | null; perfil: Perfil; podeVerCustos: boolean | null;
-  descontoMaxPct: string | null; ativo: boolean | null; ultimoLoginEm: string | null; lojaId: string; empresa: string; online: boolean;
+  descontoMaxPct: string | null; comissaoPadrao?: string | null; ativo: boolean | null; ultimoLoginEm: string | null; lojaId: string; empresa: string; online: boolean;
 };
 type Acesso = { id: number; nome: string; login: string | null; em: string; empresa: string | null };
 
@@ -32,6 +32,9 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
   const [erro, setErro] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [acessos, setAcessos] = useState<Acesso[] | null>(null);
+  // 0.0.93: painel Permissões (um por vez).
+  const [permAberto, setPermAberto] = useState<string | null>(null);
+  const [rascunho, setRascunho] = useState<{ podeVerCustos: boolean; descontoMaxPct: string; comissaoPadrao: string }>({ podeVerCustos: false, descontoMaxPct: '10', comissaoPadrao: '0' });
 
   // Atualiza quem está online a cada 30 segundos.
   useEffect(() => {
@@ -68,6 +71,24 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
     try {
       const { usuario } = await api<{ usuario: Membro }>(`/api/usuarios/${id}`, { method: 'PATCH', corpo });
       setMembros((m) => m.map((x) => (x.id === id ? usuario : x)));
+    } catch (err) {
+      setErro((err as Error).message);
+    }
+  }
+
+  function abrirPermissoes(m: Membro) {
+    if (permAberto === m.id) { setPermAberto(null); return; }
+    setRascunho({ podeVerCustos: Boolean(m.podeVerCustos), descontoMaxPct: String(m.descontoMaxPct ?? '10'), comissaoPadrao: String(m.comissaoPadrao ?? '0') });
+    setPermAberto(m.id);
+  }
+
+  async function salvarPermissoes(m: Membro) {
+    setErro(null); setOk(null);
+    try {
+      const { usuario } = await api<{ usuario: Membro }>(`/api/usuarios/${m.id}`, { method: 'PATCH', corpo: rascunho });
+      setMembros((l) => l.map((x) => (x.id === m.id ? usuario : x)));
+      setPermAberto(null);
+      setOk(`Permissões de ${m.nome} salvas (registrado no log).`);
     } catch (err) {
       setErro((err as Error).message);
     }
@@ -139,6 +160,7 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
                   </select>
                 )}
               {MULTIEMPRESA_ATIVA && (m.perfil === 'ADMIN' || m.perfil === 'GERENTE') && empresas.length > 1 && <Badge className="text-muted-foreground">todas as empresas</Badge>}
+              {/* Antigo bloco 'vê custos' (só aparecia para o cargo Vendas, que não existe mais): substituído pelo botão Permissões (0.0.93).
               {m.perfil === 'VENDEDOR' && (
                 <>
                   <Badge className="text-muted-foreground">desconto até {m.descontoMaxPct}%</Badge>
@@ -147,12 +169,34 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
                     vê custos
                   </label>
                 </>
-              )}
+              )} */}
+              <Badge className="text-muted-foreground">desconto até {m.descontoMaxPct}%</Badge>
+              {m.podeVerCustos && <Badge className="text-muted-foreground">vê custos</Badge>}
               {m.id !== meuId && (
                 <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" size="sm" onClick={() => abrirPermissoes(m)} aria-expanded={permAberto === m.id}>Permissões</Button>
                   <Button variant="outline" size="sm" onClick={() => redefinir(m)}>Redefinir senha</Button>
                   <Button variant="outline" size="sm" onClick={() => alterar(m.id, { ativo: !m.ativo })}>{m.ativo ? 'Desativar' : 'Reativar'}</Button>
                   <Button variant="outline" size="sm" className="text-destructive" onClick={() => excluir(m)}>Excluir</Button>
+                </div>
+              )}
+              {permAberto === m.id && m.id !== meuId && (
+                <div className="flex w-full flex-col gap-3 rounded-xl border bg-muted/30 p-4" role="group" aria-label={`Permissões de ${m.nome}`}>
+                  <div className="font-medium">Permissões de {m.nome}</div>
+                  <label className="flex min-h-10 items-center gap-2 text-sm">
+                    <input type="checkbox" className="size-5" checked={rascunho.podeVerCustos} onChange={(e) => setRascunho({ ...rascunho, podeVerCustos: e.target.checked })} />
+                    Pode ver custos de fábrica (somente leitura; cada consulta fica no log)
+                  </label>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="flex flex-col gap-1"><Label htmlFor={`desc-${m.id}`}>Desconto máximo (%)</Label>
+                      <Input id={`desc-${m.id}`} inputMode="decimal" value={rascunho.descontoMaxPct} onChange={(e) => setRascunho({ ...rascunho, descontoMaxPct: e.target.value })} /></div>
+                    <div className="flex flex-col gap-1"><Label htmlFor={`com-${m.id}`}>Comissão padrão (%)</Label>
+                      <Input id={`com-${m.id}`} inputMode="decimal" value={rascunho.comissaoPadrao} onChange={(e) => setRascunho({ ...rascunho, comissaoPadrao: e.target.value })} /></div>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button size="sm" onClick={() => salvarPermissoes(m)}>Salvar permissões</Button>
+                    <Button size="sm" variant="outline" onClick={() => setPermAberto(null)}>Cancelar</Button>
+                  </div>
                 </div>
               )}
             </CardContent>
