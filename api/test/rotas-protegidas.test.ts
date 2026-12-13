@@ -10,11 +10,11 @@ import { appTeste, bancoLimpo, criarUsuario, entrar } from './ajuda.js';
 let pool: pg.Pool;
 let app: FastifyInstance;
 let vend: string;
-const PUBLICAS = new Set(['POST /api/auth/login', 'POST /api/auth/logout', 'GET /api/saude', 'GET /api/app-icone/info', 'GET /api/app-icone/:tam']);
+const PUBLICAS = new Set(['POST /api/auth/login', 'POST /api/auth/logout', 'GET /api/saude', 'GET /api/app-icone/info', 'GET /api/app-icone/:lojaId/:tam']);
 const PUBLICAS_TOKEN = ['/api/propostas/', '/api/documentos/'];
 const SO_ADMIN = [
   'GET /api/usuarios', 'POST /api/usuarios', 'PATCH /api/usuarios/x', 'POST /api/empresas', 'PUT /api/empresa', 'PUT /api/empresa/cor',
-  'PUT /api/empresa/logo', 'DELETE /api/empresa/logo', 'GET /api/empresas', 'POST /api/auth/empresa',
+  'PUT /api/empresa/logo', 'DELETE /api/empresa/logo', 'PUT /api/empresa/muse', 'PUT /api/empresa/muse-foto', 'DELETE /api/empresa/muse-foto', 'GET /api/empresas', 'POST /api/auth/empresa',
   'GET /api/admin/backups', 'POST /api/admin/backups', 'GET /api/config-pdf', 'PUT /api/config-pdf',
   'GET /api/financeiro/resumo', 'GET /api/financeiro/config', 'PUT /api/financeiro/taxas', 'PUT /api/financeiro/parametros',
   'GET /api/relatorios', 'GET /api/compras', 'GET /api/servicos-terceirizados', 'GET /api/tabela-instalacao',

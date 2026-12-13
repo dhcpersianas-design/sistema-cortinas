@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { api } from '@/lib/cliente';
 
-type Info = { personalizado: boolean; versao: number; podeAlterar: boolean };
+type Info = { lojaId: string | null; personalizado: boolean; versao: number; podeAlterar: boolean };
 
 /** Recorta a imagem em quadrado (centro) e gera o PNG no tamanho pedido, sobre fundo branco. */
 function gerarPng(img: HTMLImageElement, lado: number): string {
@@ -18,7 +18,7 @@ function gerarPng(img: HTMLImageElement, lado: number): string {
   return c.toDataURL('image/png').split(',')[1] ?? '';
 }
 
-/** Ícone do app instalado no celular: um só para o sistema; só o Presidente da empresa principal troca. */
+/** Ícone do app instalado (celular e PC), por empresa; o Presidente da empresa troca o seu. */
 export function IconeApp() {
   const [info, setInfo] = useState<Info | null>(null);
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null);
@@ -55,18 +55,18 @@ export function IconeApp() {
 
   return (
     <Card>
-      <CardHeader><CardTitle className="flex items-center gap-2"><Smartphone className="size-5" aria-hidden /> Ícone do app no celular</CardTitle></CardHeader>
+      <CardHeader><CardTitle className="flex items-center gap-2"><Smartphone className="size-5" aria-hidden /> Ícone do app (celular e PC)</CardTitle></CardHeader>
       <CardContent className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex size-20 items-center justify-center overflow-hidden rounded-2xl border bg-muted/40">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={info.personalizado ? `/api/app-icone/192?v=${info.versao}` : '/icone.svg'} alt="Ícone atual do app" className="size-full object-cover" />
+            <img src={info.personalizado ? `/api/app-icone/${info.lojaId}/192?v=${info.versao}` : '/icone.svg'} alt="Ícone atual do app" className="size-full object-cover" />
           </div>
           <input ref={arquivo} type="file" accept="image/png,image/jpeg" className="hidden" onChange={(e) => enviar(e.target.files?.[0])} />
           <Button type="button" variant="outline" onClick={() => arquivo.current?.click()}><ImagePlus className="mr-2 size-4" aria-hidden /> Trocar ícone</Button>
           {info.personalizado && <Button type="button" variant="ghost" onClick={restaurar}><RotateCcw className="mr-2 size-4" aria-hidden /> Voltar ao padrão</Button>}
         </div>
-        <p className="text-xs text-muted-foreground">PNG ou JPG, de preferência quadrado (512 × 512 px); se não for, o centro é recortado. Vale para todo o sistema (o ícone é lido antes do login). O celular só mostra o ícone novo em app instalado depois da troca: quem já instalou precisa remover o app e instalar de novo (alguns aparelhos atualizam sozinhos depois de alguns dias).</p>
+        <p className="text-xs text-muted-foreground">PNG ou JPG, de preferência quadrado (512 × 512 px); se não for, o centro é recortado. Vale para o app desta empresa, no celular e no computador (o app instalado a partir do login dela). Quem já instalou o app antes da troca precisa remover e instalar de novo para ver o ícone novo (alguns aparelhos atualizam sozinhos depois de alguns dias).</p>
         {msg && <p role={msg.tipo === 'erro' ? 'alert' : 'status'} className={`text-sm ${msg.tipo === 'erro' ? 'text-destructive' : 'text-primary'}`}>{msg.texto}</p>}
       </CardContent>
     </Card>

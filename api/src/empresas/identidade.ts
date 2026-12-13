@@ -14,6 +14,8 @@ export type Empresa = {
   codigoNumeracao: string | null;
   /** Texto que já vem nas Observações internas de todo orçamento novo (nunca vai para o PDF). */
   obsInternasPadrao: string | null;
+  /** Botão flutuante da Muse (só o Presidente vê): foto do agente desta empresa e link (vazio = padrão https://muse.ai/). */
+  temMuseFoto: boolean; museFotoVersao: string | null; museUrl: string | null;
   /** Recebimento do bloco "Pague com PIX" do PDF (por empresa; nunca no código). */
   pixChave: string | null; pixNome: string | null; pixCidade: string | null; infinitepayTag: string | null;
 };
@@ -22,6 +24,7 @@ export async function lerEmpresa(db: Pick<Banco, 'execute'>, lojaId: string): Pr
   const { rows } = await db.execute(sql`SELECT id, nome, cnpj, telefone, email, instagram, site, endereco,
     (logo_dados IS NOT NULL) AS "temLogo", logo_atualizado_em::text AS "logoVersao", logo_origem AS "logoOrigem",
     cor_modo AS "corModo", cor_fundo AS "corFundo", cor_destaque AS "corDestaque", codigo_numeracao AS "codigoNumeracao", obs_internas_padrao AS "obsInternasPadrao",
+    (muse_foto_dados IS NOT NULL) AS "temMuseFoto", muse_foto_atualizado_em::text AS "museFotoVersao", muse_url AS "museUrl",
     pix_chave AS "pixChave", pix_nome AS "pixNome", pix_cidade AS "pixCidade", infinitepay_tag AS "infinitepayTag" FROM lojas WHERE id = ${lojaId}`);
   return (rows[0] as Empresa | undefined) ?? null;
 }
@@ -30,6 +33,12 @@ export async function lerLogo(db: Pick<Banco, 'execute'>, lojaId: string): Promi
   const { rows } = await db.execute(sql`SELECT logo_dados, logo_tipo FROM lojas WHERE id = ${lojaId} AND logo_dados IS NOT NULL`);
   const r = rows[0] as { logo_dados: Buffer; logo_tipo: string } | undefined;
   return r ? { dados: Buffer.from(r.logo_dados), tipo: r.logo_tipo } : null;
+}
+
+export async function lerMuseFoto(db: Pick<Banco, 'execute'>, lojaId: string): Promise<{ dados: Buffer; tipo: string } | null> {
+  const { rows } = await db.execute(sql`SELECT muse_foto_dados, muse_foto_tipo FROM lojas WHERE id = ${lojaId} AND muse_foto_dados IS NOT NULL`);
+  const r = rows[0] as { muse_foto_dados: Buffer; muse_foto_tipo: string } | undefined;
+  return r ? { dados: Buffer.from(r.muse_foto_dados), tipo: r.muse_foto_tipo } : null;
 }
 
 /** Tipo da imagem pelos primeiros bytes (PNG ou JPEG); o PDF só aceita esses dois. */
