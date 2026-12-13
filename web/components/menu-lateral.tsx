@@ -82,7 +82,7 @@ export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTot
 
   function alternar(id: string) { setAbertas((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id])); }
 
-  const linha = 'flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors hover:bg-muted active:scale-[0.99]';
+  const linha = 'flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors hover:bg-muted active:scale-[0.99] outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
   const conteudo = (
     <div className="flex h-full flex-col gap-3 p-3">
@@ -127,7 +127,7 @@ export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTot
                     return (
                       <li key={i.titulo}>
                         <Link href={i.href} onClick={() => setClicado(`${c.id}|${i.titulo}`)} aria-current={on ? 'page' : undefined}
-                          className={cn('flex min-h-10 items-center rounded-lg px-3 text-[13px] transition-colors', on ? 'faixa-marca font-semibold text-white' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
+                          className={cn('flex min-h-10 items-center rounded-lg px-3 text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring', on ? 'faixa-marca font-semibold text-white' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
                           {i.titulo}
                         </Link>
                       </li>
@@ -170,7 +170,7 @@ export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTot
           const destino = c.href ?? c.itens[0]?.href ?? '/';
           return (
             <Link key={c.id} href={destino} aria-current={on ? 'page' : undefined}
-              className={cn('flex h-[4.5rem] min-w-16 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium', on ? 'text-[var(--marca-1)]' : 'text-muted-foreground')}>
+              className={cn('flex h-[4.5rem] min-w-16 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium outline-none focus-visible:bg-muted', on ? 'text-[var(--marca-1)]' : 'text-muted-foreground')}>
               <Icone className="size-6" aria-hidden /> {c.titulo}
             </Link>
           );
