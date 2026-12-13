@@ -156,5 +156,6 @@
  *   0.0.82 Robô do WhatsApp: cliente inativo agora recebe resposta clara (existe, está inativo, acionar supervisor) em buscar/cadastrar/criar orçamento; chave de repetição inclui o item e o conteúdo (várias edições na mesma mensagem não são ignoradas); recusas ficam no log da API. Sem mudança de cálculo.
  *   0.0.83 Robô do WhatsApp: persiana exige só largura, altura e produto (cor, lado e acionamento têm padrão ou são ignorados); cortina sem pedido do cliente é sempre WAVE; null e texto vazio valem como não informado.
  *   0.0.84 Separação de logins por empresa: sem seletor de empresas; cada login vê só a sua empresa (equipe, logs, acessos); tela de login com a logo da desenvolvedora (provisória DEV) e sem nome de loja; contas matildevizare@ (Vizare) e joaoslim@ (C.G.A PERSIANAS, antiga Slim), senha inicial @123.
+ *   0.0.86 Menu lateral: nova categoria Ajuda com "Manual do sistema (PDF)" (abre em nova aba, qualquer conta logada); PDF servido pela API autenticada.
  */
-export const VERSAO_SISTEMA = '0.0.84';
+export const VERSAO_SISTEMA = '0.0.86';

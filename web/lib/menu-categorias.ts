@@ -5,9 +5,9 @@
  * Só navegação: não muda regra de negócio nem a API.
  */
 export type IconeMenu =
-  | 'inicio' | 'vendas' | 'cadastro' | 'agenda' | 'compras' | 'financeiro' | 'chat' | 'social' | 'admin';
+  | 'inicio' | 'vendas' | 'cadastro' | 'agenda' | 'compras' | 'financeiro' | 'chat' | 'social' | 'admin' | 'ajuda';
 
-export type ItemCategoria = { titulo: string; href: string; permissao: string; sempre?: boolean };
+export type ItemCategoria = { titulo: string; href: string; permissao: string; sempre?: boolean; novaAba?: boolean };
 export type CategoriaMenu = { id: string; titulo: string; icone: IconeMenu; href?: string; permissao?: string; itens: ItemCategoria[] };
 
 export const CATEGORIAS: CategoriaMenu[] = [
@@ -74,6 +74,12 @@ export const CATEGORIAS: CategoriaMenu[] = [
       { titulo: 'Backups', href: '/backups', permissao: 'backups.gerenciar' },
     ],
   },
+  {
+    // Ajuda (0.0.85+): visível a qualquer conta logada. O PDF vem da API autenticada e abre em nova aba.
+    id: 'ajuda', titulo: 'Ajuda', icone: 'ajuda', itens: [
+      { titulo: 'Manual do sistema (PDF)', href: '/api/manual-sistema', permissao: '', sempre: true, novaAba: true },
+    ],
+  },
 ];
 
 /** Só o que a conta pode ver; categoria sem item permitido some. */
@@ -81,7 +87,7 @@ export function categoriasDaConta(permissoes: string[]): CategoriaMenu[] {
   const tem = (p: string) => permissoes.includes(p);
   return CATEGORIAS.flatMap((c) => {
     if (c.href && !c.itens.length) return !c.permissao || tem(c.permissao) ? [c] : [];
-    const itens = c.itens.filter((i) => tem(i.permissao));
+    const itens = c.itens.filter((i) => i.sempre || tem(i.permissao));
     return itens.length ? [{ ...c, itens }] : [];
   });
 }
