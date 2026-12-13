@@ -168,5 +168,6 @@
  *   0.0.94 Agenda: sábado e domingo em laranja negrito com fundo leve na coluna (só visual).
  *   0.0.95 Funcionário: Financeiro, Serviços terceirizados e Relatórios com acesso total (menos a aba Configurar, só Presidente) e Catálogo só leitura com consulta no log.
  *   0.0.93 Equipe: botão "Permissões" em cada integrante (ver custos, desconto máximo, comissão), vale também para quem já estava cadastrado; mudança vai ao log.
+ *   0.0.96 Ajuda: novo item "Atualizações desde 0.0.79 (v3.1, complemento)" com o PDF complementar ao Manual v3.0 (que continua no menu). Só documentação.
  */
-export const VERSAO_SISTEMA = '0.0.95';
+export const VERSAO_SISTEMA = '0.0.96';
