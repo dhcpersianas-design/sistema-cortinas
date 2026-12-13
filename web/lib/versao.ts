@@ -169,5 +169,7 @@
  *   0.0.95 Funcionário: Financeiro, Serviços terceirizados e Relatórios com acesso total (menos a aba Configurar, só Presidente) e Catálogo só leitura com consulta no log.
  *   0.0.93 Equipe: botão "Permissões" em cada integrante (ver custos, desconto máximo, comissão), vale também para quem já estava cadastrado; mudança vai ao log.
  *   0.0.96 Ajuda: novo item "Atualizações desde 0.0.79 (v3.1, complemento)" com o PDF complementar ao Manual v3.0 (que continua no menu). Só documentação.
+ *   0.0.97 Busca rápida do catálogo: botão flutuante (ícone do card Catálogo, acima do chat) em todas as telas para quem vê o catálogo; janela grande só de
+ *          leitura com busca, lista espaçada, ficha técnica do produto e botão Copiar. Mesma regra de custo e mesmo registro "Catálogo consultado" no log.
  */
-export const VERSAO_SISTEMA = '0.0.96';
+export const VERSAO_SISTEMA = '0.0.97';
