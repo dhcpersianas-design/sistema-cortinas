@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import {
-  Briefcase, CalendarDays, ChevronDown, ChevronRight, House, MessagesSquare, Menu, Search, Settings2, ShoppingCart, Heart, Wallet, Plus, X, type LucideIcon,
+  Briefcase, CalendarDays, ChevronDown, ChevronRight, House, MessagesSquare, Menu, Search, Settings2, ShoppingCart, Heart, Wallet, CircleHelp, Plus, X, type LucideIcon,
 } from 'lucide-react';
 import { MarcaEmpresa } from '@/components/marca-empresa';
 import type { EmpresaAtual } from '@/lib/sessao-tipos';
@@ -13,7 +13,7 @@ import { VERSAO_SISTEMA } from '@/lib/versao';
 
 const ICONES: Record<IconeMenu, LucideIcon> = {
   inicio: House, vendas: Briefcase, cadastro: Plus, agenda: CalendarDays, compras: ShoppingCart,
-  financeiro: Wallet, chat: MessagesSquare, social: Heart, admin: Settings2,
+  financeiro: Wallet, chat: MessagesSquare, social: Heart, admin: Settings2, ajuda: CircleHelp,
 };
 
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -126,10 +126,17 @@ export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTot
                     const on = chaveAtual === `${c.id}|${i.titulo}`;
                     return (
                       <li key={i.titulo}>
+                        {i.novaAba ? (
+                          <a href={i.href} target="_blank" rel="noopener noreferrer"
+                            className="flex min-h-10 items-center rounded-lg px-3 text-[13px] text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                            {i.titulo}
+                          </a>
+                        ) : (
                         <Link href={i.href} onClick={() => setClicado(`${c.id}|${i.titulo}`)} aria-current={on ? 'page' : undefined}
                           className={cn('flex min-h-10 items-center rounded-lg px-3 text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring', on ? 'faixa-marca font-semibold text-white' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
                           {i.titulo}
                         </Link>
+                        )}
                       </li>
                     );
                   })}

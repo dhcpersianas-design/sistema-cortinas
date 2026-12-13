@@ -158,6 +158,7 @@
  *   0.0.84 Separação de logins por empresa: sem seletor de empresas; cada login vê só a sua empresa (equipe, logs, acessos); tela de login com a logo da desenvolvedora (provisória DEV) e sem nome de loja; contas matildevizare@ (Vizare) e joaoslim@ (C.G.A PERSIANAS, antiga Slim), senha inicial @123.
  *   0.0.85 Botão flutuante da Muse (só o Presidente de cada empresa): canto inferior direito, acima do balão do chat, com a foto do agente
  *          da empresa (Empresas > Muse) e abre a Muse em nova aba (padrão https://muse.ai/, editável por empresa). Sem foto, ícone padrão.
+ *   0.0.87 Menu lateral: nova categoria Ajuda com "Manual do sistema (PDF)" (abre em nova aba, qualquer conta logada); PDF servido pela API autenticada.
  *   0.0.88 Menu lateral: o item da tela atual fica destacado também quando só a pesquisa muda (Novo orçamento x Orçamentos, Novo cliente x
  *          Clientes), no PC e no celular (gaveta e barra inferior); foco por teclado visível. Só visual.
  */
