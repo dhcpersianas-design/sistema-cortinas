@@ -5,6 +5,7 @@ export type EmpresaAtual = {
   corModo: 'DHC' | 'PERSONALIZADA'; corFundo: string; corDestaque: string;
   codigoNumeracao?: string | null;
   obsInternasPadrao?: string | null;
+  temMuseFoto?: boolean; museFotoVersao?: string | null; museUrl?: string | null;
   pixChave?: string | null; pixNome?: string | null; pixCidade?: string | null; infinitepayTag?: string | null;
 };
 export type EmpresaResumo = { id: string; nome: string };

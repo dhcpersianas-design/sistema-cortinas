@@ -2,7 +2,7 @@
 import { MULTIEMPRESA_ATIVA } from '@/lib/multiempresa';
 import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Building2, ImagePlus, Palette, Trash2 } from 'lucide-react';
+import { Building2, ImagePlus, Palette, Sparkles, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -107,6 +107,65 @@ function PagamentoPdf({ empresa, aoSalvar, aviso }: { empresa: EmpresaAtual; aoS
           {/* <div className="flex flex-col gap-1.5"><Label>Cidade do recebedor (até 15 letras)</Label><Input value={cidade} onChange={(e) => setCidade(e.target.value)} maxLength={15} /></div> */}
         </div>
         <div><Button type="button" onClick={salvar}>Salvar dados de pagamento</Button></div>
+      </CardContent>
+    </Card>
+  );
+}
+
+function MuseBotao({ empresa, aoSalvar, aviso }: { empresa: EmpresaAtual; aoSalvar: (e: EmpresaAtual) => void; aviso: (t: 'ok' | 'erro', s: string) => void }) {
+  const [url, setUrl] = useState(empresa.museUrl ?? '');
+  const arquivo = useRef<HTMLInputElement>(null);
+  const roteador = useRouter();
+  async function salvarLink() {
+    try {
+      const r = await api<{ empresa: EmpresaAtual }>('/api/empresa/muse', { method: 'PUT', corpo: { url } });
+      aoSalvar(r.empresa); setUrl(r.empresa.museUrl ?? ''); aviso('ok', 'Link da Muse salvo.'); roteador.refresh();
+    } catch (err) { aviso('erro', (err as Error).message); }
+  }
+  function enviarFoto(f: File | undefined) {
+    if (!f) return;
+    if (!/^image\/(png|jpeg)$/.test(f.type)) return aviso('erro', 'Use uma imagem PNG ou JPG.');
+    if (f.size > 2_000_000) return aviso('erro', 'A imagem passa de 2 MB. Use uma menor.');
+    const leitor = new FileReader();
+    leitor.onload = async () => {
+      try {
+        const base64 = String(leitor.result).split(',')[1] ?? '';
+        const r = await api<{ empresa: EmpresaAtual }>('/api/empresa/muse-foto', { method: 'PUT', corpo: { dados: base64 } });
+        aoSalvar(r.empresa); aviso('ok', 'Foto do agente salva.'); roteador.refresh();
+      } catch (err) { aviso('erro', (err as Error).message); }
+    };
+    leitor.readAsDataURL(f);
+    if (arquivo.current) arquivo.current.value = '';
+  }
+  async function tirarFoto() {
+    try {
+      const r = await api<{ empresa: EmpresaAtual }>('/api/empresa/muse-foto', { method: 'DELETE' });
+      aoSalvar(r.empresa); aviso('ok', 'Foto removida. O botão volta ao ícone padrão.'); roteador.refresh();
+    } catch (err) { aviso('erro', (err as Error).message); }
+  }
+  return (
+    <Card>
+      <CardHeader><CardTitle>Botão da Muse</CardTitle></CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <p className="text-sm text-muted-foreground">Botão redondo no canto inferior direito, acima do chat, que abre a Muse em outra aba. Só o Presidente vê. A foto e o link são só desta empresa.</p>
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex size-14 items-center justify-center overflow-hidden rounded-full border bg-primary text-primary-foreground">
+            {empresa.temMuseFoto
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={`/api/empresa/muse-foto?v=${encodeURIComponent(empresa.museFotoVersao ?? '')}`} alt="Foto do agente" className="size-full object-cover" />
+              : <Sparkles className="size-6" aria-hidden />}
+          </div>
+          <input ref={arquivo} type="file" accept="image/png,image/jpeg" className="hidden" onChange={(e) => enviarFoto(e.target.files?.[0])} />
+          <Button type="button" variant="outline" onClick={() => arquivo.current?.click()}><ImagePlus className="mr-2 size-4" aria-hidden /> {empresa.temMuseFoto ? 'Trocar foto' : 'Enviar foto do agente'}</Button>
+          {empresa.temMuseFoto && <Button type="button" variant="ghost" onClick={tirarFoto}><Trash2 className="mr-2 size-4" aria-hidden /> Remover foto</Button>}
+          <p className="text-xs text-muted-foreground">PNG ou JPG, até 2 MB. Imagem quadrada fica melhor (aparece em círculo).</p>
+        </div>
+        <div className="flex flex-col gap-1.5 sm:max-w-md">
+          <Label htmlFor="muse-url">Link da Muse</Label>
+          <Input id="muse-url" value={url} onChange={(e) => setUrl(e.target.value)} maxLength={300} placeholder="https://muse.ai/" />
+          <p className="text-xs text-muted-foreground">Vazio = https://muse.ai/. No celular o mesmo link abre no navegador (ou no app, se o aparelho associar o endereço a ele).</p>
+        </div>
+        <div><Button type="button" onClick={salvarLink}>Salvar link</Button></div>
       </CardContent>
     </Card>
   );
@@ -259,6 +318,8 @@ export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: Empresa
 
       <ObsInternasPadrao key={`obs-${empresa.id}`} empresa={empresa} aoSalvar={setEmpresa} aviso={aviso} />
       <PagamentoPdf key={`pg-${empresa.id}`} empresa={empresa} aoSalvar={setEmpresa} aviso={aviso} />
+
+      <MuseBotao key={`muse-${empresa.id}`} empresa={empresa} aoSalvar={setEmpresa} aviso={aviso} />
 
       <CoresSistema key={empresa.id} empresa={empresa} aoSalvar={setEmpresa} aviso={aviso} />
 
