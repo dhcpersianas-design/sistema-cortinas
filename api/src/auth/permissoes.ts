@@ -64,6 +64,8 @@ const POR_PERFIL: Record<Exclude<Perfil, 'ADMIN'>, readonly Permissao[]> = {
     'chat.usar', 'clientes.ver', 'clientes.editar', 'clientes.todos', 'orcamentos.proprios', 'orcamentos.todos', 'orcamentos.enviar',
     'medicoes.proprias', 'medicoes.todas', 'pedidos.proprios', 'pedidos.todos', 'pedidos.cancelar', 'calculo.usar', 'catalogo.ver',
     'fornecedores.ver', 'compras.gerenciar', 'producao.gerenciar', 'instalacao.gerenciar', 'proposta.pdf', 'orcamentos.excluir', 'modelos.criar',
+    // 0.0.90 (Gabriel, 13/12/2026): acesso TOTAL ao menu Social Mídia (inclui marcar Publicado e limpar antigos).
+    'social.ver', 'social.editar', 'social.publicar',
   ],
   VENDEDOR: [
     'chat.usar', 'clientes.ver', 'clientes.editar', 'orcamentos.proprios', 'orcamentos.enviar', 'whatsapp.enviar', 'medicoes.proprias', 'pedidos.proprios',
