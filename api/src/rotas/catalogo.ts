@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { and, asc, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { ALERTAS_COR, d, partesSku, proximoDoPrefixo, sugerirSku, excecaoInstalacao, INSTALACAO_PADRAO, MARKUP_PADRAO_PCT, MAX_TEXTO_CORES, precoVendaSugerido, sincronizarCores, STATUS_DISPONIBILIDADE } from '@sistema/motor-calculo';
@@ -492,6 +492,13 @@ export async function rotasCatalogo(app: FastifyInstance) {
         if (!('cores' in meta) && atual.metadataTecnica?.['cores']) meta['cores'] = atual.metadataTecnica['cores'];
         dados.metadataTecnica = sincronizarCores(dados.corColecao !== undefined ? dados.corColecao : atual.corColecao, meta, alertasCores);
       }
+      // Modo Auditoria (0.0.98): pode corrigir o produto, mas NÃO muda nome, preço de venda nem custo.
+      if (req.usuario!.modoAuditoria && req.usuario!.perfil !== 'ADMIN') {
+        const mexeNome = dados.nome !== undefined && dados.nome !== atual.nome;
+        const mexePreco = (dados.custoUnitario !== undefined && !iguais(dados.custoUnitario, atual.custoUnitario))
+          || (dados.precoVendaUnitario != null && !iguais(dados.precoVendaUnitario, atual.precoVendaUnitario));
+        if (mexeNome || mexePreco) return 'auditoria' as const;
+      }
       const mudancas: Partial<typeof produtos.$inferInsert> = { ...dados, precoVendaUnitario: dados.precoVendaUnitario ?? undefined };
       // Custo mudou e a venda não veio: mantém a venda atual (o ADMIN decide se reajusta).
       if (Object.values(mudancas).every((v) => v === undefined)) return 'nada' as const;
@@ -508,6 +515,7 @@ export async function rotasCatalogo(app: FastifyInstance) {
       return { mudouPreco };
     });
     if (resultado === null) return res.code(404).send({ erro: 'Produto não encontrado.' });
+    if (resultado === 'auditoria') return res.code(403).send({ erro: 'No Modo Auditoria não é possível alterar o nome, o preço de venda nem o custo do produto.' });
     if (resultado === 'nada') return res.code(400).send({ erro: 'Nada para alterar.' });
     return { ok: true, historicoRegistrado: resultado.mudouPreco };
   });
@@ -603,7 +611,11 @@ export async function rotasCatalogo(app: FastifyInstance) {
     arquivo: z.string().trim().min(1, 'Escolha o arquivo').max(200),
     conteudo: z.string().min(1, 'Arquivo vazio').max(14_000_000, 'Arquivo grande demais (máximo 10 MB).'),
   });
-  const importar = { preHandler: exigir('catalogo.editar'), bodyLimit: 15 * 1024 * 1024 };
+  /** Importar/desfazer planilha muda preço: fora do Modo Auditoria (0.0.98). */
+  const semAuditoria = async (req: FastifyRequest, res: FastifyReply) => {
+    if (req.usuario?.modoAuditoria && req.usuario.perfil !== 'ADMIN') return res.code(403).send({ erro: 'No Modo Auditoria não é possível alterar preços (importação de planilha).' });
+  };
+  const importar = { preHandler: [exigir('catalogo.editar'), semAuditoria], bodyLimit: 15 * 1024 * 1024 };
 
   function lerCorpoArquivo(body: unknown) {
     const c = corpoArquivo.safeParse(body);
@@ -649,7 +661,7 @@ export async function rotasCatalogo(app: FastifyInstance) {
     importacoes: await listarImportacoes(app.db, req.usuario!.lojaId),
   }));
 
-  app.post<{ Params: { id: string } }>('/api/catalogo/importacoes/:id/desfazer', { preHandler: exigir('catalogo.editar') }, async (req, res) => {
+  app.post<{ Params: { id: string } }>('/api/catalogo/importacoes/:id/desfazer', { preHandler: [exigir('catalogo.editar'), semAuditoria] }, async (req, res) => {
     if (!z.uuid().safeParse(req.params.id).success) return res.code(404).send({ erro: 'Importação não encontrada.' });
     const [imp] = (await app.db.execute(sql`SELECT COUNT(*)::int AS n FROM importacoes_preco_itens WHERE importacao_id = ${req.params.id}`)).rows as { n: number }[];
     if (faltaConfirmacao(imp?.n ?? 0, (req.body as { confirmacao?: unknown } | undefined)?.confirmacao)) return res.code(428).send(respostaConfirmacao(imp!.n));

@@ -23,7 +23,12 @@ function pegar(req: FastifyRequest): Estado | null {
 export const pluginAuditoria = fp(async (app: FastifyInstance) => {
   // Antes da ação: guarda o nome do alvo (some depois de excluir) e o preço/custo anterior.
   app.addHook('preHandler', async (req) => {
-    const e = pegar(req);
+    let e = pegar(req);
+    // 0.0.98: no Modo Auditoria TODA alteração do Funcionário vai para o log, mesmo as rotas fora da lista (REGRAS).
+    if (!e && req.usuario?.modoAuditoria && req.usuario.perfil !== 'ADMIN' && METODOS.has(req.method)) {
+      const url = req.routeOptions?.url ?? req.url.split('?')[0] ?? '';
+      e = { regra: { tipo: 'SISTEMA', acao: `${req.method} ${url}` }, chave: `${req.method} ${url}`, alvo: null, antes: null };
+    }
     if (!e || !req.usuario) return;
     req.auditoria = e;
     try {
@@ -49,6 +54,9 @@ export const pluginAuditoria = fp(async (app: FastifyInstance) => {
       let { tipo } = e.regra;
       let acao: string;
       if (typeof e.regra.acao === 'function') { const r = e.regra.acao(corpo); acao = r.acao; tipo = r.tipo ?? tipo; } else acao = e.regra.acao;
+
+      // 0.0.98: tudo o que o Funcionário faz com o Modo Auditoria ligado fica marcado no log.
+      if (req.usuario.modoAuditoria && req.usuario.perfil !== 'ADMIN') acao += ' (Modo Auditoria)';
 
       let alvo = e.alvo;
       if (!alvo && e.regra.alvo) {

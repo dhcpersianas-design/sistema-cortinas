@@ -32,17 +32,17 @@ export function filtroListagem(u: UsuarioSessao, q: { inativos?: string; meus?: 
   return sql`loja_id = ${u.lojaId} AND ativo AND aprovacao = 'APROVADO'`;
 }
 
-/** preHandler de PUT/DELETE: aprovador livre; Master só o próprio modelo ainda pendente. */
-export function exigirDonoOuAprovador(app: FastifyInstance, tabela: TabelaModelo) {
+/**
+ * preHandler de PUT/DELETE (0.0.98): só quem aprova (Presidente, ou Funcionário com o Modo Auditoria ativo, que tem `catalogo.editar`).
+ * O Funcionário sem o código recebe 403 com `precisaCodigo` para a tela pedir a senha provisória.
+ */
+export function exigirDonoOuAprovador(_app: FastifyInstance, _tabela: TabelaModelo) {
   return async (req: FastifyRequest, res: FastifyReply) => {
     const u = req.usuario;
     if (!u) return res.code(401).send({ erro: 'Faça login para continuar.' });
     if (ehAprovador(u)) return;
     if (!pode(u, 'modelos.criar')) return res.code(403).send({ erro: MSG_SEM_ACESSO });
-    const id = (req.params as { id?: string }).id ?? '';
-    if (!z.uuid().safeParse(id).success) return res.code(404).send({ erro: 'Modelo não encontrado.' });
-    const { rows } = await app.db.execute(sql`SELECT 1 FROM ${sql.raw(tabela)} WHERE id = ${id} AND loja_id = ${u.lojaId} AND aprovacao = 'PENDENTE' AND criado_por_id = ${u.id}`);
-    if (rows.length === 0) return res.code(403).send({ erro: 'Modelo já aprovado ou de outra pessoa: só o administrador altera.' });
+    return res.code(403).send({ erro: 'Para editar ou excluir modelo é preciso a senha provisória de 6 dígitos do Presidente (Modo Auditoria).', precisaCodigo: true });
   };
 }
 

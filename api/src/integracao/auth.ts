@@ -38,7 +38,7 @@ export async function usuarioDaIntegracao(db: Banco, id: string): Promise<Usuari
       FROM usuarios WHERE id = ${id} AND ativo AND excluido_em IS NULL`);
   const u = rows[0] as { id: string; lojaId: string; nome: string; email: string; perfil: UsuarioSessao['perfil']; podeVerCustos: boolean | null; descontoMaxPct: string | null } | undefined;
   if (!u) return null;
-  return { ...u, lojaOrigemId: u.lojaId, deveTrocarSenha: false };
+  return { ...u, lojaOrigemId: u.lojaId, deveTrocarSenha: false, modoAuditoria: false };
 }
 
 /** onRequest das rotas /api/integracao/*: confere o token, o escopo e carrega as contas. */

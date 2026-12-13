@@ -98,11 +98,24 @@ const POR_PERFIL: Record<Exclude<Perfil, 'ADMIN'>, readonly Permissao[]> = {
 export interface SujeitoPermissao {
   perfil: Perfil;
   podeVerCustos: boolean | null;
+  /** 0.0.98: Modo Auditoria ativo (só vale para o Funcionário, 5 min depois de digitar o código do Presidente). */
+  modoAuditoria?: boolean;
 }
+
+/**
+ * Modo Auditoria (Gabriel, 13/12/2026): o Funcionário fica com as permissões do Presidente, MENOS estas (decisão do Gabriel + plano):
+ *  - catalogo.excluir (excluir produto/serviço) e precos.editar (preço de venda/custo/markup); o nome do produto é travado na rota do catálogo;
+ *  - Configurar, Equipe/usuários, Empresas (ehAdminOuGerente), Backups, WhatsApp, permissões e exportar logs ficam bloqueados.
+ */
+export const BLOQUEADAS_NA_AUDITORIA: readonly Permissao[] = [
+  'catalogo.excluir', 'precos.editar', 'usuarios.gerenciar', 'parametros.editar', 'backups.gerenciar', 'whatsapp.enviar',
+  'gerente.permissoes', 'financeiro.configurar', 'logs.exportar',
+];
 
 export function permissoesDe(u: SujeitoPermissao): Set<Permissao> {
   if (u.perfil === 'ADMIN') return new Set(PERMISSOES);
   if (u.perfil === 'GERENTE') return permissoesDoGerente();
+  if (u.perfil === 'MASTER_VENDAS' && u.modoAuditoria) return new Set(PERMISSOES.filter((p) => !BLOQUEADAS_NA_AUDITORIA.includes(p)));
   const p = new Set<Permissao>(POR_PERFIL[u.perfil]);
   // 0.0.92 (Gabriel, 13/12/2026): a chave "Pode ver custos de fábrica" (somente leitura) vale também para o Funcionário.
   if ((u.perfil === 'VENDEDOR' || u.perfil === 'MASTER_VENDAS') && u.podeVerCustos) p.add('custos.ver');
