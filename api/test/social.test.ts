@@ -125,7 +125,13 @@ describe('Social Mídia: arquivos', () => {
     const ed = await ch('soc', 'PUT', `/api/social/postagens/${p.id}`, { titulo: 'Status 2', rede: 'WHATSAPP_STATUS', legenda: 'Oi!', dataPostagem: '2026-12-16', horario: '09:00', arquivos: [zipId] });
     expect(ed.json()).toMatchObject({ voltouParaProducao: true });
     expect(ed.json().postagem.status).toBe('EM_PRODUCAO');
-    expect((await ch('adm', 'POST', `/api/social/postagens/${p.id}/status`, { status: 'PUBLICADO' })).statusCode).toBe(409);
+  });
+  it('publicar vale de qualquer status, sem sequência nem pacote completo', async () => {
+    const p = (await ch('soc', 'POST', '/api/social/postagens', { titulo: 'Direto', rede: 'INSTAGRAM', dataPostagem: '2026-12-20' })).json().postagem;
+    expect(p.status).toBe('IDEIA');
+    const direto = await ch('adm', 'POST', `/api/social/postagens/${p.id}/status`, { status: 'PUBLICADO' });
+    expect(direto.statusCode).toBe(200);
+    expect(direto.json().postagem).toMatchObject({ status: 'PUBLICADO', publicadoPor: 'adm' });
   });
   it('calendário filtra por período e status', async () => {
     const r = await ch('soc', 'GET', '/api/social/postagens?de=2026-12-15&ate=2026-12-15&status=PUBLICADO');

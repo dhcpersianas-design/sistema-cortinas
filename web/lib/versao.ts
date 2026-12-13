@@ -162,5 +162,6 @@
  *   0.0.88 Menu lateral: o item da tela atual fica destacado também quando só a pesquisa muda (Novo orçamento x Orçamentos, Novo cliente x
  *          Clientes), no PC e no celular (gaveta e barra inferior); foco por teclado visível. Só visual.
  *   0.0.89 Ícone do app (celular e computador) por empresa: o Presidente de cada empresa troca em Empresas > Ícone do app; vale para o app instalado a partir do login daquela empresa; voltar ao padrão. Quem já instalou pode precisar reinstalar.
+ *   0.0.91 Social Mídia: "Marcar como Publicado" em um clique, de qualquer status (sem exigir a sequência); corrigido o botão do detalhe da postagem, que voltava para "Em produção". Botão flutuante da Muse removido (card em Empresas escondido).
  */
-export const VERSAO_SISTEMA = '0.0.89';
+export const VERSAO_SISTEMA = '0.0.91';

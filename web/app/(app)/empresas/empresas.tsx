@@ -322,7 +322,8 @@ export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: Empresa
       <ObsInternasPadrao key={`obs-${empresa.id}`} empresa={empresa} aoSalvar={setEmpresa} aviso={aviso} />
       <PagamentoPdf key={`pg-${empresa.id}`} empresa={empresa} aoSalvar={setEmpresa} aviso={aviso} />
 
-      <MuseBotao key={`muse-${empresa.id}`} empresa={empresa} aoSalvar={setEmpresa} aviso={aviso} />
+      {/* Botão da Muse desativado (Gabriel, 13/12/2026): card escondido, sem mexer no banco. */}
+      {/* <MuseBotao key={`muse-${empresa.id}`} empresa={empresa} aoSalvar={setEmpresa} aviso={aviso} /> */}
 
       <CoresSistema key={empresa.id} empresa={empresa} aoSalvar={setEmpresa} aviso={aviso} />
 

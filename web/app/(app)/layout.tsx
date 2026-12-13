@@ -3,7 +3,7 @@ import { empresaAtual, exigirUsuario } from '@/lib/sessao';
 import { BarraTopo } from '@/components/barra-topo';
 import { AvisoFlutuante } from '@/components/aviso-flutuante';
 import { BotaoSite } from '@/components/botao-site';
-import { BotaoMuse } from '@/components/botao-muse';
+// import { BotaoMuse } from '@/components/botao-muse'; // desativado
 import { GuardaEmpresa } from '@/components/guarda-empresa';
 import { AvisoChat } from '@/components/aviso-chat';
 import { Presenca } from '@/components/presenca';
@@ -29,7 +29,8 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
       {!u.permissoes.includes('whatsapp.enviar') && <SemWhatsapp />}
       <main className="mx-auto max-w-6xl px-4 pb-[calc(var(--barra-inferior)+var(--barra-extra,0px)+5.5rem+env(safe-area-inset-bottom))] lg:pb-[calc(5rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 sm:pt-8">{children}</main>
       <BotaoSite site={empresa.site} />
-      {u.perfil === 'ADMIN' && <BotaoMuse empresa={empresa} />}
+      {/* Botão flutuante da Muse desativado (Gabriel, 13/12/2026). */}
+      {/* {u.perfil === 'ADMIN' && <BotaoMuse empresa={empresa} />} */}
       <AvisoFlutuante />
       {u.permissoes.includes('chat.usar') && <AvisoChat />}
     </div>
