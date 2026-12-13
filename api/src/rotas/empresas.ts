@@ -5,7 +5,7 @@ import { exigir } from '../auth/plugin.js';
 import { COOKIE_SESSAO, trocarEmpresaDaSessao } from '../auth/sessao.js';
 import { idUuid, mensagemErro, textoOpcional } from '../cadastros/campos.js';
 import { duplicarCadastro } from '../empresas/duplicar.js';
-import { dimensoesDaImagem, lerEmpresa, lerLogo, tipoDaImagem } from '../empresas/identidade.js';
+import { dimensoesDaImagem, lerEmpresa, lerLogo, lerMuseFoto, tipoDaImagem } from '../empresas/identidade.js';
 
 const identidade = z.object({
   nome: z.string().trim().min(2, 'Informe o nome da empresa.').max(120),
@@ -32,6 +32,10 @@ const corpoPagamento = z.object({
   pixNome: textoOpcional(25),
   pixCidade: textoOpcional(15),
   infinitepayTag: textoOpcional(60).transform((t) => (t ? t.replace(/^\$/, '') : t)),
+});
+const corpoMuse = z.object({
+  url: z.string().trim().max(300).transform((t) => t || null)
+    .refine((t) => t === null || /^https?:\/\/[^\s]+\.[^\s]+$/i.test(t), 'Informe o link completo da Muse, começando com https://'),
 });
 const LIMITE_LOGO = 2_000_000;
 
@@ -100,6 +104,39 @@ export async function rotasEmpresas(app: FastifyInstance) {
 
   app.delete('/api/empresa/logo', admin, async (req) => {
     await app.db.execute(sql`UPDATE lojas SET logo_dados = NULL, logo_tipo = NULL, logo_origem = NULL, logo_atualizado_em = NOW() WHERE id = ${req.usuario!.lojaId}`);
+    return { empresa: await lerEmpresa(app.db, req.usuario!.lojaId) };
+  });
+
+  /** Link da Muse desta empresa (só o administrador). Vazio = padrão https://muse.ai/. */
+  app.put('/api/empresa/muse', admin, async (req, res) => {
+    const c = corpoMuse.safeParse(req.body);
+    if (!c.success) return res.code(400).send({ erro: mensagemErro(c.error) });
+    await app.db.execute(sql`UPDATE lojas SET muse_url = ${c.data.url} WHERE id = ${req.usuario!.lojaId}`);
+    return { empresa: await lerEmpresa(app.db, req.usuario!.lojaId) };
+  });
+
+  /** Foto do agente no botão da Muse (só desta empresa). */
+  app.get('/api/empresa/muse-foto', { preHandler: exigir() }, async (req, res) => {
+    const l = await lerMuseFoto(app.db, req.usuario!.lojaId);
+    if (!l) return res.code(404).send({ erro: 'Esta empresa ainda não tem foto do agente.' });
+    return res.header('content-type', l.tipo).header('cache-control', 'private, no-cache').send(l.dados);
+  });
+
+  app.put('/api/empresa/muse-foto', { ...admin, bodyLimit: 3_500_000 }, async (req, res) => {
+    const c = corpoLogo.safeParse(req.body);
+    if (!c.success) return res.code(400).send({ erro: 'Escolha uma imagem PNG ou JPG de até 2 MB.' });
+    const bytes = Buffer.from(c.data.dados, 'base64');
+    if (bytes.length > LIMITE_LOGO) return res.code(400).send({ erro: 'A imagem passa de 2 MB. Use uma menor.' });
+    const tipo = tipoDaImagem(bytes);
+    if (!tipo) return res.code(400).send({ erro: 'Use uma imagem PNG ou JPG.' });
+    const dim = dimensoesDaImagem(bytes);
+    if (!dim || !dim.width || !dim.height) return res.code(400).send({ erro: 'Não consegui ler esta imagem. Tente outra.' });
+    await app.db.execute(sql`UPDATE lojas SET muse_foto_dados = ${bytes}, muse_foto_tipo = ${tipo}, muse_foto_atualizado_em = NOW() WHERE id = ${req.usuario!.lojaId}`);
+    return { empresa: await lerEmpresa(app.db, req.usuario!.lojaId) };
+  });
+
+  app.delete('/api/empresa/muse-foto', admin, async (req) => {
+    await app.db.execute(sql`UPDATE lojas SET muse_foto_dados = NULL, muse_foto_tipo = NULL, muse_foto_atualizado_em = NOW() WHERE id = ${req.usuario!.lojaId}`);
     return { empresa: await lerEmpresa(app.db, req.usuario!.lojaId) };
   });
 
