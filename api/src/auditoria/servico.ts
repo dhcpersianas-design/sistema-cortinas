@@ -111,3 +111,20 @@ export async function usuariosDoLog(db: Banco, lojaId?: string) {
   const { rows } = await db.execute(sql`SELECT usuario_id AS id, MAX(usuario_nome) AS nome FROM auditoria_log WHERE usuario_id IS NOT NULL ${lojaId ? sql`AND loja_id = ${lojaId}` : sql``} GROUP BY usuario_id ORDER BY MAX(usuario_nome)`);
   return rows;
 }
+
+/**
+ * Registra que alguém que NÃO é o Presidente viu custo (0.0.92). No máximo 1 registro por pessoa e alvo a cada hora.
+ * Só leitura: nunca grava o valor do custo.
+ */
+export async function registrarVisualizacaoCusto(
+  db: Banco, usuario: UsuarioSessao, alvo: string, ip?: string, log?: { error: (m: unknown) => void },
+): Promise<void> {
+  if (usuario.perfil === 'ADMIN') return;
+  try {
+    const { rows } = await db.execute(sql`
+      SELECT 1 FROM auditoria_log WHERE usuario_id = ${usuario.id} AND acao = 'Custo visualizado' AND alvo = ${alvo.slice(0, 200)}
+        AND em > NOW() - INTERVAL '1 hour' LIMIT 1`);
+    if (rows.length) return;
+  } catch (erro) { log?.error(erro); return; }
+  await registrar(db, { tipo: 'ORCAMENTO', acao: 'Custo visualizado', alvo, usuario, ip }, log);
+}

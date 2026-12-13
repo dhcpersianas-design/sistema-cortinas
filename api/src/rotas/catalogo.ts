@@ -8,6 +8,7 @@ import {
 import { exigir } from '../auth/plugin.js';
 import { hojeLoja } from '../pedidos/dias-uteis.js';
 import { pode } from '../auth/permissoes.js';
+import { registrarVisualizacaoCusto } from '../auditoria/servico.js';
 import { parametro } from '../catalogo/parametros.js';
 import { mensagemErro, termoLike, textoOpcional } from '../cadastros/campos.js';
 import { aplicar, desfazer, lerArquivo, listarImportacoes, planilhaPrecos, analisar } from '../catalogo/importacao.js';
@@ -300,6 +301,7 @@ export async function rotasCatalogo(app: FastifyInstance) {
       ativo: produtos.ativo, metadata: produtos.metadataTecnica,
     }).from(produtos).where(eq(produtos.lojaId, req.usuario!.lojaId)).orderBy(asc(produtos.sku));
     const verCusto = pode(req.usuario!, 'custos.ver');
+    if (verCusto) await registrarVisualizacaoCusto(app.db, req.usuario!, 'Catálogo', req.ip, app.log);
     const servicoPublico = (p: (typeof todos)[number]) => ({
       id: p.id, sku: p.sku, nome: p.nome, unidade: p.unidade, precoVendaUnitario: p.precoVendaUnitario,
       ...(verCusto ? { custoUnitario: p.custoUnitario } : {}), ativo: p.ativo !== false,

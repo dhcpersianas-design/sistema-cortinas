@@ -164,5 +164,6 @@
  *   0.0.89 Ícone do app (celular e computador) por empresa: o Presidente de cada empresa troca em Empresas > Ícone do app; vale para o app instalado a partir do login daquela empresa; voltar ao padrão. Quem já instalou pode precisar reinstalar.
  *   0.0.90 Funcionário com acesso total ao menu Social mídia (calendário, pacotes, banco de conteúdo, campanhas, marcar Publicado, limpar antigos) e ao canal Social do chat; Agenda e obra já eram totais. Custo, margem, preços, cadastros e configuração seguem bloqueados.
  *   0.0.91 Social Mídia: "Marcar como Publicado" em um clique, de qualquer status (sem exigir a sequência); corrigido o botão do detalhe da postagem, que voltava para "Em produção". Botão flutuante da Muse removido (card em Empresas escondido).
+ *   0.0.92 A chave "Pode ver custos de fábrica" (Equipe) passa a valer para o Funcionário, só leitura; quem não é o Presidente e vê custo fica no log de auditoria (1 registro por hora por alvo).
  */
-export const VERSAO_SISTEMA = '0.0.91';
+export const VERSAO_SISTEMA = '0.0.92';
