@@ -86,10 +86,11 @@ export async function nomeDoAlvo(db: Banco, tipo: TipoAlvo, id: unknown): Promis
   } catch { return null; }
 }
 
-export interface FiltroLogs { usuarioId?: string; tipo?: string; de?: string; ate?: string; busca?: string }
+export interface FiltroLogs { /** Empresa do login (separação de logins, 13/12/2026): o log nunca mistura empresas. */ lojaId?: string; usuarioId?: string; tipo?: string; de?: string; ate?: string; busca?: string }
 
 function onde(f: FiltroLogs) {
   const w = [sql`1=1`];
+  if (f.lojaId) w.push(sql`a.loja_id = ${f.lojaId}`);
   if (f.usuarioId) w.push(sql`a.usuario_id = ${f.usuarioId}`);
   if (f.tipo) w.push(sql`a.tipo = ${f.tipo}`);
   if (f.de) w.push(sql`a.em >= (${f.de}::date)::timestamptz`);
@@ -106,7 +107,7 @@ export async function consultar(db: Banco, f: FiltroLogs, limite: number, desloc
   return { registros: rows, total: (t[0] as { n: number }).n };
 }
 
-export async function usuariosDoLog(db: Banco) {
-  const { rows } = await db.execute(sql`SELECT usuario_id AS id, MAX(usuario_nome) AS nome FROM auditoria_log WHERE usuario_id IS NOT NULL GROUP BY usuario_id ORDER BY MAX(usuario_nome)`);
+export async function usuariosDoLog(db: Banco, lojaId?: string) {
+  const { rows } = await db.execute(sql`SELECT usuario_id AS id, MAX(usuario_nome) AS nome FROM auditoria_log WHERE usuario_id IS NOT NULL ${lojaId ? sql`AND loja_id = ${lojaId}` : sql``} GROUP BY usuario_id ORDER BY MAX(usuario_nome)`);
   return rows;
 }

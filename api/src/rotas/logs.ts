@@ -29,11 +29,11 @@ export async function rotasLogs(app: FastifyInstance) {
     const q = filtro.safeParse(req.query);
     if (!q.success) return res.code(400).send({ erro: 'Filtro inválido.' });
     const { pagina, ...f } = q.data;
-    const r = await consultar(app.db, f, POR_PAGINA, (pagina - 1) * POR_PAGINA);
+    const r = await consultar(app.db, { ...f, lojaId: req.usuario!.lojaId }, POR_PAGINA, (pagina - 1) * POR_PAGINA);
     return {
       ...r, pagina, porPagina: POR_PAGINA, dias: AUDITORIA_DIAS,
       tipos: Object.entries(NOMES_TIPO).map(([id, nome]) => ({ id, nome })),
-      usuarios: await usuariosDoLog(app.db),
+      usuarios: await usuariosDoLog(app.db, req.usuario!.lojaId),
       podeExportar: pode(req.usuario!, 'logs.exportar'),
     };
   });
@@ -41,7 +41,7 @@ export async function rotasLogs(app: FastifyInstance) {
   app.get('/api/logs/exportar.csv', { preHandler: exigir('logs.exportar') }, async (req, res) => {
     const q = filtro.omit({ pagina: true }).safeParse(req.query);
     if (!q.success) return res.code(400).send({ erro: 'Filtro inválido.' });
-    const { registros } = await consultar(app.db, q.data, LIMITE_EXPORTAR, 0);
+    const { registros } = await consultar(app.db, { ...q.data, lojaId: req.usuario!.lojaId }, LIMITE_EXPORTAR, 0);
     const linhas = [['Data/hora', 'Usuário', 'Perfil', 'Empresa', 'Tipo', 'Ação', 'Alvo', 'Detalhes'].map(celula).join(';')];
     for (const r of registros as Record<string, unknown>[]) {
       linhas.push([

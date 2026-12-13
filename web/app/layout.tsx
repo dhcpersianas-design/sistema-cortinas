@@ -10,12 +10,12 @@ import { RegistrarSW } from '@/components/registrar-sw';
 const SITE = process.env.SITE_URL ?? 'https://sistema.dhcpersianas.com.br';
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
-  title: 'DHC Persianas & Cortinas',
+  title: 'Sistema de Gestão',
   description: 'Orçamentos, produção e gestão',
-  appleWebApp: { capable: true, title: 'DHC', statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: 'Sistema', statusBarStyle: 'default' },
   openGraph: {
-    title: 'DHC Persianas & Cortinas', description: 'Persianas e cortinas sob medida.', siteName: 'DHC Persianas & Cortinas',
-    type: 'website', locale: 'pt_BR', images: [{ url: '/logo-dhc.png', width: 400, height: 120, alt: 'DHC Persianas & Cortinas' }],
+    title: 'Sistema de Gestão', description: 'Orçamentos, produção e gestão', siteName: 'Sistema de Gestão',
+    type: 'website', locale: 'pt_BR', images: [{ url: '/logo-dev.png', width: 400, height: 120, alt: 'Sistema de Gestão' }],
   },
 };
 export const viewport: Viewport = {

@@ -52,17 +52,19 @@ export async function rotasUsuarios(app: FastifyInstance) {
   const soAdmin = { preHandler: exigir('usuarios.gerenciar') };
 
   // Equipe de todas as empresas (o administrador enxerga e escolhe a empresa de cada vendedor).
-  app.get('/api/usuarios', soAdmin, async () => ({
+  // Separação de logins (13/12/2026): só a equipe da empresa do login (todas só com TROCA_EMPRESA_ATIVA, uso de testes).
+  const daEmpresa = (req: { usuario?: { lojaId: string } | null }) => (app.config.trocaEmpresaAtiva ? sql`TRUE` : sql`${usuarios.lojaId} = ${req.usuario!.lojaId}`);
+  app.get('/api/usuarios', soAdmin, async (req) => ({
     usuarios: await app.db.select(colunasPublicas).from(usuarios)
-      .innerJoin(lojas, eq(lojas.id, usuarios.lojaId)).where(isNull(usuarios.excluidoEm)).orderBy(asc(lojas.nome), asc(usuarios.nome)),
+      .innerJoin(lojas, eq(lojas.id, usuarios.lojaId)).where(and(isNull(usuarios.excluidoEm), daEmpresa(req))).orderBy(asc(lojas.nome), asc(usuarios.nome)),
   }));
 
   // Acessos (entradas no sistema) dos últimos 14 dias; o que passar disso é apagado.
-  app.get('/api/usuarios/acessos', soAdmin, async () => {
+  app.get('/api/usuarios/acessos', soAdmin, async (req) => {
     await limparLogAcessos(app.db);
     const { rows } = await app.db.execute(sql`
       SELECT a.id, a.nome, a.login, a.em, l.nome AS empresa FROM acessos_log a LEFT JOIN lojas l ON l.id = a.loja_id
-      WHERE a.em >= NOW() - make_interval(days => ${LOG_DIAS}) ORDER BY a.em DESC LIMIT 1000`);
+      WHERE a.em >= NOW() - make_interval(days => ${LOG_DIAS}) ${app.config.trocaEmpresaAtiva ? sql`` : sql`AND a.loja_id = ${req.usuario!.lojaId}`} ORDER BY a.em DESC LIMIT 1000`);
     return { dias: LOG_DIAS, acessos: rows };
   });
 
@@ -79,7 +81,7 @@ export async function rotasUsuarios(app: FastifyInstance) {
     const [existe] = await app.db.select({ id: usuarios.id }).from(usuarios).where(eq(usuarios.email, corpo.data.email));
     if (existe) return res.code(409).send({ erro: 'Já existe usuário com este e-mail.' });
     const { lojaId: lojaEscolhida, ...dados } = corpo.data;
-    const lojaId = lojaEscolhida ?? req.usuario!.lojaId;
+    const lojaId = app.config.trocaEmpresaAtiva ? (lojaEscolhida ?? req.usuario!.lojaId) : req.usuario!.lojaId;
     if (!(await lojaExiste(lojaId))) return res.code(400).send({ erro: 'Empresa não encontrada.' });
     const [novo] = await app.db.insert(usuarios).values({
       ...dados, lojaId, login: await proximoLogin(app.db, dados.nome), senhaHash: await gerarHashSenha(SENHA_PADRAO), deveTrocarSenha: true,
@@ -92,7 +94,7 @@ export async function rotasUsuarios(app: FastifyInstance) {
     const corpo = corpoEditar.safeParse(req.body);
     if (!corpo.success) return res.code(400).send({ erro: corpo.error.issues[0]?.message ?? 'Dados inválidos.' });
     if (!z.string().uuid().safeParse(req.params.id).success) return res.code(404).send({ erro: 'Usuário não encontrado.' });
-    const [alvo] = await app.db.select().from(usuarios).where(and(eq(usuarios.id, req.params.id), isNull(usuarios.excluidoEm)));
+    const [alvo] = await app.db.select().from(usuarios).where(and(eq(usuarios.id, req.params.id), isNull(usuarios.excluidoEm), daEmpresa(req)));
     if (!alvo) return res.code(404).send({ erro: 'Usuário não encontrado.' });
 
     const proprio = alvo.id === req.usuario!.id;
@@ -119,7 +121,7 @@ export async function rotasUsuarios(app: FastifyInstance) {
   // O administrador não vê senha de ninguém (ficam embaralhadas): redefine para a padrão e a pessoa troca no próximo acesso.
   app.post<{ Params: { id: string } }>('/api/usuarios/:id/redefinir-senha', soAdmin, async (req, res) => {
     if (!z.string().uuid().safeParse(req.params.id).success) return res.code(404).send({ erro: 'Usuário não encontrado.' });
-    const [alvo] = await app.db.select({ id: usuarios.id, perfil: usuarios.perfil }).from(usuarios).where(and(eq(usuarios.id, req.params.id), isNull(usuarios.excluidoEm)));
+    const [alvo] = await app.db.select({ id: usuarios.id, perfil: usuarios.perfil }).from(usuarios).where(and(eq(usuarios.id, req.params.id), isNull(usuarios.excluidoEm), daEmpresa(req)));
     if (!alvo) return res.code(404).send({ erro: 'Usuário não encontrado.' });
     if (contaDoPresidente(alvo, req.usuario!.id)) return res.code(403).send({ erro: MSG_PRESIDENTE });
     await app.db.update(usuarios).set({ senhaHash: await gerarHashSenha(SENHA_PADRAO), deveTrocarSenha: true }).where(eq(usuarios.id, alvo.id));
@@ -131,7 +133,7 @@ export async function rotasUsuarios(app: FastifyInstance) {
   // Orçamentos e pedidos dele continuam (ligados ao id, com o nome).
   app.delete<{ Params: { id: string } }>('/api/usuarios/:id', soAdmin, async (req, res) => {
     if (!z.string().uuid().safeParse(req.params.id).success) return res.code(404).send({ erro: 'Usuário não encontrado.' });
-    const [alvo] = await app.db.select().from(usuarios).where(and(eq(usuarios.id, req.params.id), isNull(usuarios.excluidoEm)));
+    const [alvo] = await app.db.select().from(usuarios).where(and(eq(usuarios.id, req.params.id), isNull(usuarios.excluidoEm), daEmpresa(req)));
     if (!alvo) return res.code(404).send({ erro: 'Usuário não encontrado.' });
     if (alvo.id === req.usuario!.id) return res.code(400).send({ erro: 'Você não pode excluir o próprio acesso.' });
     if (contaDoPresidente(alvo, req.usuario!.id)) return res.code(403).send({ erro: MSG_PRESIDENTE });

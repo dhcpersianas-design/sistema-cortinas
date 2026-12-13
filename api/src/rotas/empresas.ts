@@ -37,6 +37,8 @@ const LIMITE_LOGO = 2_000_000;
 
 export async function rotasEmpresas(app: FastifyInstance) {
   const admin = { preHandler: exigir('usuarios.gerenciar') };
+  // Separação de logins (13/12/2026): listar, trocar e criar empresas ficam desligados (só com TROCA_EMPRESA_ATIVA=true).
+  const desligado = { erro: 'Recurso desativado: cada login acessa só a sua empresa.' };
 
   /** Empresa em uso (qualquer usuário): nome, contatos, site e se tem logo. */
   app.get('/api/empresa', { preHandler: exigir() }, async (req) => ({ empresa: await lerEmpresa(app.db, req.usuario!.lojaId) }));
@@ -104,12 +106,13 @@ export async function rotasEmpresas(app: FastifyInstance) {
   /** Todas as empresas (só o administrador, para o seletor do topo). */
   app.get('/api/empresas', admin, async (req) => {
     const { rows } = await app.db.execute(sql`SELECT id, nome, cnpj, (logo_dados IS NOT NULL) AS "temLogo", (id = ${req.usuario!.lojaId}) AS "emUso"
-      FROM lojas WHERE ativo ORDER BY criada_em, id`);
+      FROM lojas WHERE ativo ${app.config.trocaEmpresaAtiva ? sql`` : sql`AND id = ${req.usuario!.lojaId}`} ORDER BY criada_em, id`);
     return { empresas: rows };
   });
 
   /** Escolhe a empresa em uso nesta sessão (só o administrador). */
   app.post('/api/auth/empresa', admin, async (req, res) => {
+    if (!app.config.trocaEmpresaAtiva) return res.code(404).send(desligado);
     const c = z.object({ lojaId: idUuid }).safeParse(req.body);
     if (!c.success) return res.code(400).send({ erro: 'Escolha a empresa.' });
     const [l] = (await app.db.execute(sql`SELECT id FROM lojas WHERE id = ${c.data.lojaId} AND ativo`)).rows;
@@ -124,6 +127,7 @@ export async function rotasEmpresas(app: FastifyInstance) {
    * Depois disso as duas empresas são totalmente independentes. Não copia clientes, orçamentos, pedidos nem financeiro.
    */
   app.post('/api/empresas', admin, async (req, res) => {
+    if (!app.config.trocaEmpresaAtiva) return res.code(404).send(desligado);
     const c = corpoCriar.safeParse(req.body);
     if (!c.success) return res.code(400).send({ erro: mensagemErro(c.error) });
     const { copiarDe, codigoNumeracao: codigoInformado, ...v } = c.data;

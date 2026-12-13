@@ -25,6 +25,11 @@ export interface Config {
    * e a conta do robô, as rotas respondem 503 (integração desligada).
    */
   integracao?: ConfigIntegracao;
+  /**
+   * DESATIVADO por padrão (Gabriel, 13/12/2026): cada login fica preso à SUA empresa; ninguém troca nem lista outras empresas.
+   * Só liga com TROCA_EMPRESA_ATIVA=true (uso de desenvolvimento/testes; nunca em produção).
+   */
+  trocaEmpresaAtiva?: boolean;
 }
 
 export interface ConfigIntegracao {
@@ -54,6 +59,7 @@ export function lerConfig(env: NodeJS.ProcessEnv = process.env): Config {
     backupHora: Number(env.BACKUP_HORA ?? 3),
     senhaExclusaoPedido: env.SENHA_EXCLUSAO_PEDIDO || '1234',
     excluirOrcamentosAposMeses: Number(env.ORCAMENTOS_EXCLUIR_APOS_MESES ?? 6),
+    trocaEmpresaAtiva: env.TROCA_EMPRESA_ATIVA === 'true',
     integracao: {
       tokenAgenteHash: env.INTEGRACAO_TOKEN_AGENTE_HASH?.trim().toLowerCase() || undefined,
       tokenControleHash: env.INTEGRACAO_TOKEN_CONTROLE_HASH?.trim().toLowerCase() || undefined,

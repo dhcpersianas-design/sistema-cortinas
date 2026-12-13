@@ -6,7 +6,7 @@ import { FormLogin } from './form-login';
 export default async function PaginaLogin() {
   if (await usuarioAtual()) redirect('/');
   return (
-    <TelaMarca titulo="Entrar" subtitulo="Orçamentos, pedidos e gestão da loja">
+    <TelaMarca titulo="Entrar" subtitulo="Acesse com o login da sua empresa">
       <FormLogin />
     </TelaMarca>
   );

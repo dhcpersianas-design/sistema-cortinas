@@ -32,9 +32,9 @@ export function usuarioPublico(u: UsuarioSessao) {
 }
 
 /** Empresa em uso e (para o administrador) a lista das empresas, para o seletor do topo. */
-async function contextoEmpresa(db: Banco, u: UsuarioSessao) {
+async function contextoEmpresa(db: Banco, u: UsuarioSessao, trocaEmpresaAtiva = false) {
   const empresa = await lerEmpresa(db, u.lojaId);
-  const empresas = ehAdminOuGerente(u)
+  const empresas = (trocaEmpresaAtiva && ehAdminOuGerente(u))
     ? (await db.execute(sql`SELECT id, nome FROM lojas WHERE ativo ORDER BY criada_em, id`)).rows as { id: string; nome: string }[]
     : [];
   return { empresa, empresas };
@@ -75,7 +75,7 @@ export async function rotasAuth(app: FastifyInstance) {
     await limparAuditoria(app.db).catch((e) => app.log.error(e));
     res.setCookie(COOKIE_SESSAO, token, opcoesCookie(expiraEm));
     const sessao = { ...u, lojaOrigemId: u.lojaId };
-    return { usuario: usuarioPublico(sessao), ...(await contextoEmpresa(app.db, sessao)) };
+    return { usuario: usuarioPublico(sessao), ...(await contextoEmpresa(app.db, sessao, !!app.config.trocaEmpresaAtiva)) };
   });
 
   app.post('/api/auth/logout', async (req, res) => {
@@ -88,7 +88,7 @@ export async function rotasAuth(app: FastifyInstance) {
   // Sinal de presença (o app chama a cada poucos minutos enquanto está aberto).
   app.post('/api/auth/ping', { preHandler: exigir() }, async () => ({ ok: true }));
 
-  app.get('/api/auth/eu', { preHandler: exigir() }, async (req) => ({ usuario: usuarioPublico(req.usuario!), ...(await contextoEmpresa(app.db, req.usuario!)) }));
+  app.get('/api/auth/eu', { preHandler: exigir() }, async (req) => ({ usuario: usuarioPublico(req.usuario!), ...(await contextoEmpresa(app.db, req.usuario!, !!app.config.trocaEmpresaAtiva)) }));
 
   app.post('/api/auth/trocar-senha', { preHandler: exigir() }, async (req, res) => {
     const corpo = corpoTrocaSenha.safeParse(req.body);

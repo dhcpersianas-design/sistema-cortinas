@@ -3,8 +3,8 @@ import type { MetadataRoute } from 'next';
 // PWA: permite instalar no celular do vendedor e abrir sem internet na obra.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'DHC Persianas & Cortinas',
-    short_name: 'DHC',
+    name: 'Sistema de Gestão',
+    short_name: 'Sistema',
     lang: 'pt-BR',
     start_url: '/',
     display: 'standalone',
