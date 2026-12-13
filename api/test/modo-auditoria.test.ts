@@ -104,6 +104,19 @@ describe('Modo Auditoria', () => {
     expect((await req(func, 'GET', '/api/auditoria/situacao')).json().ativo).toBe(false);
   });
 
+  it('PRORROGAR: +1 soma 1 minuto só com o modo ativo e só o Presidente', async () => {
+    expect((await req(admin, 'POST', `/api/auditoria/usuarios/${funcId}/prorrogar`, { minutos: 1 })).statusCode).toBe(409); // inativo
+    const { codigo } = (await req(admin, 'GET', '/api/auditoria/codigo')).json();
+    await req(admin, 'POST', `/api/auditoria/usuarios/${funcId}/ativar`, { codigo });
+    expect((await req(func, 'POST', `/api/auditoria/usuarios/${funcId}/prorrogar`, { minutos: 1 })).statusCode).toBe(403);
+    const a = (await req(admin, 'POST', `/api/auditoria/usuarios/${funcId}/prorrogar`, { minutos: 1 })).json().auditoriaRestanteSeg;
+    const b = (await req(admin, 'POST', `/api/auditoria/usuarios/${funcId}/prorrogar`, { minutos: 1 })).json().auditoriaRestanteSeg;
+    expect(a).toBeGreaterThan(355);
+    expect(b - a).toBeGreaterThanOrEqual(59);
+    expect((await pool.query("SELECT 1 FROM auditoria_log WHERE acao LIKE 'Modo Auditoria prorrogado%'")).rowCount).toBe(2);
+    await req(admin, 'POST', `/api/auditoria/usuarios/${funcId}/encerrar`);
+  });
+
   it('o próprio Funcionário também pode digitar o código (enviado pelo Presidente) e encerrar', async () => {
     const { codigo } = (await req(admin, 'GET', '/api/auditoria/codigo')).json();
     expect((await req(func, 'POST', '/api/auditoria/ativar', { codigo: '111111' })).statusCode).toBe(403);

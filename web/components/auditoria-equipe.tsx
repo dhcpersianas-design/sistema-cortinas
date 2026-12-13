@@ -25,6 +25,13 @@ export function AuditoriaEquipe({ id, nome, restanteInicial, aoMudar }: { id: st
       setResta(r.auditoriaRestanteSeg); setCodigo(''); aoMudar?.(r.auditoriaRestanteSeg);
     } catch (e) { setErro((e as Error).message); } finally { setOcupado(false); }
   }
+  async function prorrogar() {
+    setErro(null); setOcupado(true);
+    try {
+      const r = await api<{ auditoriaRestanteSeg: number }>(`/api/auditoria/usuarios/${id}/prorrogar`, { method: 'POST', corpo: { minutos: 1 } });
+      setResta(r.auditoriaRestanteSeg); aoMudar?.(r.auditoriaRestanteSeg);
+    } catch (e) { setErro((e as Error).message); } finally { setOcupado(false); }
+  }
   async function encerrar() {
     setErro(null); setOcupado(true);
     try { await api(`/api/auditoria/usuarios/${id}/encerrar`, { method: 'POST', corpo: {} }); setResta(0); aoMudar?.(0); }
@@ -38,6 +45,10 @@ export function AuditoriaEquipe({ id, nome, restanteInicial, aoMudar }: { id: st
       {resta > 0 ? (
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <span className="rounded-full bg-amber-500/15 px-3 py-1 font-semibold text-amber-700 dark:text-amber-300">ATIVO · {mm}:{ss}</span>
+          <span className="inline-flex items-center gap-1 rounded-xl border bg-card px-2 py-1">
+            <span className="text-xs font-semibold">PRORROGAR</span>
+            <Button size="sm" variant="outline" disabled={ocupado} onClick={prorrogar} aria-label={`Prorrogar o Modo Auditoria de ${nome} em 1 minuto`}>+1</Button>
+          </span>
           <Button size="sm" variant="outline" disabled={ocupado} onClick={encerrar}>Encerrar agora</Button>
         </div>
       ) : (

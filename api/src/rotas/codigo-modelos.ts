@@ -68,6 +68,21 @@ export async function rotasCodigoModelos(app: FastifyInstance) {
     return { auditoriaRestanteSeg: Math.round((ate.getTime() - Date.now()) / 1000) };
   });
 
+  /** PRORROGAR: cada clique em +1 soma 1 minuto ao Modo Auditoria que está ativo (só o Presidente; teto de 120 min restantes). */
+  app.post<{ Params: { id: string } }>('/api/auditoria/usuarios/:id/prorrogar', { preHandler: exigir() }, async (req, res) => {
+    const u = req.usuario!;
+    if (u.perfil !== 'ADMIN') return res.code(403).send({ erro: 'Acesso não autorizado para o seu perfil' });
+    const c = z.object({ minutos: z.number().int().min(1).max(60).default(1) }).safeParse(req.body ?? {});
+    if (!c.success || !z.uuid().safeParse(req.params.id).success) return res.code(400).send({ erro: 'Pedido inválido.' });
+    const { rows } = await app.db.execute(sql`UPDATE usuarios SET auditoria_ate = LEAST(auditoria_ate + make_interval(mins => ${c.data.minutos}), NOW() + interval '120 minutes')
+      WHERE id = ${req.params.id} AND loja_id = ${u.lojaId} AND perfil = 'MASTER_VENDAS' AND auditoria_ate > NOW()
+      RETURNING nome, GREATEST(0, EXTRACT(EPOCH FROM (auditoria_ate - NOW())))::int AS r`);
+    const alvo = rows[0] as { nome: string; r: number } | undefined;
+    if (!alvo) return res.code(409).send({ erro: 'O Modo Auditoria não está ativo. Ative com a senha provisória.' });
+    await registrar(app.db, { tipo: 'EQUIPE', acao: `Modo Auditoria prorrogado (+${c.data.minutos} min)`, alvo: alvo.nome, usuario: u, ip: req.ip }, app.log);
+    return { auditoriaRestanteSeg: alvo.r };
+  });
+
   app.post<{ Params: { id: string } }>('/api/auditoria/usuarios/:id/encerrar', { preHandler: exigir() }, async (req, res) => {
     const u = req.usuario!;
     if (u.perfil !== 'ADMIN') return res.code(403).send({ erro: 'Acesso não autorizado para o seu perfil' });

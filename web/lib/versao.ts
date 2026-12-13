@@ -175,5 +175,6 @@
  *          o Presidente digita a senha no campo do funcionário em Equipe e clica Ativar (ou o funcionário digita) e ele assume por 5 min as permissões do
  *          Presidente, menos excluir produto/serviço e alterar nome, preço de venda ou custo (Configurar, Equipe, Empresas, Backups e WhatsApp seguem bloqueados).
  *          Sem o Modo Auditoria o Funcionário só VÊ os modelos; editar/excluir pede a senha (1 min sem liberar volta ao início). Tudo marcado no log.
+ *   0.0.99 Equipe: ao lado do contador do Modo Auditoria, botão PRORROGAR com +1 (cada clique soma 1 minuto, só o Presidente; vai ao log).
  */
-export const VERSAO_SISTEMA = '0.0.98';
+export const VERSAO_SISTEMA = '0.0.99';
