@@ -1,9 +1,9 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import {
-  Briefcase, CalendarDays, ChevronDown, ChevronRight, House, MessagesSquare, Menu, Search, Settings2, ShoppingCart, Heart, Wallet, Plus, X, type LucideIcon,
+  Briefcase, CalendarDays, ChevronDown, ChevronRight, House, MessagesSquare, Menu, Search, Settings2, ShoppingCart, Heart, Wallet, CircleHelp, Plus, X, type LucideIcon,
 } from 'lucide-react';
 import { MarcaEmpresa } from '@/components/marca-empresa';
 import type { EmpresaAtual } from '@/lib/sessao-tipos';
@@ -13,17 +13,33 @@ import { VERSAO_SISTEMA } from '@/lib/versao';
 
 const ICONES: Record<IconeMenu, LucideIcon> = {
   inicio: House, vendas: Briefcase, cadastro: Plus, agenda: CalendarDays, compras: ShoppingCart,
-  financeiro: Wallet, chat: MessagesSquare, social: Heart, admin: Settings2,
+  financeiro: Wallet, chat: MessagesSquare, social: Heart, admin: Settings2, ajuda: CircleHelp,
 };
 
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-/** O item é o "atual" quando o endereço (sem a pesquisa) bate; o mais específico vence. */
-function ativo(pathname: string, href: string, todos: string[]) {
-  const alvo = href.split('?')[0];
-  if (alvo === '/') return pathname === '/';
-  if (pathname !== alvo && !pathname.startsWith(alvo + '/')) return false;
-  return !todos.some((o) => o !== alvo && o.length > alvo.length && (pathname === o || pathname.startsWith(o + '/')));
+/**
+ * Qual item do menu corresponde à tela atual. Considera o caminho E a pesquisa (?novo=1, ?c=novo):
+ * o item mais específico vence (caminho mais longo, depois mais parâmetros batendo). Em empate
+ * (ex.: Novo produto/Novo serviço, ou o mesmo destino em duas categorias) vale o último clicado, senão o primeiro.
+ * Devolve a chave "categoria|título" (título vazio = categoria com link direto).
+ */
+function itemAtual(categorias: CategoriaMenu[], pathname: string, sp: URLSearchParams, clicado: string | null): string | null {
+  let melhor = -1; let chaves: string[] = [];
+  const avaliar = (chave: string, href: string) => {
+    const [alvo, qs] = href.split('?');
+    const casa = alvo === '/' ? pathname === '/' : pathname === alvo || pathname.startsWith(alvo + '/');
+    if (!casa) return;
+    const params = qs ? [...new URLSearchParams(qs).entries()] : [];
+    if (!params.every(([k, v]) => sp.get(k) === v)) return;
+    const pontos = alvo.length * 10 + params.length;
+    if (pontos > melhor) { melhor = pontos; chaves = [chave]; } else if (pontos === melhor) chaves.push(chave);
+  };
+  for (const c of categorias) {
+    if (c.href && !c.itens.length) avaliar(`${c.id}|`, c.href);
+    for (const i of c.itens) avaliar(`${c.id}|${i.titulo}`, i.href);
+  }
+  return clicado && chaves.includes(clicado) ? clicado : chaves[0] ?? null;
 }
 
 type Props = { categorias: CategoriaMenu[]; empresa: EmpresaAtual; nome: string; rotuloPerfil: string; acessoTotal: boolean };
@@ -34,17 +50,20 @@ type Props = { categorias: CategoriaMenu[]; empresa: EmpresaAtual; nome: string;
  */
 export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTotal }: Props) {
   const pathname = usePathname();
+  const sp = useSearchParams();
+  const [clicado, setClicado] = useState<string | null>(null);
   const [gaveta, setGaveta] = useState(false);
   const [busca, setBusca] = useState('');
-  const todosHrefs = useMemo(() => categorias.flatMap((c) => [c.href, ...c.itens.map((i) => i.href)]).filter(Boolean).map((h) => h!.split('?')[0]), [categorias]);
-  const categoriaAtual = categorias.find((c) => c.itens.some((i) => ativo(pathname, i.href, todosHrefs)))?.id ?? null;
+  const chaveAtual = useMemo(() => itemAtual(categorias, pathname, sp, clicado), [categorias, pathname, sp, clicado]);
+  const categoriaAtual = chaveAtual ? chaveAtual.split('|')[0] : null;
+  const chaveQuery = sp.toString();
   const [abertas, setAbertas] = useState<string[]>(categoriaAtual ? [categoriaAtual] : []);
 
   // Ao navegar: fecha a gaveta e abre a categoria da tela atual.
   useEffect(() => {
     setGaveta(false);
     if (categoriaAtual) setAbertas((a) => (a.includes(categoriaAtual) ? a : [...a, categoriaAtual]));
-  }, [pathname, categoriaAtual]);
+  }, [pathname, chaveQuery, categoriaAtual]);
   useEffect(() => {
     document.body.style.overflow = gaveta ? 'hidden' : '';
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setGaveta(false); };
@@ -63,7 +82,7 @@ export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTot
 
   function alternar(id: string) { setAbertas((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id])); }
 
-  const linha = 'flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors hover:bg-muted active:scale-[0.99]';
+  const linha = 'flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors hover:bg-muted active:scale-[0.99] outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
   const conteudo = (
     <div className="flex h-full flex-col gap-3 p-3">
@@ -85,9 +104,9 @@ export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTot
         {filtradas.map((c) => {
           const Icone = ICONES[c.icone];
           if (c.href && !c.itens.length) {
-            const on = ativo(pathname, c.href, todosHrefs);
+            const on = chaveAtual === `${c.id}|`;
             return (
-              <Link key={c.id} href={c.href} aria-current={on ? 'page' : undefined} className={cn(linha, on && 'bg-accent text-accent-foreground')}>
+              <Link key={c.id} href={c.href} onClick={() => setClicado(`${c.id}|`)} aria-current={on ? 'page' : undefined} className={cn(linha, on && 'bg-accent text-accent-foreground')}>
                 <Icone className={cn('size-5 shrink-0', on && 'text-[var(--marca-1)]')} aria-hidden /> {c.titulo}
               </Link>
             );
@@ -104,17 +123,20 @@ export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTot
               {aberta && (
                 <ul className="ml-[1.65rem] mt-0.5 space-y-0.5 border-l-2 border-border pl-2.5">
                   {c.itens.map((i) => {
-                    // Itens que apontam para a mesma tela (ex.: Novo serviço/Novo produto): só um fica marcado.
-                    const base = (h: string) => h.split('?')[0];
-                    const mesma = c.itens.filter((o) => base(o.href) === base(i.href));
-                    const marcado = mesma.find((o) => !o.href.includes('?')) ?? mesma[0];
-                    const on = marcado === i && ativo(pathname, i.href, todosHrefs);
+                    const on = chaveAtual === `${c.id}|${i.titulo}`;
                     return (
                       <li key={i.titulo}>
-                        <Link href={i.href} aria-current={on ? 'page' : undefined}
-                          className={cn('flex min-h-10 items-center rounded-lg px-3 text-[13px] transition-colors', on ? 'faixa-marca font-semibold text-white' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
+                        {i.novaAba ? (
+                          <a href={i.href} target="_blank" rel="noopener noreferrer"
+                            className="flex min-h-10 items-center rounded-lg px-3 text-[13px] text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                            {i.titulo}
+                          </a>
+                        ) : (
+                        <Link href={i.href} onClick={() => setClicado(`${c.id}|${i.titulo}`)} aria-current={on ? 'page' : undefined}
+                          className={cn('flex min-h-10 items-center rounded-lg px-3 text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring', on ? 'faixa-marca font-semibold text-white' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
                           {i.titulo}
                         </Link>
+                        )}
                       </li>
                     );
                   })}
@@ -151,11 +173,11 @@ export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTot
       <nav aria-label="Atalhos" className="fixed inset-x-0 bottom-0 z-30 flex h-[calc(4.5rem+env(safe-area-inset-bottom))] items-start justify-around border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl print:hidden lg:hidden">
         {rapidos.map((c) => {
           const Icone = ICONES[c.icone];
-          const on = c.id === 'inicio' ? pathname === '/' : c.id === categoriaAtual || (c.href ? ativo(pathname, c.href, todosHrefs) : false);
+          const on = c.id === categoriaAtual;
           const destino = c.href ?? c.itens[0]?.href ?? '/';
           return (
             <Link key={c.id} href={destino} aria-current={on ? 'page' : undefined}
-              className={cn('flex h-[4.5rem] min-w-16 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium', on ? 'text-[var(--marca-1)]' : 'text-muted-foreground')}>
+              className={cn('flex h-[4.5rem] min-w-16 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium outline-none focus-visible:bg-muted', on ? 'text-[var(--marca-1)]' : 'text-muted-foreground')}>
               <Icone className="size-6" aria-hidden /> {c.titulo}
             </Link>
           );

@@ -41,6 +41,10 @@ export const lojas = pgTable('lojas', {
   appIcone512: bytea('app_icone512'),
   appIcone192: bytea('app_icone192'),
   appIconeVersao: integer('app_icone_versao').notNull().default(0),
+  museFotoDados: bytea('muse_foto_dados'),
+  museFotoTipo: text('muse_foto_tipo'),
+  museFotoAtualizadoEm: timestamp('muse_foto_atualizado_em', { withTimezone: true }),
+  museUrl: text('muse_url'),
   criadaEm: timestamp('criada_em', { withTimezone: true }).notNull().defaultNow(),
   ativo: boolean('ativo').default(true),
 });

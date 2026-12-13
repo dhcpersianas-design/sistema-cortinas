@@ -11,6 +11,7 @@ import { conectar, type Banco } from './db/conexao.js';
 // import { rotasPermissoesGerente } from './rotas/permissoes-gerente.js';
 // Manual do robô removido do sistema (Gabriel, 09/12/2026): rota desativada, arquivo mantido.
 // import { rotasManualRobo } from './rotas/manual-robo.js';
+import { rotasManualSistema } from './rotas/manual-sistema.js';
 import { pluginAutenticacao } from './auth/plugin.js';
 import { rotasAuth } from './rotas/auth.js';
 import { rotasUsuarios } from './rotas/usuarios.js';
@@ -94,6 +95,7 @@ export async function criarApp(config: Config, opcoes: { log?: boolean } = {}): 
   // Tela 'Permissões do Gerente Geral' desativada (Gerente Geral aposentado, 09/12/2026); código mantido em rotas/permissoes-gerente.ts.
   // await app.register(rotasPermissoesGerente);
   // await app.register(rotasManualRobo);
+  await app.register(rotasManualSistema);
   await app.register(rotasChat);
   await app.register(rotasSocial);
   // Vendedor do WhatsApp (n8n + Chatwoot + Groq): token Bearer próprio, fora do cookie de sessão.
