@@ -12,6 +12,7 @@ import { pendenciasNoAparelho } from '@/lib/empresa-offline';
 import { MarcaEmpresa } from '@/components/marca-empresa';
 import { PADRAO_NOVA, PREDEFINIDAS, avisoContraste, cssDaEmpresa, hexValido, type CorModo } from '@/lib/cores-empresa';
 import type { EmpresaAtual, EmpresaResumo } from '@/lib/sessao-tipos';
+import { IconeApp } from './icone-app';
 import { CabecalhoPagina, Pilulas, Numero, Vazio } from '@/components/pagina';
 
 /**
@@ -315,6 +316,8 @@ export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: Empresa
           </form>
         </CardContent>
       </Card>
+
+      <IconeApp />
 
       <ObsInternasPadrao key={`obs-${empresa.id}`} empresa={empresa} aoSalvar={setEmpresa} aviso={aviso} />
       <PagamentoPdf key={`pg-${empresa.id}`} empresa={empresa} aoSalvar={setEmpresa} aviso={aviso} />

@@ -161,5 +161,6 @@
  *   0.0.87 Menu lateral: nova categoria Ajuda com "Manual do sistema (PDF)" (abre em nova aba, qualquer conta logada); PDF servido pela API autenticada.
  *   0.0.88 Menu lateral: o item da tela atual fica destacado também quando só a pesquisa muda (Novo orçamento x Orçamentos, Novo cliente x
  *          Clientes), no PC e no celular (gaveta e barra inferior); foco por teclado visível. Só visual.
+ *   0.0.89 Ícone do app (celular e computador) por empresa: o Presidente de cada empresa troca em Empresas > Ícone do app; vale para o app instalado a partir do login daquela empresa; voltar ao padrão. Quem já instalou pode precisar reinstalar.
  */
-export const VERSAO_SISTEMA = '0.0.88';
+export const VERSAO_SISTEMA = '0.0.89';

@@ -140,6 +140,8 @@ export const REGRAS: Record<string, Regra> = {
   'PUT /api/empresa/obs-internas': { tipo: 'EMPRESA', acao: 'Observações internas da empresa alteradas' },
   'PUT /api/empresa/logo': { tipo: 'EMPRESA', acao: 'Logo da empresa alterado' },
   'DELETE /api/empresa/logo': { tipo: 'EMPRESA', acao: 'Logo da empresa removido' },
+  'PUT /api/app-icone': { tipo: 'EMPRESA', acao: 'Ícone do app do celular alterado' },
+  'DELETE /api/app-icone': { tipo: 'EMPRESA', acao: 'Ícone do app do celular restaurado ao padrão' },
   'PUT /api/empresa/muse': { tipo: 'EMPRESA', acao: 'Link da Muse alterado' },
   'PUT /api/empresa/muse-foto': { tipo: 'EMPRESA', acao: 'Foto do botão da Muse alterada' },
   'DELETE /api/empresa/muse-foto': { tipo: 'EMPRESA', acao: 'Foto do botão da Muse removida' },
