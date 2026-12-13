@@ -6,6 +6,7 @@ import { BotaoSite } from '@/components/botao-site';
 // import { BotaoMuse } from '@/components/botao-muse'; // desativado
 import { GuardaEmpresa } from '@/components/guarda-empresa';
 import { AvisoChat } from '@/components/aviso-chat';
+import { BuscaCatalogo } from '@/components/busca-catalogo';
 import { Presenca } from '@/components/presenca';
 import { SemWhatsapp } from '@/components/sem-whatsapp';
 import { cssDaEmpresa } from '@/lib/cores-empresa';
@@ -31,6 +32,8 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
       <BotaoSite site={empresa.site} />
       {/* Botão flutuante da Muse desativado (Gabriel, 13/12/2026). */}
       {/* {u.perfil === 'ADMIN' && <BotaoMuse empresa={empresa} />} */}
+      {/* Busca rápida do catálogo (só leitura): para quem pode ver o catálogo. */}
+      {u.permissoes.includes('catalogo.ver') && <BuscaCatalogo verCusto={u.permissoes.includes('custos.ver')} />}
       <AvisoFlutuante />
       {u.permissoes.includes('chat.usar') && <AvisoChat />}
     </div>
