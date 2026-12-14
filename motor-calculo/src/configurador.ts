@@ -12,8 +12,8 @@ import { alertasDisponibilidade } from './disponibilidade.js';
 import { alertasCores, nomeCorDoItem, skusComEscolhaDeCor } from './cores.js';
 import { Decimal, d, dinheiro, ErroEntrada, ZERO, type Numerico } from './decimal.js';
 import { componente, margemPct } from './comum.js';
-import { calcularCortina, type EntradaCortina } from './cortina.js';
-import { calcularPersiana, medidaProducao, type EntradaPersiana } from './persiana.js';
+import { calcularCortina, SKUS_CORTINA_PADRAO, type EntradaCortina } from './cortina.js';
+import { calcularPersiana, medidaProducao, SKUS_PERSIANA_PADRAO, type EntradaPersiana } from './persiana.js';
 import { adicionaisAplicados, bandoIncluso, rotuloBando } from './linha-persiana.js';
 import { semaforoMargem, LIMITES_SEMAFORO_PADRAO, type CorSemaforo, type LimitesSemaforo } from './precificacao.js';
 import type { Alerta, Catalogo, ComponenteCalculado, Produto, ResultadoCalculo } from './tipos.js';
@@ -148,17 +148,113 @@ export function aplicarAjustes(base: ComponenteCalculado[], ajustes: Ajuste[], c
   return lista;
 }
 
+type SkuTroca = Extract<Ajuste, { tipo: 'SUBSTITUIR' }>;
+
+function calcularMotor(item: EntradaItem, catalogo: Catalogo): ResultadoCalculo {
+  if (item.tipo === 'CORTINA') return calcularCortina(item.entrada, catalogo);
+  if (item.tipo === 'PERSIANA') return calcularPersiana(item.entrada, catalogo);
+  return calcularServico(item.entrada, catalogo);
+}
+
+/** Troca `de` por `para` nos campos da entrada que guardam SKU. Devolve a entrada nova e se algo mudou. */
+function trocarSkuNaEntrada(item: EntradaItem, de: string, para: string): { item: EntradaItem; mudou: boolean } {
+  let mudou = false;
+  const t = (v: unknown): any => { if (v === de) { mudou = true; return para; } return v; };
+  const trocarMapa = (m: Record<string, unknown> | undefined) => m && Object.fromEntries(Object.entries(m).map(([k, v]) => [k, typeof v === 'string' ? t(v) : v]));
+  const cores = (c: Record<string, string> | undefined) => {
+    if (!c || !(de in c) || para in c) return c;
+    const { [de]: cor, ...resto } = c;
+    return { ...resto, [para]: cor! };
+  };
+  if (item.tipo === 'CORTINA') {
+    const e = item.entrada;
+    const nova: EntradaCortina = {
+      ...e,
+      tecido: { ...e.tecido, sku: t(e.tecido.sku) },
+      ...(e.forro ? { forro: { ...e.forro, sku: t(e.forro.sku) } } : {}),
+      ...(e.skus ? { skus: trocarMapa(e.skus as Record<string, unknown>) as EntradaCortina['skus'] } : {}),
+      ...(e.trilhoMotorizado ? { trilhoMotorizado: t(e.trilhoMotorizado) } : {}),
+      ...(e.trilhoMotorizadoForro ? { trilhoMotorizadoForro: t(e.trilhoMotorizadoForro) } : {}),
+      ...(e.tipoBarra ? { tipoBarra: t(e.tipoBarra) } : {}),
+      ...(e.modelo ? { modelo: {
+        ...e.modelo,
+        acessorios: e.modelo.acessorios.map((a) => ({ ...a, sku: t(a.sku) })),
+        ...(e.modelo.maoObra ? { maoObra: t(e.modelo.maoObra) } : {}),
+        ...(e.modelo.instalacao ? { instalacao: t(e.modelo.instalacao) } : {}),
+      } } : {}),
+    };
+    if (!mudou) {
+      // SKU auxiliar padrão do motor (ex.: deslizante, instalação) que a entrada não traz: passa a ser o escolhido.
+      const chave = (Object.keys(SKUS_CORTINA_PADRAO) as (keyof typeof SKUS_CORTINA_PADRAO)[]).find((k) => SKUS_CORTINA_PADRAO[k] === de && !(e.skus && k in e.skus));
+      if (chave) { mudou = true; nova.skus = { ...(e.skus ?? {}), [chave]: para }; }
+    }
+    if (e.cores && mudou) nova.cores = cores(e.cores);
+    return { item: { tipo: 'CORTINA', entrada: nova }, mudou };
+  }
+  if (item.tipo === 'PERSIANA') {
+    const e = item.entrada;
+    const nova: EntradaPersiana = {
+      ...e,
+      sku: t(e.sku),
+      ...(e.skuBando ? { skuBando: t(e.skuBando) } : {}),
+      ...(e.skus ? { skus: trocarMapa(e.skus as Record<string, unknown>) as EntradaPersiana['skus'] } : {}),
+    };
+    if (!mudou) {
+      const chave = (Object.keys(SKUS_PERSIANA_PADRAO) as (keyof typeof SKUS_PERSIANA_PADRAO)[]).find((k) => SKUS_PERSIANA_PADRAO[k] === de && !(e.skus && k in e.skus));
+      if (chave) { mudou = true; nova.skus = { ...(e.skus ?? {}), [chave]: para }; }
+    }
+    if (e.cores && mudou) nova.cores = cores(e.cores);
+    return { item: { tipo: 'PERSIANA', entrada: nova }, mudou };
+  }
+  return { item, mudou: false };
+}
+
+/**
+ * Regra geral (Gabriel, 14/12/2026): trocar um componente refaz o cálculo com as regras do produto NOVO
+ * (largura do rolo, corte, barra, faixa de preço, alertas). A troca entra na entrada ANTES do motor; a troca que
+ * não corresponde a nenhum campo da entrada continua valendo depois do cálculo (comportamento antigo).
+ */
+function aplicarTrocasAntes(item: EntradaItem, ajustes: Ajuste[], catalogo: Catalogo): { item: EntradaItem; ajustes: Ajuste[]; motor: ResultadoCalculo | null } {
+  if (item.tipo === 'SERVICO' || !ajustes.some((a) => a.tipo === 'SUBSTITUIR')) return { item, ajustes, motor: null };
+  let atual = item;
+  let motor = calcularMotor(atual, catalogo);
+  let restantes = [...ajustes];
+  for (let k = 0; k < restantes.length; k++) {
+    const a = restantes[k]!;
+    if (a.tipo !== 'SUBSTITUIR' || a.novoSku === a.sku) continue;
+    const c = motor.componentes.find((x) => x.sku === a.sku);
+    if (!c || motor.componentes.some((x) => x.sku === a.novoSku)) continue; // erro como antes, em aplicarAjustes
+    const p = catalogo.obter(a.novoSku);
+    if (p.unidade !== c.unidade) continue; // erro de unidade como antes
+    const r = trocarSkuNaEntrada(atual, a.sku, a.novoSku);
+    if (!r.mudou) continue;
+    let novoMotor: ResultadoCalculo;
+    try { novoMotor = calcularMotor(r.item, catalogo); } catch { continue; }
+    atual = r.item;
+    motor = novoMotor;
+    // a troca foi absorvida pelo motor; ajustes seguintes (quantidade etc.) passam a falar do SKU novo
+    restantes = restantes
+      .filter((_, i) => i !== k)
+      .map((x) => ('sku' in x && x.sku === a.sku ? ({ ...x, sku: a.novoSku } as Ajuste) : x));
+    k = -1;
+  }
+  return { item: atual, ajustes: restantes, motor };
+}
+
 /** Explode o item pelo motor e aplica os ajustes manuais. */
-export function calcularItem(item: EntradaItem, ajustes: Ajuste[], catalogo: Catalogo): ResultadoItem {
+export function calcularItem(itemOriginal: EntradaItem, ajustesOriginais: Ajuste[], catalogo: Catalogo): ResultadoItem {
+  const pre = aplicarTrocasAntes(itemOriginal, ajustesOriginais, catalogo);
+  const item = pre.item;
+  const ajustes = pre.ajustes;
   let motor: ResultadoCalculo;
   let larguraProducao: Decimal, alturaProducao: Decimal;
   let larguraBruta: Decimal | null = null, alturaBruta: Decimal | null = null;
   if (item.tipo === 'CORTINA') {
-    motor = calcularCortina(item.entrada, catalogo);
+    motor = pre.motor ?? calcularCortina(item.entrada, catalogo);
     larguraProducao = d(item.entrada.larguraTrilho);
     alturaProducao = d(item.entrada.alturaPronta);
   } else if (item.tipo === 'PERSIANA') {
-    motor = calcularPersiana(item.entrada, catalogo);
+    motor = pre.motor ?? calcularPersiana(item.entrada, catalogo);
     const m = medidaProducao(item.entrada.medida);
     larguraProducao = m.largura;
     alturaProducao = m.altura;
