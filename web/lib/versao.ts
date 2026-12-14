@@ -178,5 +178,6 @@
  *   0.0.99 Equipe: ao lado do contador do Modo Auditoria, botão PRORROGAR com +1 (cada clique soma 1 minuto, só o Presidente; vai ao log).
  *   0.0.100 PDF: tecido (ou forro/trilho) trocado na tela do item passa a aparecer no PDF; antes a linha "Tecido" sumia porque o PDF buscava o SKU original do modelo.
  *   0.0.101 Título do item da cortina acompanha o tecido/forro trocados nos componentes; formulário do modelo com exemplo, seleção de tecido/forro e nome automático; fator padrão do forro 1,6 (era 1,8).
+ *   0.0.102 Barra padrão da cortina passa de 20 para 10 cm (opções 10, 12, 14, 16, 18, 20 e 30 a 70); forro exige sobra mínima de 10 cm para ficar deitado.
  */
-export const VERSAO_SISTEMA = '0.0.101';
+export const VERSAO_SISTEMA = '0.0.102';

@@ -16,7 +16,7 @@ export const FATOR_PADRAO: Record<TipoConfeccao, string> = { WAVE: '2.8', PREGA:
 export const FATOR_FORRO_PADRAO = '1.6';
 
 /**
- * Tamanho da barra (bainha de baixo) da cortina: padrão 20 cm; casos de 30 a 70 cm.
+ * Tamanho da barra (bainha de baixo) da cortina: padrão 10 cm (mínimo); opções 12 a 20 cm e 30 a 70 cm.
  *
  * Regra do padrão x por altura (Gabriel, 28/11/2026, Ver. 0.0.2; substitui os 10 cm do PR #30 e o
  * "forro na mesma altura do principal" do PR #35):
@@ -31,8 +31,8 @@ export const FATOR_FORRO_PADRAO = '1.6';
  *   do principal (altura + 5 cm + barra). Não cabe no rolo -> por altura, em tiras (partes de X de altura).
  * Costuras (padrão ou por altura) não mudam a mão de obra.
  */
-export const BARRA_PADRAO = '0.20';
-export const BARRAS_CORTINA = ['0.20', '0.30', '0.40', '0.50', '0.60', '0.70'] as const;
+export const BARRA_PADRAO = '0.10';
+export const BARRAS_CORTINA = ['0.10', '0.12', '0.14', '0.16', '0.18', '0.20', '0.30', '0.40', '0.50', '0.60', '0.70'] as const;
 /** Acabamento superior do tecido principal wave / prega macho (12 cm). */
 export const ACABAMENTO_SUPERIOR = '0.12';
 /** Acabamento superior do franzido: tecido secundário e principal franzido (5 cm). */
@@ -45,12 +45,12 @@ export function acabamentoPrincipal(confeccao: TipoConfeccao = 'WAVE'): Decimal 
   return d(confeccao === 'FRANZIDO' ? ACABAMENTO_FRANZIDO : ACABAMENTO_SUPERIOR);
 }
 
-/** Margem vertical do tecido principal: barra + acabamento (wave, barra 0,20 -> 0,32). */
+/** Margem vertical do tecido principal: barra + acabamento (wave, barra 0,10 -> 0,22). */
 export function margemTecido(barra: Numerico = BARRA_PADRAO, confeccao: TipoConfeccao = 'WAVE'): Decimal {
   return d(barra).plus(acabamentoPrincipal(confeccao));
 }
 
-/** Margem vertical do secundário quando segue a barra do principal: barra + 5 cm (0,20 -> 0,25). */
+/** Margem vertical do secundário quando segue a barra do principal: barra + 5 cm (0,10 -> 0,15). */
 export function margemForro(barra: Numerico = BARRA_PADRAO): Decimal {
   return d(barra).plus(ACABAMENTO_FRANZIDO);
 }
@@ -60,7 +60,7 @@ export function sobraParaBarra(larguraRolo: Numerico, alturaPronta: Numerico, ac
   return d(larguraRolo).minus(alturaPronta).minus(acabamento);
 }
 
-/** Maior altura pronta que cabe no rolo sem tiras: rolo - barra - 12 cm (3,00 e barra 0,20 -> 2,68). */
+/** Maior altura pronta que cabe no rolo sem tiras: rolo - barra - 12 cm (3,00 e barra 0,10 -> 2,78). */
 export function alturaMaximaNoRolo(larguraRolo: Numerico, barra: Numerico = BARRA_PADRAO, confeccao: TipoConfeccao = 'WAVE'): Decimal {
   return d(larguraRolo).minus(margemTecido(barra, confeccao));
 }
@@ -183,7 +183,7 @@ export interface EntradaCortina {
   alturaPronta: Numerico;
   numFolhas: 1 | 2;
   confeccao: TipoConfeccao;
-  /** Tamanho da barra (m). Padrão 0,20; opções comuns 0,30 a 0,70 (BARRAS_CORTINA). */
+  /** Tamanho da barra (m). Padrão 0,10; opções 0,12 a 0,20 e 0,30 a 0,70 (BARRAS_CORTINA). */
   barra?: Numerico;
   /**
    * Tecido secundário segue a mesma barra do principal (opção do orçamento). Padrão false: o
@@ -457,7 +457,7 @@ export function calcularCortina(e: EntradaCortina, catalogo: Catalogo): Resultad
     const roloForro = metaNum(pForro, 'largura_rolo');
     const deitaForro = metaBool(pForro, 'permite_corte_horizontal', false);
     const sobraForro = sobraParaBarra(roloForro, H, ACABAMENTO_FRANZIDO);
-    const usaSobra = !mesmaBarra && deitaForro && sobraForro.gte(0);
+    const usaSobra = !mesmaBarra && deitaForro && sobraForro.gte(BARRA_PADRAO);
     const barraForro = usaSobra ? sobraForro : barra;
     forro = calcularTecidoML({
       larguraTrilho: L,
