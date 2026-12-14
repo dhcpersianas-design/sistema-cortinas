@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  calcularItem, catalogoSeed, checarLiberacao, d, descricaoComercial, garantiaDoItem, garantiaMesesProduto, ratearDesconto,
+  atualizarDescricaoComercial, calcularItem, catalogoSeed, checarLiberacao, d, descricaoComercial, garantiaDoItem, garantiaMesesProduto, ratearDesconto,
   sugerirControles, textoGarantia, totalizarOrcamento,
   type EntradaItem,
 } from '../src/index.js';
@@ -70,6 +70,15 @@ describe('descricaoComercial', () => {
     expect(descricaoComercial(cortina, catalogoSeed)).toBe('Cortina Wave em Linho Sintetico Gaze c/ forro Forro Microfibra 80% (3,00 m x 2,60 m)');
     expect(descricaoComercial(persiana, catalogoSeed)).toBe('Persiana Rolo Tela Solar 3%, motorizada, c/ bandô (1,40 m x 1,00 m)');
   });
+  it('acompanha o tecido e o forro trocados nos componentes (14/12/2026)', () => {
+    const trocas = [{ tipo: 'SUBSTITUIR' as const, sku: 'TEC-002', novoSku: 'TEC-003' }];
+    expect(descricaoComercial(cortina, catalogoSeed, trocas)).toBe('Cortina Wave em Linho Sintetico Gaze c/ forro Blackout Emborrachado 100% (3,00 m x 2,60 m)');
+    // título automático antigo é refeito; texto digitado à mão fica como está
+    expect(atualizarDescricaoComercial('Cortina Wave em Linho Sintetico Gaze c/ forro Forro Microfibra 80% (3,00 m x 2,60 m)', cortina, catalogoSeed, trocas))
+      .toBe('Cortina Wave em Linho Sintetico Gaze c/ forro Blackout Emborrachado 100% (3,00 m x 2,60 m)');
+    expect(atualizarDescricaoComercial('Cortina da sala de TV', cortina, catalogoSeed, trocas)).toBe('Cortina da sala de TV');
+    expect(atualizarDescricaoComercial('', cortina, catalogoSeed, trocas)).toContain('c/ forro Blackout Emborrachado 100%');
+  });
 });
 
 describe('totalizarOrcamento e trava de margem', () => {
@@ -130,14 +139,14 @@ describe('ratearDesconto', () => {
 });
 
 describe('decisões do Gabriel (27/11/2026)', () => {
-  it('fator padrão: wave 2,8, prega macho 3,0, franzido 2,5, forro 1,8', () => {
+  it('fator padrão: wave 2,8, prega macho 3,0, franzido 2,5, forro 1,6', () => {
     const base = { larguraTrilho: '2.00', alturaPronta: '2.50', numFolhas: 2 as const, tecido: { sku: 'TEC-001' }, skus: { trilho: 'TRI-001' } };
     const fator = (confeccao: 'WAVE' | 'PREGA' | 'FRANZIDO') =>
       calcularItem({ tipo: 'CORTINA', entrada: { ...base, confeccao, forro: { sku: 'TEC-002' } } }, [], catalogoSeed).especificacaoTecnica as { tecido: { fator: string }; forro: { fator: string } };
     expect(fator('WAVE').tecido.fator).toBe('2.8');
     expect(fator('PREGA').tecido.fator).toBe('3');
     expect(fator('FRANZIDO').tecido.fator).toBe('2.5');
-    expect(fator('FRANZIDO').forro.fator).toBe('1.8');
+    expect(fator('FRANZIDO').forro.fator).toBe('1.6');
     const r = calcularItem({ tipo: 'CORTINA', entrada: { ...base, confeccao: 'FRANZIDO' } }, [], catalogoSeed);
     expect(r.componentes.some((c) => c.sku === 'DES-003')).toBe(false); // sem fita wave
     expect(r.componentes.some((c) => c.sku === 'DES-002')).toBe(true);

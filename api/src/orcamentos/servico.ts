@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { sql, type SQL } from 'drizzle-orm';
 import {
-  ALERTAS_COR_BLOQUEIAM, alertasCores, baseDescontoPix, ehSkuInstalacao, calcularItem, descontoPixFixo, PIX_DESCONTO_PADRAO_PCT, PIX_DESCONTO_RENEGOCIACAO_PCT, PIX_DESCONTO_TETO_PCT, checarLiberacao, d, descontoPixAutomatico, descontoPixEfetivo, descontoValeNaForma, precificarInstalacoes, descricaoComercial, garantiaDoItem, ErroEntrada, LIMITES_SEMAFORO_PADRAO, ratearDesconto, tetoDesconto, totalizarOrcamento,
+  ALERTAS_COR_BLOQUEIAM, alertasCores, baseDescontoPix, ehSkuInstalacao, calcularItem, descontoPixFixo, PIX_DESCONTO_PADRAO_PCT, PIX_DESCONTO_RENEGOCIACAO_PCT, PIX_DESCONTO_TETO_PCT, checarLiberacao, d, descontoPixAutomatico, descontoPixEfetivo, descontoValeNaForma, precificarInstalacoes, atualizarDescricaoComercial, garantiaDoItem, ErroEntrada, LIMITES_SEMAFORO_PADRAO, ratearDesconto, tetoDesconto, totalizarOrcamento,
   type Ajuste, type Catalogo, type Decimal, type EntradaItem,
 } from '@sistema/motor-calculo';
 import type { Banco } from '../db/conexao.js';
@@ -666,7 +666,7 @@ export async function salvarDocumento(db: Banco, u: UsuarioSessao, id: string, e
       if (b && b.hash === hash && !e.atualizarPrecos) {
         paraGravar.push({ itemId, dados: {
           ...b, ambiente: item.ambiente, ordem: n + 1, hash,
-          descricaoComercial: item.descricaoComercial || b.descricaoComercial,
+          descricaoComercial: atualizarDescricaoComercial(item.descricaoComercial || b.descricaoComercial, entradaMotor, await cat(), item.ajustes as Ajuste[]),
         }, componentes: b.componentes });
         continue;
       }
@@ -680,7 +680,7 @@ export async function salvarDocumento(db: Banco, u: UsuarioSessao, id: string, e
       recalculados++;
       paraGravar.push({ itemId, dados: {
         ambiente: item.ambiente, tipo: item.tipo, ordem: n + 1, hash,
-        descricaoComercial: item.descricaoComercial || descricaoComercial(entradaMotor, await cat()),
+        descricaoComercial: atualizarDescricaoComercial(item.descricaoComercial, entradaMotor, await cat(), item.ajustes as Ajuste[]),
         larguraBruta: r.larguraBruta ? f(r.larguraBruta, 4) : null, alturaBruta: r.alturaBruta ? f(r.alturaBruta, 4) : null,
         larguraProducao: f(r.larguraProducao, 4), alturaProducao: f(r.alturaProducao, 4),
         entrada: item.entrada as Record<string, unknown>, ajustes: item.ajustes as Ajuste[],

@@ -263,7 +263,7 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
         barra: s('barra') || BARRA_PADRAO,
         ...(s('tipoBarra') ? { tipoBarra: s('tipoBarra') } : {}),
         confeccao: s('confeccao'),
-        // Fator em branco = padrão do motor (wave 2,8; prega macho 3,0; franzido 2,5; forro 1,8).
+        // Fator em branco = padrão do motor (wave 2,8; prega macho 3,0; franzido 2,5; forro 1,6).
         tecido: { sku: s('tecido'), ...(s('fator') ? { fator: s('fator').replace(',', '.') } : {}) },
         ...(forro ? { forro: { sku: forro, ...(s('fatorForro') ? { fator: s('fatorForro').replace(',', '.') } : {}) } } : {}),
         ...(forro && f.get('secundarioMesmaBarra') === 'on' ? { secundarioMesmaBarra: true } : {}),
@@ -645,7 +645,7 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
                 dica={`Em branco: ${String(modeloAtual.tecidoFator ?? { WAVE: '2.8', PREGA: '3.0', FRANZIDO: '2.5' }[modeloAtual.confeccao]).replace('.', ',')}`} />
               {modeloAtual.secundarioSku && (
                 <CampoTexto key={`fs-${modeloAtual.id}`} nome="fatorForro" rotulo="Fator do tecido secundário" valor={e.modelo && e.forro?.fator && e.forro.fator !== modeloAtual.secundarioFator ? String(e.forro.fator).replace('.', ',') : ''}
-                  dica={`Em branco: ${String(modeloAtual.secundarioFator ?? '1.8').replace('.', ',')}`} />
+                  dica={`Em branco: ${String(modeloAtual.secundarioFator ?? '1.6').replace('.', ',')}`} />
               )}
               {modeloAtual.secundarioSku && <CaixaMesmaBarra marcado={Boolean(e.secundarioMesmaBarra)} />}
             </Etapa>
@@ -666,7 +666,7 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
               dica={`Em branco: ${{ WAVE: '2,8', PREGA: '3,0', FRANZIDO: '2,5' }[confeccao] ?? ''} (padrão da loja)`} />
             <SeletorProduto nome="forro" rotulo="Forro" valorInicial={e.forro?.sku ?? ''} vazio="Sem forro" onEscolher={aoEscolher('forro')} opcoes={porCategoria.forros.map((p) => opcaoProduto(p))} />
             {escolha.forro && <SeletorCor key={`cf-${escolha.forro}`} produto={obterProduto(escolha.forro)} valor={e.cores?.[escolha.forro]} rotulo="Cor do forro" />}
-            <CampoTexto nome="fatorForro" rotulo="Fator do forro" valor={e.forro?.fator ? String(e.forro.fator).replace('.', ',') : ''} dica="Em branco: 1,8 (padrão da loja)" />
+            <CampoTexto nome="fatorForro" rotulo="Fator do forro" valor={e.forro?.fator ? String(e.forro.fator).replace('.', ',') : ''} dica="Em branco: 1,6 (padrão da loja)" />
             {escolha.forro && <CaixaMesmaBarra marcado={Boolean(e.secundarioMesmaBarra)} />}
             {porCategoria.maoObra.length > 0 && (
               <SeletorProduto key={`mdo-${confeccao}`} nome="maoObra" rotulo="Mão de obra da confecção" largo onEscolher={aoEscolher('maoObra')}

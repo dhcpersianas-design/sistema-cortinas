@@ -16,7 +16,7 @@ const cat = criarCatalogo([
   tecido('FOR-300', 3.0, true, 25.2), tecido('FOR-280', 2.8, true, 25.2),
 ]);
 const calc = (prim: string, sec: string) => calcularItem({ tipo: 'CORTINA', entrada: {
-  larguraTrilho: '3.50', alturaPronta: '6.20', numFolhas: 2, confeccao: 'WAVE', tecido: { sku: prim }, forro: { sku: sec },
+  larguraTrilho: '3.50', alturaPronta: '6.20', numFolhas: 2, confeccao: 'WAVE', tecido: { sku: prim }, forro: { sku: sec, fator: '1.8' },
 } }, [], cat);
 const ml = (r: ReturnType<typeof calc>, sku: string) => r.componentes.find((c) => c.sku === sku)!.quantidade.toString();
 
