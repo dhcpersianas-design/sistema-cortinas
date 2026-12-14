@@ -195,17 +195,38 @@ export function calcularItem(item: EntradaItem, ajustes: Ajuste[], catalogo: Cat
   };
 }
 
+/** Título no formato automático da cortina (texto digitado à mão pelo vendedor não se encaixa e é mantido). */
+const TITULO_CORTINA_AUTOMATICO = /^Cortina (Wave|Prega macho|Franzida)( motorizada)? em .+ \([\d.,]+ m x [\d.,]+ m\)$/;
+
+/**
+ * Título do item depois de salvar: vazio ou automático é refeito com o tecido/forro que estão nos componentes
+ * (inclusive os trocados); título escrito à mão pelo vendedor fica como está.
+ */
+export function atualizarDescricaoComercial(atual: string | null | undefined, item: EntradaItem, catalogo: Catalogo, ajustes: Ajuste[] = []): string {
+  const texto = (atual ?? '').trim();
+  if (texto && !(item.tipo === 'CORTINA' && TITULO_CORTINA_AUTOMATICO.test(texto))) return texto;
+  return descricaoComercial(item, catalogo, ajustes);
+}
+
 const br = (x: Numerico) => d(x).toFixed(2).replace('.', ',');
 
-/** "Cortina Wave em Linho Sintetico Gaze c/ forro Forro Microfibra 80% (3,00 m x 2,60 m)". */
-export function descricaoComercial(item: EntradaItem, catalogo: Catalogo): string {
+/**
+ * "Cortina Wave em Linho Sintetico Gaze c/ forro Forro Microfibra 80% (3,00 m x 2,60 m)".
+ * Com `ajustes`, o tecido e o forro trocados na tela do item (SUBSTITUIR) entram no nome; o resto do texto não muda.
+ */
+export function descricaoComercial(item: EntradaItem, catalogo: Catalogo, ajustes: Ajuste[] = []): string {
   if (item.tipo === 'CORTINA') {
     const e = item.entrada;
     const conf = { WAVE: 'Wave', PREGA: 'Prega macho', FRANZIDO: 'Franzida' }[e.confeccao] ?? e.confeccao;
+    // Segue a cadeia de trocas (A->B->C) para achar o produto que de fato está nos componentes.
+    const trocas = new Map<string, string>();
+    for (const a of ajustes) if (a.tipo === 'SUBSTITUIR' && a.sku && a.novoSku) trocas.set(a.sku, a.novoSku);
+    const atual = (sku: string) => { let x = sku; for (let n = 0; n < 10 && trocas.has(x); n++) x = trocas.get(x)!; return x; };
     // Para o cliente, sem a largura do rolo que fica no fim do nome do tecido (" - 3,00 MT").
     const naCor = (sku: string) => { const c = nomeCorDoItem(e, sku, catalogo); return c ? ` na cor ${c}` : ''; };
-    const forro = e.forro ? ` c/ forro ${nomeBaseTecido(catalogo.obter(e.forro.sku).nome)}${naCor(e.forro.sku)}` : '';
-    const tecido = `${nomeBaseTecido(catalogo.obter(e.tecido.sku).nome)}${naCor(e.tecido.sku)}`;
+    const nomeDe = (sku: string) => { const novo = atual(sku); return `${nomeBaseTecido(catalogo.obter(novo).nome)}${naCor(novo)}`; };
+    const forro = e.forro ? ` c/ forro ${nomeDe(e.forro.sku)}` : '';
+    const tecido = nomeDe(e.tecido.sku);
     if (e.trilhoMotorizado) return `Cortina ${conf} motorizada em ${tecido}${forro} (${br(e.larguraTrilho)} m x ${br(e.alturaPronta)} m)`;
     return `Cortina ${conf} em ${tecido}${forro} (${br(e.larguraTrilho)} m x ${br(e.alturaPronta)} m)`;
   }

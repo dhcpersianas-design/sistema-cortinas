@@ -8,7 +8,7 @@
  * - Conflito (editado em dois lugares) não sobrescreve: o servidor grava como nova versão.
  */
 import {
-  aplicarPrecosBarra, aplicarRegraInstalacao, calcularItem, d, marcarInstalacaoPeca, ordenarPorImportancia, passaNoFiltro, situacaoOrcamento, precificarInstalacoes, criarCatalogo, descontoValeNaForma, descontoPixEfetivo, baseDescontoPix, descontoPixFixo, descricaoComercial, totalizarOrcamento,
+  aplicarPrecosBarra, aplicarRegraInstalacao, calcularItem, d, marcarInstalacaoPeca, ordenarPorImportancia, passaNoFiltro, situacaoOrcamento, precificarInstalacoes, criarCatalogo, descontoValeNaForma, descontoPixEfetivo, baseDescontoPix, descontoPixFixo, atualizarDescricaoComercial, totalizarOrcamento,
   type Ajuste, type Decimal, type RegraCartao, type Catalogo, type EntradaItem, type EtapaPedido, type FiltroSituacao, type LinhaPrecoBarra, type ModeloPersiana, type Produto, type Situacao,
 } from '@sistema/motor-calculo/navegador';
 import { apagar, gravar, ler, todos } from './offline-db';
@@ -196,7 +196,7 @@ export function calcularLocal(o: Orcamento, catalogo: Catalogo, verCusto: boolea
     const r = calcularItem(e, i.ajustes, catalogo);
     return {
       ...i,
-      descricaoComercial: i.descricaoComercial || descricaoComercial(e, catalogo),
+      descricaoComercial: atualizarDescricaoComercial(i.descricaoComercial, e, catalogo, i.ajustes),
       larguraProducao: r.larguraProducao.toFixed(4), alturaProducao: r.alturaProducao.toFixed(4),
       vendaTotal: r.vendaTotal.toFixed(2), custoTotal: verCusto ? r.custoTotal.toFixed(2) : undefined,
       alertas: r.alertas,

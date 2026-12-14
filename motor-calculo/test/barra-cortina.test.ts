@@ -69,11 +69,11 @@ describe('exemplo 1: Linho Sintético rolo 3,00, altura 2,60', () => {
 });
 
 describe('exemplo 2: secundário Semi Blackout rolo 2,80, altura 2,60', () => {
-  const comSemi = (extra: Partial<EntradaCortina> = {}) => base('2.60', { forro: { sku: 'SEMI-280' }, ...extra });
+  const comSemi = (extra: Partial<EntradaCortina> = {}) => base('2.60', { forro: { sku: 'SEMI-280', fator: '1.8' }, ...extra });
   it('sem a opção: padrão com barra de 15 cm (sobra), sem aviso', () => {
     const r = calcularCortina(comSemi(), cat);
     expect(ficha(r, 'forro')).toMatchObject({ modoCorte: 'HORIZONTAL', alturaCorte: '2.80', barra: '0.15' });
-    // Fator 1,8: 3,00 x 1,8 = 5,40 m
+    // Fator 1,8 (explícito): 3,00 x 1,8 = 5,40 m
     expect(qtd(r, 'SEMI-280')).toBe('5.4');
     expect(conclusao(r)[1]).toBe('Tecido secundário no padrão, barra 15 cm (sobra do rolo).');
     expect(r.alertas.map((a) => a.codigo)).not.toContain('CORTE_EM_TIRAS');
@@ -106,8 +106,8 @@ describe('exemplo 2: secundário Semi Blackout rolo 2,80, altura 2,60', () => {
 
 describe('costuras não mudam a mão de obra', () => {
   it('padrão e por altura pagam a mesma confecção (largura x fator)', () => {
-    const padrao = calcularCortina(base('2.60', { barra: '0.20', forro: { sku: 'SEMI-280' } }), cat);
-    const tiras = calcularCortina(base('2.60', { barra: '0.30', forro: { sku: 'SEMI-280' }, secundarioMesmaBarra: true }), cat);
+    const padrao = calcularCortina(base('2.60', { barra: '0.20', forro: { sku: 'SEMI-280', fator: '1.8' } }), cat);
+    const tiras = calcularCortina(base('2.60', { barra: '0.30', forro: { sku: 'SEMI-280', fator: '1.8' }, secundarioMesmaBarra: true }), cat);
     expect(qtd(tiras, 'LINHO-300')).not.toBe(qtd(padrao, 'LINHO-300'));
     expect(qtd(tiras, 'MDO-001')).toBe(qtd(padrao, 'MDO-001'));
     expect(qtd(tiras, 'MDO-002')).toBe(qtd(padrao, 'MDO-002'));

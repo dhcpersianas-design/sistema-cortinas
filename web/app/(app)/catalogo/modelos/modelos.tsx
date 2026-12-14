@@ -15,7 +15,7 @@ import { api } from '@/lib/cliente';
 import { dinheiro } from '@/lib/utils';
 import { semAcento } from '@/lib/texto';
 import { carregarCatalogo, modeloParaItem, type ModeloCortina, type ProdutoCatalogo } from '@/lib/orcamentos-offline';
-import { calcularItem, REGRAS_ACESSORIO, type Catalogo, type EntradaItem } from '@sistema/motor-calculo/navegador';
+import { calcularItem, nomeBaseTecido, REGRAS_ACESSORIO, type Catalogo, type EntradaItem } from '@sistema/motor-calculo/navegador';
 import { FaixaAuditoria } from '@/components/faixa-auditoria';
 
 /**
@@ -235,6 +235,13 @@ function EditorModelo({ r, mudar, produtos, catalogo, onSalvar, onCancelar }: {
   r: Rascunho; mudar: (r: Rascunho) => void; produtos: ProdutoCatalogo[]; catalogo: Catalogo | null; onSalvar: () => void; onCancelar: () => void;
 }) {
   const set = (p: Partial<Rascunho>) => mudar({ ...r, ...p });
+  // Nome do modelo montado pelas escolhas (evita erro de digitação): "Cortina Wave em [tecido] c/ forro [tecido]".
+  const nomeTecido = (sku: string) => nomeBaseTecido(produtos.find((p) => p.sku === sku)?.nome ?? sku);
+  const CONF_NOME = { WAVE: 'Wave', PREGA: 'Prega macho', FRANZIDO: 'Franzida' } as const;
+  const nomeAuto = (v: Pick<Rascunho, 'confeccao' | 'tecidoSku' | 'secundarioSku'>) =>
+    v.tecidoSku ? `Cortina ${CONF_NOME[v.confeccao]} em ${nomeTecido(v.tecidoSku)}${v.secundarioSku ? ` c/ forro ${nomeTecido(v.secundarioSku)}` : ''}` : '';
+  // Só reescreve o nome quando a pessoa mexe no tecido, no forro ou na confecção (nome antigo fica como está).
+  const setComNome = (p: Partial<Rascunho>) => { const n = { ...r, ...p }; mudar({ ...n, nome: nomeAuto(n) || n.nome }); };
   // Linha nova do "+": o menu de produto já abre, com o cursor na busca (Gabriel, 01/12/2026).
   const novaLinha = useRef<number | null>(null);
   useEffect(() => { novaLinha.current = null; });
@@ -306,12 +313,17 @@ function EditorModelo({ r, mudar, produtos, catalogo, onSalvar, onCancelar }: {
           </span>
         </div>
         <div className="flex flex-col gap-1.5 sm:col-span-2">
-          <Label htmlFor="m-nome">Nome do modelo</Label>
-          <Input id="m-nome" value={r.nome} onChange={(e) => set({ nome: e.target.value })} placeholder="Cortina Wave Linho Voil + Corta Luz 70%" />
+          <Label htmlFor="m-nome">Nome do modelo (montado sozinho pelas escolhas abaixo)</Label>
+          <Input id="m-nome" value={r.nome} readOnly className="bg-muted" placeholder="Escolha o tecido para o nome aparecer" />
+          <div className="rounded-md border border-dashed p-3 text-xs text-muted-foreground">
+            <p className="font-semibold text-foreground">Como montar o modelo</p>
+            <p>Cortina Wave no tecido: <b>[escolha o tecido]</b> &nbsp; Com Forro no tecido: <b>[escolha o tecido do forro, se tiver]</b></p>
+            <p className="mt-1">Exemplo: <i>Cortina Wave em Linho Sintetico Gaze c/ forro Forro Microfibra 80%</i>. No orçamento, o título do item usa sempre o tecido e o forro que estiverem nos componentes (se você trocar um tecido, o título acompanha). As medidas aparecem conforme a caixa de exibir ao cliente.</p>
+          </div>
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="m-conf">Confecção do tecido primário</Label>
-          <select id="m-conf" value={r.confeccao} onChange={(e) => set({ confeccao: e.target.value as Rascunho['confeccao'], ...(r.motorizado ? { trilhoSku: '' } : {}) })} className={classeSelect}>
+          <Label htmlFor="m-conf">Confecção (Wave, Prega macho ou Franzida)</Label>
+          <select id="m-conf" value={r.confeccao} onChange={(e) => setComNome({ confeccao: e.target.value as Rascunho['confeccao'], ...(r.motorizado ? { trilhoSku: '' } : {}) })} className={classeSelect}>
             <option value="WAVE">Wave</option><option value="PREGA">Prega macho</option><option value="FRANZIDO">Franzido</option>
           </select>
           <span className="text-xs text-muted-foreground">O tecido secundário é sempre franzido.</span>
@@ -357,18 +369,18 @@ function EditorModelo({ r, mudar, produtos, catalogo, onSalvar, onCancelar }: {
           </div>
         ) : sel('m-trilho', 'Trilho', r.trilhoSku, (v) => set({ trilhoSku: v }), grupo.trilhos, 'Escolha o trilho…')}
 
-        {sel('m-tecido', 'Tecido primário', r.tecidoSku, (v) => set({ tecidoSku: v }), grupo.tecidos, 'Escolha o tecido…')}
+        {sel('m-tecido', `Cortina ${CONF_NOME[r.confeccao]} no tecido:`, r.tecidoSku, (v) => setComNome({ tecidoSku: v }), grupo.tecidos, 'Escolha o tecido…')}
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="m-ftec">Fator do primário (opcional)</Label>
           <Input id="m-ftec" inputMode="decimal" value={r.tecidoFator} onChange={(e) => set({ tecidoFator: e.target.value })} />
           <span className="text-xs text-muted-foreground">Em branco: {{ WAVE: '2,8', PREGA: '3,0', FRANZIDO: '2,5' }[r.confeccao]} (padrão da loja).</span>
         </div>
-        {sel('m-sec', 'Tecido secundário (opcional)', r.secundarioSku, (v) => set({ secundarioSku: v }), grupo.tecidos, 'Sem tecido secundário')}
+        {sel('m-sec', 'Com Forro no tecido: (opcional)', r.secundarioSku, (v) => setComNome({ secundarioSku: v }), grupo.tecidos, 'Sem tecido secundário')}
         {r.secundarioSku ? (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="m-fsec">Fator do secundário (opcional)</Label>
             <Input id="m-fsec" inputMode="decimal" value={r.secundarioFator} onChange={(e) => set({ secundarioFator: e.target.value })} />
-            <span className="text-xs text-muted-foreground">Em branco: 1,8 (padrão da loja).</span>
+            <span className="text-xs text-muted-foreground">Em branco: 1,6 (padrão da loja).</span>
           </div>
         ) : <div className="max-sm:hidden" />}
 

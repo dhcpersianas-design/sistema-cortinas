@@ -9,10 +9,11 @@ export type TipoConfeccao = 'WAVE' | 'PREGA' | 'FRANZIDO';
 /**
  * Fator de franzimento padrão (Gabriel, 27/11/2026): tecido principal wave 2,8,
  * prega macho 3,0, franzido 2,5; tecido secundário (forro) franzido 1,8.
+ * 14/12/2026: o forro passou a 1,6 (pedido do Gabriel; orçamentos já gravados mantêm o cálculo salvo).
  * Vale quando o vendedor não informa o fator.
  */
 export const FATOR_PADRAO: Record<TipoConfeccao, string> = { WAVE: '2.8', PREGA: '3.0', FRANZIDO: '2.5' };
-export const FATOR_FORRO_PADRAO = '1.8';
+export const FATOR_FORRO_PADRAO = '1.6';
 
 /**
  * Tamanho da barra (bainha de baixo) da cortina: padrão 20 cm; casos de 30 a 70 cm.
@@ -68,7 +69,7 @@ const cm = (x: Decimal) => `${x.mul(100).toDecimalPlaces(0, Decimal.ROUND_DOWN).
 
 export interface CamadaTecido {
   sku: string;
-  /** Fator de franzimento (ex.: 2.5). Em branco: FATOR_PADRAO da confecção (forro: 1,8). */
+  /** Fator de franzimento (ex.: 2.5). Em branco: FATOR_PADRAO da confecção (forro: 1,6). */
   fator?: Numerico;
   /** Margem vertical fixa (uso técnico). Em branco: calculada pela barra (principal barra + 12 cm de acabamento). */
   margemBarra?: Numerico;
