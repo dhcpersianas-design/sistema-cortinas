@@ -639,7 +639,7 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
                 <SeletorCor key={`ct-${modeloAtual.trilhoSku}`} produto={obterProduto(modeloAtual.trilhoSku)} valor={e.cores?.[modeloAtual.trilhoSku]} rotulo="Cor do trilho" />
               )}
               <Selecao nome="numFolhas" rotulo="Folhas" valor={String(e.numFolhas ?? 2)} opcoes={[['2', '2 folhas'], ['1', '1 folha']]} />
-              <Selecao nome="barra" rotulo="Tamanho da barra" valor={opcaoBarra(e.barra)} opcoes={BARRAS_CORTINA.map((b) => [b, `${Math.round(Number(b) * 100)} cm${b === BARRA_PADRAO ? ' (padrão)' : ''}`])} />
+              <Selecao nome="barra" rotulo="Tamanho da barra" valor={opcaoBarra(e.barra)} opcoes={BARRAS_CORTINA.map((b) => [b, `${Math.round(Number(b) * 100)} cm${b === BARRA_PADRAO ? ' (padrão sistema)' : ''}`])} />
               <SelecaoTipoBarra tipos={porCategoria.tiposBarra} valor={e.tipoBarra} />
               <CampoTexto key={`f-${modeloAtual.id}`} nome="fator" rotulo="Fator do tecido primário" valor={e.modelo && e.tecido?.fator && e.tecido.fator !== modeloAtual.tecidoFator ? String(e.tecido.fator).replace('.', ',') : ''}
                 dica={`Em branco: ${String(modeloAtual.tecidoFator ?? { WAVE: '2.8', PREGA: '3.0', FRANZIDO: '2.5' }[modeloAtual.confeccao]).replace('.', ',')}`} />
@@ -658,7 +658,7 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
               </select>
             </div>
             <Selecao nome="numFolhas" rotulo="Folhas" valor={String(e.numFolhas ?? 2)} opcoes={[['2', '2 folhas'], ['1', '1 folha']]} />
-              <Selecao nome="barra" rotulo="Tamanho da barra" valor={opcaoBarra(e.barra)} opcoes={BARRAS_CORTINA.map((b) => [b, `${Math.round(Number(b) * 100)} cm${b === BARRA_PADRAO ? ' (padrão)' : ''}`])} />
+              <Selecao nome="barra" rotulo="Tamanho da barra" valor={opcaoBarra(e.barra)} opcoes={BARRAS_CORTINA.map((b) => [b, `${Math.round(Number(b) * 100)} cm${b === BARRA_PADRAO ? ' (padrão sistema)' : ''}`])} />
               <SelecaoTipoBarra tipos={porCategoria.tiposBarra} valor={e.tipoBarra} />
             <SeletorProduto nome="tecido" rotulo="Tecido" valorInicial={e.tecido?.sku} onEscolher={aoEscolher('tecido')} opcoes={porCategoria.tecidos.map((p) => opcaoProduto(p))} />
             <SeletorCor key={`ct-${tecidoSku}`} produto={obterProduto(tecidoSku)} valor={e.cores?.[tecidoSku]} rotulo="Cor do tecido" />

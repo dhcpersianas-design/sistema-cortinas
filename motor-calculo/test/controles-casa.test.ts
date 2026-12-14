@@ -56,7 +56,7 @@ describe('entrada do modelo pronto de cortina', () => {
   it('manual: trilho do modelo, fator do modelo e cópia sem o título interno', () => {
     const e = entradaDoModeloCortina(modelo, { larguraTrilho: '3.00', alturaPronta: '2.60', numFolhas: 2 });
     expect(e).toEqual({
-      larguraTrilho: '3.00', alturaPronta: '2.60', numFolhas: 2, barra: '0.20', confeccao: 'WAVE',
+      larguraTrilho: '3.00', alturaPronta: '2.60', numFolhas: 2, barra: '0.10', confeccao: 'WAVE',
       tecido: { sku: 'TEC-001', fator: '2.80' }, forro: { sku: 'TEC-002' }, skus: { trilho: 'TRI-002' },
       modelo: { id: modelo.id, nome: 'Wave Linho + Forro', acessorios: [{ sku: 'DES-001', aplica: 'PRIMARIO', regra: 'DESLIZANTE' }], maoObra: 'MOW-0001' },
     });

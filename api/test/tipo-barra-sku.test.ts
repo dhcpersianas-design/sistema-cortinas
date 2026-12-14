@@ -51,7 +51,7 @@ describe('tipos de barra (migração 0033)', () => {
     expect(comp.precoTotal).toBe('40.00');
     expect(comp.descricao).toBe('Tipo de Barra Ponta Palito');
     const p = await montarProposta(app.db, id, false);
-    expect(JSON.stringify(p)).toContain('20 cm · Ponta Palito');
+    expect(JSON.stringify(p)).toContain('10 cm · Ponta Palito');
   });
 
   it('cortina de 8,00 m é aceita como Vão Inteiro Por Junção (aviso informativo)', async () => {

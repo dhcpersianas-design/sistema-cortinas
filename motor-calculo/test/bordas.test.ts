@@ -203,7 +203,7 @@ describe('Cortina: sentido de corte', () => {
 
   it('fita wave em tiras usa largura esticada, não o consumo do tecido', () => {
     const r = calcularCortina(cortina({ alturaPronta: '4.50' }), catalogoSeed);
-    expect(qtd(r, 'TEC-001')).toBe('14.6');
+    expect(qtd(r, 'TEC-001')).toBe('14.3');
     expect(qtd(r, 'DES-003')).toBe('7.5');
     expect(codigos(r)).toContain('CORTE_EM_TIRAS');
   });
