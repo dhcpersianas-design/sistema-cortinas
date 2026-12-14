@@ -176,5 +176,6 @@
  *          Presidente, menos excluir produto/serviço e alterar nome, preço de venda ou custo (Configurar, Equipe, Empresas, Backups e WhatsApp seguem bloqueados).
  *          Sem o Modo Auditoria o Funcionário só VÊ os modelos; editar/excluir pede a senha (1 min sem liberar volta ao início). Tudo marcado no log.
  *   0.0.99 Equipe: ao lado do contador do Modo Auditoria, botão PRORROGAR com +1 (cada clique soma 1 minuto, só o Presidente; vai ao log).
+ *   0.0.100 PDF: tecido (ou forro/trilho) trocado na tela do item passa a aparecer no PDF; antes a linha "Tecido" sumia porque o PDF buscava o SKU original do modelo.
  */
-export const VERSAO_SISTEMA = '0.0.99';
+export const VERSAO_SISTEMA = '0.0.100';
