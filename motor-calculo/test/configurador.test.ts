@@ -65,6 +65,34 @@ describe('calcularItem', () => {
   });
 });
 
+describe('troca de componente refaz o cálculo com o produto novo (14/12/2026)', () => {
+  const base = (forro: string): EntradaItem => ({
+    tipo: 'CORTINA',
+    entrada: { larguraTrilho: '3.00', alturaPronta: '2.60', numFolhas: 2, confeccao: 'WAVE', tecido: { sku: 'TEC-001', fator: '2.5' }, forro: { sku: forro, fator: '1.6' }, skus: { trilho: 'TRI-002' } },
+  });
+  it('trocar o forro dá o mesmo resultado de montar o item direto com o forro novo', () => {
+    const trocado = calcularItem(base('TEC-003'), [{ tipo: 'SUBSTITUIR', sku: 'TEC-003', novoSku: 'TEC-002' }], catalogoSeed);
+    const direto = calcularItem(base('TEC-002'), [], catalogoSeed);
+    expect(trocado.vendaTotal.toFixed(2)).toBe(direto.vendaTotal.toFixed(2));
+    expect(trocado.custoTotal.toFixed(2)).toBe(direto.custoTotal.toFixed(2));
+    expect(trocado.componentes.find((c) => c.sku === 'TEC-002')!.quantidade.toString())
+      .toBe(direto.componentes.find((c) => c.sku === 'TEC-002')!.quantidade.toString());
+    expect(trocado.componentes.some((c) => c.sku === 'TEC-003')).toBe(false);
+  });
+  it('quantidade digitada depois da troca acompanha o SKU novo', () => {
+    const r = calcularItem(base('TEC-003'), [
+      { tipo: 'SUBSTITUIR', sku: 'TEC-003', novoSku: 'TEC-002' },
+      { tipo: 'QUANTIDADE', sku: 'TEC-003', quantidade: 9 },
+    ], catalogoSeed);
+    expect(r.componentes.find((c) => c.sku === 'TEC-002')!.quantidade.toString()).toBe('9');
+  });
+  it('troca de trilho e de auxiliar padrão continua funcionando', () => {
+    const r = calcularItem(base('TEC-002'), [{ tipo: 'SUBSTITUIR', sku: 'TRI-002', novoSku: 'TRI-001' }], catalogoSeed);
+    expect(r.componentes.some((c) => c.sku === 'TRI-001')).toBe(true);
+    expect(r.componentes.some((c) => c.sku === 'TRI-002')).toBe(false);
+  });
+});
+
 describe('descricaoComercial', () => {
   it('monta o texto limpo do PDF', () => {
     expect(descricaoComercial(cortina, catalogoSeed)).toBe('Cortina Wave em Linho Sintetico Gaze c/ forro Forro Microfibra 80% (3,00 m x 2,60 m)');
