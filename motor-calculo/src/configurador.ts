@@ -216,7 +216,7 @@ function trocarSkuNaEntrada(item: EntradaItem, de: string, para: string): { item
  */
 function aplicarTrocasAntes(item: EntradaItem, ajustes: Ajuste[], catalogo: Catalogo): { item: EntradaItem; ajustes: Ajuste[]; motor: ResultadoCalculo | null } {
   if (item.tipo === 'SERVICO' || !ajustes.some((a) => a.tipo === 'SUBSTITUIR')) return { item, ajustes, motor: null };
-  let atual = item;
+  let atual: EntradaItem = item;
   let motor = calcularMotor(atual, catalogo);
   let restantes = [...ajustes];
   for (let k = 0; k < restantes.length; k++) {
