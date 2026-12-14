@@ -88,9 +88,21 @@ type EntradaSalva = Record<string, unknown> & {
   servicos?: { sku: string; quantidade: string | number }[];
 };
 
-export function descreverItem(i: Pick<ItemCompleto, 'tipo' | 'descricaoComercial' | 'larguraProducao' | 'alturaProducao' | 'entrada' | 'componentes'>) {
+export function descreverItem(i: Pick<ItemCompleto, 'tipo' | 'descricaoComercial' | 'larguraProducao' | 'alturaProducao' | 'entrada' | 'componentes'> & { ajustes?: unknown[] }) {
   const e = (i.entrada ?? {}) as EntradaSalva;
-  const nomeSku = (sku?: string) => (sku ? i.componentes.find((c) => c.sku === sku)?.descricao : undefined);
+  // Componente trocado na tela do item (ajuste SUBSTITUIR): a entrada guarda o SKU original do modelo,
+  // mas a lista de componentes já traz o novo. Segue a cadeia de trocas para achar o nome certo.
+  const trocas = new Map<string, string>();
+  for (const a of i.ajustes ?? []) {
+    const x = a as { tipo?: string; sku?: string; novoSku?: string };
+    if (x.tipo === 'SUBSTITUIR' && x.sku && x.novoSku) trocas.set(x.sku, x.novoSku);
+  }
+  const nomeSku = (sku?: string) => {
+    if (!sku) return undefined;
+    let atual = sku;
+    for (let n = 0; n < 10 && trocas.has(atual); n++) atual = trocas.get(atual)!;
+    return i.componentes.find((c) => c.sku === atual)?.descricao ?? i.componentes.find((c) => c.sku === sku)?.descricao;
+  };
   const automatica = MEDIDAS_NO_FIM.test(i.descricaoComercial);
   const instalacao = i.componentes.some((c) => /instala/i.test(c.descricao));
   const detalhes: { rotulo: string; valor: string }[] = [];
