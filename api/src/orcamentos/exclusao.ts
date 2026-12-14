@@ -18,7 +18,7 @@ import { ErroOrcamento, lerCabecalho, noEscopo } from './servico.js';
 
 type Tx = Parameters<Parameters<Banco['transaction']>[0]>[0];
 type Exec = Banco | Tx;
-type Motivo = 'PERDIDO' | 'PEDIDO_ADMIN' | 'SEM_ATUALIZACAO';
+type Motivo = 'PERDIDO' | 'VAZIO' | 'PEDIDO_ADMIN' | 'SEM_ATUALIZACAO';
 
 async function linhas<T>(db: Exec, q: SQL): Promise<T[]> {
   return (await db.execute(q)).rows as T[];
@@ -28,6 +28,8 @@ type Grupo = {
   grupoId: string; lojaId: string; codigo: string; versoes: number; status: string; motivoPerda: string | null;
   clienteNome: string | null; vendedorNome: string | null; total: string | null;
   pedidoId: string | null; pedidoNumero: string | null; virouPedido: boolean;
+  /** Rascunho v1 nunca enviado e sem nenhum item (ex.: incluiu um produto e removeu). */
+  vazio?: boolean;
 };
 
 /** Situação do projeto para excluir. `virouPedido` também pega versão APROVADA ou aditivo (por segurança). */
@@ -41,7 +43,9 @@ async function lerGrupo(db: Exec, grupoId: string, travar = false): Promise<Grup
            (p.id IS NOT NULL OR EXISTS (SELECT 1 FROM orcamentos x WHERE x.grupo_id = o.grupo_id
               AND (x.status = 'APROVADO' OR x.aditivo_pedido_id IS NOT NULL))
               OR EXISTS (SELECT 1 FROM pedidos px WHERE px.orcamento_id IN (SELECT id FROM orcamentos x WHERE x.grupo_id = o.grupo_id)
-                                                     OR px.orcamento_aprovado_id IN (SELECT id FROM orcamentos x WHERE x.grupo_id = o.grupo_id))) AS "virouPedido"
+                                                     OR px.orcamento_aprovado_id IN (SELECT id FROM orcamentos x WHERE x.grupo_id = o.grupo_id))) AS "virouPedido",
+           ((SELECT COUNT(*) FROM orcamentos x WHERE x.grupo_id = o.grupo_id) = 1 AND o.status = 'RASCUNHO'
+              AND NOT EXISTS (SELECT 1 FROM orcamento_itens_compostos ic WHERE ic.orcamento_id = o.id)) AS vazio
       FROM orcamentos o
       JOIN clientes c ON c.id = o.cliente_id
       JOIN usuarios u ON u.id = o.vendedor_id
@@ -54,7 +58,7 @@ async function lerGrupo(db: Exec, grupoId: string, travar = false): Promise<Grup
 export type Exclusao = { pode: boolean; exigeSenha: boolean; explicacao: string | null };
 
 /** O que a tela mostra. A opção com senha nem existe para quem não é ADMIN. */
-export function regraExclusao(u: UsuarioSessao, g: Pick<Grupo, 'status' | 'motivoPerda' | 'virouPedido'>): Exclusao {
+export function regraExclusao(u: UsuarioSessao, g: Pick<Grupo, 'status' | 'motivoPerda' | 'virouPedido' | 'vazio'>): Exclusao {
   // Interruptor "Excluir orçamento" (Permissões do Gerente Geral): desligado, não exclui nada.
   if (!pode(u, 'orcamentos.excluir')) return { pode: false, exigeSenha: false, explicacao: null };
   if (g.virouPedido) {
@@ -62,6 +66,8 @@ export function regraExclusao(u: UsuarioSessao, g: Pick<Grupo, 'status' | 'motiv
       ? { pode: true, exigeSenha: true, explicacao: 'Virou pedido: a exclusão apaga também o pedido e precisa da senha de exclusão.' }
       : { pode: false, exigeSenha: false, explicacao: null };
   }
+  // Gabriel (14/12/2026): rascunho que ficou sem itens não precisa de motivo; pode sair da lista.
+  if (g.vazio && !g.virouPedido) return { pode: true, exigeSenha: false, explicacao: null };
   if (g.status === 'PERDIDO' && g.motivoPerda?.trim()) return { pode: true, exigeSenha: false, explicacao: null };
   return { pode: false, exigeSenha: false, explicacao: 'Para excluir, marque como perdido e informe o motivo.' };
 }
@@ -117,8 +123,8 @@ export async function excluirOrcamento(db: Banco, u: UsuarioSessao, id: string, 
       if (!senhaConfere(senha, senhaCerta)) throw new ErroOrcamento('Senha de exclusão incorreta.', 403);
       await apagarGrupo(tx, g, 'PEDIDO_ADMIN', u.id);
     } else {
-      if (!regra.pode) throw new ErroOrcamento('Só dá para excluir orçamento marcado como perdido, com o motivo informado.', 409);
-      await apagarGrupo(tx, g, 'PERDIDO', u.id);
+      if (!regra.pode) throw new ErroOrcamento('Só dá para excluir orçamento marcado como perdido, com o motivo informado (ou rascunho sem itens).', 409);
+      await apagarGrupo(tx, g, g.vazio ? 'VAZIO' : 'PERDIDO', u.id);
     }
     return { grupoId: g.grupoId, codigo: g.codigo, pedidoNumero: g.pedidoNumero };
   });
