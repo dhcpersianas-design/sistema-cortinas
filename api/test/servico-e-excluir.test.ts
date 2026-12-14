@@ -54,6 +54,25 @@ describe('orçamento só de serviço', () => {
   });
 });
 
+describe('rascunho que ficou sem itens', () => {
+  const servico = () => ({ id: randomUUID(), ambiente: 'Sala', tipo: 'SERVICO', ajustes: [], entrada: { servicos: [{ sku: 'INS-001', quantidade: '1' }], descricao: 'x' } });
+  it('com item não é excluível sem motivo; sem itens pode ser descartado', async () => {
+    const id = randomUUID();
+    const a = await req(ana, 'PUT', `/api/orcamentos/${id}`, { clienteId: cliente, itens: [servico()] });
+    expect(a.statusCode, a.body).toBe(200);
+    expect(a.json().orcamento.id).toBe(id);
+    expect((await req(ana, 'GET', `/api/orcamentos/${id}`)).json().exclusao.pode).toBe(false);
+    expect((await req(ana, 'DELETE', `/api/orcamentos/${id}`, {})).statusCode).toBe(409);
+    const b = await req(ana, 'PUT', `/api/orcamentos/${id}`, { clienteId: cliente, itens: [] });
+    expect(b.statusCode, b.body).toBe(200);
+    expect((await req(ana, 'GET', `/api/orcamentos/${id}`)).json().exclusao.pode).toBe(true);
+    const d = await req(ana, 'DELETE', `/api/orcamentos/${id}`, {});
+    expect(d.statusCode, d.body).toBe(200);
+    expect((await pool.query(`SELECT 1 FROM orcamentos WHERE id = $1`, [id])).rowCount).toBe(0);
+    expect((await pool.query(`SELECT motivo FROM orcamentos_excluidos ORDER BY excluido_em DESC LIMIT 1`)).rows[0].motivo).toBe('VAZIO');
+  });
+});
+
 describe('excluir produto', () => {
   it('só o ADMIN exclui; produto usado em orçamento não pode ser excluído', async () => {
     const novo = await req(admin, 'POST', '/api/catalogo/produtos', {

@@ -98,6 +98,14 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
       setNaoGravado(false);
       setDoc(r.orcamento);
       setAvisos(r.avisos);
+      // Gabriel (14/12/2026): rascunho v1 que voltou a 0 itens (incluiu e removeu) não fica na lista: é descartado.
+      if (!r.offline && r.orcamento.itens.length === 0 && r.orcamento.status === 'RASCUNHO' && (r.orcamento.versao ?? 1) === 1 && !r.orcamento.aditivo && !r.orcamento.pedidoId) {
+        try {
+          await excluirOrcamento(r.orcamento);
+          onVoltar('Orçamento ficou sem itens e não foi guardado.');
+          return true;
+        } catch { /* não deu para descartar agora: segue salvo normalmente */ }
+      }
       if (!r.offline) setOk(opcoes.mensagem ?? 'Salvo.');
       if (r.novaVersao && r.orcamento.id !== id) { onTrocarId(r.orcamento.id, `Salvo como v${r.orcamento.versao}. ${r.avisos.join(' ')}`); return true; }
       if (!r.offline) {
