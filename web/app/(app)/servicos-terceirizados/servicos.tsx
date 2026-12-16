@@ -215,7 +215,7 @@ export function ServicosTerceirizados() {
                 </select></div>
               <div className="space-y-1 sm:col-span-2"><Label htmlFor="st-obs">Observações</Label>
                 <textarea id="st-obs" rows={2} maxLength={1000} className="w-full rounded-md border bg-background px-3 py-2 text-sm" value={form.observacoes} onChange={(e) => setForm((f) => (f ? { ...f, observacoes: e.target.value } : f))} /></div>
-              {form.horaInicio === '' && <p className="text-xs text-muted-foreground sm:col-span-2">{form.periodo ? 'Sem hora, o serviço ocupa o período escolhido na Agenda.' : 'Sem hora e sem período, o serviço aparece na Agenda na faixa "Sem hora definida" do dia.'} Entre dois compromissos do mesmo responsável o intervalo mínimo é de 2h30.</p>}
+              {form.horaInicio === '' && <p className="text-xs text-muted-foreground sm:col-span-2">{form.periodo ? 'Sem hora, o serviço ocupa o período escolhido na Agenda.' : 'Sem hora e sem período, o serviço aparece na Agenda na faixa "Sem hora definida" do dia.'} Entre o fim de um compromisso e o início do próximo do mesmo responsável devem sobrar 2h30 livres.</p>}
             </div>
             {conflitos && (
               <div role="alert" className="space-y-2 rounded-lg border border-amber-500/60 bg-amber-500/10 p-3 text-sm">

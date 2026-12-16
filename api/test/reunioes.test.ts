@@ -82,6 +82,6 @@ describe('instalação não se marca direto na Agenda (0.0.119, só avisa)', () 
     expect(b.statusCode).toBe(200);
     expect(b.json().avisos.join(' ')).toMatch(/parece uma instalação/);
     const c = await req(admin, 'POST', '/api/reunioes', { titulo: 'Alinhar compras', dataInicio: amanha(23) });
-    expect(c.json().avisos.join(' ')).not.toMatch(/instala/i);
+    expect(c.json().avisos.join(' ')).not.toMatch(/parece uma instalação|Serviço terceirizado nº/);
   });
 });
