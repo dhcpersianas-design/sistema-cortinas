@@ -208,7 +208,9 @@ describe('baixa de serviços terceirizados (vira receita no Financeiro)', () => 
       const a = (await ag()).terceirizados[0]!;
       expect(a).toMatchObject({ periodo: 'TARDE', horaInicio: null });
       expect(new Date(a.inicio!).toISOString()).toBe('2026-12-21T16:00:00.000Z'); // 13:00 em São Paulo
-      expect((await novo({ periodo: 'MANHA' })).statusCode).toBe(409); // 8h-12h termina 1h antes das 13h: faltam 2h30 livres
+      expect((await novo({ periodo: 'MANHA' })).statusCode).toBe(201); // manhã + tarde no mesmo dia: bloco de período, sem aviso de 2h30
+      expect((await novo({ horaInicio: '12:30', duracaoHoras: 1 })).statusCode).toBe(409); // hora digitada não tem a exceção
+      await pool.query("DELETE FROM servicos_terceirizados WHERE hora_inicio IS NOT NULL");
       expect((await novo({ periodo: 'DIA_TODO' })).statusCode).toBe(409); // sobrepõe
       expect((await novo({ periodo: 'XX' })).statusCode).toBe(400);
       const sem = await novo({ horaInicio: '20:30', periodo: 'TARDE' }); // hora digitada manda

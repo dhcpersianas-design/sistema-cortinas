@@ -185,7 +185,7 @@ export async function rotasServicosTerceirizados(app: FastifyInstance) {
     const ef = horarioEfetivo(d.horaInicio, d.duracaoHoras, d.periodo);
     const duracao = d.horaInicio ? ef!.duracaoH : null;
     const conflitos = ef && responsavel
-      ? await conflitosTerceirizado(app.db, u.lojaId, responsavel, d.dataServico, ef.hora, ef.duracaoH, atualId) : [];
+      ? await conflitosTerceirizado(app.db, u.lojaId, responsavel, d.dataServico, ef.hora, ef.duracaoH, atualId, !d.horaInicio && !!d.periodo) : [];
     return { responsavel, duracao, conflitos };
   };
   const recusaConflito = (conflitos: string[]) => ({
