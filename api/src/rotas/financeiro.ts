@@ -13,6 +13,7 @@ import {
 import { apagarCompra, apagarFaturaUnica, lancarCompra, lancarFaturaUnica, lerCartao } from '../financeiro/cartao.js';
 import { ErroPedido, lerPedido, pedidoNoEscopo, registrarEvento } from '../pedidos/servico.js';
 import { hojeLoja } from '../pedidos/dias-uteis.js';
+import { contarAlertas, resolverAlertas } from '../financeiro/alertas.js';
 
 /**
  * Financeiro (só ADMIN): contas a receber e a pagar, taxas de cartão, contas, despesas fixas, parâmetros,
@@ -309,6 +310,9 @@ export async function rotasFinanceiro(app: FastifyInstance) {
     return { ok: true };
   });
 
+  /** Contador do ícone de alerta no menu Financeiro: a pagar vencendo em até 2 dias + vencidas (some na baixa). */
+  app.get('/api/financeiro/alertas/contagem', admin, async (req) => contarAlertas(app.db, req.usuario!.lojaId));
+
   /** Dar baixa (pago / recebido). Cobrança de pedido usa /api/pedidos/:id/receber. */
   app.post<{ Params: { id: string } }>('/api/financeiro/lancamentos/:id/liquidar', admin, async (req, res) => {
     const l = await lancamentoDaLoja(req, res);
@@ -333,6 +337,7 @@ export async function rotasFinanceiro(app: FastifyInstance) {
         valor_liquido = COALESCE(${e.valor ?? null}::numeric, valor_bruto) - taxa_transacao,
         valor_estimado = FALSE, editado_manual = editado_manual OR ${e.valor !== undefined}, liquidado_por_id = ${req.usuario!.id}, atualizado_em = NOW()
       WHERE id = ${l.id}`);
+    await resolverAlertas(app.db, l.lojaId, l.id).catch((x) => app.log.error(x));
     return { ok: true };
   });
 
@@ -363,6 +368,7 @@ export async function rotasFinanceiro(app: FastifyInstance) {
     if (l.status !== 'PREVISTO' || l.cartao) return res.code(409).send({ erro: 'Só dá para cancelar lançamento em aberto.' });
     if (l.origem === 'FATURA_CARTAO') return res.code(409).send({ erro: 'Fatura de cartão não se cancela aqui: apague as compras na aba Faturas.' });
     await app.db.execute(sql`UPDATE lancamentos_financeiros SET status = 'CANCELADO', editado_manual = TRUE, atualizado_em = NOW() WHERE id = ${l.id}`);
+    await resolverAlertas(app.db, l.lojaId, l.id).catch((x) => app.log.error(x));
     if (l.pedidoId && l.tipo === 'RECEITA') {
       await registrarEvento(app.db, l.pedidoId, req.usuario!.id, 'FINANCEIRO', 'Cobrança cancelada no financeiro (abatimento ao cliente).');
     }

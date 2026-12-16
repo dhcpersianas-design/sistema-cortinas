@@ -3,6 +3,7 @@ import { lerConfig } from './config.js';
 import { agendarBackupDiario } from './backup.js';
 import { agendarLimpezaOrcamentos } from './orcamentos/exclusao.js';
 import { agendarLimpezaAuditoria } from './auditoria/servico.js';
+import { agendarAlertasVencimento } from './financeiro/alertas.js';
 import { semearLogoOriginal } from './empresas/identidade.js';
 
 const config = lerConfig();
@@ -23,3 +24,5 @@ agendarLimpezaOrcamentos({
 });
 // Log de auditoria: guarda 30 dias e apaga sozinho o que passar disso.
 agendarLimpezaAuditoria({ db: app.db, log: { info: (m) => app.log.info(m), error: (m) => app.log.error(m) } });
+// Alertas de contas a pagar (D-2 e vencida) no chat do Sistema, a cada hora (Gabriel, 16/12/2026).
+agendarAlertasVencimento({ db: app.db, log: { info: (m) => app.log.info(m), error: (m) => app.log.error(m) } });
