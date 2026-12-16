@@ -15,6 +15,7 @@ import { rotasManualSistema } from './rotas/manual-sistema.js';
 import { pluginAutenticacao } from './auth/plugin.js';
 import { rotasAuth } from './rotas/auth.js';
 import { rotasUsuarios } from './rotas/usuarios.js';
+import { rotasRecuperarSenha } from './rotas/recuperar-senha.js';
 import { rotasCodigoModelos } from './rotas/codigo-modelos.js';
 import { rotasCatalogo } from './rotas/catalogo.js';
 import { rotasModelosCortina } from './rotas/modelos-cortina.js';
@@ -72,6 +73,7 @@ export async function criarApp(config: Config, opcoes: { log?: boolean } = {}): 
   });
   await app.register(rotasAuth);
   await app.register(rotasUsuarios);
+  await app.register(rotasRecuperarSenha);
   await app.register(rotasCodigoModelos);
   await app.register(rotasEmpresas);
   await app.register(rotasAppIcone);

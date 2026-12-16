@@ -42,6 +42,7 @@ Internet ──HTTPS──> Traefik (Easypanel) ──> serviço "sistema" (port
 | `LIMITE_LOGIN_POR_MINUTO` | não | `10` | Proteção contra tentativa de senha |
 | `BACKUP_MANTER` | não | `14` | Quantos backups diários manter |
 | `BACKUP_HORA` | não | `3` | Hora (Brasília) a partir da qual roda o backup |
+| `RECUPERACAO_CHAVE` | não | (desligado) | Chave que só o dono guarda: permite, na tela "Redefinir senha" do login, voltar a senha de um Presidente para @123. Use algo longo (16+ caracteres). Sem ela o botão não funciona |
 | `SENHA_EXCLUSAO_PEDIDO` | não | `1234` | Senha que o ADMIN digita para excluir orçamento que virou pedido. A padrão é fraca: troque se quiser |
 | `ORCAMENTOS_EXCLUIR_APOS_MESES` | não | `6` | Orçamento sem pedido e sem atualização há esse tempo é excluído sozinho (`0` desliga) |
 

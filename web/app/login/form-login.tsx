@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -38,6 +39,7 @@ export function FormLogin() {
       </div>
       {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
       <Button type="submit" size="lg" disabled={enviando}>{enviando ? 'Entrando…' : 'Entrar'}</Button>
+      <Link href="/redefinir-senha" className="text-center text-sm text-muted-foreground underline">Redefinir senha (Presidente)</Link>
     </form>
   );
 }

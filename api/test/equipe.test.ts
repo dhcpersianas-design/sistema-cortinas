@@ -90,3 +90,24 @@ describe('equipe: login automático, senha padrão e exclusão', () => {
     expect((await pool.query("SELECT COUNT(*)::int AS n FROM acessos_log WHERE em < NOW() - interval '14 days'")).rows[0].n).toBe(0);
   });
 });
+
+describe('redefinir senha do Presidente com a chave de recuperação', () => {
+  it('sem a variável fica desligado (503)', async () => {
+    const r = await app.inject({ method: 'POST', url: '/api/auth/redefinir-senha-presidente', payload: { usuario: 'admin@loja.com', chave: 'x' } });
+    expect(r.statusCode).toBe(503);
+  });
+  it('chave certa volta o Presidente para @123 com troca obrigatória; errada, não vendedor e bloqueio', async () => {
+    app.config.recuperacaoChave = 'chave-secreta-de-teste';
+    const url = '/api/auth/redefinir-senha-presidente';
+    const chamarRec = (usuario: string, chave: string) => app.inject({ method: 'POST', url, payload: { usuario, chave } });
+    expect((await chamarRec('admin@loja.com', 'chave-secreta-de-teste')).statusCode).toBe(200);
+    const novo = await entrar(app, 'admin@loja.com', '@123');
+    expect((await chamar(novo, 'GET', '/api/auth/eu')).json().usuario.deveTrocarSenha).toBe(true);
+    // conta que não é Presidente não é redefinida por aqui
+    expect((await chamarRec('vendedor@loja.com', 'chave-secreta-de-teste')).statusCode).toBe(404);
+    // chave errada
+    expect((await chamarRec('admin@loja.com', 'errada')).statusCode).toBe(403);
+    for (let i = 0; i < 4; i++) await chamarRec('admin@loja.com', 'errada');
+    expect((await chamarRec('admin@loja.com', 'chave-secreta-de-teste')).statusCode).toBe(429);
+  });
+});

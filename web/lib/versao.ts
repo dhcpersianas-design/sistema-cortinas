@@ -180,5 +180,6 @@
  *   0.0.101 Título do item da cortina acompanha o tecido/forro trocados nos componentes; formulário do modelo com exemplo, seleção de tecido/forro e nome automático; fator padrão do forro 1,6 (era 1,8).
  *   0.0.102 Barra padrão da cortina passa de 20 para 10 cm (opções 10, 12, 14, 16, 18, 20 e 30 a 70); forro exige sobra mínima de 10 cm para ficar deitado.
  *   0.0.103 Trocar um componente (tecido, forro, trilho, acessório, bandô...) refaz o cálculo com as regras do produto NOVO (rolo, corte, barra, faixa de preço, alertas). Orçamento que fica sem itens é descartado (rascunho v1) ou pode ser excluído sem motivo.
+ *   0.0.104 Tela de login ganha "Esqueci minha senha": o Presidente (e só ele) volta a senha para @123 digitando o login e a chave de recuperação guardada no Easypanel (RECUPERACAO_CHAVE); troca obrigatória no próximo acesso.
  */
-export const VERSAO_SISTEMA = '0.0.103';
+export const VERSAO_SISTEMA = '0.0.104';
