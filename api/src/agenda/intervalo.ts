@@ -5,7 +5,7 @@ import type { Banco } from '../db/conexao.js';
  * Regras de horário da Agenda única (Gabriel, 16/12/2026), valem para os 4 tipos (medição, instalação, reunião e serviço terceirizado):
  * - Período do serviço terceirizado (Manhã/Tarde/Dia todo) vale como horário quando o serviço não tem hora.
  * - Dois compromissos que são BLOCOS de período (Manhã/Tarde sem hora digitada) no mesmo dia contam só para sobreposição: manhã (8h-12h) e tarde (13h-18h) não geram o aviso de 2h30 (Gabriel, 16/12/2026).
- * - Intervalo mínimo entre compromissos do mesmo responsável: 2h30 LIVRES entre o FIM de um e o INÍCIO do próximo (nos dois sentidos). Ex.: das 08:00 às 12:00, o próximo só a partir das 14:30. Só avisa (o terceirizado pede confirmação).
+ * - Intervalo mínimo entre compromissos do mesmo responsável: 2h30 LIVRES entre o FIM de um e o INÍCIO do próximo (0.0.121). Ex.: 08:00-12:00 só admite o próximo a partir das 14:30.
  */
 export const TZ = 'America/Sao_Paulo';
 export const INTERVALO_MIN_H = 2.5;
@@ -34,7 +34,7 @@ export type Compromisso = { tipo: string; quem: string; hora: string; sobrepoe: 
 export type Ignorar = { tipo: 'MEDICAO' | 'INSTALACAO' | 'REUNIAO' | 'TERCEIRIZADO'; id: string } | null;
 
 /**
- * Compromissos do responsável que se sobrepõem ao novo ou ficam a menos de 2h30 livres dele (fim → início, antes ou depois).
+ * Compromissos do responsável que se sobrepõem ao novo ou começam a menos de 2h30 dele.
  * `inicio` é um instante (ISO com fuso) ou uma expressão SQL já com fuso; `duracaoH` é a duração do novo compromisso.
  */
 export async function compromissosProximos(
@@ -63,9 +63,9 @@ export async function compromissosProximos(
       FROM c
      WHERE NOT (cod = ${ig.tipo} AND id::text = ${ig.id})
        AND ((i < ${ini} + make_interval(secs => ${duracaoH * 3600}) AND i + make_interval(secs => d * 3600) > ${ini})
+            -- fim -> início: menos de 2h30 livres antes (existente termina e o novo começa) ou depois (novo termina e o existente começa)
             OR (NOT (${novoEhPeriodo} AND bloco AND (i AT TIME ZONE ${TZ})::date = (${ini} AT TIME ZONE ${TZ})::date)
-                AND i < ${ini} + make_interval(secs => ${duracaoH * 3600 + INTERVALO_MIN_S})
-                AND i + make_interval(secs => d * 3600 + ${INTERVALO_MIN_S}) > ${ini}))
+                AND i < ${ini} + make_interval(secs => ${duracaoH * 3600 + INTERVALO_MIN_S}) AND i + make_interval(secs => d * 3600 + ${INTERVALO_MIN_S}) > ${ini}))
      ORDER BY i`);
   return rows as Compromisso[];
 }
