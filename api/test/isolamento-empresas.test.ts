@@ -98,7 +98,7 @@ describe('empresa B não alcança nada da empresa A', () => {
     ['POST', '/api/medicoes/:medicao/registro'], ['POST', '/api/medicoes/:medicao/fotos'], ['POST', '/api/medicoes/:medicao/conferir'],
     ['PUT', '/api/financeiro/lancamentos/:lancamento'], ['POST', '/api/financeiro/lancamentos/:lancamento/liquidar'],
     ['POST', '/api/financeiro/lancamentos/:lancamento/desfazer'], ['POST', '/api/financeiro/lancamentos/:lancamento/cancelar'],
-    ['PUT', '/api/financeiro/contas/:conta'], ['PUT', '/api/financeiro/recorrentes/:conta'], ['POST', '/api/pos-venda/:conta'],
+    ['PUT', '/api/financeiro/contas/:conta'], ['PUT', '/api/financeiro/contas-fixas/:conta'], ['POST', '/api/pos-venda/:conta'],
     ['GET', '/api/catalogo/produtos/:produto'], ['PATCH', '/api/catalogo/produtos/:produto'], ['DELETE', '/api/catalogo/produtos/:produto'],
     ['PUT', '/api/catalogo/produtos/:produto/barras'], ['PATCH', '/api/catalogo/categorias/:categoria'], ['PUT', '/api/catalogo/categorias/:categoria/instalacao'],
     ['POST', '/api/catalogo/categorias/:categoria/markup/previa'], ['POST', '/api/catalogo/importacoes/:conta/desfazer'],

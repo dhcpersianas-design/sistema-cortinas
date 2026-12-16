@@ -311,18 +311,18 @@ describe('lançamentos avulsos, despesas fixas e MEI', () => {
   });
 
   it('DAS do MEI ligado é lançado todo mês, sem duplicar', async () => {
-    const cfg = (await req(admin, 'GET', '/api/financeiro/config')).json();
-    const das = cfg.recorrentes.find((r: { descricao: string }) => r.descricao.startsWith('DAS'));
+    const cfg = (await req(admin, 'GET', '/api/financeiro/contas-fixas')).json();
+    const das = cfg.fixas.find((r: { descricao: string }) => r.descricao.startsWith('DAS'));
     // Já vem ligado com R$ 87,05 (Gabriel, 27/11/2026), começando no primeiro dia 20 que ainda não passou.
-    expect(das).toMatchObject({ ativo: true, valor: '87.05', dia: 20 });
+    expect(das).toMatchObject({ ativo: true, valor: '87.05', dia: 20, variavel: false });
     const diaHoje = Number(hoje.slice(8, 10));
     expect(das.inicio).toBe(diaHoje > 20 ? `${somarDias(`${hoje.slice(0, 8)}28`, 7).slice(0, 8)}01` : `${hoje.slice(0, 8)}01`);
-    const r = await req(admin, 'PUT', `/api/financeiro/recorrentes/${das.id}`, { descricao: das.descricao, planoContaId: das.planoContaId, valor: '81,90', dia: 20, ativo: true });
+    const r = await req(admin, 'PUT', `/api/financeiro/contas-fixas/${das.id}`, { descricao: das.descricao, planoContaId: das.planoContaId, valor: '81,90', dia: 20, ativo: true });
     expect(r.statusCode, r.body).toBe(200);
     await req(admin, 'GET', '/api/financeiro/resumo');
     await req(admin, 'GET', '/api/financeiro/resumo');
     const { rows } = await pool.query(`SELECT mes_referencia, valor_bruto, data_vencimento FROM lancamentos_financeiros WHERE despesa_recorrente_id = $1 ORDER BY 1`, [das.id]);
-    expect(rows).toHaveLength(diaHoje > 20 ? 1 : 2); // até o mês que vem, sem o dia 20 que já passou
+    expect(rows).toHaveLength(diaHoje > 20 ? 3 : 4); // mês atual + 3 à frente, sem o dia 20 que já passou
     expect(rows.every((x: { data_vencimento: Date }) => x.data_vencimento.toISOString().slice(0, 10) >= hoje)).toBe(true);
     expect(rows[0].valor_bruto).toBe('81.90');
   });
