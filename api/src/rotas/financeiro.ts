@@ -85,7 +85,8 @@ export async function rotasFinanceiro(app: FastifyInstance) {
         COALESCE(SUM(valor_liquido) FILTER (WHERE tipo = 'RECEITA' AND status = 'PREVISTO' AND cartao), 0)::text AS "maquininha"
       FROM lancamentos_financeiros WHERE loja_id = ${lojaId}`);
     const contas = await saldosContas(lojaId);
-    const saldo = contas.reduce((s, c) => s.plus(d(c.saldo)), d(0));
+    // Cartão de crédito é dívida: fica de fora do total "Caixa e banco".
+    const saldo = contas.filter((c) => c.tipo !== 'CARTAO_CREDITO').reduce((s, c) => s.plus(d(c.saldo)), d(0));
     const { rows: semNota } = await app.db.execute(sql`
       SELECT id, numero_pedido AS numero FROM pedidos
        WHERE loja_id = ${lojaId} AND status_operacional = 'INSTALADO_CONCLUIDO' AND nfe_numero IS NULL AND nfse_numero IS NULL
@@ -110,8 +111,9 @@ export async function rotasFinanceiro(app: FastifyInstance) {
   });
 
   async function saldosContas(lojaId: string) {
-    const { rows } = await app.db.execute<{ id: string; nome: string; tipo: string; saldoInicial: string; saldo: string; ativo: boolean }>(sql`
+    const { rows } = await app.db.execute<{ id: string; nome: string; tipo: string; saldoInicial: string; saldo: string; ativo: boolean; diaFechamento: number | null; diaVencimento: number | null; limite: string | null }>(sql`
       SELECT c.id, c.nome, c.tipo, c.ativo, COALESCE(c.saldo_inicial, 0)::text AS "saldoInicial",
+             c.dia_fechamento AS "diaFechamento", c.dia_vencimento AS "diaVencimento", c.limite::text AS limite,
              (COALESCE(c.saldo_inicial, 0)
               + COALESCE((SELECT SUM(CASE WHEN l.tipo = 'RECEITA' THEN l.valor_liquido ELSE -l.valor_liquido END)
                             FROM lancamentos_financeiros l WHERE l.conta_id = c.id AND l.status = 'LIQUIDADO'), 0))::text AS saldo
@@ -150,7 +152,8 @@ export async function rotasFinanceiro(app: FastifyInstance) {
              to_char(l.data_competencia, 'YYYY-MM-DD') AS competencia, to_char(l.data_vencimento, 'YYYY-MM-DD') AS vencimento,
              to_char(l.data_liquidacao, 'YYYY-MM-DD') AS liquidacao, l.status, l.cartao, l.editado_manual AS editado,
              (l.status = 'PREVISTO' AND l.data_vencimento < ${hoje}::date) AS vencido,
-             pc.codigo AS "contaCodigo", pc.nome AS "contaNome", pc.id AS "planoContaId", cf.nome AS "contaFinanceira", l.observacoes
+             pc.codigo AS "contaCodigo", pc.nome AS "contaNome", pc.id AS "planoContaId", cf.nome AS "contaFinanceira", l.conta_id AS "contaFinanceiraId", l.observacoes,
+             l.valor_original AS "valorOriginal", (SELECT COUNT(*) FROM lancamento_anexos a WHERE a.lancamento_id = l.id)::int AS anexos
         FROM lancamentos_financeiros l
         JOIN plano_contas pc ON pc.id = l.plano_conta_id
         LEFT JOIN pedidos p ON p.id = l.pedido_id
@@ -179,6 +182,7 @@ export async function rotasFinanceiro(app: FastifyInstance) {
     fornecedorId: uuid.nullish(),
     pedidoId: uuid.nullish(),
     forma: z.enum(FORMAS_RECEBIMENTO).nullish(),
+    contaFinanceiraId: uuid.nullish(),
     observacoes: textoOpcional(500),
     pago: z.object({ data: dataTxt, contaFinanceiraId: uuid.nullish() }).nullish(),
   });
@@ -195,6 +199,8 @@ export async function rotasFinanceiro(app: FastifyInstance) {
       return res.code(400).send({ erro: e.tipo === 'RECEITA' ? 'Receita precisa de uma conta de receita (1.xx).' : 'Despesa não pode usar conta de receita.' });
     }
     if (d(e.valor).lte(0)) return res.code(400).send({ erro: 'Informe o valor.' });
+    const contaVinc = e.pago?.contaFinanceiraId ?? e.contaFinanceiraId ?? null;
+    if (contaVinc && !(await contaDaLoja(u.lojaId, contaVinc))) return res.code(400).send({ erro: 'Conta ou cartão não encontrado.' });
     let clienteId: string | null = null;
     if (e.pedidoId) {
       const p = await lerPedido(app.db, e.pedidoId);
@@ -205,15 +211,21 @@ export async function rotasFinanceiro(app: FastifyInstance) {
       lojaId: u.lojaId, tipo: e.tipo, origem: 'MANUAL', planoConta: pc.codigo, descricao: e.descricao, valor: d(e.valor),
       competencia: e.competencia ?? e.vencimento, vencimento: e.vencimento, fornecedorId: e.fornecedorId ?? null,
       pedidoId: e.pedidoId ?? null, clienteId, forma: e.forma ?? null, observacoes: e.observacoes ?? null, usuarioId: u.id,
-      status: e.pago ? 'LIQUIDADO' : 'PREVISTO', liquidacao: e.pago?.data ?? null, contaFinanceiraId: e.pago?.contaFinanceiraId ?? null,
+      status: e.pago ? 'LIQUIDADO' : 'PREVISTO', liquidacao: e.pago?.data ?? null, contaFinanceiraId: contaVinc,
     });
     return res.code(201).send({ id });
   });
 
+  /** A conta/cartão existe e é desta empresa (nunca aceita id de outra loja). */
+  async function contaDaLoja(lojaId: string, id: string) {
+    const [c] = (await app.db.execute<{ id: string }>(sql`SELECT id FROM contas_financeiras WHERE id = ${id} AND loja_id = ${lojaId}`)).rows;
+    return !!c;
+  }
+
   async function lancamentoDaLoja(req: FastifyRequest<{ Params: { id: string } }>, res: FastifyReply) {
     if (!uuid.safeParse(req.params.id).success) { res.code(404).send({ erro: 'Lançamento não encontrado.' }); return null; }
-    const [l] = (await app.db.execute<{ id: string; tipo: string; origem: string; status: string; cartao: boolean; pedidoId: string | null; lojaId: string; forma: string | null; parcelas: number }>(sql`
-      SELECT id, tipo, origem, status, cartao, pedido_id AS "pedidoId", loja_id AS "lojaId", forma_pagamento AS forma, total_parcelas AS parcelas
+    const [l] = (await app.db.execute<{ id: string; tipo: string; origem: string; status: string; cartao: boolean; pedidoId: string | null; lojaId: string; forma: string | null; parcelas: number; contaId: string | null }>(sql`
+      SELECT id, tipo, origem, status, cartao, pedido_id AS "pedidoId", loja_id AS "lojaId", forma_pagamento AS forma, total_parcelas AS parcelas, conta_id AS "contaId"
         FROM lancamentos_financeiros WHERE id = ${req.params.id}`)).rows;
     if (!l || l.lojaId !== req.usuario!.lojaId) { res.code(404).send({ erro: 'Lançamento não encontrado.' }); return null; }
     return l;
@@ -231,9 +243,11 @@ export async function rotasFinanceiro(app: FastifyInstance) {
       planoContaId: z.coerce.number().int().optional(),
       fornecedorId: uuid.nullish(),
       forma: z.enum(FORMAS_RECEBIMENTO).nullish(),
+      contaFinanceiraId: uuid.nullish(),
       observacoes: textoOpcional(500),
     }), req, res);
     if (!e) return;
+    if (e.contaFinanceiraId && !(await contaDaLoja(l.lojaId, e.contaFinanceiraId))) return res.code(400).send({ erro: 'Conta ou cartão não encontrado.' });
     if (l.status !== 'PREVISTO') return res.code(409).send({ erro: 'Só dá para editar lançamento em aberto. Desfaça o pagamento antes.' });
     if (l.cartao) return res.code(409).send({ erro: 'Repasse da maquininha não se edita: desfaça o recebimento se estiver errado.' });
     if (e.valor !== undefined && d(e.valor).lte(0)) return res.code(400).send({ erro: 'Valor precisa ser maior que zero (para tirar, use Cancelar).' });
@@ -252,6 +266,7 @@ export async function rotasFinanceiro(app: FastifyInstance) {
         plano_conta_id = COALESCE(${e.planoContaId ?? null}::int, plano_conta_id),
         fornecedor_id = CASE WHEN ${e.fornecedorId === undefined} THEN fornecedor_id ELSE ${e.fornecedorId ?? null}::uuid END,
         forma_pagamento = CASE WHEN ${e.forma === undefined} THEN forma_pagamento ELSE ${e.forma ?? null}::forma_pagamento_enum END,
+        conta_id = CASE WHEN ${e.contaFinanceiraId === undefined} THEN conta_id ELSE ${e.contaFinanceiraId ?? null}::uuid END,
         observacoes = CASE WHEN ${e.observacoes === undefined} THEN observacoes ELSE ${e.observacoes ?? null} END,
         editado_manual = TRUE, atualizado_em = NOW()
       WHERE id = ${l.id}`);
@@ -262,12 +277,18 @@ export async function rotasFinanceiro(app: FastifyInstance) {
   app.post<{ Params: { id: string } }>('/api/financeiro/lancamentos/:id/liquidar', admin, async (req, res) => {
     const l = await lancamentoDaLoja(req, res);
     if (!l) return;
-    const e = corpoOu400(z.object({ data: dataTxt, contaFinanceiraId: uuid.nullish(), valor: dinheiroTxt.optional() }), req, res);
+    const e = corpoOu400(z.object({ data: dataTxt, contaFinanceiraId: uuid.nullish(), valor: dinheiroTxt.optional(), forma: z.enum(FORMAS_RECEBIMENTO).nullish() }), req, res);
     if (!e) return;
     if (l.status !== 'PREVISTO') return res.code(409).send({ erro: 'Este lançamento não está em aberto.' });
+    if (e.contaFinanceiraId && !(await contaDaLoja(l.lojaId, e.contaFinanceiraId))) return res.code(400).send({ erro: 'Conta ou cartão não encontrado.' });
+    if (e.valor !== undefined && d(e.valor).lte(0)) return res.code(400).send({ erro: 'O valor pago precisa ser maior que zero.' });
     if (cobrancaDePedido(l)) return res.code(409).send({ erro: 'Cobrança de pedido: use "Receber" para informar a forma de pagamento.' });
-    const conta = e.contaFinanceiraId ?? await contaPadrao(app.db, l.lojaId, l.forma);
+    const forma = e.forma ?? l.forma;
+    const conta = e.contaFinanceiraId ?? l.contaId ?? await contaPadrao(app.db, l.lojaId, forma);
+    // Valor efetivamente pago (juros/desconto): vira o valor do lançamento (caixa, saldo e DRE); o original fica em valor_original.
     await app.db.execute(sql`UPDATE lancamentos_financeiros SET status = 'LIQUIDADO', data_liquidacao = ${e.data}::date, conta_id = ${conta},
+        forma_pagamento = ${forma ?? null}::forma_pagamento_enum,
+        valor_original = CASE WHEN ${e.valor ?? null}::numeric IS NOT NULL AND ${e.valor ?? null}::numeric <> valor_bruto THEN COALESCE(valor_original, valor_bruto) ELSE valor_original END,
         valor_bruto = COALESCE(${e.valor ?? null}::numeric, valor_bruto),
         valor_liquido = COALESCE(${e.valor ?? null}::numeric, valor_bruto) - taxa_transacao,
         editado_manual = editado_manual OR ${e.valor !== undefined}, liquidado_por_id = ${req.usuario!.id}, atualizado_em = NOW()
@@ -290,7 +311,8 @@ export async function rotasFinanceiro(app: FastifyInstance) {
       }
       if (l.status !== 'LIQUIDADO') return res.code(409).send({ erro: 'Este lançamento não está pago.' });
       await app.db.execute(sql`UPDATE lancamentos_financeiros SET status = 'PREVISTO', data_liquidacao = NULL, liquidado_por_id = NULL,
-        atualizado_em = NOW() WHERE id = ${l.id}`);
+        valor_bruto = COALESCE(valor_original, valor_bruto), valor_liquido = COALESCE(valor_original, valor_bruto) - taxa_transacao,
+        valor_original = NULL, atualizado_em = NOW() WHERE id = ${l.id}`);
       return { ok: true };
     } catch (x) { return falhar(res, x); }
   });
@@ -337,6 +359,49 @@ export async function rotasFinanceiro(app: FastifyInstance) {
    * Simulação do cartão para as telas de recebimento (admin e vendedor): quanto passar na maquininha
    * com a taxa embutida. Para o vendedor só devolve o valor a cobrar (não mostra a taxa).
    */
+  // ---------------------------------------------------------------- anexos do lançamento (boleto, fatura, comprovante)
+  const MAX_ANEXOS = 5;
+  app.get<{ Params: { id: string } }>('/api/financeiro/lancamentos/:id/anexos', admin, async (req, res) => {
+    const l = await lancamentoDaLoja(req, res);
+    if (!l) return;
+    const { rows } = await app.db.execute(sql`SELECT id, nome, mime, tamanho FROM lancamento_anexos
+      WHERE lancamento_id = ${l.id} AND loja_id = ${l.lojaId} ORDER BY criado_em`);
+    return { anexos: rows };
+  });
+  app.post<{ Params: { id: string } }>('/api/financeiro/lancamentos/:id/anexos', { ...admin, bodyLimit: 8_000_000 }, async (req, res) => {
+    const l = await lancamentoDaLoja(req, res);
+    if (!l) return;
+    const c = corpoOu400(z.object({
+      nome: z.string().trim().min(1).max(150),
+      dataUrl: z.string().max(7_200_000).regex(/^data:(application\/pdf|image\/(jpeg|png|webp));base64,[A-Za-z0-9+/=]+$/, 'Anexo inválido (use PDF, JPG, PNG ou WebP).'),
+    }), req, res);
+    if (!c) return;
+    const [cab, b64] = c.dataUrl.split(',', 2);
+    const mime = cab!.slice(5, cab!.indexOf(';'));
+    const conteudo = Buffer.from(b64!, 'base64');
+    if (conteudo.length < 20) return res.code(400).send({ erro: 'Arquivo vazio.' });
+    if (conteudo.length > 5 * 1024 * 1024) return res.code(400).send({ erro: 'Arquivo grande demais (máximo 5 MB).' });
+    const [n] = (await app.db.execute<{ n: number }>(sql`SELECT COUNT(*)::int AS n FROM lancamento_anexos WHERE lancamento_id = ${l.id}`)).rows;
+    if (n!.n >= MAX_ANEXOS) return res.code(409).send({ erro: `Máximo de ${MAX_ANEXOS} anexos por lançamento.` });
+    const [r] = (await app.db.execute<{ id: string }>(sql`INSERT INTO lancamento_anexos (loja_id, lancamento_id, nome, mime, tamanho, conteudo, criado_por_id)
+      VALUES (${l.lojaId}, ${l.id}, ${c.nome}, ${mime}, ${conteudo.length}, ${conteudo}, ${req.usuario!.id}) RETURNING id`)).rows;
+    return res.code(201).send({ id: r!.id });
+  });
+  app.get<{ Params: { anexoId: string } }>('/api/financeiro/anexos/:anexoId', admin, async (req, res) => {
+    if (!uuid.safeParse(req.params.anexoId).success) return res.code(404).send({ erro: 'Anexo não encontrado.' });
+    const [a] = (await app.db.execute<{ nome: string; mime: string; conteudo: Buffer }>(sql`
+      SELECT nome, mime, conteudo FROM lancamento_anexos WHERE id = ${req.params.anexoId} AND loja_id = ${req.usuario!.lojaId}`)).rows;
+    if (!a) return res.code(404).send({ erro: 'Anexo não encontrado.' });
+    return res.header('content-type', a.mime).header('content-disposition', `inline; filename*=UTF-8''${encodeURIComponent(a.nome)}`)
+      .header('cache-control', 'private, max-age=3600').send(Buffer.from(a.conteudo));
+  });
+  app.delete<{ Params: { anexoId: string } }>('/api/financeiro/anexos/:anexoId', admin, async (req, res) => {
+    if (!uuid.safeParse(req.params.anexoId).success) return res.code(404).send({ erro: 'Anexo não encontrado.' });
+    const r = await app.db.execute(sql`DELETE FROM lancamento_anexos WHERE id = ${req.params.anexoId} AND loja_id = ${req.usuario!.lojaId}`);
+    if (!r.rowCount) return res.code(404).send({ erro: 'Anexo não encontrado.' });
+    return { ok: true };
+  });
+
   app.get('/api/financeiro/simular-cartao', { preHandler: exigir('orcamentos.proprios') }, async (req, res) => {
     const q = z.object({
       valor: dinheiroTxt, forma: z.enum(FORMAS_RECEBIMENTO), parcelas: z.coerce.number().int().min(1).max(24).default(1),
@@ -408,7 +473,15 @@ export async function rotasFinanceiro(app: FastifyInstance) {
 
   const contaEntrada = z.object({
     nome: z.string().trim().min(2).max(100),
-    tipo: z.enum(['CONTA_CORRENTE', 'CAIXA', 'MAQUININHA']),
+    tipo: z.enum(['CONTA_CORRENTE', 'CAIXA', 'MAQUININHA', 'CARTAO_CREDITO']),
+    diaFechamento: z.coerce.number().int().min(1).max(31).nullish(),
+    diaVencimento: z.coerce.number().int().min(1).max(31).nullish(),
+    limite: z.union([z.string(), z.number()]).nullish().transform((v, ctx) => {
+      if (v === null || v === undefined || String(v).trim() === '') return null;
+      const s = String(v).trim().replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.');
+      if (!/^\d+(\.\d{1,2})?$/.test(s)) { ctx.addIssue({ code: 'custom', message: 'Limite inválido' }); return z.NEVER; }
+      return s;
+    }),
     saldoInicial: z.union([z.string(), z.number()]).transform((v, ctx) => {
       const s = String(v).trim().replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.');
       if (!/^-?\d+(\.\d{1,2})?$/.test(s)) { ctx.addIssue({ code: 'custom', message: 'Saldo inicial inválido' }); return z.NEVER; }
@@ -419,15 +492,19 @@ export async function rotasFinanceiro(app: FastifyInstance) {
   app.post('/api/financeiro/contas', config, async (req, res) => {
     const e = corpoOu400(contaEntrada, req, res);
     if (!e) return;
-    await app.db.execute(sql`INSERT INTO contas_financeiras (loja_id, nome, tipo, saldo_inicial, ativo)
-      VALUES (${req.usuario!.lojaId}, ${e.nome}, ${e.tipo}, ${e.saldoInicial}, ${e.ativo})`);
+    const cartao = e.tipo === 'CARTAO_CREDITO';
+    await app.db.execute(sql`INSERT INTO contas_financeiras (loja_id, nome, tipo, saldo_inicial, ativo, dia_fechamento, dia_vencimento, limite)
+      VALUES (${req.usuario!.lojaId}, ${e.nome}, ${e.tipo}, ${cartao ? '0' : e.saldoInicial}, ${e.ativo},
+              ${cartao ? e.diaFechamento ?? null : null}, ${cartao ? e.diaVencimento ?? null : null}, ${cartao ? e.limite : null}::numeric)`);
     return res.code(201).send({ ok: true });
   });
   app.put<{ Params: { id: string } }>('/api/financeiro/contas/:id', config, async (req, res) => {
     if (!uuid.safeParse(req.params.id).success) return res.code(404).send({ erro: 'Conta não encontrada.' });
     const e = corpoOu400(contaEntrada, req, res);
     if (!e) return;
-    const r = await app.db.execute(sql`UPDATE contas_financeiras SET nome = ${e.nome}, tipo = ${e.tipo}, saldo_inicial = ${e.saldoInicial},
+    const r = await app.db.execute(sql`UPDATE contas_financeiras SET nome = ${e.nome}, tipo = ${e.tipo}, saldo_inicial = ${e.tipo === 'CARTAO_CREDITO' ? '0' : e.saldoInicial},
+      dia_fechamento = ${e.tipo === 'CARTAO_CREDITO' ? e.diaFechamento ?? null : null}, dia_vencimento = ${e.tipo === 'CARTAO_CREDITO' ? e.diaVencimento ?? null : null},
+      limite = ${e.tipo === 'CARTAO_CREDITO' ? e.limite : null}::numeric,
       ativo = ${e.ativo} WHERE id = ${req.params.id} AND loja_id = ${req.usuario!.lojaId}`);
     if (!r.rowCount) return res.code(404).send({ erro: 'Conta não encontrada.' });
     return { ok: true };

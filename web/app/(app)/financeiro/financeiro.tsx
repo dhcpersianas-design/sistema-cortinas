@@ -10,13 +10,13 @@ import { classeSelect, Mensagens } from '@/components/cadastro/campos';
 import { api } from '@/lib/cliente';
 import { moeda } from '../orcamentos/formato';
 import { hojeISO } from '../pedidos/formato';
-import { dataCurta, FormBaixa, FormReceber, nomeForma, ORIGEM, situacao, type Lancamento } from './comum';
+import { AnexosLancamento, dataCurta, enviarAnexo, FORMAS_RECEB, FormBaixa, OpcoesConta, FormReceber, nomeForma, ORIGEM, situacao, type Lancamento } from './comum';
 import { Configuracoes } from './configuracoes';
 
 type Mei = { ano: string; limite: string; vendido: string; recebido: string; usadoPct: string; restante: string; nivel: 'OK' | 'ALERTA' | 'ESTOUROU'; mensagem: string | null; alertaPct: string };
 type Resumo = {
   hoje: string; faixas: Record<string, string>; saldo: string; mei: Mei; pendencias: string[];
-  contas: { id: string; nome: string; saldo: string; ativo: boolean }[];
+  contas: { id: string; nome: string; tipo: string; saldo: string; ativo: boolean; diaFechamento: number | null; diaVencimento: number | null; limite: string | null }[];
   semNota: { id: string; numero: string }[];
   instaladosComSaldo: { id: string; numero: string; cliente: string; saldo: string }[];
 };
@@ -88,9 +88,24 @@ function PainelResumo({ irPara }: { irPara: (a: 'receber' | 'pagar' | 'config') 
         <Bloco titulo="A receber dos clientes" k="receber" onClick={() => irPara('receber')} />
         <Bloco titulo="A pagar" k="pagar" onClick={() => irPara('pagar')} />
       </div>
+      {r.contas.some((c) => c.ativo && c.tipo === 'CARTAO_CREDITO') && (
+        <Painel titulo="Cartões de crédito">
+          <div className="space-y-1 text-sm">
+            {r.contas.filter((c) => c.ativo && c.tipo === 'CARTAO_CREDITO').map((c) => (
+              <div key={c.id} className="flex flex-wrap items-baseline justify-between gap-2 border-b py-1 last:border-0">
+                <span>{c.nome} <span className="text-xs text-muted-foreground">
+                  {[c.diaFechamento && `fecha dia ${c.diaFechamento}`, c.diaVencimento && `vence dia ${c.diaVencimento}`, c.limite && `limite ${moeda(c.limite)}`].filter(Boolean).join(' · ')}
+                </span></span>
+                <span>{Number(c.saldo) < 0 ? `usado ${moeda(String(-Number(c.saldo)))}` : 'sem uso'}</span>
+              </div>
+            ))}
+            <p className="text-xs text-muted-foreground">Cartão é dívida: não entra no total de caixa e banco. Compras, parcelas e faturas virão na próxima etapa.</p>
+          </div>
+        </Painel>
+      )}
       <Painel titulo="Dinheiro em caixa e banco">
         <div className="space-y-1 text-sm">
-          {r.contas.filter((c) => c.ativo).map((c) => <Valor key={c.id} r={c.nome} v={c.saldo} />)}
+          {r.contas.filter((c) => c.ativo && c.tipo !== 'CARTAO_CREDITO').map((c) => <Valor key={c.id} r={c.nome} v={c.saldo} />)}
           <Valor r="A cair da maquininha" v={f.maquininha!} />
           <div className="border-t pt-1"><Valor r="Total em caixa e banco" v={r.saldo} forte alerta={Number(r.saldo) < 0} /></div>
           <p className="text-xs text-muted-foreground">Calculado pelo saldo inicial de cada conta (Configurar) mais tudo o que foi recebido e pago no sistema.</p>
@@ -139,7 +154,7 @@ function Lista({ tipo }: { tipo: 'RECEITA' | 'DESPESA' }) {
   const [ate, setAte] = useState('');
   const [dados, setDados] = useState<{ lancamentos: Lancamento[]; total: string } | null>(null);
   const [config, setConfig] = useState<Opcoes | null>(null);
-  const [aberto, setAberto] = useState<{ id: string; modo: 'baixa' | 'receber' | 'editar' } | null>(null);
+  const [aberto, setAberto] = useState<{ id: string; modo: 'baixa' | 'receber' | 'editar' | 'anexos' } | null>(null);
   const [novo, setNovo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
@@ -192,6 +207,7 @@ function Lista({ tipo }: { tipo: 'RECEITA' | 'DESPESA' }) {
                   </div>
                   <div className="text-right">
                     <div className="font-semibold">{moeda(l.valor)}</div>
+                    {l.valorOriginal && <div className="text-xs text-muted-foreground">original {moeda(l.valorOriginal)}</div>}
                     {Number(l.taxa) > 0 && <div className="text-xs text-muted-foreground">taxa {moeda(l.taxa)} · líquido {moeda(l.liquido)}</div>}
                   </div>
                 </div>
@@ -203,6 +219,7 @@ function Lista({ tipo }: { tipo: 'RECEITA' | 'DESPESA' }) {
                   {l.status === 'PREVISTO' && cobranca && <Button size="sm" onClick={() => setAberto({ id: l.id, modo: 'receber' })}>Receber</Button>}
                   {l.status === 'PREVISTO' && !cobranca && !l.cartao && <Button size="sm" onClick={() => setAberto({ id: l.id, modo: 'baixa' })}>{l.tipo === 'RECEITA' ? 'Recebido' : 'Pagar'}</Button>}
                   {l.status === 'PREVISTO' && !l.cartao && <Button size="sm" variant="outline" onClick={() => setAberto({ id: l.id, modo: 'editar' })}>Editar</Button>}
+                  <Button size="sm" variant="ghost" onClick={() => setAberto(aberto?.id === l.id && aberto.modo === 'anexos' ? null : { id: l.id, modo: 'anexos' })}>Anexos{l.anexos ? ` (${l.anexos})` : ''}</Button>
                   {l.status === 'PREVISTO' && !l.cartao && <Button size="sm" variant="ghost" onClick={() => acao(l.id, 'cancelar', 'Lançamento cancelado.')}>Cancelar</Button>}
                   {(l.status === 'LIQUIDADO' || l.cartao) && <Button size="sm" variant="ghost" onClick={() => acao(l.id, 'desfazer', l.tipo === 'RECEITA' && l.pedidoId ? 'Recebimento desfeito: voltou a ser cobrado do cliente.' : 'Pagamento desfeito.')}>Desfazer</Button>}
                 </div>
@@ -211,6 +228,9 @@ function Lista({ tipo }: { tipo: 'RECEITA' | 'DESPESA' }) {
                 )}
                 {aberto?.id === l.id && aberto.modo === 'baixa' && config && (
                   <div className="mt-2"><FormBaixa l={l} contas={config.contas} onFeito={feito} onErro={falha} onCancelar={() => setAberto(null)} /></div>
+                )}
+                {aberto?.id === l.id && aberto.modo === 'anexos' && (
+                  <div className="mt-2"><AnexosLancamento lancamentoId={l.id} onMudou={carregar} onErro={falha} /></div>
                 )}
                 {aberto?.id === l.id && aberto.modo === 'editar' && config && (
                   <div className="mt-2"><EditarLancamento l={l} config={config} onFeito={feito} onErro={falha} onCancelar={() => setAberto(null)} /></div>
@@ -240,8 +260,12 @@ function NovoLancamento({ tipo, config, onFeito, onErro }: { tipo: 'RECEITA' | '
         await api('/api/financeiro/lancamentos', {
           method: 'POST', corpo: {
             tipo, descricao: f.get('descricao'), planoContaId: Number(f.get('conta')), valor: f.get('valor'), vencimento: f.get('vencimento'),
-            fornecedorId: f.get('fornecedor') || null, pago: pago ? { data: f.get('pagoEm') } : null,
+            fornecedorId: f.get('fornecedor') || null, forma: f.get('forma') || null, contaFinanceiraId: f.get('contaFin') || null,
+            observacoes: f.get('obs') || null, pago: pago ? { data: f.get('pagoEm') } : null,
           },
+        }).then(async (r) => {
+          const arq = (f.get('anexo') as File | null);
+          if (arq && arq.size > 0) await enviarAnexo((r as { id: string }).id, arq);
         });
         onFeito('Lançamento criado.');
       } catch (x) { onErro((x as Error).message); }
@@ -262,6 +286,20 @@ function NovoLancamento({ tipo, config, onFeito, onErro }: { tipo: 'RECEITA' | '
           </select>
         </label>
       ) : <span />}
+      <label className="flex flex-col gap-1">Forma de pagamento
+        <select name="forma" className={classeSelect} defaultValue="">
+          <option value="">-</option>
+          {FORMAS_RECEB.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+        </select>
+      </label>
+      <label className="flex flex-col gap-1">Conta ou cartão
+        <select name="contaFin" className={classeSelect} defaultValue="">
+          <option value="">Automático</option>
+          <OpcoesConta contas={config.contas} />
+        </select>
+      </label>
+      <label className="flex flex-col gap-1">Observação<Input name="obs" maxLength={500} /></label>
+      <label className="flex flex-col gap-1 sm:col-span-2">Anexo (boleto, fatura; PDF/JPG/PNG até 5 MB)<input type="file" name="anexo" accept="application/pdf,image/jpeg,image/png,image/webp" /></label>
       <label className="flex items-center gap-2"><input type="checkbox" checked={pago} onChange={(e) => setPago(e.target.checked)} /> Já {tipo === 'RECEITA' ? 'recebido' : 'pago'}</label>
       {pago && <label className="flex flex-col gap-1">Em<Input type="date" name="pagoEm" defaultValue={hojeISO()} /></label>}
       <div className="flex items-end sm:col-span-3"><Button>Salvar</Button></div>
@@ -276,7 +314,7 @@ function EditarLancamento({ l, config, onFeito, onErro, onCancelar }: { l: Lanca
       const f = new FormData(e.currentTarget);
       try {
         await api(`/api/financeiro/lancamentos/${l.id}`, {
-          method: 'PUT', corpo: { descricao: f.get('descricao'), valor: f.get('valor'), vencimento: f.get('vencimento'), planoContaId: Number(f.get('conta')) },
+          method: 'PUT', corpo: { descricao: f.get('descricao'), valor: f.get('valor'), vencimento: f.get('vencimento'), planoContaId: Number(f.get('conta')), forma: f.get('forma') || null, contaFinanceiraId: f.get('contaFin') || null, observacoes: f.get('obs') || null },
         });
         onFeito('Lançamento alterado. O sistema não mexe mais nele sozinho.');
       } catch (x) { onErro((x as Error).message); }
@@ -289,7 +327,20 @@ function EditarLancamento({ l, config, onFeito, onErro, onCancelar }: { l: Lanca
           {contasDoTipo(config, l.tipo).map((c) => <option key={c.id} value={c.id}>{c.codigo} {c.nome}</option>)}
         </select>
       </label>
-      <div className="flex items-end gap-2 sm:col-span-2"><Button>Salvar</Button><Button type="button" variant="ghost" onClick={onCancelar}>Fechar</Button></div>
+      <label className="flex flex-col gap-1">Forma de pagamento
+        <select name="forma" className={classeSelect} defaultValue={l.forma ?? ''}>
+          <option value="">-</option>
+          {FORMAS_RECEB.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+        </select>
+      </label>
+      <label className="flex flex-col gap-1">Conta ou cartão
+        <select name="contaFin" className={classeSelect} defaultValue={l.contaFinanceiraId ?? ''}>
+          <option value="">Automático</option>
+          <OpcoesConta contas={config.contas} />
+        </select>
+      </label>
+      <label className="flex flex-col gap-1 sm:col-span-2">Observação<Input name="obs" maxLength={500} defaultValue={l.observacoes ?? ''} /></label>
+      <div className="flex items-end gap-2 sm:col-span-4"><Button>Salvar</Button><Button type="button" variant="ghost" onClick={onCancelar}>Fechar</Button></div>
     </form>
   );
 }

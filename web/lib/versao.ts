@@ -185,5 +185,6 @@
  *   0.0.106 Serviços terceirizados: baixa (individual e em lote) com data do recebimento, estorno, filtro A receber/Recebidos/Todos e relatório de recebidos; a baixa vira receita (conta 1.05) no Financeiro.
  *   0.0.107 Serviços terceirizados na Agenda: hora, duração, responsável e observações no serviço; compromisso espelhado na Agenda (tipo próprio, faixa "Sem hora definida"), conflito de horário com confirmação, baixa vira concluído. Edição só em Serviços terceirizados.
  *   0.0.108 Serviços terceirizados: botão "Reuniões duplicadas" lista as reuniões lançadas à mão que repetem um serviço (mesma data e cliente) e cancela as marcadas (nunca exclui); serviço, valor e baixa não mudam.
+ *   0.0.109 Financeiro (etapa 1): cartão de crédito como tipo de conta (fechamento, vencimento, limite; fora do total de caixa e banco), forma de pagamento, conta/cartão, observação e anexos nos lançamentos, baixa com valor efetivamente pago (original preservado).
  */
-export const VERSAO_SISTEMA = '0.0.108';
+export const VERSAO_SISTEMA = '0.0.109';
