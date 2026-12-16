@@ -19,8 +19,56 @@ export type Lancamento = {
   cliente?: string | null; fornecedor: string | null; fornecedorId?: string | null; forma: string | null; parcela: number; totalParcelas: number;
   valor: string; taxa: string; liquido: string; competencia?: string; vencimento: string; liquidacao: string | null;
   status: 'PREVISTO' | 'LIQUIDADO' | 'CANCELADO'; cartao: boolean; vencido: boolean; editado?: boolean;
-  contaCodigo?: string; contaNome?: string; planoContaId?: number; contaFinanceira?: string | null; observacoes?: string | null;
+  contaCodigo?: string; contaNome?: string; planoContaId?: number; contaFinanceira?: string | null; contaFinanceiraId?: string | null; observacoes?: string | null; valorOriginal?: string | null; anexos?: number;
 };
+
+type ContaOpcao = { id: string; nome: string; tipo?: string; ativo: boolean };
+/** Opções de conta/cartão para os formulários (cartão identificado no nome). */
+export function OpcoesConta({ contas }: { contas: ContaOpcao[] }) {
+  return <>{contas.filter((c) => c.ativo).map((c) => <option key={c.id} value={c.id}>{c.nome}{c.tipo === 'CARTAO_CREDITO' ? ' (cartão)' : ''}</option>)}</>;
+}
+
+/** Lê o arquivo escolhido como data URL (PDF, JPG, PNG, WebP; até 5 MB). */
+export function lerArquivo(arq: File): Promise<string> {
+  return new Promise((ok, falha) => {
+    if (arq.size > 5 * 1024 * 1024) return falha(new Error('Arquivo grande demais (máximo 5 MB).'));
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result));
+    r.onerror = () => falha(new Error('Não consegui ler o arquivo.'));
+    r.readAsDataURL(arq);
+  });
+}
+export async function enviarAnexo(lancamentoId: string, arq: File) {
+  await api(`/api/financeiro/lancamentos/${lancamentoId}/anexos`, { method: 'POST', corpo: { nome: arq.name, dataUrl: await lerArquivo(arq) } });
+}
+
+/** Anexos (boleto, fatura, comprovante) de um lançamento. */
+export function AnexosLancamento({ lancamentoId, onMudou, onErro }: { lancamentoId: string; onMudou: () => void; onErro: (m: string) => void }) {
+  const [lista, setLista] = useState<{ id: string; nome: string; tamanho: number }[]>([]);
+  const carregar = () => api<{ anexos: { id: string; nome: string; tamanho: number }[] }>(`/api/financeiro/lancamentos/${lancamentoId}/anexos`).then((r) => setLista(r.anexos)).catch(() => null);
+  useEffect(() => { carregar(); }, [lancamentoId]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="space-y-1 rounded-md border bg-muted/30 p-3 text-sm">
+      {lista.length === 0 && <p className="text-muted-foreground">Nenhum anexo.</p>}
+      {lista.map((a) => (
+        <div key={a.id} className="flex items-center gap-2">
+          <a className="flex-1 truncate underline" href={`/api/financeiro/anexos/${a.id}`} target="_blank" rel="noreferrer">{a.nome}</a>
+          <span className="text-xs text-muted-foreground">{Math.max(1, Math.round(a.tamanho / 1024))} KB</span>
+          <Button size="sm" variant="ghost" onClick={async () => {
+            try { await api(`/api/financeiro/anexos/${a.id}`, { method: 'DELETE' }); await carregar(); onMudou(); } catch (x) { onErro((x as Error).message); }
+          }}>Remover</Button>
+        </div>
+      ))}
+      <label className="flex flex-col gap-1">Anexar boleto, fatura ou comprovante (PDF, JPG ou PNG, até 5 MB)
+        <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={async (e) => {
+          const arq = e.target.files?.[0]; e.target.value = '';
+          if (!arq) return;
+          try { await enviarAnexo(lancamentoId, arq); await carregar(); onMudou(); } catch (x) { onErro((x as Error).message); }
+        }} />
+      </label>
+    </div>
+  );
+}
 
 export const ORIGEM: Record<string, string> = {
   SINAL: 'Sinal', SALDO: 'Saldo', ADITIVO: 'Aditivo', RECEBIDO: 'Recebido', CARTAO: 'Maquininha', ORDEM_COMPRA: 'Compra',
@@ -141,7 +189,7 @@ export function FormReceber({ pedidoId, lancamentoId, valorPadrao, formaPadrao, 
 
 /** Dar baixa num lançamento (pagar uma conta ou marcar uma receita avulsa como recebida). */
 export function FormBaixa({ l, contas, onFeito, onErro, onCancelar }: {
-  l: Lancamento; contas: { id: string; nome: string; ativo: boolean }[];
+  l: Lancamento; contas: ContaOpcao[];
   onFeito: (m: string) => void; onErro: (m: string) => void; onCancelar: () => void;
 }) {
   const [ocupado, setOcupado] = useState(false);
@@ -151,17 +199,24 @@ export function FormBaixa({ l, contas, onFeito, onErro, onCancelar }: {
       const f = new FormData(e.currentTarget);
       setOcupado(true);
       try {
-        await api(`/api/financeiro/lancamentos/${l.id}/liquidar`, { method: 'POST', corpo: { data: f.get('data'), valor: f.get('valor'), contaFinanceiraId: f.get('conta') || null } });
+        await api(`/api/financeiro/lancamentos/${l.id}/liquidar`, { method: 'POST', corpo: { data: f.get('data'), valor: f.get('valor'), contaFinanceiraId: f.get('conta') || null, forma: f.get('forma') || null } });
         onFeito(l.tipo === 'RECEITA' ? 'Marcado como recebido.' : 'Conta paga.');
       } catch (x) { onErro((x as Error).message); }
       finally { setOcupado(false); }
     }}>
-      <label className="flex flex-col gap-1">Valor {l.tipo === 'RECEITA' ? 'recebido' : 'pago'}<Input name="valor" inputMode="decimal" required defaultValue={l.valor} /></label>
-      <label className="flex flex-col gap-1">Data<Input type="date" name="data" required defaultValue={hojeISO()} /></label>
+      <label className="flex flex-col gap-1">Valor {l.tipo === 'RECEITA' ? 'efetivamente recebido' : 'efetivamente pago'}<Input name="valor" inputMode="decimal" required defaultValue={l.valor} />
+        <span className="text-xs text-muted-foreground">Original {moeda(l.valor)}. Se pagou com juros ou desconto, informe o valor real: o original fica guardado.</span></label>
+      <label className="flex flex-col gap-1">Data do {l.tipo === 'RECEITA' ? 'recebimento' : 'pagamento'}<Input type="date" name="data" required defaultValue={hojeISO()} /></label>
+      <label className="flex flex-col gap-1">Forma de pagamento
+        <select name="forma" className={classeSelect} defaultValue={l.forma ?? ''}>
+          <option value="">-</option>
+          {FORMAS_RECEB.map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+        </select>
+      </label>
       <label className="flex flex-col gap-1">{l.tipo === 'RECEITA' ? 'Entrou em' : 'Saiu de'}
-        <select name="conta" className={classeSelect} defaultValue="">
+        <select name="conta" className={classeSelect} defaultValue={l.contaFinanceiraId ?? ''}>
           <option value="">Automático</option>
-          {contas.filter((c) => c.ativo).map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
+          <OpcoesConta contas={contas} />
         </select>
       </label>
       <div className="flex items-end gap-2">

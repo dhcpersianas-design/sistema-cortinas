@@ -10,13 +10,13 @@ import { FORMAS_RECEB, nomeForma } from './comum';
 
 export type Config = {
   taxas: { id: number; forma: string; parcelas: number; bandeira: string; mdr: string; antecipacao: string; diasRepasse: number }[];
-  contas: { id: string; nome: string; tipo: string; saldoInicial: string; saldo: string; ativo: boolean }[];
+  contas: { id: string; nome: string; tipo: string; saldoInicial: string; saldo: string; ativo: boolean; diaFechamento: number | null; diaVencimento: number | null; limite: string | null }[];
   recorrentes: { id: number; descricao: string; planoContaId: number; contaCodigo: string; contaNome: string; fornecedorId: string | null; fornecedor: string | null; valor: string; dia: number; inicio: string; ativo: boolean }[];
   planoContas: { id: number; codigo: string; nome: string; grupo: string }[];
   parametros: { chave: string; rotulo: string; dica: string; valor: string | null }[];
 };
 
-const TIPO_CONTA: Record<string, string> = { CONTA_CORRENTE: 'Conta no banco', CAIXA: 'Dinheiro (caixa)', MAQUININHA: 'Maquininha' };
+const TIPO_CONTA: Record<string, string> = { CONTA_CORRENTE: 'Conta no banco', CAIXA: 'Dinheiro (caixa)', MAQUININHA: 'Maquininha', CARTAO_CREDITO: 'Cartão de crédito' };
 const semZeros = (v: string | null) => (v == null ? '' : String(Number(v)).replace('.', ','));
 
 export function Configuracoes() {
@@ -137,11 +137,13 @@ function Recorrentes({ c, onFeito, onErro }: P) {
 
 function Contas({ c, onFeito, onErro }: P) {
   const [editando, setEditando] = useState<string | null>(null);
+  const [tipoForm, setTipoForm] = useState('CONTA_CORRENTE');
+  const abrir = (id: string, tipo = 'CONTA_CORRENTE') => { setTipoForm(tipo); setEditando(id); };
   const form = (x?: Config['contas'][number]) => (
     <form className="grid gap-2 rounded-md border bg-muted/30 p-3 sm:grid-cols-4" onSubmit={async (e) => {
       e.preventDefault();
       const f = new FormData(e.currentTarget);
-      const corpo = { nome: f.get('nome'), tipo: f.get('tipo'), saldoInicial: f.get('saldo') || '0', ativo: f.get('ativo') === 'on' };
+      const corpo = { nome: f.get('nome'), tipo: f.get('tipo'), saldoInicial: f.get('saldo') || '0', ativo: f.get('ativo') === 'on', diaFechamento: f.get('fech') || null, diaVencimento: f.get('venc') || null, limite: f.get('limite') || null };
       try {
         await api(x ? `/api/financeiro/contas/${x.id}` : '/api/financeiro/contas', { method: x ? 'PUT' : 'POST', corpo });
         setEditando(null); onFeito('Conta salva.');
@@ -149,30 +151,40 @@ function Contas({ c, onFeito, onErro }: P) {
     }}>
       <label className="flex flex-col gap-1">Nome<Input name="nome" required defaultValue={x?.nome} /></label>
       <label className="flex flex-col gap-1">Tipo
-        <select name="tipo" className={classeSelect} defaultValue={x?.tipo ?? 'CONTA_CORRENTE'}>
+        <select name="tipo" className={classeSelect} value={tipoForm} onChange={(e) => setTipoForm(e.target.value)}>
           {Object.entries(TIPO_CONTA).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
         </select>
       </label>
-      <label className="flex flex-col gap-1">Saldo no dia em que começou a usar o sistema<Input name="saldo" inputMode="decimal" defaultValue={x ? x.saldoInicial.replace('.', ',') : '0'} /></label>
+      {tipoForm === 'CARTAO_CREDITO' ? (
+        <>
+          <label className="flex flex-col gap-1">Dia do fechamento da fatura<Input name="fech" type="number" min={1} max={31} defaultValue={x?.diaFechamento ?? ''} /></label>
+          <label className="flex flex-col gap-1">Dia do vencimento<Input name="venc" type="number" min={1} max={31} defaultValue={x?.diaVencimento ?? ''} /></label>
+          <label className="flex flex-col gap-1">Limite (opcional)<Input name="limite" inputMode="decimal" defaultValue={x?.limite ? x.limite.replace('.', ',') : ''} /></label>
+        </>
+      ) : (
+        <label className="flex flex-col gap-1">Saldo no dia em que começou a usar o sistema<Input name="saldo" inputMode="decimal" defaultValue={x ? x.saldoInicial.replace('.', ',') : '0'} /></label>
+      )}
       <label className="flex items-center gap-2"><input type="checkbox" name="ativo" defaultChecked={x?.ativo ?? true} /> Em uso</label>
       <div className="flex gap-2 sm:col-span-4"><Button>Salvar</Button><Button type="button" variant="ghost" onClick={() => setEditando(null)}>Fechar</Button></div>
     </form>
   );
   return (
     <Card>
-      <CardHeader><CardTitle>Contas (onde o dinheiro fica)</CardTitle></CardHeader>
+      <CardHeader><CardTitle>Contas e cartões</CardTitle></CardHeader>
       <CardContent className="space-y-2 text-sm">
         {c.contas.map((x) => (
           <div key={x.id}>
             <div className="flex flex-wrap items-center gap-2 border-b py-1">
               <span className="flex-1">{x.nome} <span className="text-xs text-muted-foreground">({TIPO_CONTA[x.tipo] ?? x.tipo}{x.ativo ? '' : ', fora de uso'})</span></span>
-              <span>saldo {moeda(x.saldo)}</span>
-              <Button size="sm" variant="outline" onClick={() => setEditando(x.id)}>Editar</Button>
+              {x.tipo === 'CARTAO_CREDITO'
+                ? <span className="text-xs text-muted-foreground">{[x.diaFechamento && `fecha dia ${x.diaFechamento}`, x.diaVencimento && `vence dia ${x.diaVencimento}`, x.limite && `limite ${moeda(x.limite)}`].filter(Boolean).join(' · ')}</span>
+                : <span>saldo {moeda(x.saldo)}</span>}
+              <Button size="sm" variant="outline" onClick={() => abrir(x.id, x.tipo)}>Editar</Button>
             </div>
             {editando === x.id && form(x)}
           </div>
         ))}
-        {editando === 'nova' ? form() : <Button variant="outline" onClick={() => setEditando('nova')}>Nova conta</Button>}
+        {editando === 'nova' ? form() : <Button variant="outline" onClick={() => abrir('nova')}>Nova conta ou cartão</Button>}
       </CardContent>
     </Card>
   );
