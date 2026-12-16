@@ -67,23 +67,30 @@ describe('Modo Auditoria', () => {
     expect(eq.auditoriaRestanteSeg).toBeGreaterThan(290);
   });
 
-  it('em auditoria: tem as permissões do Presidente, menos excluir produto, nome, preço/custo, Configurar, Equipe, Backups e WhatsApp', async () => {
+  it('em auditoria: tem as permissões do Presidente, menos excluir produto', async () => {
     const perms: string[] = (await req(func, 'GET', '/api/auth/eu')).json().usuario.permissoes;
     expect(perms).toContain('catalogo.editar');
     expect(perms).toContain('modelos.criar');
-    for (const p of ['catalogo.excluir', 'precos.editar', 'usuarios.gerenciar', 'backups.gerenciar', 'parametros.editar', 'whatsapp.enviar', 'financeiro.configurar']) expect(perms, p).not.toContain(p);
-    expect((await req(func, 'GET', '/api/usuarios')).statusCode).toBe(403);
+    expect(perms).not.toContain('catalogo.excluir');
+    for (const p of ['precos.editar', 'usuarios.gerenciar', 'backups.gerenciar', 'parametros.editar', 'whatsapp.enviar', 'financeiro.configurar']) expect(perms, p).toContain(p);
+    expect((await req(func, 'GET', '/api/usuarios')).statusCode).toBe(200);
     expect((await req(func, 'GET', '/api/auditoria/codigo')).statusCode).toBe(403);
   });
 
-  it('em auditoria: edita produto (sem nome/preço/custo) e modelo, mas não exclui produto', async () => {
+  it('em auditoria: o chat mostra todos os canais, só para leitura', async () => {
+    const canais = (await req(func, 'GET', '/api/chat/conversas')).json().canais as { id: string; podePostar: boolean }[];
+    expect(canais.map((c) => c.id).sort()).toEqual(['agenda', 'avisos', 'financeiro', 'geral', 'social', 'vendas']);
+    expect(canais.some((c) => c.podePostar)).toBe(false);
+  });
+
+  it('em auditoria: edita produto (inclusive nome/preço/custo), mas não exclui produto nem cadastros', async () => {
     const p = (await pool.query('SELECT id, nome, custo_unitario FROM produtos LIMIT 1')).rows[0];
     expect((await req(func, 'PATCH', `/api/catalogo/produtos/${p.id}`, { ativo: true })).statusCode).toBe(200);
-    expect((await req(func, 'PATCH', `/api/catalogo/produtos/${p.id}`, { nome: `${p.nome} X` })).statusCode).toBe(403);
-    expect((await req(func, 'PATCH', `/api/catalogo/produtos/${p.id}`, { custoUnitario: '999.00' })).statusCode).toBe(403);
-    expect((await req(func, 'PATCH', `/api/catalogo/produtos/${p.id}`, { precoVendaUnitario: '999.00' })).statusCode).toBe(403);
+    expect((await req(func, 'PATCH', `/api/catalogo/produtos/${p.id}`, { nome: `${p.nome} X` })).statusCode).toBe(200);
     expect((await req(func, 'DELETE', `/api/catalogo/produtos/${p.id}`)).statusCode).toBe(403);
-    expect((await req(func, 'DELETE', '/api/catalogo/modelos-cortina/00000000-0000-4000-8000-000000000000')).statusCode).toBe(404); // passou da trava; modelo não existe
+    expect((await req(func, 'DELETE', '/api/catalogo/modelos-cortina/00000000-0000-4000-8000-000000000000')).statusCode).toBe(404); // modelo próprio pendente segue liberado; este não existe
+    expect((await req(func, 'DELETE', '/api/clientes/00000000-0000-4000-8000-000000000000')).statusCode).toBe(403);
+    expect((await req(func, 'DELETE', '/api/usuarios/00000000-0000-4000-8000-000000000000')).statusCode).toBe(403);
   });
 
   it('tudo fica no log, marcado "(Modo Auditoria)"', async () => {

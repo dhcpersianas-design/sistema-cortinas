@@ -115,8 +115,9 @@ export interface SujeitoPermissao {
  *  - Configurar, Equipe/usuários, Empresas (ehAdminOuGerente), Backups, WhatsApp, permissões e exportar logs ficam bloqueados.
  */
 export const BLOQUEADAS_NA_AUDITORIA: readonly Permissao[] = [
-  'catalogo.excluir', 'precos.editar', 'usuarios.gerenciar', 'parametros.editar', 'backups.gerenciar', 'whatsapp.enviar',
-  'gerente.permissoes', 'financeiro.configurar', 'logs.exportar',
+  // 0.0.118 (Gabriel, 16/12/2026): em auditoria o Funcionário NÃO tem restrições, exceto excluir produtos e cadastros
+  // (as exclusões de cadastro são barradas em auditoria/plugin.ts). Antes eram bloqueados preço, Equipe, Configurar, Backups, WhatsApp etc.
+  'catalogo.excluir',
 ];
 
 export function permissoesDe(u: SujeitoPermissao): Set<Permissao> {

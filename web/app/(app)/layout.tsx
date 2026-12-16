@@ -7,6 +7,7 @@ import { BotaoSite } from '@/components/botao-site';
 import { GuardaEmpresa } from '@/components/guarda-empresa';
 import { AvisoChat } from '@/components/aviso-chat';
 import { BuscaCatalogo } from '@/components/busca-catalogo';
+import { SincronizaAuditoria } from '@/components/sincroniza-auditoria';
 import { Presenca } from '@/components/presenca';
 import { SemWhatsapp } from '@/components/sem-whatsapp';
 import { cssDaEmpresa } from '@/lib/cores-empresa';
@@ -27,6 +28,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
       <BarraTopo nome={u.nome} perfil={u.perfil} empresa={empresa} empresas={empresas} />
       <GuardaEmpresa lojaId={empresa.id} usuarioId={u.id} />
       <Presenca />
+      {u.perfil === 'MASTER_VENDAS' && <SincronizaAuditoria ativo={Boolean(u.modoAuditoria)} />}
       {!u.permissoes.includes('whatsapp.enviar') && <SemWhatsapp />}
       <main className="mx-auto max-w-6xl px-4 pb-[calc(var(--barra-inferior)+var(--barra-extra,0px)+5.5rem+env(safe-area-inset-bottom))] lg:pb-[calc(5rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 sm:pt-8">{children}</main>
       <BotaoSite site={empresa.site} />

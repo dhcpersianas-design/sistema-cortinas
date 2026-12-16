@@ -492,13 +492,7 @@ export async function rotasCatalogo(app: FastifyInstance) {
         if (!('cores' in meta) && atual.metadataTecnica?.['cores']) meta['cores'] = atual.metadataTecnica['cores'];
         dados.metadataTecnica = sincronizarCores(dados.corColecao !== undefined ? dados.corColecao : atual.corColecao, meta, alertasCores);
       }
-      // Modo Auditoria (0.0.98): pode corrigir o produto, mas NÃO muda nome, preço de venda nem custo.
-      if (req.usuario!.modoAuditoria && req.usuario!.perfil !== 'ADMIN') {
-        const mexeNome = dados.nome !== undefined && dados.nome !== atual.nome;
-        const mexePreco = (dados.custoUnitario !== undefined && !iguais(dados.custoUnitario, atual.custoUnitario))
-          || (dados.precoVendaUnitario != null && !iguais(dados.precoVendaUnitario, atual.precoVendaUnitario));
-        if (mexeNome || mexePreco) return 'auditoria' as const;
-      }
+      // 0.0.118: em Modo Auditoria o Funcionário também altera nome e preço (a única restrição é excluir; ver auditoria/plugin.ts).
       const mudancas: Partial<typeof produtos.$inferInsert> = { ...dados, precoVendaUnitario: dados.precoVendaUnitario ?? undefined };
       // Custo mudou e a venda não veio: mantém a venda atual (o ADMIN decide se reajusta).
       if (Object.values(mudancas).every((v) => v === undefined)) return 'nada' as const;
@@ -515,7 +509,6 @@ export async function rotasCatalogo(app: FastifyInstance) {
       return { mudouPreco };
     });
     if (resultado === null) return res.code(404).send({ erro: 'Produto não encontrado.' });
-    if (resultado === 'auditoria') return res.code(403).send({ erro: 'No Modo Auditoria não é possível alterar o nome, o preço de venda nem o custo do produto.' });
     if (resultado === 'nada') return res.code(400).send({ erro: 'Nada para alterar.' });
     return { ok: true, historicoRegistrado: resultado.mudouPreco };
   });
@@ -613,7 +606,7 @@ export async function rotasCatalogo(app: FastifyInstance) {
   });
   /** Importar/desfazer planilha muda preço: fora do Modo Auditoria (0.0.98). */
   const semAuditoria = async (req: FastifyRequest, res: FastifyReply) => {
-    if (req.usuario?.modoAuditoria && req.usuario.perfil !== 'ADMIN') return res.code(403).send({ erro: 'No Modo Auditoria não é possível alterar preços (importação de planilha).' });
+    void req; void res; // 0.0.118: liberado em Modo Auditoria (Gabriel, 16/12/2026)
   };
   const importar = { preHandler: [exigir('catalogo.editar'), semAuditoria], bodyLimit: 15 * 1024 * 1024 };
 

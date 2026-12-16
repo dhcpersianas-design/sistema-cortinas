@@ -194,5 +194,8 @@
  *   0.0.115 Chat: permissão por usuário "Lê avisos financeiros" (Equipe > Permissões, só o Presidente liga): lê só o canal #Financeiro, sem escrever e sem ver os outros canais (migração 0084).
  *   0.0.116 Novo cargo Atendente - Nível 1 (abaixo do Funcionário): agenda e clientes próprios, orçamento só em rascunho (Funcionário/Presidente enviam), chat só com conversas diretas, sem Financeiro/custos/avisos; permissões ajustáveis pelo Presidente por empresa (Equipe > Permissões do Atendente); troca de cargo no log (migração 0085).
  *   0.0.117 Importação de nota fiscal (XML) para consulta: NF-e e NFS-e do portal, vínculo ao pedido/cliente, aba Documentos do pedido, busca em Financeiro > Notas fiscais, bloqueio de duplicidade (migração 0086).
+
+ *   0.0.118 Modo Auditoria do Funcionário sem restrições: tudo do Presidente (Equipe, preços, Backups, WhatsApp, Financeiro > Configurar), todos os canais do chat; só NÃO exclui produtos e cadastros; menu atualiza sozinho ao ativar/vencer; botão Abrir Contas e cartões nas Faturas (sem migração).
+
  */
-export const VERSAO_SISTEMA = '0.0.117';
+export const VERSAO_SISTEMA = '0.0.118';

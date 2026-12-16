@@ -565,7 +565,7 @@ export async function rotasChat(app: FastifyInstance) {
     });
     raw.write('retry: 3000\n: ok\n\n');
     const fim = assinar({
-      usuarioId: u.id, lojaId: u.lojaId, perfil: u.perfil, lerAvisosFinanceiros: u.lerAvisosFinanceiros,
+      usuarioId: u.id, lojaId: u.lojaId, perfil: u.perfil, lerAvisosFinanceiros: u.lerAvisosFinanceiros, modoAuditoria: u.modoAuditoria,
       enviar: (e) => { raw.write(`event: ${e.tipo}\ndata: ${JSON.stringify({ conversa: e.conversa, ...e.dados })}\n\n`); },
     });
     const batida = setInterval(() => { raw.write(': batida\n\n'); }, 20_000);
