@@ -187,7 +187,7 @@ type NovoLanc = {
   ordemCompraId?: string | null; forma?: string | null; parcela?: number; totalParcelas?: number;
   status?: 'PREVISTO' | 'LIQUIDADO'; liquidacao?: string | null; contaFinanceiraId?: string | null;
   cartao?: boolean; grupo?: string | null; usuarioId?: string | null; despesaRecorrenteId?: number | null; mesReferencia?: string | null;
-  observacoes?: string | null; acrescimo?: Decimal;
+  observacoes?: string | null; acrescimo?: Decimal; valorEstimado?: boolean;
 };
 
 /** Conta onde o dinheiro cai/sai quando ninguém escolheu: dinheiro vivo no caixa, o resto no banco. */
@@ -206,14 +206,14 @@ export async function inserirLancamento(db: Exec, l: NovoLanc): Promise<string> 
     INSERT INTO lancamentos_financeiros (loja_id, tipo, origem, pedido_id, cliente_id, fornecedor_id, vendedor_id, ordem_compra_id,
       plano_conta_id, conta_id, descricao, forma_pagamento, numero_parcela, total_parcelas, valor_bruto, taxa_transacao, valor_liquido,
       data_competencia, data_vencimento, data_liquidacao, status, cartao, grupo_pagamento_id, criado_por_id, liquidado_por_id,
-      despesa_recorrente_id, mes_referencia, observacoes, acrescimo_cliente)
+      despesa_recorrente_id, mes_referencia, observacoes, acrescimo_cliente, valor_estimado)
     VALUES (${l.lojaId}, ${l.tipo}::tipo_lancamento_enum, ${l.origem}, ${l.pedidoId ?? null}, ${l.clienteId ?? null}, ${l.fornecedorId ?? null},
       ${l.vendedorId ?? null}, ${l.ordemCompraId ?? null}, ${pc}, ${l.contaFinanceiraId ?? null}, ${l.descricao.slice(0, 200)},
       ${l.forma ?? null}::forma_pagamento_enum, ${l.parcela ?? 1}, ${l.totalParcelas ?? 1}, ${l.valor.toFixed(2)}, ${taxa.toFixed(2)},
       ${l.valor.minus(taxa).toFixed(2)}, ${l.competencia}::date, ${l.vencimento}::date, ${l.liquidacao ?? null}::date,
       ${l.status ?? 'PREVISTO'}::status_lancamento_enum, ${l.cartao ?? false}, ${l.grupo ?? null}, ${l.usuarioId ?? null},
       ${l.status === 'LIQUIDADO' ? l.usuarioId ?? null : null}, ${l.despesaRecorrenteId ?? null}, ${l.mesReferencia ?? null}::date,
-      ${l.observacoes ?? null}, ${(l.acrescimo ?? d(0)).toFixed(2)})
+      ${l.observacoes ?? null}, ${(l.acrescimo ?? d(0)).toFixed(2)}, ${l.valorEstimado ?? false})
     RETURNING id`);
   return r!.id;
 }
@@ -541,6 +541,42 @@ export async function cancelarFinanceiroPedido(db: Exec, pedidoId: string) {
 
 // ------------------------------------------------------------------ rotina (roda ao abrir o financeiro)
 
+/** Quantos meses à frente as contas fixas já aparecem em A pagar (além do mês atual). */
+export const MESES_A_FRENTE_CONTAS_FIXAS = 3;
+
+/**
+ * Contas fixas (despesas_recorrentes) da empresa: lança em A pagar, mês a mês, do início até o fim (ou até 3 meses à frente).
+ * Conta variável nasce com o valor estimado, marcada "a confirmar". Mês já lançado (mesmo cancelado ou ajustado) nunca é refeito.
+ */
+export async function gerarContasFixas(tx: Exec, lojaId: string) {
+  const hoje = hojeLoja();
+  const recorrentes = await linhas<{ id: number; descricao: string; conta: string; fornecedorId: string | null; valor: string; dia: number; inicio: string; fim: string | null; variavel: boolean; contaId: string | null; obs: string | null }>(tx, sql`
+    SELECT r.id, r.descricao, pc.codigo AS conta, r.fornecedor_id AS "fornecedorId", r.valor::text AS valor, r.dia_vencimento AS dia,
+           to_char(date_trunc('month', r.inicio), 'YYYY-MM-DD') AS inicio, to_char(r.fim, 'YYYY-MM-DD') AS fim,
+           r.valor_variavel AS variavel, r.conta_id AS "contaId", r.observacoes AS obs
+      FROM despesas_recorrentes r JOIN plano_contas pc ON pc.id = r.plano_conta_id
+     WHERE r.loja_id = ${lojaId} AND r.ativo AND r.valor > 0`);
+  const [ano, mes] = hoje.split('-').map(Number);
+  const limite = new Date(Date.UTC(ano!, mes! - 1 + MESES_A_FRENTE_CONTAS_FIXAS, 1));
+  for (const r of recorrentes) {
+    const ini = r.inicio.split('-').map(Number);
+    for (let x = new Date(Date.UTC(ini[0]!, ini[1]! - 1, 1)); x <= limite; x.setUTCMonth(x.getUTCMonth() + 1)) {
+      const ref = x.toISOString().slice(0, 10);
+      const venc = `${ref.slice(0, 8)}${String(r.dia).padStart(2, '0')}`;
+      if (r.fim && venc > r.fim) break;
+      const [ja] = await linhas<{ n: number }>(tx, sql`
+        SELECT COUNT(*)::int AS n FROM lancamentos_financeiros WHERE despesa_recorrente_id = ${r.id} AND mes_referencia = ${ref}::date`);
+      if (ja!.n > 0) continue;
+      await inserirLancamento(tx, {
+        lojaId, tipo: 'DESPESA', origem: 'RECORRENTE', planoConta: r.conta,
+        descricao: `${r.descricao} - ${ref.slice(5, 7)}/${ref.slice(0, 4)}`, valor: d(r.valor), competencia: venc, vencimento: venc,
+        fornecedorId: r.fornecedorId, despesaRecorrenteId: r.id, mesReferencia: ref, contaFinanceiraId: r.contaId,
+        observacoes: r.obs, valorEstimado: r.variavel,
+      });
+    }
+  }
+}
+
 /**
  * Coloca o financeiro em dia: despesas fixas do mês, repasses de cartão que já caíram e pedidos antigos
  * (feitos antes do módulo financeiro) que ainda não têm cobranças e contas a pagar.
@@ -552,29 +588,7 @@ export async function rotinaFinanceira(db: Banco, lojaId: string) {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(727006)`);
     await liquidarRepassesVencidos(tx);
 
-    // Despesas fixas: do mês de início até o mês que vem.
-    const recorrentes = await linhas<{ id: number; descricao: string; conta: string; fornecedorId: string | null; valor: string; dia: number; inicio: string }>(tx, sql`
-      SELECT r.id, r.descricao, pc.codigo AS conta, r.fornecedor_id AS "fornecedorId", r.valor::text AS valor, r.dia_vencimento AS dia,
-             to_char(date_trunc('month', r.inicio), 'YYYY-MM-DD') AS inicio
-        FROM despesas_recorrentes r JOIN plano_contas pc ON pc.id = r.plano_conta_id
-       WHERE r.loja_id = ${lojaId} AND r.ativo AND r.valor > 0`);
-    const [ano, mes] = hoje.split('-').map(Number);
-    const fim = new Date(Date.UTC(ano!, mes!, 1)); // 1º dia do mês que vem
-    for (const r of recorrentes) {
-      const ini = r.inicio.split('-').map(Number);
-      for (let x = new Date(Date.UTC(ini[0]!, ini[1]! - 1, 1)); x <= fim; x.setUTCMonth(x.getUTCMonth() + 1)) {
-        const ref = x.toISOString().slice(0, 10);
-        const venc = `${ref.slice(0, 8)}${String(r.dia).padStart(2, '0')}`;
-        const [ja] = await linhas<{ n: number }>(tx, sql`
-          SELECT COUNT(*)::int AS n FROM lancamentos_financeiros WHERE despesa_recorrente_id = ${r.id} AND mes_referencia = ${ref}::date`);
-        if (ja!.n > 0) continue;
-        await inserirLancamento(tx, {
-          lojaId, tipo: 'DESPESA', origem: 'RECORRENTE', planoConta: r.conta,
-          descricao: `${r.descricao} - ${ref.slice(5, 7)}/${ref.slice(0, 4)}`, valor: d(r.valor), competencia: venc, vencimento: venc,
-          fornecedorId: r.fornecedorId, despesaRecorrenteId: r.id, mesReferencia: ref,
-        });
-      }
-    }
+    await gerarContasFixas(tx, lojaId);
 
     // Pedidos de antes do financeiro: plano de recebimento (com o sinal já registrado), compras, instalador e comissão.
     const semPlano = await linhas<{ id: string; sinal: string | null; forma: string | null; data: string | null }>(tx, sql`
