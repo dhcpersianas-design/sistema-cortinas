@@ -72,7 +72,7 @@ export async function rotasOrcamentos(app: FastifyInstance) {
     const like = q ? `%${q}%` : null;
     const { rows } = await app.db.execute<{ status: string; pedidoStatus: string | null; instalacaoRealizada: string | null; atualizadoEm: string; quente: boolean }>(sql`
       SELECT o.id, o.codigo_sequencial AS codigo, o.versao, o.status, o.titulo, o.cliente_id AS "clienteId",
-             c.nome_completo AS "clienteNome", u.nome AS "vendedorNome", o.valor_total_venda AS total, o.semaforo,
+             c.nome_completo AS "clienteNome", u.nome AS "vendedorNome", u.perfil AS "vendedorPerfil", o.valor_total_venda AS total, o.semaforo,
              o.data_criacao AS "dataCriacao", o.atualizado_em AS "atualizadoEm", to_char(o.validade_ate, 'YYYY-MM-DD') AS "validadeAte",
              o.enviado_em AS "enviadoEm", o.motivo_perda AS "motivoPerda", o.quente,
              p.id AS "pedidoId", p.numero_pedido AS "pedidoNumero", p.status_operacional AS "pedidoStatus",

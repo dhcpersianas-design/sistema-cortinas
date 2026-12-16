@@ -6,7 +6,8 @@ import { gerarHashSenha } from '../auth/senha.js';
 import { encerrarSessoesDoUsuario } from '../auth/sessao.js';
 import { exigir } from '../auth/plugin.js';
 import { idUuid } from '../cadastros/campos.js';
-import { PERFIS_ATIVOS } from '../auth/permissoes.js';
+import { NOMES_PERFIL, PERFIS_ATIVOS } from '../auth/permissoes.js';
+import { registrar } from '../auditoria/servico.js';
 import { LOG_DIAS, ONLINE_MINUTOS, SENHA_PADRAO, limparLogAcessos, proximoLogin } from '../auth/login.js';
 
 const pct = z.string().regex(/^\d{1,3}([.,]\d{1,2})?$/, 'Percentual inválido').transform((v) => v.replace(',', '.'))
@@ -85,6 +86,7 @@ export async function rotasUsuarios(app: FastifyInstance) {
     const [existe] = await app.db.select({ id: usuarios.id }).from(usuarios).where(eq(usuarios.email, corpo.data.email));
     if (existe) return res.code(409).send({ erro: 'Já existe usuário com este e-mail.' });
     const { lojaId: lojaEscolhida, ...dados } = corpo.data;
+    if (dados.perfil === 'ATENDENTE') dados.lerAvisosFinanceiros = false;
     const lojaId = app.config.trocaEmpresaAtiva ? (lojaEscolhida ?? req.usuario!.lojaId) : req.usuario!.lojaId;
     if (!(await lojaExiste(lojaId))) return res.code(400).send({ erro: 'Empresa não encontrada.' });
     const [novo] = await app.db.insert(usuarios).values({
@@ -109,15 +111,24 @@ export async function rotasUsuarios(app: FastifyInstance) {
     }
     // Cargo aposentado (09/12/2026): para reativar quem tinha um deles, escolha Administrador ou Gerente Geral.
     if (corpo.data.ativo === true && !corpo.data.perfil && !(PERFIS_ATIVOS as readonly string[]).includes(alvo.perfil)) {
-      return res.code(400).send({ erro: 'Este cargo não existe mais. Escolha Gerente Geral (ou Administrador) para reativar.' });
+      return res.code(400).send({ erro: 'Este cargo não existe mais. Escolha Funcionário, Atendente - Nível 1 ou Administrador para reativar.' });
     }
     const mudancas: Partial<typeof usuarios.$inferInsert> = { ...corpo.data };
+    // Atendente - Nível 1 não lê avisos do sistema: a chave fica desligada para ele (inclusive ao ser rebaixado).
+    if ((corpo.data.perfil ?? alvo.perfil) === 'ATENDENTE') mudancas.lerAvisosFinanceiros = false;
     if (Object.keys(mudancas).length === 0) return res.code(400).send({ erro: 'Nada para alterar.' });
     await app.db.update(usuarios).set(mudancas).where(eq(usuarios.id, alvo.id));
     const [atualizado] = await app.db.select(colunasPublicas).from(usuarios).innerJoin(lojas, eq(lojas.id, usuarios.lojaId)).where(eq(usuarios.id, alvo.id));
     // Desativou ou mudou o perfil: derruba as sessões abertas.
     if (corpo.data.ativo === false || (corpo.data.perfil && corpo.data.perfil !== alvo.perfil)) {
       await encerrarSessoesDoUsuario(app.db, alvo.id);
+    }
+    // Promover/rebaixar (16/12/2026): vale no próximo login (a sessão acima é derrubada) e fica no log: quem mudou, de qual cargo para qual.
+    if (corpo.data.perfil && corpo.data.perfil !== alvo.perfil) {
+      await registrar(app.db, {
+        tipo: 'EQUIPE', acao: `Cargo alterado: ${NOMES_PERFIL[alvo.perfil]} → ${NOMES_PERFIL[corpo.data.perfil]}`, alvo: alvo.nome,
+        detalhes: { antes: NOMES_PERFIL[alvo.perfil], depois: NOMES_PERFIL[corpo.data.perfil] }, usuario: req.usuario!, ip: req.ip,
+      }, app.log);
     }
     return { usuario: atualizado };
   });

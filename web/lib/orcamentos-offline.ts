@@ -392,7 +392,7 @@ export async function abrirOrcamento(id: string): Promise<{ orcamento: Orcamento
 
 export type ResumoLista = {
   id: string; codigo: string | null; versao: number | null; status: string; titulo: string | null; clienteNome: string;
-  vendedorNome?: string; total: string | null; semaforo: string | null; atualizadoEm: string | null; qtdItens: number; pendente?: boolean;
+  vendedorNome?: string; /** 0.0.116: cargo de quem montou (ATENDENTE = rascunho aguardando envio de Funcionário/Presidente). */ vendedorPerfil?: string; total: string | null; semaforo: string | null; atualizadoEm: string | null; qtdItens: number; pendente?: boolean;
   motivoPerda?: string | null;
   /** Marcado como quente (prestes a fechar), só amarelos. */
   quente?: boolean;

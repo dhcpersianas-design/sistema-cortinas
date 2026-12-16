@@ -139,6 +139,11 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
       </div>
       {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
       {ok && <p className="text-sm text-primary">{ok}</p>}
+      {souAdmin && (
+        <div>
+          <Button asChild variant="outline" size="sm"><a href="/equipe/cargos">Permissões do Atendente - Nível 1</a></Button>
+        </div>
+      )}
 
       <div className="flex flex-col gap-2">
         {membros.map((m) => (
@@ -154,7 +159,7 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
               {m.id === meuId
                 ? <Badge>{NOMES_PERFIL[m.perfil]}</Badge>
                 : (
-                  <select aria-label={`Perfil de ${m.nome}`} value={m.perfil} onChange={(e) => alterar(m.id, { perfil: e.target.value as Perfil })}
+                  <select aria-label={`Perfil de ${m.nome}`} value={m.perfil} onChange={(e) => { const novo = e.target.value as Perfil; if (novo !== m.perfil && confirm(`Mudar o cargo de ${m.nome} para ${NOMES_PERFIL[novo]}? O acesso novo vale no próximo login (a sessão atual é encerrada) e a mudança fica no log.`)) void alterar(m.id, { perfil: novo }); else e.currentTarget.value = m.perfil; }}
                     className="h-10 min-w-0 rounded-md border border-input bg-card px-2 text-sm">
                     {!PERFIS_ATIVOS.includes(m.perfil) && <option value={m.perfil} disabled>{NOMES_PERFIL[m.perfil]} (cargo encerrado: escolha outro)</option>}
                     {PERFIS_ATIVOS.map((k) => <option key={k} value={k}>{NOMES_PERFIL[k]}</option>)}
@@ -192,7 +197,7 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
                     <input type="checkbox" className="size-5" checked={rascunho.podeVerCustos} onChange={(e) => setRascunho({ ...rascunho, podeVerCustos: e.target.checked })} />
                     Pode ver custos de fábrica (somente leitura; cada consulta fica no log)
                   </label>
-                  {m.perfil !== 'ADMIN' && (
+                  {m.perfil !== 'ADMIN' && m.perfil !== 'ATENDENTE' && (
                     <label className="flex min-h-10 items-center gap-2 text-sm">
                       <input type="checkbox" className="size-5" checked={rascunho.lerAvisosFinanceiros} onChange={(e) => setRascunho({ ...rascunho, lerAvisosFinanceiros: e.target.checked })} />
                       Lê os avisos financeiros no chat (somente leitura do canal #Financeiro; não escreve e não vê os outros canais)

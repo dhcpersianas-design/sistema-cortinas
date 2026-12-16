@@ -218,6 +218,7 @@ export function Orcamentos({ admin, verCusto, podeEnviar = true, podeWhatsapp = 
                     </div>
                   </div>
                   <div className="flex w-full flex-wrap items-center justify-between gap-2 pl-8 sm:w-auto sm:justify-end sm:pl-0">
+                    {o.vendedorPerfil === 'ATENDENTE' && o.status === 'RASCUNHO' && <Badge className="border-sky-500/50 text-sky-700 dark:text-sky-400">Rascunho de Atendente</Badge>}
                     {o.pendente && <Badge className="border-amber-500/50 text-amber-700 dark:text-amber-400">No aparelho</Badge>}
                     {o.semaforo && o.semaforo !== 'PENDENTE' && <Badge className={corSemaforo(o.semaforo)}>{o.semaforo.toLowerCase()}</Badge>}
                     <span className="text-base font-semibold">{moeda(o.total)}</span>
