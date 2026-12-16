@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { CheckCircle2, FileText, Pencil, Plus, Table2, Trash2, Undo2 } from 'lucide-react';
+import { CheckCircle2, CopyCheck, FileText, Pencil, Plus, Table2, Trash2, Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -181,6 +181,7 @@ export function ServicosTerceirizados() {
         acoes={<>
           <Button onClick={() => { setErro(null); setForm(vazio()); }}><Plus className="size-4" /> Novo serviço</Button>
           <Link href="/servicos-terceirizados/tabela"><Button variant="outline"><Table2 className="size-4" /> Tabela de instalação</Button></Link>
+          <Link href="/servicos-terceirizados/duplicatas"><Button variant="outline"><CopyCheck className="size-4" /> Reuniões duplicadas</Button></Link>
         </>} />
 
       <Mensagens erro={erro} />
