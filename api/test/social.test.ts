@@ -47,13 +47,14 @@ describe('Social Mídia: acesso por perfil', () => {
       expect((await ch('soc', 'GET', url)).statusCode, url).toBe(403);
     }
   });
-  it('canal Social Mídia no chat: Admin, Gerente e Social; Vendas e Financeiro não', async () => {
+  it('canal Social Mídia no chat: só o Presidente (16/12/2026); os demais perfis não veem canais', async () => {
     const ids = async (k: string) => ((await ch(k, 'GET', '/api/chat/conversas')).json().canais as { id: string }[]).map((x) => x.id);
-    expect(await ids('soc')).toEqual(['geral', 'avisos', 'social']);
+    expect(await ids('soc')).toEqual([]);
     expect(await ids('adm')).toContain('social');
     expect(await ids('ven')).not.toContain('social');
     expect((await ch('fin', 'POST', '/api/chat/mensagens', { conversa: 'social', texto: 'oi' })).statusCode).toBe(403);
-    expect((await ch('soc', 'POST', '/api/chat/mensagens', { conversa: 'social', texto: 'oi' })).statusCode).toBe(201);
+    expect((await ch('soc', 'POST', '/api/chat/mensagens', { conversa: 'social', texto: 'oi' })).statusCode).toBe(403);
+    expect((await ch('adm', 'POST', '/api/chat/mensagens', { conversa: 'social', texto: 'oi' })).statusCode).toBe(201);
   });
 });
 

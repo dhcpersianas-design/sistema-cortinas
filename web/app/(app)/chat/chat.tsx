@@ -8,7 +8,7 @@ import { avisar } from '@/components/aviso-flutuante';
 import { chatEstado, EV_ABRIR } from '@/lib/chat-aviso';
 import { Avatar, reduzirImagem } from './avatar';
 import {
-  diaChave, hora, IconeConversa, legendaPessoa, ListaConversas, Mensagem, Painel, rotuloDia, Escrever, Digitando,
+  diaChave, hora, IconeConversa, SeletorIcone, legendaPessoa, ListaConversas, Mensagem, Painel, rotuloDia, Escrever, Digitando,
   type Canal, type Conversas, type EventoChat, type Item, type Msg, type Pessoa,
 } from './pecas';
 
@@ -56,6 +56,7 @@ export function Chat({ inicial }: { inicial: Conversas | null }) {
   const itens: Item[] = useMemo(() => (dados ? [...dados.canais, ...dados.pessoas] : []), [dados]);
   const itemAtivo = itens.find((i) => i.id === ativa) ?? null;
   const ehAdmin = dados?.eu.perfil === 'ADMIN' || dados?.eu.perfil === 'GERENTE';
+  const ehPresidente = dados?.eu.perfil === 'ADMIN';
   const chavePaineis = dados ? `chat-paineis:${dados.eu.id}` : null;
 
   // Lembra a escolha do Administrador neste aparelho (por usuário).
@@ -301,7 +302,7 @@ export function Chat({ inicial }: { inicial: Conversas | null }) {
           <span className={cn('size-2.5 rounded-full', aoVivo ? 'bg-emerald-500' : 'bg-amber-500')} title={aoVivo ? 'Ao vivo' : 'Reconectando…'} />
         </div>
         <div className="flex gap-1 border-b px-3 pt-2" role="tablist">
-          {([['tudo', 'Tudo'], ['canais', 'Canais'], ['pessoas', 'Pessoas']] as const).map(([k, nome]) => (
+          {([['tudo', 'Tudo'], ['canais', 'Canais'], ['pessoas', 'Pessoas']] as const).filter(([k]) => k !== 'canais' || dados.canais.length > 0).map(([k, nome]) => (
             <button
               key={k} type="button" role="tab" aria-selected={aba === k} onClick={() => setAba(k)}
               className={cn('border-b-2 px-3 pb-2 max-md:min-h-10 text-sm font-medium transition-colors', aba === k ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}
@@ -399,7 +400,7 @@ export function Chat({ inicial }: { inicial: Conversas | null }) {
         {!itemAtivo ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center text-muted-foreground">
             <Hash className="size-10 opacity-40" aria-hidden />
-            <p className="text-sm">Escolha um canal ou um colega na lista para conversar.</p>
+            <p className="text-sm">{dados.canais.length ? 'Escolha um canal ou um colega na lista para conversar.' : 'Escolha um colega na lista para conversar.'}</p>
           </div>
         ) : (
           <>
@@ -414,6 +415,7 @@ export function Chat({ inicial }: { inicial: Conversas | null }) {
                   {itemAtivo.tipo === 'pessoa' ? `${legendaPessoa(itemAtivo)} · ${itemAtivo.online ? 'online' : 'offline'}` : itemAtivo.descricao}
                 </p>
               </div>
+              {ehPresidente && itemAtivo.tipo === 'canal' && <SeletorIcone canal={itemAtivo} onMudou={() => void recarregarLista()} />}
             </header>
 
             <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto bg-muted/30 px-4 py-3">

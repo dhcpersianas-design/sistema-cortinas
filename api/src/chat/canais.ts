@@ -1,27 +1,36 @@
 import type { Perfil } from '../db/schema.js';
 
 /**
- * Canais fixos do chat interno (Gabriel, 08/12/2026). Quem vê cada canal depende do perfil.
- * Administrador e Gerente Geral veem todos e postam em todos, inclusive Avisos (09/12/2026). Os cargos antigos (VENDEDOR, FINANCEIRO,
- * AUXILIAR, AGENDA, SOCIAL) estão aposentados e inativos; ficam nas listas só para o histórico e os testes antigos.
+ * Canais fixos do chat interno (Gabriel, 08/12/2026). Desde 16/12/2026 canais e avisos do sistema são SÓ do Presidente (ADMIN):
+ * Funcionário vê apenas as conversas diretas dele (lista, busca, abrir, não lidas, menção, tempo real e aviso na tela).
+ * `icone` = padrão por tipo de canal; o Presidente pode trocar por canal e empresa (tabela chat_canais_icone).
  */
 export const CANAIS = [
-  { id: 'geral', nome: 'Geral', descricao: 'Conversa de toda a equipe', perfis: null },
-  { id: 'avisos', nome: 'Avisos da Administração', descricao: 'Só Administrador e Gerente postam', perfis: null },
-  { id: 'vendas', nome: 'Vendas', descricao: 'Orçamentos e clientes', perfis: ['ADMIN', 'GERENTE', 'MASTER_VENDAS', 'VENDEDOR', 'AUXILIAR'] },
-  { id: 'financeiro', nome: 'Financeiro', descricao: 'Contas, recebimentos e relatórios', perfis: ['ADMIN', 'GERENTE', 'FINANCEIRO'] },
-  { id: 'agenda', nome: 'Agenda - Visitas e Instalações', descricao: 'Medições e instalações', perfis: ['ADMIN', 'GERENTE', 'MASTER_VENDAS', 'AGENDA', 'VENDEDOR', 'AUXILIAR'] },
-  { id: 'social', nome: 'Social Mídia', descricao: 'Postagens, criativos e campanhas', perfis: ['ADMIN', 'GERENTE', 'MASTER_VENDAS', 'SOCIAL'] },
-] as const satisfies readonly { id: string; nome: string; descricao: string; perfis: readonly Perfil[] | null }[];
+  { id: 'geral', nome: 'Geral', descricao: 'Conversa de toda a equipe', icone: 'pessoas', perfis: ['ADMIN'] },
+  { id: 'avisos', nome: 'Avisos da Administração', descricao: 'Avisos da Administração', icone: 'megafone', perfis: ['ADMIN'] },
+  { id: 'vendas', nome: 'Vendas', descricao: 'Orçamentos e clientes', icone: 'etiqueta', perfis: ['ADMIN'] },
+  { id: 'financeiro', nome: 'Financeiro', descricao: 'Contas, recebimentos e relatórios', icone: 'banco', perfis: ['ADMIN'] },
+  { id: 'agenda', nome: 'Agenda - Visitas e Instalações', descricao: 'Medições e instalações', icone: 'calendario', perfis: ['ADMIN'] },
+  { id: 'social', nome: 'Social Mídia', descricao: 'Postagens, criativos e campanhas', icone: 'camera', perfis: ['ADMIN'] },
+] as const satisfies readonly { id: string; nome: string; descricao: string; icone: string; perfis: readonly Perfil[] }[];
+
+/** Ícones que o Presidente pode escolher (a tela desenha cada um com lucide). */
+export const ICONES_CANAL = ['pessoas', 'megafone', 'etiqueta', 'carrinho', 'banco', 'dinheiro', 'calendario', 'camera', 'mensagem', 'estrela', 'ferramenta', 'hash'] as const;
+export type IconeCanal = (typeof ICONES_CANAL)[number];
+
+/** Remetente fixo das mensagens automáticas do sistema (não é usuário de verdade). */
+export const SISTEMA_ID = '00000000-0000-0000-0000-000000000000';
+export const SISTEMA_NOME = 'Sistema';
+export const SISTEMA_PERFIL = 'SISTEMA';
 
 export type CanalId = (typeof CANAIS)[number]['id'];
 
 export function canaisDoPerfil(perfil: Perfil) {
-  return CANAIS.filter((c) => c.perfis === null || (c.perfis as readonly Perfil[]).includes(perfil));
+  return CANAIS.filter((c) => (c.perfis as readonly Perfil[]).includes(perfil));
 }
 export const podeVerCanal = (perfil: Perfil, canal: string) => canaisDoPerfil(perfil).some((c) => c.id === canal);
 /** `avisos` = pode postar em Avisos (Administrador sempre; Gerente Geral se o interruptor estiver ligado). */
-export const podePostarNoCanal = (perfil: Perfil, canal: string, avisos: boolean = perfil === 'ADMIN' || perfil === 'GERENTE') => podeVerCanal(perfil, canal) && (canal !== 'avisos' || avisos);
+export const podePostarNoCanal = (perfil: Perfil, canal: string, avisos: boolean = perfil === 'ADMIN') => podeVerCanal(perfil, canal) && (canal !== 'avisos' || avisos);
 
 /** Conversa direta: chave única do par (ids em ordem). */
 export const chaveDireta = (a: string, b: string) => `d:${[a, b].sort().join(':')}`;
