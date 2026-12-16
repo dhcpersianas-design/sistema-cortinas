@@ -191,5 +191,6 @@
  *   0.0.112 Reunião duplicada cancelada avisa o responsável no chat: conversa "Sistema" (só leitura, visível ao Funcionário) com etiqueta AGENDA.
  *   0.0.113 Financeiro (etapa 3): aba Faturas e cartão de crédito: compra parcelada cai nas faturas certas pelo fechamento do cartão, cada fatura vira uma conta em A pagar (total e vencimento), pagar a fatura só baixa o caixa (sem despesa nova no DRE), fatura fechada em valor único, saldo "usado" do cartão e alertas de fechamento/vencimento no Resumo.
  *   0.0.114 Alertas de conta a pagar (financeiro): aviso do Sistema no chat (#Financeiro e #Geral, etiqueta FINANCEIRO) quando faltam 2 dias ou menos para vencer e, uma vez, quando vence sem baixa; ícone de alerta com contador no menu Financeiro; some ao dar baixa.
+ *   0.0.115 Chat: permissão por usuário "Lê avisos financeiros" (Equipe > Permissões, só o Presidente liga): lê só o canal #Financeiro, sem escrever e sem ver os outros canais (migração 0084).
  */
-export const VERSAO_SISTEMA = '0.0.114';
+export const VERSAO_SISTEMA = '0.0.115';

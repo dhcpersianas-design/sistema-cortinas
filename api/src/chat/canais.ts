@@ -28,9 +28,24 @@ export type CanalId = (typeof CANAIS)[number]['id'];
 export function canaisDoPerfil(perfil: Perfil) {
   return CANAIS.filter((c) => (c.perfis as readonly Perfil[]).includes(perfil));
 }
-export const podeVerCanal = (perfil: Perfil, canal: string) => canaisDoPerfil(perfil).some((c) => c.id === canal);
-/** `avisos` = pode postar em Avisos (Administrador sempre; Gerente Geral se o interruptor estiver ligado). */
-export const podePostarNoCanal = (perfil: Perfil, canal: string, avisos: boolean = perfil === 'ADMIN') => podeVerCanal(perfil, canal) && (canal !== 'avisos' || avisos);
+
+/**
+ * Quem acessa o chat: o cargo e a permissão por usuário "Lê avisos financeiros" (Gabriel, 16/12/2026; ligada pelo Presidente na Equipe).
+ * Essa permissão libera SÓ LEITURA do canal #Financeiro (onde caem os avisos financeiros do Sistema); não abre nenhum outro canal e não permite escrever.
+ */
+export type AcessoChat = { perfil: Perfil; lerAvisosFinanceiros?: boolean | null };
+export const CANAL_LEITURA_FINANCEIRA = 'financeiro';
+/** Canais que a pessoa vê (cargo + permissão de leitura financeira). */
+export function canaisDe(a: AcessoChat) {
+  const base = canaisDoPerfil(a.perfil);
+  if (a.lerAvisosFinanceiros && !base.some((c) => c.id === CANAL_LEITURA_FINANCEIRA)) {
+    return [...base, ...CANAIS.filter((c) => c.id === CANAL_LEITURA_FINANCEIRA)];
+  }
+  return base;
+}
+export const podeVerCanal = (a: AcessoChat, canal: string) => canaisDe(a).some((c) => c.id === canal);
+/** Postar/apagar/resolver: só o cargo vale; a permissão de leitura financeira nunca escreve. `avisos` = pode postar em Avisos (Administrador sempre; Gerente Geral se o interruptor estiver ligado). */
+export const podePostarNoCanal = (perfil: Perfil, canal: string, avisos: boolean = perfil === 'ADMIN') => podeVerCanal({ perfil }, canal) && (canal !== 'avisos' || avisos);
 
 /** Conversa direta: chave única do par (ids em ordem). */
 export const chaveDireta = (a: string, b: string) => `d:${[a, b].sort().join(':')}`;

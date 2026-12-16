@@ -13,7 +13,7 @@ import { AuditoriaEquipe } from '@/components/auditoria-equipe';
 import { NOMES_PERFIL, PERFIS_ATIVOS, type Perfil } from '@/lib/perfis';
 
 export type Membro = {
-  id: string; nome: string; login: string | null; cargo: string | null; perfil: Perfil; podeVerCustos: boolean | null;
+  id: string; nome: string; login: string | null; cargo: string | null; perfil: Perfil; podeVerCustos: boolean | null; lerAvisosFinanceiros?: boolean;
   descontoMaxPct: string | null; comissaoPadrao?: string | null; ativo: boolean | null; ultimoLoginEm: string | null; lojaId: string; empresa: string; online: boolean; auditoriaRestanteSeg?: number;
 };
 type Acesso = { id: number; nome: string; login: string | null; em: string; empresa: string | null };
@@ -35,7 +35,7 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
   const [acessos, setAcessos] = useState<Acesso[] | null>(null);
   // 0.0.93: painel Permissões (um por vez).
   const [permAberto, setPermAberto] = useState<string | null>(null);
-  const [rascunho, setRascunho] = useState<{ podeVerCustos: boolean; descontoMaxPct: string; comissaoPadrao: string }>({ podeVerCustos: false, descontoMaxPct: '10', comissaoPadrao: '0' });
+  const [rascunho, setRascunho] = useState<{ podeVerCustos: boolean; lerAvisosFinanceiros: boolean; descontoMaxPct: string; comissaoPadrao: string }>({ podeVerCustos: false, lerAvisosFinanceiros: false, descontoMaxPct: '10', comissaoPadrao: '0' });
 
   // Atualiza quem está online a cada 30 segundos.
   useEffect(() => {
@@ -79,7 +79,7 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
 
   function abrirPermissoes(m: Membro) {
     if (permAberto === m.id) { setPermAberto(null); return; }
-    setRascunho({ podeVerCustos: Boolean(m.podeVerCustos), descontoMaxPct: String(m.descontoMaxPct ?? '10'), comissaoPadrao: String(m.comissaoPadrao ?? '0') });
+    setRascunho({ podeVerCustos: Boolean(m.podeVerCustos), lerAvisosFinanceiros: Boolean(m.lerAvisosFinanceiros), descontoMaxPct: String(m.descontoMaxPct ?? '10'), comissaoPadrao: String(m.comissaoPadrao ?? '0') });
     setPermAberto(m.id);
   }
 
@@ -173,6 +173,7 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
               )} */}
               <Badge className="text-muted-foreground">desconto até {m.descontoMaxPct}%</Badge>
               {m.podeVerCustos && <Badge className="text-muted-foreground">vê custos</Badge>}
+              {m.lerAvisosFinanceiros && <Badge className="text-muted-foreground">lê avisos financeiros</Badge>}
               {m.id !== meuId && (
                 <div className="flex flex-wrap gap-2">
                   <Button variant="outline" size="sm" onClick={() => abrirPermissoes(m)} aria-expanded={permAberto === m.id}>Permissões</Button>
@@ -191,6 +192,12 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
                     <input type="checkbox" className="size-5" checked={rascunho.podeVerCustos} onChange={(e) => setRascunho({ ...rascunho, podeVerCustos: e.target.checked })} />
                     Pode ver custos de fábrica (somente leitura; cada consulta fica no log)
                   </label>
+                  {m.perfil !== 'ADMIN' && (
+                    <label className="flex min-h-10 items-center gap-2 text-sm">
+                      <input type="checkbox" className="size-5" checked={rascunho.lerAvisosFinanceiros} onChange={(e) => setRascunho({ ...rascunho, lerAvisosFinanceiros: e.target.checked })} />
+                      Lê os avisos financeiros no chat (somente leitura do canal #Financeiro; não escreve e não vê os outros canais)
+                    </label>
+                  )}
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="flex flex-col gap-1"><Label htmlFor={`desc-${m.id}`}>Desconto máximo (%)</Label>
                       <Input id={`desc-${m.id}`} inputMode="decimal" value={rascunho.descontoMaxPct} onChange={(e) => setRascunho({ ...rascunho, descontoMaxPct: e.target.value })} /></div>

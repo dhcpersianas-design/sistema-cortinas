@@ -68,6 +68,8 @@ export const usuarios = pgTable('usuarios', {
   perfil: perfilUsuario('perfil').notNull(),
   comissaoPadrao: numeric('comissao_padrao', { precision: 5, scale: 2 }).default('0.00'),
   podeVerCustos: boolean('pode_ver_custos').default(false),
+  /** 0.0.115: lê (só leitura) o canal #Financeiro do chat; ligada pelo Presidente na Equipe (migração 0084). */
+  lerAvisosFinanceiros: boolean('ler_avisos_financeiros').notNull().default(false),
   /** 0.0.98: Modo Auditoria do Funcionário vale até este horário (código de 6 dígitos digitado). */
   auditoriaAte: timestamp('auditoria_ate', { withTimezone: true }),
   descontoMaxPct: numeric('desconto_max_pct', { precision: 5, scale: 2 }).default('10.00'),
