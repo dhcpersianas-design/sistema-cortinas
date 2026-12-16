@@ -196,6 +196,6 @@
  *   0.0.117 Importação de nota fiscal (XML) para consulta: NF-e e NFS-e do portal, vínculo ao pedido/cliente, aba Documentos do pedido, busca em Financeiro > Notas fiscais, bloqueio de duplicidade (migração 0086).
 
  *   0.0.118 Modo Auditoria do Funcionário sem restrições: tudo do Presidente (Equipe, preços, Backups, WhatsApp, Financeiro > Configurar), todos os canais do chat; só NÃO exclui produtos e cadastros; menu atualiza sozinho ao ativar/vencer; botão Abrir Contas e cartões nas Faturas (sem migração).
-
+ *   0.0.119 Agenda única: período (Manhã/Tarde/Dia todo) no serviço terceirizado; intervalo mínimo de 2h30 entre compromissos de qualquer tipo (aviso); aviso quando a reunião parece instalação/duplica serviço; Agenda recarrega sozinha a cada 20 s (migração 0087, manual v3.15).
  */
-export const VERSAO_SISTEMA = '0.0.118';
+export const VERSAO_SISTEMA = '0.0.119';

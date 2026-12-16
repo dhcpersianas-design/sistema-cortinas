@@ -22,9 +22,11 @@ type Servico = {
   id: string; dataServico: string; cliente: string; pedido: string; endereco: string; numero: string;
   produto: string; quantidade: number; totalReceber: string; extras: Extra[];
   status: 'A_RECEBER' | 'RECEBIDO'; dataRecebimento: string | null; baixadoEm: string | null; baixadoPor: string | null;
-  horaInicio: string | null; duracaoHoras: number | null; responsavelId: string | null; responsavelNome: string | null; observacoes: string | null;
+  horaInicio: string | null; periodo: Periodo | null; duracaoHoras: number | null; responsavelId: string | null; responsavelNome: string | null; observacoes: string | null;
   criadoPor: string | null; atualizadoPor: string | null;
 };
+type Periodo = 'MANHA' | 'TARDE' | 'DIA_TODO';
+const NOME_PERIODO: Record<Periodo, string> = { MANHA: 'Manhã (8h às 12h)', TARDE: 'Tarde (13h às 18h)', DIA_TODO: 'Dia todo (8h às 18h)' };
 type StatusFiltro = 'A_RECEBER' | 'RECEBIDO' | 'TODOS';
 /** Serviço adicional do mesmo registro (ex.: taxa de retorno); `valor` = valor total da linha, em texto BR. */
 type Extra = { descricao: string; quantidade: number; valor: string | number };
@@ -34,7 +36,7 @@ type Lista = { servicos: Servico[]; total: string; pecas: number };
 type Form = {
   id?: string; dataServico: string; cliente: string; pedido?: string; endereco: string; numero: string;
   produto: string; quantidade: string; totalReceber: string; extras: ExtraForm[];
-  horaInicio: string; duracaoHoras: string; responsavelId: string; observacoes: string;
+  horaInicio: string; periodo: Periodo | ''; duracaoHoras: string; responsavelId: string; observacoes: string;
 };
 
 const hojeISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
@@ -52,7 +54,7 @@ const COLS_REL = [
   { id: 'numero', nome: 'Número' }, { id: 'produto', nome: 'Produto' }, { id: 'quantidade', nome: 'Quantidade' }, { id: 'total', nome: 'Total a receber' },
   { id: 'recebimento', nome: 'Recebido em' },
 ];
-const vazio = (): Form => ({ dataServico: hojeISO(), cliente: '', endereco: '', numero: '', produto: '', quantidade: '1', totalReceber: '', extras: [], horaInicio: '', duracaoHoras: '', responsavelId: '', observacoes: '' });
+const vazio = (): Form => ({ dataServico: hojeISO(), cliente: '', endereco: '', numero: '', produto: '', quantidade: '1', totalReceber: '', extras: [], horaInicio: '', periodo: '', duracaoHoras: '', responsavelId: '', observacoes: '' });
 
 export function ServicosTerceirizados() {
   const [de, setDe] = useState(primeiroDiaMes());
@@ -94,7 +96,7 @@ export function ServicosTerceirizados() {
     setSalvando(true); setErro(null); setConflitos(null);
     try {
       const corpo = { dataServico: form.dataServico, cliente: form.cliente, endereco: form.endereco, numero: form.numero, produto: form.produto, quantidade, totalReceber, extras,
-        horaInicio: form.horaInicio || null, duracaoHoras: form.horaInicio ? duracaoHoras : null, responsavelId: form.responsavelId || null, observacoes: form.observacoes.trim() || null, confirmarConflito };
+        horaInicio: form.horaInicio || null, periodo: form.periodo || null, duracaoHoras: form.horaInicio ? duracaoHoras : null, responsavelId: form.responsavelId || null, observacoes: form.observacoes.trim() || null, confirmarConflito };
       if (form.id) await api(`/api/servicos-terceirizados/${form.id}`, { method: 'PUT', corpo });
       else await api('/api/servicos-terceirizados', { method: 'POST', corpo });
       avisar('Serviço salvo.');
@@ -201,6 +203,11 @@ export function ServicosTerceirizados() {
               {campo(form.extras.length ? 'Valor deste serviço (R$)' : 'Total a receber (R$)', 'totalReceber', { inputMode: 'decimal', placeholder: '0,00' })}
               {campo('Hora de início (opcional)', 'horaInicio', { type: 'time' })}
               {campo('Duração em horas (padrão 2)', 'duracaoHoras', { inputMode: 'decimal', placeholder: '2', disabled: !form.horaInicio })}
+              <div className="space-y-1"><Label htmlFor="st-periodo">Período (opcional)</Label>
+                <select id="st-periodo" className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={form.periodo} onChange={(e) => setForm((f) => (f ? { ...f, periodo: e.target.value as Periodo | '' } : f))}>
+                  <option value="">Sem período</option>
+                  {(Object.keys(NOME_PERIODO) as Periodo[]).map((k) => <option key={k} value={k}>{NOME_PERIODO[k]}</option>)}
+                </select></div>
               <div className="space-y-1"><Label htmlFor="st-resp">Responsável</Label>
                 <select id="st-resp" className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={form.responsavelId} onChange={(e) => setForm((f) => (f ? { ...f, responsavelId: e.target.value } : f))}>
                   <option value="">{form.id ? 'Manter' : 'Eu mesmo'}</option>
@@ -208,7 +215,7 @@ export function ServicosTerceirizados() {
                 </select></div>
               <div className="space-y-1 sm:col-span-2"><Label htmlFor="st-obs">Observações</Label>
                 <textarea id="st-obs" rows={2} maxLength={1000} className="w-full rounded-md border bg-background px-3 py-2 text-sm" value={form.observacoes} onChange={(e) => setForm((f) => (f ? { ...f, observacoes: e.target.value } : f))} /></div>
-              {form.horaInicio === '' && <p className="text-xs text-muted-foreground sm:col-span-2">Sem hora, o serviço aparece na Agenda na faixa &quot;Sem hora definida&quot; do dia.</p>}
+              {form.horaInicio === '' && <p className="text-xs text-muted-foreground sm:col-span-2">{form.periodo ? 'Sem hora, o serviço ocupa o período escolhido na Agenda.' : 'Sem hora e sem período, o serviço aparece na Agenda na faixa "Sem hora definida" do dia.'} Entre dois compromissos do mesmo responsável o intervalo mínimo é de 2h30.</p>}
             </div>
             {conflitos && (
               <div role="alert" className="space-y-2 rounded-lg border border-amber-500/60 bg-amber-500/10 p-3 text-sm">
@@ -312,7 +319,7 @@ export function ServicosTerceirizados() {
                     {lista.servicos.map((s) => (
                       <tr key={s.id} className="border-b last:border-0">
                         <td className="py-2 pr-2">{s.status === 'A_RECEBER' && <input type="checkbox" className="size-4" aria-label={`Marcar ${s.cliente}`} checked={marcados.includes(s.id)} onChange={() => alternar(s.id)} />}</td>
-                        <td className="py-2 pr-2 whitespace-nowrap">{dataBR(s.dataServico)}{s.horaInicio ? ` ${s.horaInicio}` : ''}</td><td className="pr-2">{s.cliente}</td><td className="pr-2">{s.pedido}</td>
+                        <td className="py-2 pr-2 whitespace-nowrap">{dataBR(s.dataServico)}{s.horaInicio ? ` ${s.horaInicio}` : s.periodo ? ` ${NOME_PERIODO[s.periodo].split(' (')[0]}` : ''}</td><td className="pr-2">{s.cliente}</td><td className="pr-2">{s.pedido}</td>
                         <td className="pr-2">{s.endereco}</td><td className="pr-2">{s.numero}</td><td className="pr-2">{s.produto}{(s.extras ?? []).map((e, i) => <div key={i} className="text-xs text-muted-foreground">+ {e.descricao} ({e.quantidade}x) {dinheiro(String(e.valor))}</div>)}</td>
                         <td className="pr-2 text-right">{s.quantidade}</td><td className="pr-2 text-right whitespace-nowrap">{dinheiro(s.totalReceber)}{selo(s)}</td>
                         <td className="whitespace-nowrap text-right">{acoes(s)}</td>
@@ -324,7 +331,7 @@ export function ServicosTerceirizados() {
               <ul className="space-y-2 md:hidden">
                 {lista.servicos.map((s) => (
                   <li key={s.id} className="rounded-lg border p-3 text-sm">
-                    <div className="flex justify-between gap-2"><strong className="flex items-center gap-2">{s.status === 'A_RECEBER' && <input type="checkbox" className="size-5" aria-label={`Marcar ${s.cliente}`} checked={marcados.includes(s.id)} onChange={() => alternar(s.id)} />}{s.cliente}</strong><span className="whitespace-nowrap">{dataBR(s.dataServico)}{s.horaInicio ? ` ${s.horaInicio}` : ''}</span></div>
+                    <div className="flex justify-between gap-2"><strong className="flex items-center gap-2">{s.status === 'A_RECEBER' && <input type="checkbox" className="size-5" aria-label={`Marcar ${s.cliente}`} checked={marcados.includes(s.id)} onChange={() => alternar(s.id)} />}{s.cliente}</strong><span className="whitespace-nowrap">{dataBR(s.dataServico)}{s.horaInicio ? ` ${s.horaInicio}` : s.periodo ? ` ${NOME_PERIODO[s.periodo].split(' (')[0]}` : ''}</span></div>
                     <div className="text-muted-foreground">Pedido {s.pedido} · {s.endereco}, {s.numero}</div>
                     <div>{s.produto} · {s.quantidade} un.</div>
                     {(s.extras ?? []).map((e, i) => <div key={i} className="text-xs text-muted-foreground">+ {e.descricao} ({e.quantidade}x) {dinheiro(String(e.valor))}</div>)}
@@ -347,7 +354,7 @@ export function ServicosTerceirizados() {
   function paraForm(s: Servico): Form {
     const ex = s.extras ?? [];
     const principal = (Math.round(Number(s.totalReceber) * 100) - ex.reduce((a, e) => a + Math.round(Number(e.valor) * 100), 0)) / 100;
-    return { ...s, horaInicio: s.horaInicio ?? '', duracaoHoras: s.duracaoHoras ? String(s.duracaoHoras).replace('.', ',') : '', responsavelId: s.responsavelId ?? '', observacoes: s.observacoes ?? '',
+    return { ...s, horaInicio: s.horaInicio ?? '', periodo: s.periodo ?? '', duracaoHoras: s.duracaoHoras ? String(s.duracaoHoras).replace('.', ',') : '', responsavelId: s.responsavelId ?? '', observacoes: s.observacoes ?? '',
       quantidade: String(s.quantidade), totalReceber: principal.toFixed(2).replace('.', ','),
       extras: ex.map((e) => ({ descricao: e.descricao, quantidade: String(e.quantidade), valor: Number(e.valor).toFixed(2).replace('.', ',') })) };
   }

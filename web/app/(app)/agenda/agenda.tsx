@@ -41,7 +41,7 @@ type Reuniao = {
   motivoCancelamento: string | null;
 };
 type Terceirizado = {
-  id: string; pedido: string; dataServico: string; horaInicio: string | null; inicio: string | null; duracaoHoras: string | null;
+  id: string; pedido: string; dataServico: string; horaInicio: string | null; periodo?: 'MANHA' | 'TARDE' | 'DIA_TODO' | null; inicio: string | null; duracaoHoras: string | null;
   cliente: string; endereco: string; numero: string; produto: string; quantidade: number; extras: { descricao: string; quantidade: number }[];
   observacoes: string | null; status: string; responsavelNome: string | null;
 };
@@ -126,6 +126,7 @@ export function Agenda({ admin }: { admin: boolean }) {
   const [offline, setOffline] = useState<{ medicoes: Medicao[]; instalacoes: InstalacaoLocal[]; baixadoEm: string | null } | null>(null);
   const [pendentes, setPendentes] = useState(0);
   const [avisos, setAvisos] = useState<string[]>([]);
+  const [tique, setTique] = useState(0);
   const [erro, setErro] = useState<string | null>(null);
   const [prefill, setPrefill] = useState<Prefill>(null);
   const [formReuniao, setFormReuniao] = useState<FormReuniaoEstado>(null);
@@ -178,8 +179,8 @@ export function Agenda({ admin }: { admin: boolean }) {
     if (aberta || aceite || !de) return;
     (async () => {
       // Sempre atualiza os pacotes da obra (ficam no aparelho para medir e colher o aceite sem internet).
-      const pacote = await carregarPacote().catch(() => null);
-      const pacoteInst = await carregarInstalacoes().catch(() => null);
+      const pacote = tique ? null : await carregarPacote().catch(() => null); // nas atualizações automáticas só a agenda é buscada
+      const pacoteInst = tique ? null : await carregarInstalacoes().catch(() => null);
       setLocais(await visitasSoNoAparelho().catch(() => []));
       try {
         const r = await chamar<RespostaAgenda>(`/api/agenda?de=${de}&ate=${ate}${responsavel ? `&responsavel=${responsavel}` : ''}`);
@@ -190,7 +191,15 @@ export function Agenda({ admin }: { admin: boolean }) {
         setOffline({ medicoes: pacote?.medicoes ?? [], instalacoes: pacoteInst?.instalacoes ?? [], baixadoEm: pacote?.baixadoEm ?? null });
       }
     })();
-  }, [aberta, aceite, de, ate, responsavel, pendentes, recarregar]);
+  }, [aberta, aceite, de, ate, responsavel, pendentes, recarregar, tique]);
+
+  // A Agenda acompanha o que muda em Serviços terceirizados, no Pedido e nas reuniões: recarrega a cada 20 s e ao voltar para a tela.
+  useEffect(() => {
+    const bater = () => { if (document.visibilityState === 'visible' && navigator.onLine) setTique((t) => t + 1); };
+    const relogio = setInterval(bater, 20_000);
+    document.addEventListener('visibilitychange', bater);
+    return () => { clearInterval(relogio); document.removeEventListener('visibilitychange', bater); };
+  }, []);
 
   useEffect(() => {
     if (novo && sp.get('cliente')) setPrefill({ clienteId: sp.get('cliente')!, clienteNome: sp.get('nome') ?? '', orcamentoId: sp.get('orcamento') });
@@ -235,13 +244,14 @@ export function Agenda({ admin }: { admin: boolean }) {
       }));
     }
     (dados?.terceirizados ?? []).forEach((t) => {
-      const semHora = !t.horaInicio || !t.inicio;
+      const semHora = !t.inicio;
+      const nomePeriodo = t.periodo === 'MANHA' ? 'Manhã' : t.periodo === 'TARDE' ? 'Tarde' : t.periodo === 'DIA_TODO' ? 'Dia todo' : null;
       const inicio = semHora ? new Date(`${t.dataServico}T00:00:00`).toISOString() : t.inicio!;
       const qtd = `${t.produto} x${t.quantidade}`;
       lista.push({
         chave: `T${t.id}`, tipo: 'TERCEIRIZADO', id: t.id, inicio, duracaoH: horasNum(t.duracaoHoras, 2), semHora,
         titulo: `[TERCEIRIZADO] ${t.cliente} - ${qtd}`, subtitulo: [`${t.endereco}, ${t.numero}`, t.responsavelNome].filter(Boolean).join(' · '),
-        situacao: t.status === 'RECEBIDO' ? 'CONCLUIDO' : 'ABERTO', situacaoNome: t.status === 'RECEBIDO' ? 'Concluído (baixa feita)' : semHora ? 'Sem hora definida' : 'Agendado',
+        situacao: t.status === 'RECEBIDO' ? 'CONCLUIDO' : 'ABERTO', situacaoNome: t.status === 'RECEBIDO' ? 'Concluído (baixa feita)' : semHora ? 'Sem hora definida' : t.horaInicio ? 'Agendado' : `Período: ${nomePeriodo}`,
         responsavel: t.responsavelNome, alertas: [],
         extra: {
           numero: `Pedido ${t.pedido}`, endereco: `${t.endereco}, ${t.numero}`, cliente: t.cliente, obs: t.observacoes,

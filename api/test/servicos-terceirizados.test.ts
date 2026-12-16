@@ -199,6 +199,33 @@ describe('baixa de serviços terceirizados (vira receita no Financeiro)', () => 
       expect((await novo({ horaInicio: '08:00', responsavelId: '11111111-1111-4111-8111-111111111111' })).statusCode).toBe(400);
     });
 
+    it('período Manhã/Tarde/Dia todo vale como horário sem hora e entra no conflito (0.0.119)', async () => {
+      await pool.query('DELETE FROM servicos_terceirizados');
+      await pool.query('DELETE FROM reunioes');
+      const c = await novo({ periodo: 'TARDE' });
+      expect(c.statusCode).toBe(201);
+      expect(c.json().servico).toMatchObject({ periodo: 'TARDE', horaInicio: null });
+      const a = (await ag()).terceirizados[0]!;
+      expect(a).toMatchObject({ periodo: 'TARDE', horaInicio: null });
+      expect(new Date(a.inicio!).toISOString()).toBe('2026-12-21T16:00:00.000Z'); // 13:00 em São Paulo
+      expect((await novo({ periodo: 'MANHA' })).statusCode).toBe(201); // 08:00-12:00 e 13:00-18:00: mais de 2h30 entre os inícios
+      expect((await novo({ periodo: 'DIA_TODO' })).statusCode).toBe(409); // sobrepõe os dois
+      expect((await novo({ periodo: 'XX' })).statusCode).toBe(400);
+      const sem = await novo({ horaInicio: '19:00', periodo: 'TARDE' }); // hora digitada manda
+      expect(sem.statusCode).toBe(201);
+      expect(sem.json().servico).toMatchObject({ periodo: 'TARDE', horaInicio: '19:00' });
+    });
+
+    it('intervalo mínimo de 2h30 entre inícios vale para serviço terceirizado e pede confirmação', async () => {
+      await pool.query('DELETE FROM servicos_terceirizados');
+      await pool.query('DELETE FROM reunioes');
+      expect((await novo({ horaInicio: '08:00', duracaoHoras: 1 })).statusCode).toBe(201);
+      const perto = await novo({ horaInicio: '10:00', duracaoHoras: 1 }); // não sobrepõe, mas começa 2h depois
+      expect(perto.statusCode).toBe(409);
+      expect(perto.json().conflitos[0]).toMatch(/menos de 2h30 de intervalo/);
+      expect((await novo({ horaInicio: '10:30', duracaoHoras: 1 })).statusCode).toBe(201); // 2h30 exatas
+    });
+
     it('grava quem criou e quem editou', async () => {
       await pool.query('DELETE FROM servicos_terceirizados');
       const id = (await novo({ horaInicio: '07:00', duracaoHoras: 1 })).json().servico.id as string;

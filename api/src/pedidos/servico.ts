@@ -2,6 +2,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { d, descontoValeNaForma, dinheiro } from '@sistema/motor-calculo';
 import type { Banco } from '../db/conexao.js';
 import type { UsuarioSessao } from '../auth/sessao.js';
+import { avisosDeIntervalo } from '../agenda/intervalo.js';
 import { pode } from '../auth/permissoes.js';
 import { parametro } from '../catalogo/parametros.js';
 import {
@@ -581,8 +582,8 @@ export async function atualizarOrdem(db: Banco, u: UsuarioSessao, ordemId: strin
 export type EntradaAgenda = { data: string; instaladorId: string; duracaoHoras?: string | null; observacoes?: string | null };
 
 /** Agenda (ou reagenda) a instalação. Antes de ficar pronto vale como pré-agendamento. */
-export async function agendarInstalacao(db: Banco, u: UsuarioSessao, pedidoId: string, e: EntradaAgenda) {
-  await db.transaction(async (tx) => {
+export async function agendarInstalacao(db: Banco, u: UsuarioSessao, pedidoId: string, e: EntradaAgenda): Promise<string[]> {
+  return db.transaction(async (tx) => {
     const p = await pedidoDoUsuario(tx, u, pedidoId, true);
     if (!ETAPAS_AGENDA.includes(p.status)) {
       throw new ErroPedido(p.status === 'INSTALADO_CONCLUIDO' ? 'Pedido já instalado.' : 'Libere as compras antes de agendar a instalação.', 409);
@@ -601,6 +602,8 @@ export async function agendarInstalacao(db: Banco, u: UsuarioSessao, pedidoId: s
     if (p.status === 'PRONTO_ESTOQUE') await mudarStatus(tx, p, 'INSTALACAO_AGENDADA', u.id);
     await sincronizarPagarInstalacao(tx, p.id, u.id);
     await atualizarVencimentoSaldo(tx, p.id);
+    // Aviso (não bloqueia): outro compromisso do responsável a menos de 2h30 (Agenda única, 16/12/2026).
+    return avisosDeIntervalo(tx as unknown as Banco, u.lojaId, p.vendedorId, e.data, Number(e.duracaoHoras ?? 2) || 2, { tipo: 'INSTALACAO', id: p.id });
   });
 }
 

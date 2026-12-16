@@ -49,7 +49,7 @@ describe('reuniões na agenda única', () => {
     const a = await req(admin, 'POST', '/api/reunioes', { titulo: 'Reunião da Ana', dataInicio: amanha(15), responsavelId: anaId });
     expect(a.statusCode, a.body).toBe(200);
     const b = await req(admin, 'POST', '/api/reunioes', { titulo: 'Outra da Ana', dataInicio: amanha(16), responsavelId: anaId });
-    expect(b.json().avisos[0]).toMatch(/já tem 1 compromisso/);
+    expect(b.json().avisos[0]).toMatch(/já tem compromisso a menos de 2h30/);
     expect((await agenda(ana)).reunioes.map((x: { titulo: string }) => x.titulo)).toContain('Reunião da Ana');
     expect((await agenda(beto)).reunioes).toHaveLength(0);
     expect((await agenda(admin)).reunioes.length).toBeGreaterThanOrEqual(3);
@@ -66,5 +66,22 @@ describe('reuniões na agenda única', () => {
     expect((await req(ana, 'POST', '/api/reunioes', { titulo: '', dataInicio: amanha(9) })).statusCode).toBe(400);
     expect((await req(ana, 'POST', '/api/reunioes', { titulo: 'Ok', dataInicio: 'ontem' })).statusCode).toBe(400);
     expect((await req(ana, 'POST', '/api/reunioes', { titulo: 'Ok', dataInicio: amanha(9), clienteId: '00000000-0000-4000-8000-000000000009' })).statusCode).toBe(404);
+  });
+});
+
+describe('instalação não se marca direto na Agenda (0.0.119, só avisa)', () => {
+  it('avisa quando a reunião repete cliente e dia de um serviço terceirizado, e quando cita instalação; não bloqueia', async () => {
+    await pool.query('DELETE FROM servicos_terceirizados');
+    const dia = amanha(10).slice(0, 10);
+    await pool.query(`INSERT INTO servicos_terceirizados (loja_id, data_servico, cliente, numero_pedido, pedido, endereco, numero, produto, quantidade, total_receber)
+      VALUES ('00000000-0000-0000-0000-000000000001', $1, 'Cliente Teste Um', 9001, '9001', 'Rua A', '10', 'Persiana', 1, 100)`, [dia]);
+    const a = await req(admin, 'POST', '/api/reunioes', { titulo: 'Visita Cliente Teste Um', dataInicio: amanha(14) });
+    expect(a.statusCode).toBe(200);
+    expect(a.json().avisos.join(' ')).toMatch(/Serviço terceirizado nº 9001/);
+    const b = await req(admin, 'POST', '/api/reunioes', { titulo: 'Instalação do João', dataInicio: amanha(20) });
+    expect(b.statusCode).toBe(200);
+    expect(b.json().avisos.join(' ')).toMatch(/parece uma instalação/);
+    const c = await req(admin, 'POST', '/api/reunioes', { titulo: 'Alinhar compras', dataInicio: amanha(23) });
+    expect(c.json().avisos.join(' ')).not.toMatch(/instala/i);
   });
 });

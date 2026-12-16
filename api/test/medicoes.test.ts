@@ -105,7 +105,7 @@ describe('agendar', () => {
     expect(a.responsavelId).toBe(betoId);
     const r = await req(admin, 'POST', '/api/medicoes', { clienteId: clienteBeto, responsavelId: betoId, dataAgendada: amanha(11) });
     expect(r.statusCode).toBe(201);
-    expect(r.json().avisos[0]).toMatch(/beto já tem 1 compromisso/);
+    expect(r.json().avisos[0]).toMatch(/beto já tem compromisso a menos de 2h30/);
     // Beto vê as dele na agenda; Ana não vê as de Beto
     const ag = (await req(beto, 'GET', '/api/agenda')).json();
     expect(ag.medicoes).toHaveLength(2);

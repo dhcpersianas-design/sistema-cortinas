@@ -202,7 +202,7 @@ export async function rotasPedidos(app: FastifyInstance) {
     }).safeParse(req.body);
     if (!corpo.success) return res.code(400).send({ erro: 'Informe a data/hora e o instalador.' });
     if (corpo.data.duracaoHoras && !/^\d{1,2}(\.\d)?$/.test(corpo.data.duracaoHoras)) return res.code(400).send({ erro: 'Duração inválida (em horas).' });
-    try { await agendarInstalacao(app.db, req.usuario!, req.params.id, corpo.data); return await responder(req, req.params.id); }
+    try { const avisos = await agendarInstalacao(app.db, req.usuario!, req.params.id, corpo.data); return await responder(req, req.params.id, { avisos }); }
     catch (e) { return falhar(res, e); }
   });
 

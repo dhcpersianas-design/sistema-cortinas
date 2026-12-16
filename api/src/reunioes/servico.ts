@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { Banco } from '../db/conexao.js';
 import type { UsuarioSessao } from '../auth/sessao.js';
+import { avisosDeIntervalo } from '../agenda/intervalo.js';
 import { pode } from '../auth/permissoes.js';
 
 /**
@@ -65,25 +66,38 @@ async function validar(db: Banco, u: UsuarioSessao, e: EntradaReuniao, atual?: R
   return responsavel;
 }
 
-/** Avisa (sem bloquear) se o responsável já tem outro compromisso a menos de 2 horas. */
-async function avisosDeHorario(db: Banco, lojaId: string, responsavelId: string, data: string, ignorarId: string | null): Promise<string[]> {
-  const { rows } = await db.execute(sql`
-    SELECT (SELECT COUNT(*)::int FROM medicoes m WHERE m.loja_id = ${lojaId} AND m.tecnico_id = ${responsavelId} AND m.status = 'AGENDADA'
-              AND abs(extract(epoch FROM m.data_agendada - ${data}::timestamptz)) < 7200)
-         + (SELECT COUNT(*)::int FROM pedidos p WHERE p.loja_id = ${lojaId} AND p.vendedor_id = ${responsavelId}
-              AND p.status_operacional = 'INSTALACAO_AGENDADA' AND abs(extract(epoch FROM p.data_instalacao_agendada - ${data}::timestamptz)) < 7200)
-         + (SELECT COUNT(*)::int FROM reunioes r WHERE r.loja_id = ${lojaId} AND r.responsavel_id = ${responsavelId} AND r.status = 'AGENDADA'
-              AND (${ignorarId}::uuid IS NULL OR r.id <> ${ignorarId}::uuid) AND abs(extract(epoch FROM r.data_inicio - ${data}::timestamptz)) < 7200)
-         + (SELECT COUNT(*)::int FROM servicos_terceirizados s WHERE s.loja_id = ${lojaId} AND s.responsavel_id = ${responsavelId} AND s.status = 'A_RECEBER'
-              AND s.hora_inicio IS NOT NULL AND abs(extract(epoch FROM ((s.data_servico + s.hora_inicio) AT TIME ZONE 'America/Sao_Paulo') - ${data}::timestamptz)) < 7200) AS n,
-           (SELECT nome FROM usuarios WHERE id = ${responsavelId}) AS nome`);
-  const r = rows[0] as { n: number; nome: string } | undefined;
-  return r?.n ? [`${r.nome} já tem ${r.n} compromisso(s) a menos de 2 horas deste horário. Confira se dá tempo.`] : [];
+/** Avisa (sem bloquear) se o responsável tem outro compromisso a menos de 2h30 (qualquer tipo da Agenda). */
+const avisosDeHorario = (db: Banco, lojaId: string, responsavelId: string, data: string, ignorarId: string | null, duracao: string | null) =>
+  avisosDeIntervalo(db, lojaId, responsavelId, data, Number(duracao ?? 1) || 1, ignorarId ? { tipo: 'REUNIAO', id: ignorarId } : null);
+
+const norm = (s: string | null) => (s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+/**
+ * Instalação não se marca direto na Agenda: só pelo pedido ou por Serviços terceirizados (Gabriel, 16/12/2026). Só AVISA (não bloqueia) quando
+ * a reunião cita instalação ou repete cliente + dia de um serviço terceirizado ou instalação já marcados.
+ */
+async function avisosDeDuplicidade(db: Banco, lojaId: string, e: EntradaReuniao): Promise<string[]> {
+  const avisos: string[] = [];
+  const nt = norm(e.titulo);
+  const { rows: cli } = e.clienteId ? await db.execute(sql`SELECT nome_completo AS nome FROM clientes WHERE id = ${e.clienteId}`) : { rows: [] };
+  const nc = norm((cli[0] as { nome: string } | undefined)?.nome ?? null);
+  const bate = (a: string) => a.length >= 3 && ((nc.length >= 3 && (a === nc || a.includes(nc) || nc.includes(a))) || nt.includes(a));
+  const { rows: ser } = await db.execute(sql`
+    SELECT 'Serviço terceirizado nº ' || s.pedido AS rotulo, s.cliente AS nome FROM servicos_terceirizados s
+     WHERE s.loja_id = ${lojaId} AND s.data_servico = (${e.dataInicio}::timestamptz AT TIME ZONE 'America/Sao_Paulo')::date
+    UNION ALL
+    SELECT 'Instalação do pedido ' || p.numero_pedido, c.nome_completo FROM pedidos p JOIN clientes c ON c.id = p.cliente_id
+     WHERE p.loja_id = ${lojaId} AND p.status_operacional = 'INSTALACAO_AGENDADA'
+       AND (p.data_instalacao_agendada AT TIME ZONE 'America/Sao_Paulo')::date = (${e.dataInicio}::timestamptz AT TIME ZONE 'America/Sao_Paulo')::date`);
+  const achados = (ser as { rotulo: string; nome: string }[]).filter((x) => bate(norm(x.nome)));
+  if (achados.length) avisos.push(`Atenção: já existe ${achados.map((x) => `${x.rotulo} (${x.nome})`).join(', ')} neste dia, para o mesmo cliente. Instalação deve ser marcada só pelo pedido ou por Serviços terceirizados, para não duplicar na Agenda. Se esta reunião repete esse serviço, cancele-a.`);
+  else if (/instala/.test(`${nt} ${norm(e.observacoes)}`)) avisos.push('Atenção: parece uma instalação. Instalação deve ser marcada pelo pedido ou por Serviços terceirizados, para não duplicar na Agenda.');
+  return avisos;
 }
 
 export async function marcarReuniao(db: Banco, u: UsuarioSessao, e: EntradaReuniao) {
   const responsavel = await validar(db, u, e);
-  const avisos = await avisosDeHorario(db, u.lojaId, responsavel, e.dataInicio, null);
+  const avisos = [...await avisosDeHorario(db, u.lojaId, responsavel, e.dataInicio, null, e.duracaoHoras), ...await avisosDeDuplicidade(db, u.lojaId, e)];
   const { rows } = await db.execute(sql`
     INSERT INTO reunioes (loja_id, titulo, cliente_id, responsavel_id, data_inicio, duracao_horas, local, observacoes, criado_por_id)
     VALUES (${u.lojaId}, ${e.titulo}, ${e.clienteId}, ${responsavel}, ${e.dataInicio}::timestamptz, ${e.duracaoHoras}, ${e.local}, ${e.observacoes}, ${u.id})
@@ -95,7 +109,7 @@ export async function editarReuniao(db: Banco, u: UsuarioSessao, id: string, e: 
   const atual = await ler(db, u, id);
   if (atual.status !== 'AGENDADA') throw new ErroReuniao('Só dá para editar uma reunião ainda marcada.', 409);
   const responsavel = await validar(db, u, e, atual);
-  const avisos = await avisosDeHorario(db, u.lojaId, responsavel, e.dataInicio, id);
+  const avisos = [...await avisosDeHorario(db, u.lojaId, responsavel, e.dataInicio, id, e.duracaoHoras), ...await avisosDeDuplicidade(db, u.lojaId, e)];
   await db.execute(sql`UPDATE reunioes SET titulo = ${e.titulo}, cliente_id = ${e.clienteId}, responsavel_id = ${responsavel},
     data_inicio = ${e.dataInicio}::timestamptz, duracao_horas = ${e.duracaoHoras}, local = ${e.local}, observacoes = ${e.observacoes},
     atualizado_em = NOW() WHERE id = ${id}`);
