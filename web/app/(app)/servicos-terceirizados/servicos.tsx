@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { FileText, Pencil, Plus, Table2, Trash2 } from 'lucide-react';
+import { CheckCircle2, FileText, Pencil, Plus, Table2, Trash2, Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -21,7 +21,9 @@ import { CabecalhoPagina, Pilulas, Numero, Vazio } from '@/components/pagina';
 type Servico = {
   id: string; dataServico: string; cliente: string; pedido: string; endereco: string; numero: string;
   produto: string; quantidade: number; totalReceber: string; extras: Extra[];
+  status: 'A_RECEBER' | 'RECEBIDO'; dataRecebimento: string | null; baixadoEm: string | null; baixadoPor: string | null;
 };
+type StatusFiltro = 'A_RECEBER' | 'RECEBIDO' | 'TODOS';
 /** Serviço adicional do mesmo registro (ex.: taxa de retorno); `valor` = valor total da linha, em texto BR. */
 type Extra = { descricao: string; quantidade: number; valor: string | number };
 type ExtraForm = { descricao: string; quantidade: string; valor: string };
@@ -45,6 +47,7 @@ function numeroBR(v: string): number {
 const COLS_REL = [
   { id: 'data', nome: 'Data' }, { id: 'cliente', nome: 'Cliente' }, { id: 'pedido', nome: 'Pedido' }, { id: 'endereco', nome: 'Endereço' },
   { id: 'numero', nome: 'Número' }, { id: 'produto', nome: 'Produto' }, { id: 'quantidade', nome: 'Quantidade' }, { id: 'total', nome: 'Total a receber' },
+  { id: 'recebimento', nome: 'Recebido em' },
 ];
 const vazio = (): Form => ({ dataServico: hojeISO(), cliente: '', endereco: '', numero: '', produto: '', quantidade: '1', totalReceber: '', extras: [] });
 
@@ -56,6 +59,11 @@ export function ServicosTerceirizados() {
   const [form, setForm] = useState<Form | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [excluir, setExcluir] = useState<string | null>(null);
+  const [status, setStatus] = useState<StatusFiltro>('A_RECEBER');
+  const [marcados, setMarcados] = useState<string[]>([]);
+  /** Confirmação da baixa (ids + data do recebimento, começa em hoje e pode ser trocada). */
+  const [baixa, setBaixa] = useState<{ ids: string[]; data: string } | null>(null);
+  const [estornar, setEstornar] = useState<string | null>(null);
   const [relAberto, setRelAberto] = useState(false);
   const [colsRel, setColsRel] = useState<string[]>(['cliente', 'pedido', 'produto', 'total']);
   const [tabela, setTabela] = useState<Tab[]>([]);
@@ -63,8 +71,8 @@ export function ServicosTerceirizados() {
 
   const carregar = useCallback(async () => {
     setErro(null);
-    try { setLista(await api<Lista>(`/api/servicos-terceirizados?de=${de}&ate=${ate}`)); } catch (e) { setLista(null); setErro((e as Error).message); }
-  }, [de, ate]);
+    try { setLista(await api<Lista>(`/api/servicos-terceirizados?de=${de}&ate=${ate}&status=${status}`)); setMarcados([]); } catch (e) { setLista(null); setErro((e as Error).message); }
+  }, [de, ate, status]);
   useEffect(() => { void carregar(); }, [carregar]);
 
   async function salvar() {
@@ -92,12 +100,26 @@ export function ServicosTerceirizados() {
     const aba = formato === 'pdf' ? window.open('', '_blank') : null; // iPhone: abre a aba já no clique
     try {
       const ordem = COLS_REL.filter((c) => colsRel.includes(c.id)).map((c) => c.id).join(',');
-      const resp = await fetch(`/api/servicos-terceirizados/relatorio?de=${de}&ate=${ate}&colunas=${ordem}&formato=${formato}`, { credentials: 'same-origin' });
+      const resp = await fetch(`/api/servicos-terceirizados/relatorio?de=${de}&ate=${ate}&status=${status}&colunas=${ordem}&formato=${formato}`, { credentials: 'same-origin' });
       if (!resp.ok) throw new Error(((await resp.json().catch(() => ({}))) as { erro?: string }).erro ?? `Erro ${resp.status}`);
       const url = URL.createObjectURL(await resp.blob());
       if (formato === 'pdf') { if (aba) aba.location.href = url; else window.open(url, '_blank'); }
-      else { const a = document.createElement('a'); a.href = url; a.download = `a-receber-${de}-a-${ate}.xlsx`; a.click(); }
+      else { const a = document.createElement('a'); a.href = url; a.download = `${status === 'RECEBIDO' ? 'recebidos' : status === 'TODOS' ? 'todos' : 'a-receber'}-${de}-a-${ate}.xlsx`; a.click(); }
     } catch (e) { aba?.close(); setErro((e as Error).message); }
+  }
+
+  async function darBaixa() {
+    if (!baixa) return;
+    setErro(null);
+    try {
+      const r = await api<{ baixados: number; total: string }>('/api/servicos-terceirizados/baixa', { method: 'POST', corpo: { ids: baixa.ids, dataRecebimento: baixa.data } });
+      avisar(`Baixa feita: ${r.baixados} serviço(s), ${dinheiro(r.total)} nos ganhos.`);
+      setBaixa(null); await carregar();
+    } catch (e) { setErro((e as Error).message); }
+  }
+  async function desfazerBaixa(id: string) {
+    setErro(null);
+    try { await api(`/api/servicos-terceirizados/${id}/estornar`, { method: 'POST', corpo: {} }); avisar('Baixa estornada: voltou para A receber.'); setEstornar(null); await carregar(); } catch (e) { setErro((e as Error).message); }
   }
 
   async function apagar(id: string) {
@@ -132,6 +154,13 @@ export function ServicosTerceirizados() {
       {chave === 'produto' && <datalist id="st-produtos">{tabela.map((t) => <option key={t.id} value={t.produto} />)}</datalist>}
     </div>
   );
+
+  const aReceber = (lista?.servicos ?? []).filter((x) => x.status === 'A_RECEBER');
+  const alternar = (id: string) => setMarcados((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
+  /** Serviço recebido: mostra data e quem deu a baixa (histórico preservado). */
+  const selo = (s: Servico) => s.status === 'RECEBIDO' ? (
+    <div className="text-xs text-green-700 dark:text-green-400">Recebido em {s.dataRecebimento ? dataBR(s.dataRecebimento) : ''}{s.baixadoPor ? ` · baixa: ${s.baixadoPor}` : ''}</div>
+  ) : null;
 
   return (
     <div className="entrar space-y-4">
@@ -186,10 +215,15 @@ export function ServicosTerceirizados() {
 
       <Card>
         <CardContent className="space-y-3 pt-4">
-          <h2 className="font-semibold">A receber</h2>
+          <h2 className="font-semibold">{status === 'RECEBIDO' ? 'Recebidos' : status === 'TODOS' ? 'Todos os serviços' : 'A receber'}</h2>
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Status">
+            {([['A_RECEBER', 'A receber'], ['RECEBIDO', 'Recebidos'], ['TODOS', 'Todos']] as const).map(([v, n]) => (
+              <Button key={v} size="sm" variant={status === v ? 'default' : 'outline'} aria-pressed={status === v} onClick={() => setStatus(v)}>{n}</Button>
+            ))}
+          </div>
           <div className="flex flex-wrap items-end gap-3">
-            <div className="space-y-1"><Label htmlFor="st-de">Data inicial</Label><Input id="st-de" type="date" value={de} onChange={(e) => setDe(e.target.value)} /></div>
-            <div className="space-y-1"><Label htmlFor="st-ate">Data final</Label><Input id="st-ate" type="date" value={ate} onChange={(e) => setAte(e.target.value)} /></div>
+            <div className="space-y-1"><Label htmlFor="st-de">{status === 'RECEBIDO' ? 'Recebido de' : 'Data inicial'}</Label><Input id="st-de" type="date" value={de} onChange={(e) => setDe(e.target.value)} /></div>
+            <div className="space-y-1"><Label htmlFor="st-ate">{status === 'RECEBIDO' ? 'Recebido até' : 'Data final'}</Label><Input id="st-ate" type="date" value={ate} onChange={(e) => setAte(e.target.value)} /></div>
           </div>
 
           <div className="space-y-2">
@@ -215,6 +249,23 @@ export function ServicosTerceirizados() {
             )}
           </div>
 
+          {baixa && (
+            <div className="space-y-3 rounded-lg border border-primary p-3" role="dialog" aria-label="Confirmar baixa">
+              <p className="text-sm"><strong>Dar baixa em {baixa.ids.length} serviço(s)?</strong> O valor entra como receita (Serviços terceirizados) nos ganhos, no DRE e no fluxo de caixa, na data do recebimento.</p>
+              <div className="space-y-1"><Label htmlFor="st-drec">Data do recebimento</Label>
+                <Input id="st-drec" type="date" className="max-w-48" value={baixa.data} onChange={(e) => setBaixa({ ...baixa, data: e.target.value })} /></div>
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={darBaixa} disabled={!baixa.data}>Confirmar baixa</Button>
+                <Button variant="outline" onClick={() => setBaixa(null)}>Cancelar</Button>
+              </div>
+            </div>
+          )}
+          {marcados.length > 0 && !baixa && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button onClick={() => setBaixa({ ids: marcados, data: hojeISO() })}><CheckCircle2 className="size-4" /> Dar baixa em {marcados.length} marcado(s)</Button>
+              <Button variant="ghost" onClick={() => setMarcados([])}>Limpar seleção</Button>
+            </div>
+          )}
           {lista && lista.servicos.length === 0 && <p className="text-sm text-muted-foreground">Nenhum serviço neste período.</p>}
           {lista && lista.servicos.length > 0 && (
             <>
@@ -222,16 +273,17 @@ export function ServicosTerceirizados() {
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b text-left text-muted-foreground">
-                      <th className="py-2 pr-2">Data</th><th className="pr-2">Cliente</th><th className="pr-2">Pedido</th><th className="pr-2">Endereço</th>
+                      <th className="py-2 pr-2">{status !== 'RECEBIDO' && <input type="checkbox" className="size-4" aria-label="Marcar todos a receber" checked={aReceber.length > 0 && marcados.length === aReceber.length} onChange={(e) => setMarcados(e.target.checked ? aReceber.map((x) => x.id) : [])} />}</th><th className="pr-2">Data</th><th className="pr-2">Cliente</th><th className="pr-2">Pedido</th><th className="pr-2">Endereço</th>
                       <th className="pr-2">Nº</th><th className="pr-2">Produto</th><th className="pr-2 text-right">Qtd</th><th className="pr-2 text-right">Total a receber</th><th />
                     </tr>
                   </thead>
                   <tbody>
                     {lista.servicos.map((s) => (
                       <tr key={s.id} className="border-b last:border-0">
+                        <td className="py-2 pr-2">{s.status === 'A_RECEBER' && <input type="checkbox" className="size-4" aria-label={`Marcar ${s.cliente}`} checked={marcados.includes(s.id)} onChange={() => alternar(s.id)} />}</td>
                         <td className="py-2 pr-2 whitespace-nowrap">{dataBR(s.dataServico)}</td><td className="pr-2">{s.cliente}</td><td className="pr-2">{s.pedido}</td>
                         <td className="pr-2">{s.endereco}</td><td className="pr-2">{s.numero}</td><td className="pr-2">{s.produto}{(s.extras ?? []).map((e, i) => <div key={i} className="text-xs text-muted-foreground">+ {e.descricao} ({e.quantidade}x) {dinheiro(String(e.valor))}</div>)}</td>
-                        <td className="pr-2 text-right">{s.quantidade}</td><td className="pr-2 text-right whitespace-nowrap">{dinheiro(s.totalReceber)}</td>
+                        <td className="pr-2 text-right">{s.quantidade}</td><td className="pr-2 text-right whitespace-nowrap">{dinheiro(s.totalReceber)}{selo(s)}</td>
                         <td className="whitespace-nowrap text-right">{acoes(s)}</td>
                       </tr>
                     ))}
@@ -241,17 +293,17 @@ export function ServicosTerceirizados() {
               <ul className="space-y-2 md:hidden">
                 {lista.servicos.map((s) => (
                   <li key={s.id} className="rounded-lg border p-3 text-sm">
-                    <div className="flex justify-between gap-2"><strong>{s.cliente}</strong><span className="whitespace-nowrap">{dataBR(s.dataServico)}</span></div>
+                    <div className="flex justify-between gap-2"><strong className="flex items-center gap-2">{s.status === 'A_RECEBER' && <input type="checkbox" className="size-5" aria-label={`Marcar ${s.cliente}`} checked={marcados.includes(s.id)} onChange={() => alternar(s.id)} />}{s.cliente}</strong><span className="whitespace-nowrap">{dataBR(s.dataServico)}</span></div>
                     <div className="text-muted-foreground">Pedido {s.pedido} · {s.endereco}, {s.numero}</div>
                     <div>{s.produto} · {s.quantidade} un.</div>
                     {(s.extras ?? []).map((e, i) => <div key={i} className="text-xs text-muted-foreground">+ {e.descricao} ({e.quantidade}x) {dinheiro(String(e.valor))}</div>)}
-                    <div className="mt-1 flex items-center justify-between"><strong>{dinheiro(s.totalReceber)}</strong><span>{acoes(s)}</span></div>
+                    <div className="mt-1 flex items-center justify-between"><strong>{dinheiro(s.totalReceber)}</strong>{selo(s)}<span>{acoes(s)}</span></div>
                   </li>
                 ))}
               </ul>
               <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
                 <span className="text-sm text-muted-foreground">{lista.servicos.length} serviço(s) · {lista.pecas} peça(s)</span>
-                <span className="text-lg font-bold">Total a receber: {dinheiro(lista.total)}</span>
+                <span className="text-lg font-bold">{status === 'RECEBIDO' ? 'Total recebido' : 'Total'}: {dinheiro(lista.total)}</span>
               </div>
             </>
           )}
@@ -269,6 +321,15 @@ export function ServicosTerceirizados() {
   }
 
   function acoes(s: Servico) {
+    if (s.status === 'RECEBIDO') {
+      return estornar === s.id ? (
+        <span className="inline-flex items-center gap-1">
+          <span className="text-xs">Desfazer baixa?</span>
+          <Button size="sm" variant="destructive" onClick={() => desfazerBaixa(s.id)}>Sim</Button>
+          <Button size="sm" variant="outline" onClick={() => setEstornar(null)}>Não</Button>
+        </span>
+      ) : <Button size="sm" variant="outline" onClick={() => setEstornar(s.id)}><Undo2 className="size-4" /> Desfazer baixa</Button>;
+    }
     if (excluir === s.id) {
       return (
         <span className="inline-flex items-center gap-1">
@@ -280,6 +341,7 @@ export function ServicosTerceirizados() {
     }
     return (
       <span className="inline-flex gap-1">
+        <Button size="sm" variant="outline" onClick={() => setBaixa({ ids: [s.id], data: hojeISO() })}><CheckCircle2 className="size-4" /> Dar baixa</Button>
         <Button size="sm" variant="ghost" aria-label="Editar" onClick={() => { setErro(null); setForm(paraForm(s)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><Pencil className="size-4" /></Button>
         <Button size="sm" variant="ghost" aria-label="Excluir" onClick={() => setExcluir(s.id)}><Trash2 className="size-4" /></Button>
       </span>

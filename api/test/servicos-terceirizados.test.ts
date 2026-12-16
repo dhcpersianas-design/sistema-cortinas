@@ -92,3 +92,54 @@ describe('serviços terceirizados', () => {
     expect((await req(admin, 'POST', URL, { ...base, extras: [{ descricao: 'x', quantidade: 1, valor: -1 }] })).statusCode).toBe(400);
   });
 });
+
+describe('baixa de serviços terceirizados (vira receita no Financeiro)', () => {
+  const lancs = async () => (await pool.query("SELECT valor_bruto::text AS v, status, data_liquidacao::text AS liq, data_competencia::text AS comp, plano_conta_id FROM lancamentos_financeiros WHERE origem = 'TERCEIRIZADO'")).rows;
+  const criar = async (total: number, dataServico = '2026-10-15') =>
+    (await req(admin, 'POST', URL, { ...base, dataServico, totalReceber: total })).json().servico.id as string;
+
+  it('baixa em lote gera 1 receita por serviço na data do recebimento, sem duplicar', async () => {
+    await pool.query("DELETE FROM servicos_terceirizados; DELETE FROM lancamentos_financeiros WHERE origem = 'TERCEIRIZADO'");
+    const a = await criar(1000); const b = await criar(530);
+    const r = await req(admin, 'POST', `${URL}/baixa`, { ids: [a, b], dataRecebimento: '2026-12-16' });
+    expect(r.statusCode).toBe(200);
+    expect(r.json()).toEqual({ baixados: 2, total: '1530.00' });
+    const l = await lancs();
+    expect(l).toHaveLength(2);
+    expect(l.every((x) => x.status === 'LIQUIDADO' && x.liq === '2026-12-16' && x.comp === '2026-12-16')).toBe(true);
+    // baixar de novo não duplica
+    expect((await req(admin, 'POST', `${URL}/baixa`, { ids: [a, b], dataRecebimento: '2026-12-16' })).statusCode).toBe(409);
+    expect(await lancs()).toHaveLength(2);
+    // filtros por status e período (Recebidos usa a data do recebimento)
+    const rec = (await req(admin, 'GET', `${URL}?de=2026-12-01&ate=2026-12-31&status=RECEBIDO`)).json() as Lista & { servicos: { baixadoPor: string; dataRecebimento: string }[] };
+    expect(rec.total).toBe('1530.00');
+    expect(rec.servicos[0]!.dataRecebimento).toBe('2026-12-16');
+    expect(rec.servicos[0]!.baixadoPor).toBeTruthy();
+    expect((await req(admin, 'GET', `${URL}?de=2026-10-01&ate=2026-10-31&status=A_RECEBER`)).json().total).toBe('0');
+    expect((await req(admin, 'GET', `${URL}?de=2026-10-01&ate=2026-10-31&status=TODOS`)).json().total).toBe('1530.00');
+    expect((await req(admin, 'GET', `${URL}/relatorio?de=2026-12-01&ate=2026-12-31&status=RECEBIDO`)).statusCode).toBe(200);
+  });
+
+  it('serviço baixado não edita nem exclui; estorno devolve para A receber e apaga a receita', async () => {
+    await pool.query("DELETE FROM servicos_terceirizados; DELETE FROM lancamentos_financeiros WHERE origem = 'TERCEIRIZADO'");
+    const a = await criar(200);
+    await req(admin, 'POST', `${URL}/baixa`, { ids: [a], dataRecebimento: '2026-12-10' });
+    expect((await req(admin, 'PUT', `${URL}/${a}`, { ...base, totalReceber: 999 })).statusCode).toBe(409);
+    expect((await req(admin, 'DELETE', `${URL}/${a}`)).statusCode).toBe(409);
+    expect((await req(admin, 'POST', `${URL}/${a}/estornar`)).statusCode).toBe(200);
+    expect(await lancs()).toHaveLength(0);
+    expect((await req(admin, 'POST', `${URL}/${a}/estornar`)).statusCode).toBe(409);
+    expect((await req(admin, 'PUT', `${URL}/${a}`, { ...base, totalReceber: 250 })).statusCode).toBe(200);
+    expect((await req(admin, 'POST', `${URL}/baixa`, { ids: [a], dataRecebimento: '2026-12-11' })).statusCode).toBe(200);
+    expect(await lancs()).toHaveLength(1);
+  });
+
+  it('receita aparece no DRE por caixa e exige permissão', async () => {
+    expect((await req(vend, 'POST', `${URL}/baixa`, { ids: [], dataRecebimento: '2026-12-11' })).statusCode).toBe(403);
+    expect((await req(admin, 'POST', `${URL}/baixa`, { ids: [], dataRecebimento: '2026-12-11' })).statusCode).toBe(400);
+    const dre = await req(admin, 'GET', '/api/relatorios/dre?de=2026-12-01&ate=2026-12-31&regime=caixa');
+    expect(dre.statusCode).toBe(200);
+    expect(JSON.stringify(dre.json())).toContain('1.05 Serviços Terceirizados');
+    expect(dre.json().relatorio.resumo[0].valor).toBe('250.00');
+  });
+});

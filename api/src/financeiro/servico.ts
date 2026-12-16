@@ -717,3 +717,42 @@ export async function situacaoMei(db: Exec, lojaId: string, hoje = hojeLoja()) {
     usadoPct: usadoPct.toFixed(2), restante: (limite.minus(base).gt(0) ? limite.minus(base) : d(0)).toFixed(2), nivel, mensagem,
   };
 }
+
+/**
+ * Serviços terceirizados (Gabriel, 16/12/2026): a baixa vira receita LIQUIDADA (conta 1.05) na data do recebimento.
+ * Um lançamento por serviço (servicos_terceirizados.lancamento_id): baixar de novo não duplica; estornar apaga a receita.
+ * Roda dentro da transação de quem chama.
+ */
+export async function baixarServicoTerceirizado(db: Exec, lojaId: string, usuarioId: string, ids: string[], dataRecebimento: string): Promise<{ baixados: number; total: string }> {
+  await db.execute(sql`INSERT INTO plano_contas (loja_id, codigo, nome, grupo_dre)
+    VALUES (${lojaId}, '1.05', 'Servicos Terceirizados (instalacoes para outra empresa)', 'RECEITA') ON CONFLICT (loja_id, codigo) DO NOTHING`);
+  const alvos = await linhas<{ id: string; cliente: string; pedido: string; total: string }>(db, sql`
+    SELECT id, cliente, pedido, total_receber::text AS total FROM servicos_terceirizados
+     WHERE loja_id = ${lojaId} AND id = ANY(${sql`ARRAY[${sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `)}]`})
+       AND status = 'A_RECEBER' ORDER BY data_servico, criado_em FOR UPDATE`);
+  let soma = d(0);
+  for (const s of alvos) {
+    const valor = d(s.total);
+    const lanc = await inserirLancamento(db, {
+      lojaId, tipo: 'RECEITA', origem: 'TERCEIRIZADO', planoConta: '1.05',
+      descricao: `Serviço terceirizado - ${s.cliente} (pedido ${s.pedido})`, valor,
+      competencia: dataRecebimento, vencimento: dataRecebimento, liquidacao: dataRecebimento, forma: 'PIX',
+      status: 'LIQUIDADO', usuarioId,
+    });
+    await db.execute(sql`UPDATE servicos_terceirizados SET status = 'RECEBIDO', data_recebimento = ${dataRecebimento}::date,
+      baixado_por_id = ${usuarioId}, baixado_em = NOW(), lancamento_id = ${lanc}, atualizado_em = NOW() WHERE id = ${s.id}`);
+    soma = soma.plus(valor);
+  }
+  return { baixados: alvos.length, total: soma.toFixed(2) };
+}
+
+/** Estorno: o serviço volta para A receber e a receita gerada é removida. */
+export async function estornarServicoTerceirizado(db: Exec, lojaId: string, id: string): Promise<boolean> {
+  const [s] = await linhas<{ lancamento: string | null }>(db, sql`
+    SELECT lancamento_id AS lancamento FROM servicos_terceirizados WHERE id = ${id} AND loja_id = ${lojaId} AND status = 'RECEBIDO' FOR UPDATE`);
+  if (!s) return false;
+  await db.execute(sql`UPDATE servicos_terceirizados SET status = 'A_RECEBER', data_recebimento = NULL, baixado_por_id = NULL,
+    baixado_em = NULL, lancamento_id = NULL, atualizado_em = NOW() WHERE id = ${id}`);
+  if (s.lancamento) await db.execute(sql`DELETE FROM lancamentos_financeiros WHERE id = ${s.lancamento}`);
+  return true;
+}

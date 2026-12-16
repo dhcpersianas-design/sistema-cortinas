@@ -27,7 +27,7 @@ describe('manual do sistema', () => {
       expect(r.rawPayload.subarray(0, 4).toString()).toBe('%PDF');
     }
   });
-  it('documento complementar v3.1: exige login e qualquer conta logada baixa o PDF', async () => {
+  it('documento complementar v3.2: exige login e qualquer conta logada baixa o PDF', async () => {
     expect((await app.inject({ method: 'GET', url: '/api/manual-sistema/complemento' })).statusCode).toBe(401);
     const cookie = await entrar(app, 'ger@loja.com');
     const r = await app.inject({ method: 'GET', url: '/api/manual-sistema/complemento', headers: { cookie } });
