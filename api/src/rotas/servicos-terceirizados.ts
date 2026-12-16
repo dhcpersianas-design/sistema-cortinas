@@ -5,7 +5,7 @@ import { exigir } from '../auth/plugin.js';
 import { baixarServicoTerceirizado, estornarServicoTerceirizado } from '../financeiro/servico.js';
 import { mensagemErro } from '../cadastros/campos.js';
 import { cancelarDuplicatas, listarDuplicatas } from '../terceirizados/duplicatas.js';
-import { conflitosTerceirizado, DURACAO_PADRAO_H } from '../terceirizados/agenda.js';
+import { conflitosTerceirizado, horarioEfetivo } from '../terceirizados/agenda.js';
 import { relatorioPdf, relatorioXlsx } from '../relatorios/exportar.js';
 import type { Coluna, Linha, Relatorio } from '../relatorios/tipos.js';
 
@@ -41,6 +41,8 @@ const corpo = z.object({
   horaInicio: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Hora inválida (use HH:MM).').nullish().transform((v) => v || null),
   duracaoHoras: z.number({ error: 'Duração inválida.' }).gt(0, 'A duração deve ser maior que zero.').max(24, 'A duração é no máximo 24 horas.')
     .refine((v) => Math.abs(v * 10 - Math.round(v * 10)) < 1e-6, 'Use no máximo 1 casa decimal na duração.').nullish().transform((v) => v ?? null),
+  /** Período (0.0.119): Manhã, Tarde ou Dia todo; vale como horário quando não há hora. */
+  periodo: z.enum(['MANHA', 'TARDE', 'DIA_TODO'], { error: 'Período inválido.' }).nullish().transform((v) => v ?? null),
   responsavelId: z.uuid().nullish().transform((v) => v ?? null),
   observacoes: z.string().trim().max(1000, 'As observações têm no máximo 1000 letras.').nullish().transform((v) => v || null),
   /** O usuário já viu o alerta de conflito de horário e quer salvar mesmo assim. */
@@ -52,7 +54,7 @@ const periodo = z.object({ de: data, ate: data, status: statusQ });
 const COLUNAS = sql`id, to_char(data_servico, 'YYYY-MM-DD') AS "dataServico", cliente, pedido, endereco, numero, produto,
   quantidade, total_receber::text AS "totalReceber", extras, status, to_char(data_recebimento, 'YYYY-MM-DD') AS "dataRecebimento",
   baixado_em AS "baixadoEm", (SELECT nome FROM usuarios u WHERE u.id = baixado_por_id) AS "baixadoPor",
-  to_char(hora_inicio, 'HH24:MI') AS "horaInicio", duracao_horas::float8 AS "duracaoHoras", responsavel_id AS "responsavelId",
+  to_char(hora_inicio, 'HH24:MI') AS "horaInicio", periodo, duracao_horas::float8 AS "duracaoHoras", responsavel_id AS "responsavelId",
   (SELECT nome FROM usuarios u WHERE u.id = responsavel_id) AS "responsavelNome", observacoes,
   (SELECT nome FROM usuarios u WHERE u.id = criado_por_id) AS "criadoPor", (SELECT nome FROM usuarios u WHERE u.id = atualizado_por_id) AS "atualizadoPor"`;
 /** Filtro por status: A receber e Todos usam a data do serviço; Recebidos usam a data do recebimento (a baixa entra nos ganhos nessa data). */
@@ -180,13 +182,14 @@ export async function rotasServicosTerceirizados(app: FastifyInstance) {
     } else if (atualId) {
       responsavel = ((await app.db.execute(sql`SELECT responsavel_id AS r FROM servicos_terceirizados WHERE id = ${atualId} AND loja_id = ${u.lojaId}`)).rows[0] as { r: string | null } | undefined)?.r ?? u.id;
     } else responsavel = u.id;
-    const duracao = d.horaInicio ? (d.duracaoHoras ?? DURACAO_PADRAO_H) : null;
-    const conflitos = d.horaInicio && responsavel
-      ? await conflitosTerceirizado(app.db, u.lojaId, responsavel, d.dataServico, d.horaInicio, duracao!, atualId) : [];
+    const ef = horarioEfetivo(d.horaInicio, d.duracaoHoras, d.periodo);
+    const duracao = d.horaInicio ? ef!.duracaoH : null;
+    const conflitos = ef && responsavel
+      ? await conflitosTerceirizado(app.db, u.lojaId, responsavel, d.dataServico, ef.hora, ef.duracaoH, atualId) : [];
     return { responsavel, duracao, conflitos };
   };
   const recusaConflito = (conflitos: string[]) => ({
-    erro: `O responsável já tem compromisso neste horário: ${conflitos.join('; ')}. Confirme para salvar mesmo assim.`, conflitos, exigeConfirmacao: true,
+    erro: `Horário em conflito ou com menos de 2h30 de intervalo: ${conflitos.join('; ')}. Confirme para salvar mesmo assim.`, conflitos, exigeConfirmacao: true,
   });
 
   // Reuniões manuais que repetem um serviço (prévia sem alterar nada + cancelamento das marcadas).
@@ -213,9 +216,9 @@ export async function rotasServicosTerceirizados(app: FastifyInstance) {
         ON CONFLICT (loja_id) DO UPDATE SET ultimo = servicos_terceirizados_contador.ultimo + 1 RETURNING ultimo)
       INSERT INTO servicos_terceirizados
       (loja_id, data_servico, cliente, numero_pedido, pedido, endereco, numero, produto, quantidade, total_receber, extras,
-         hora_inicio, duracao_horas, responsavel_id, observacoes, criado_por_id, atualizado_por_id)
+         hora_inicio, duracao_horas, periodo, responsavel_id, observacoes, criado_por_id, atualizado_por_id)
       SELECT ${req.usuario!.lojaId}, ${d.dataServico}::date, ${d.cliente}, n.ultimo, lpad(n.ultimo::text, 4, '0'), ${d.endereco}, ${d.numero}, ${d.produto}, ${d.quantidade}, ${total}, ${JSON.stringify(d.extras)}::jsonb,
-        ${d.horaInicio}::time, ${ag.duracao}, ${ag.responsavel}::uuid, ${d.observacoes}, ${req.usuario!.id}, ${req.usuario!.id}
+        ${d.horaInicio}::time, ${ag.duracao}, ${d.periodo}::text, ${ag.responsavel}::uuid, ${d.observacoes}, ${req.usuario!.id}, ${req.usuario!.id}
       FROM n
       RETURNING ${COLUNAS}`);
     return res.code(201).send({ servico: rows[0] });
@@ -233,7 +236,7 @@ export async function rotasServicosTerceirizados(app: FastifyInstance) {
     if (ag.conflitos.length && !d.confirmarConflito) return res.code(409).send(recusaConflito(ag.conflitos));
     const { rows } = await app.db.execute(sql`UPDATE servicos_terceirizados SET data_servico = ${d.dataServico}::date, cliente = ${d.cliente},
       endereco = ${d.endereco}, numero = ${d.numero}, produto = ${d.produto}, quantidade = ${d.quantidade},
-      total_receber = ${total}, extras = ${JSON.stringify(d.extras)}::jsonb, hora_inicio = ${d.horaInicio}::time, duracao_horas = ${ag.duracao},
+      total_receber = ${total}, extras = ${JSON.stringify(d.extras)}::jsonb, hora_inicio = ${d.horaInicio}::time, duracao_horas = ${ag.duracao}, periodo = ${d.periodo}::text,
       responsavel_id = ${ag.responsavel}::uuid, observacoes = ${d.observacoes}, atualizado_por_id = ${req.usuario!.id}, atualizado_em = NOW()
       WHERE id = ${req.params.id} AND loja_id = ${req.usuario!.lojaId} AND status = 'A_RECEBER' RETURNING ${COLUNAS}`);
     if (!rows.length) {

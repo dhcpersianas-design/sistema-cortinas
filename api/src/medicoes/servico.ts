@@ -2,6 +2,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { d } from '@sistema/motor-calculo';
 import type { Banco } from '../db/conexao.js';
 import type { UsuarioSessao } from '../auth/sessao.js';
+import { avisosDeIntervalo } from '../agenda/intervalo.js';
 import { pode } from '../auth/permissoes.js';
 import { auditar, lerCabecalho, noEscopo, novaVersao } from '../orcamentos/servico.js';
 import { abrirAditivo, conferirSemAlteracao, lerPedido, STATUS_PEDIDO } from '../pedidos/servico.js';
@@ -263,19 +264,9 @@ async function validarResponsavel(tx: Exec, u: UsuarioSessao, responsavelId: str
   return r.id;
 }
 
-/** Avisa se o responsável já tem compromisso no mesmo dia (não bloqueia). */
-async function avisosDeHorario(tx: Exec, lojaId: string, responsavelId: string, data: string, ignorarId: string | null): Promise<string[]> {
-  const [r] = await linhas<{ med: number; inst: number; nome: string }>(tx, sql`
-    SELECT (SELECT COUNT(*)::int FROM medicoes m WHERE m.loja_id = ${lojaId} AND m.tecnico_id = ${responsavelId} AND m.status = 'AGENDADA'
-              AND (${ignorarId}::uuid IS NULL OR m.id <> ${ignorarId}::uuid)
-              AND abs(extract(epoch FROM m.data_agendada - ${data}::timestamptz)) < 7200) AS med,
-           (SELECT COUNT(*)::int FROM pedidos p WHERE p.loja_id = ${lojaId} AND p.vendedor_id = ${responsavelId}
-              AND p.status_operacional = 'INSTALACAO_AGENDADA'
-              AND abs(extract(epoch FROM p.data_instalacao_agendada - ${data}::timestamptz)) < 7200) AS inst,
-           (SELECT nome FROM usuarios WHERE id = ${responsavelId}) AS nome`);
-  const n = (r?.med ?? 0) + (r?.inst ?? 0);
-  return n ? [`${r!.nome} já tem ${n} compromisso(s) a menos de 2 horas deste horário. Confira se dá tempo.`] : [];
-}
+/** Avisa (sem bloquear) se o responsável tem outro compromisso a menos de 2h30 (qualquer tipo da Agenda). */
+const avisosDeHorario = (tx: Exec, lojaId: string, responsavelId: string, data: string, ignorarId: string | null, duracao?: string | null) =>
+  avisosDeIntervalo(tx as Banco, lojaId, responsavelId, data, Number(duracao ?? 1) || 1, ignorarId ? { tipo: 'MEDICAO', id: ignorarId } : null);
 
 export async function agendarMedicao(db: Banco, u: UsuarioSessao, e: EntradaAgendar) {
   return db.transaction(async (tx) => {
@@ -305,7 +296,7 @@ export async function agendarMedicao(db: Banco, u: UsuarioSessao, e: EntradaAgen
       }
     }
     const responsavel = await validarResponsavel(tx, u, e.responsavelId);
-    const avisos = await avisosDeHorario(tx, u.lojaId, responsavel, e.dataAgendada, null);
+    const avisos = await avisosDeHorario(tx, u.lojaId, responsavel, e.dataAgendada, null, e.duracaoHoras);
     const numero = await proximoNumero(tx, u.lojaId, 'MED', async () => {
       const [n] = await linhas<{ n: string }>(tx, sql`SELECT nextval('medicao_numero_seq')::text AS n`);
       return `MED-${hojeLoja().slice(0, 4)}-${n!.n.padStart(4, '0')}`;
@@ -328,7 +319,7 @@ export async function remarcarMedicao(db: Banco, u: UsuarioSessao, id: string, e
     }
     if (m.statusBanco !== 'AGENDADA') throw new ErroMedicao('Só dá para remarcar uma medição ainda não feita.', 409);
     const responsavel = pode(u, 'medicoes.todas') ? await validarResponsavel(tx, u, e.responsavelId ?? m.responsavelId) : (m.responsavelId ?? u.id);
-    const avisos = await avisosDeHorario(tx, u.lojaId, responsavel, e.dataAgendada, m.id);
+    const avisos = await avisosDeHorario(tx, u.lojaId, responsavel, e.dataAgendada, m.id, e.duracaoHoras);
     await tx.execute(sql`UPDATE medicoes SET data_agendada = ${e.dataAgendada}::timestamptz, duracao_horas = ${e.duracaoHoras ?? null},
       tecnico_id = ${responsavel}, observacoes = ${e.observacoes ?? null}, atualizado_em = NOW() WHERE id = ${m.id}`);
     return { avisos };
