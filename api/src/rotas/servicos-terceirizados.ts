@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { exigir } from '../auth/plugin.js';
 import { baixarServicoTerceirizado, estornarServicoTerceirizado } from '../financeiro/servico.js';
 import { mensagemErro } from '../cadastros/campos.js';
+import { cancelarDuplicatas, listarDuplicatas } from '../terceirizados/duplicatas.js';
 import { conflitosTerceirizado, DURACAO_PADRAO_H } from '../terceirizados/agenda.js';
 import { relatorioPdf, relatorioXlsx } from '../relatorios/exportar.js';
 import type { Coluna, Linha, Relatorio } from '../relatorios/tipos.js';
@@ -186,6 +187,14 @@ export async function rotasServicosTerceirizados(app: FastifyInstance) {
   };
   const recusaConflito = (conflitos: string[]) => ({
     erro: `O responsável já tem compromisso neste horário: ${conflitos.join('; ')}. Confirme para salvar mesmo assim.`, conflitos, exigeConfirmacao: true,
+  });
+
+  // Reuniões manuais que repetem um serviço (prévia sem alterar nada + cancelamento das marcadas).
+  app.get('/api/servicos-terceirizados/duplicatas', admin, async (req) => ({ duplicatas: await listarDuplicatas(app.db, req.usuario!.lojaId) }));
+  app.post('/api/servicos-terceirizados/duplicatas/cancelar', admin, async (req, res) => {
+    const c = z.object({ itens: z.array(z.object({ reuniaoId: z.string().uuid(), servicoId: z.string().uuid() })).min(1, 'Marque ao menos uma reunião.').max(200) }).safeParse(req.body);
+    if (!c.success) return res.code(400).send({ erro: mensagemErro(c.error) });
+    return cancelarDuplicatas(app.db, req.usuario!.lojaId, c.data.itens);
   });
 
   app.post('/api/servicos-terceirizados', admin, async (req, res) => {

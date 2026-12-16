@@ -207,4 +207,29 @@ describe('baixa de serviços terceirizados (vira receita no Financeiro)', () => 
       expect(r.atualizadoPor).toBeTruthy();
     });
   });
+  describe('reuniões duplicadas (0.0.108)', () => {
+    const LOJA = '00000000-0000-0000-0000-000000000001';
+    it('lista só reunião marcada de mesma data e cliente; cancela sem mexer no serviço', async () => {
+      await pool.query('DELETE FROM servicos_terceirizados');
+      await pool.query('DELETE FROM reunioes');
+      const adm = (await pool.query("SELECT id FROM usuarios WHERE email = 'admin@loja.com'")).rows[0].id as string;
+      const s1 = (await req(admin, 'POST', URL, { ...base, dataServico: '2026-12-22', cliente: 'João da Conceição', totalReceber: 200 })).json().servico as { id: string; pedido: string };
+      await req(admin, 'POST', URL, { ...base, dataServico: '2026-12-23', cliente: 'Outra Pessoa' });
+      const ins = (t: string, d: string) => pool.query("INSERT INTO reunioes (loja_id, titulo, responsavel_id, data_inicio, duracao_horas) VALUES ($1, $2, $3, $4, 1) RETURNING id", [LOJA, t, adm, d]);
+      const a = (await ins('Instalação Joao da Conceicao', '2026-12-22T17:00:00Z')).rows[0].id as string; // título cita o cliente (sem acento)
+      await ins('Instalação Joao da Conceicao', '2026-12-24T17:00:00Z'); // outra data
+      await ins('Alinhamento', '2026-12-22T18:00:00Z'); // não cita
+      const l = (await req(admin, 'GET', `${URL}/duplicatas`)).json() as { duplicatas: { reuniaoId: string; servicoId: string; confianca: string }[] };
+      expect(l.duplicatas.map((d) => d.reuniaoId)).toEqual([a]);
+      expect(l.duplicatas[0]!.confianca).toBe('MEDIA');
+      expect((await req(vend, 'GET', `${URL}/duplicatas`)).statusCode).toBe(403);
+      const r = (await req(admin, 'POST', `${URL}/duplicatas/cancelar`, { itens: [{ reuniaoId: a, servicoId: s1.id }, { reuniaoId: a, servicoId: s1.id }] })).json() as { canceladas: number };
+      expect(r.canceladas).toBe(1);
+      const reu = (await pool.query('SELECT status, motivo_cancelamento FROM reunioes WHERE id = $1', [a])).rows[0];
+      expect(reu.status).toBe('CANCELADA');
+      expect(reu.motivo_cancelamento).toBe(`Duplicada de serviço terceirizado nº ${s1.pedido}`);
+      expect((await pool.query('SELECT total_receber::text AS t, status FROM servicos_terceirizados WHERE id = $1', [s1.id])).rows[0]).toEqual({ t: '200.00', status: 'A_RECEBER' });
+      expect(((await req(admin, 'GET', `${URL}/duplicatas`)).json() as { duplicatas: unknown[] }).duplicatas).toHaveLength(0);
+    });
+  });
 });
