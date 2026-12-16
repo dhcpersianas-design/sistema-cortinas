@@ -150,6 +150,8 @@ export const REGRAS: Record<string, Regra> = {
   'POST /api/servicos-terceirizados': { tipo: 'FINANCEIRO', acao: 'Serviço terceirizado criado' },
   'PUT /api/servicos-terceirizados/:id': { tipo: 'FINANCEIRO', acao: 'Serviço terceirizado editado' },
   'DELETE /api/servicos-terceirizados/:id': { tipo: 'FINANCEIRO', acao: 'Serviço terceirizado excluído' },
+  'POST /api/servicos-terceirizados/baixa': { tipo: 'FINANCEIRO', acao: 'Serviço terceirizado: baixa (recebido)', corpo: ['dataRecebimento'] },
+  'POST /api/servicos-terceirizados/:id/estornar': { tipo: 'FINANCEIRO', acao: 'Serviço terceirizado: baixa estornada' },
   'POST /api/auth/trocar-senha': { tipo: 'ACESSO', acao: 'Senha trocada pelo próprio usuário' },
   'POST /api/admin/backups': { tipo: 'SISTEMA', acao: 'Backup manual criado' },
 };

@@ -78,7 +78,7 @@ export const CATEGORIAS: CategoriaMenu[] = [
     // Ajuda (0.0.85+): visível a qualquer conta logada. O PDF vem da API autenticada e abre em nova aba.
     id: 'ajuda', titulo: 'Ajuda', icone: 'ajuda', itens: [
       { titulo: 'Manual do sistema (PDF)', href: '/api/manual-sistema', permissao: '', sempre: true, novaAba: true },
-      { titulo: 'Atualizações desde 0.0.79 (v3.1, complemento)', href: '/api/manual-sistema/complemento', permissao: '', sempre: true, novaAba: true },
+      { titulo: 'Atualizações desde 0.0.79 (v3.2, complemento)', href: '/api/manual-sistema/complemento', permissao: '', sempre: true, novaAba: true },
     ],
   },
 ];
