@@ -72,7 +72,7 @@ export function AnexosLancamento({ lancamentoId, onMudou, onErro }: { lancamento
 
 export const ORIGEM: Record<string, string> = {
   SINAL: 'Sinal', SALDO: 'Saldo', ADITIVO: 'Aditivo', RECEBIDO: 'Recebido', CARTAO: 'Maquininha', ORDEM_COMPRA: 'Compra',
-  INSTALACAO: 'Instalador', COMISSAO: 'Comissão', DEVOLUCAO: 'Devolução', RECORRENTE: 'Despesa fixa', MANUAL: 'Avulso',
+  INSTALACAO: 'Instalador', COMISSAO: 'Comissão', DEVOLUCAO: 'Devolução', RECORRENTE: 'Despesa fixa', MANUAL: 'Avulso', FATURA_CARTAO: 'Fatura de cartão',
 };
 
 export function situacao(l: Lancamento): { texto: string; classe: string } {
