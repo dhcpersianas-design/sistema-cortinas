@@ -189,5 +189,6 @@
  *   0.0.110 Chat interno: canais e avisos do sistema só para o Presidente (Funcionário vê só conversas diretas); avisos automáticos com remetente "Sistema" e etiqueta colorida por setor (FINANCEIRO em #Financeiro e #Geral); ícone por canal (padrão por tipo, o Presidente troca).
  *   0.0.111 Financeiro (etapa 2): aba Contas fixas (Copel, condomínio, internet, financiamento): lançamento automático em A pagar nos próximos meses, valor fixo ou variável ("a confirmar"), ajuste de um mês sem mexer nos outros, pausar/encerrar mantendo o histórico, conta/cartão de débito, categorias 5.06 e 5.07.
  *   0.0.112 Reunião duplicada cancelada avisa o responsável no chat: conversa "Sistema" (só leitura, visível ao Funcionário) com etiqueta AGENDA.
+ *   0.0.113 Financeiro (etapa 3): aba Faturas e cartão de crédito: compra parcelada cai nas faturas certas pelo fechamento do cartão, cada fatura vira uma conta em A pagar (total e vencimento), pagar a fatura só baixa o caixa (sem despesa nova no DRE), fatura fechada em valor único, saldo "usado" do cartão e alertas de fechamento/vencimento no Resumo.
  */
-export const VERSAO_SISTEMA = '0.0.112';
+export const VERSAO_SISTEMA = '0.0.113';

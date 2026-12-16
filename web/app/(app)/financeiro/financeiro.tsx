@@ -13,16 +13,18 @@ import { hojeISO } from '../pedidos/formato';
 import { AnexosLancamento, dataCurta, enviarAnexo, FORMAS_RECEB, FormBaixa, OpcoesConta, FormReceber, nomeForma, ORIGEM, situacao, type Lancamento } from './comum';
 import { Configuracoes } from './configuracoes';
 import { ContasFixas } from './contas-fixas';
+import { Faturas } from './faturas';
 
 type Mei = { ano: string; limite: string; vendido: string; recebido: string; usadoPct: string; restante: string; nivel: 'OK' | 'ALERTA' | 'ESTOUROU'; mensagem: string | null; alertaPct: string };
 type Resumo = {
   hoje: string; faixas: Record<string, string>; saldo: string; mei: Mei; pendencias: string[];
   contas: { id: string; nome: string; tipo: string; saldo: string; ativo: boolean; diaFechamento: number | null; diaVencimento: number | null; limite: string | null }[];
+  alertasCartao?: { tipo: 'FECHAMENTO' | 'VENCIMENTO'; cartao: string; data: string; dias: number; valor: string | null }[];
   semNota: { id: string; numero: string }[];
   instaladosComSaldo: { id: string; numero: string; cliente: string; saldo: string }[];
 };
 
-const ABAS = [['resumo', 'Resumo'], ['receber', 'A receber'], ['pagar', 'A pagar'], ['fixas', 'Contas fixas'], ['config', 'Configurar']] as const;
+const ABAS = [['resumo', 'Resumo'], ['receber', 'A receber'], ['pagar', 'A pagar'], ['fixas', 'Contas fixas'], ['faturas', 'Faturas'], ['config', 'Configurar']] as const;
 /** O que as telas A receber/A pagar precisam (sem saldo inicial, taxas nem parâmetros, que são da aba Configurar). */
 type Opcoes = { contas: { id: string; nome: string; tipo: string; ativo: boolean }[]; planoContas: { id: number; codigo: string; nome: string; grupo: string }[] };
 
@@ -38,6 +40,7 @@ export function Financeiro({ podeConfigurar = false }: { podeConfigurar?: boolea
       {aba === 'receber' && <Lista tipo="RECEITA" />}
       {aba === 'pagar' && <Lista tipo="DESPESA" />}
       {aba === 'fixas' && <ContasFixas />}
+      {aba === 'faturas' && <Faturas />}
       {aba === 'config' && podeConfigurar && <Configuracoes />}
     </div>
   );
@@ -58,7 +61,7 @@ export function BarraMei({ mei }: { mei: Mei }) {
   );
 }
 
-function PainelResumo({ irPara }: { irPara: (a: 'receber' | 'pagar' | 'config') => void }) {
+function PainelResumo({ irPara }: { irPara: (a: 'receber' | 'pagar' | 'config' | 'faturas') => void }) {
   const [r, setR] = useState<Resumo | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   useEffect(() => { api<Resumo>('/api/financeiro/resumo').then(setR).catch((e) => setErro((e as Error).message)); }, []);
@@ -80,6 +83,13 @@ function PainelResumo({ irPara }: { irPara: (a: 'receber' | 'pagar' | 'config') 
   );
   return (
     <div className="space-y-4">
+      {(r.alertasCartao ?? []).map((a) => (
+        <p key={a.tipo + a.cartao + a.data} className="cursor-pointer rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm" onClick={() => irPara('faturas')}>
+          {a.tipo === 'FECHAMENTO'
+            ? `${a.cartao} fecha ${a.dias === 0 ? 'hoje' : a.dias === 1 ? 'amanhã' : `em ${a.dias} dias`} (${dataCurta(a.data)}): compras depois disso vão para a fatura seguinte.`
+            : `Fatura do ${a.cartao} de ${moeda(a.valor ?? '0')} ${a.dias < 0 ? `venceu em ${dataCurta(a.data)}` : a.dias === 0 ? 'vence hoje' : `vence em ${a.dias} dia${a.dias > 1 ? 's' : ''} (${dataCurta(a.data)})`}.`}
+        </p>
+      ))}
       {r.pendencias.map((p) => <p key={p} className="cursor-pointer rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm" onClick={() => irPara('config')}>{p}</p>)}
       <div className="grid gap-3 sm:grid-cols-2">
         <Numero rotulo="Caixa e banco" valor={moeda(r.saldo)} tom={Number(r.saldo) < 0 ? 'alerta' : undefined} apoio={`A cair da maquininha: ${moeda(f.maquininha!)}`} />
@@ -101,7 +111,7 @@ function PainelResumo({ irPara }: { irPara: (a: 'receber' | 'pagar' | 'config') 
                 <span>{Number(c.saldo) < 0 ? `usado ${moeda(String(-Number(c.saldo)))}` : 'sem uso'}</span>
               </div>
             ))}
-            <p className="text-xs text-muted-foreground">Cartão é dívida: não entra no total de caixa e banco. Compras, parcelas e faturas virão na próxima etapa.</p>
+            <p className="text-xs text-muted-foreground">Cartão é dívida: não entra no total de caixa e banco. O "usado" são as parcelas de faturas ainda não pagas (aba Faturas).</p>
           </div>
         </Painel>
       )}

@@ -10,6 +10,7 @@ import {
   ErroFinanceiro, estornarRecebimento, FORMAS_RECEBIMENTO, inserirLancamento, contaPadrao, receberDoCliente, rotinaFinanceira, gerarContasFixas,
   situacaoMei, NOME_FORMA, taxaDe, BANDEIRAS, simularCartao,
 } from '../financeiro/servico.js';
+import { apagarCompra, apagarFaturaUnica, lancarCompra, lancarFaturaUnica, lerCartao } from '../financeiro/cartao.js';
 import { ErroPedido, lerPedido, pedidoNoEscopo, registrarEvento } from '../pedidos/servico.js';
 import { hojeLoja } from '../pedidos/dias-uteis.js';
 
@@ -48,6 +49,20 @@ export const PARAMETROS_EDITAVEIS: Record<string, { rotulo: string; dica: string
   PIX_DESCONTO_TETO_PCT: { rotulo: 'Teto do desconto no PIX sem senha (%)', dica: 'Padrão 7%. Acima disso o vendedor só passa com a senha do administrador.', min: 0, max: 100 },
   POS_VENDA_DIAS: { rotulo: 'Pós-venda: ligar quantos dias depois da instalação', dica: 'Padrão 7 dias.', min: 1, max: 90 },
 };
+
+/** Dias entre duas datas AAAA-MM-DD. */
+const diasEntre = (de: string, ate: string) => Math.round((Date.parse(ate) - Date.parse(de)) / 86_400_000);
+/** Próxima data (hoje inclusive) em que cai o `dia` do mês (dia 31 vira o último dia do mês curto). */
+function proximoDia(hoje: string, dia: number): string {
+  const [a, m] = hoje.split('-').map(Number) as [number, number];
+  for (const n of [0, 1]) {
+    const t = a * 12 + (m - 1) + n; const ano = Math.floor(t / 12); const mes = (t % 12) + 1;
+    const ult = new Date(Date.UTC(ano, mes, 0)).getUTCDate();
+    const r = `${ano}-${String(mes).padStart(2, '0')}-${String(Math.min(dia, ult)).padStart(2, '0')}`;
+    if (r >= hoje) return r;
+  }
+  return hoje;
+}
 
 export async function rotasFinanceiro(app: FastifyInstance) {
   const admin = { preHandler: exigir('financeiro.gerenciar') };
@@ -104,9 +119,23 @@ export async function rotasFinanceiro(app: FastifyInstance) {
     const pendencias: string[] = [];
     if (!conf!.taxas) pendencias.push('As taxas da maquininha ainda estão em 0%. Preencha em Configurar > Taxas para o lucro sair certo.');
     if (!conf!.das) pendencias.push('O DAS do MEI ainda não está ligado. Informe o valor em Contas fixas.');
+    // Alertas de cartão (3 dias): fechamento chegando e fatura vencendo (fatura em aberto).
+    const alertasCartao: { tipo: 'FECHAMENTO' | 'VENCIMENTO'; cartao: string; data: string; dias: number; valor: string | null }[] = [];
+    for (const c of contas.filter((x) => x.tipo === 'CARTAO_CREDITO' && x.ativo)) {
+      if (c.diaFechamento) {
+        const f = proximoDia(hoje, c.diaFechamento);
+        const dias = diasEntre(hoje, f);
+        if (dias <= 3) alertasCartao.push({ tipo: 'FECHAMENTO', cartao: c.nome, data: f, dias, valor: null });
+      }
+    }
+    const { rows: vencendo } = await app.db.execute<{ cartao: string; data: string; valor: string }>(sql`
+      SELECT c.nome AS cartao, to_char(f.vencimento, 'YYYY-MM-DD') AS data, l.valor_bruto::text AS valor
+        FROM cartao_faturas f JOIN contas_financeiras c ON c.id = f.cartao_id JOIN lancamentos_financeiros l ON l.id = f.lancamento_id
+       WHERE f.loja_id = ${lojaId} AND l.status = 'PREVISTO' AND f.vencimento <= ${hoje}::date + 3 ORDER BY f.vencimento`);
+    for (const v of vencendo) alertasCartao.push({ tipo: 'VENCIMENTO', cartao: v.cartao, data: v.data, dias: diasEntre(hoje, v.data), valor: v.valor });
     return {
       hoje, faixas, saldo: saldo.toFixed(2), contas, mei: await situacaoMei(app.db, lojaId),
-      semNota, instaladosComSaldo, pendencias,
+      semNota, instaladosComSaldo, pendencias, alertasCartao,
     };
   });
 
@@ -116,7 +145,10 @@ export async function rotasFinanceiro(app: FastifyInstance) {
              c.dia_fechamento AS "diaFechamento", c.dia_vencimento AS "diaVencimento", c.limite::text AS limite,
              (COALESCE(c.saldo_inicial, 0)
               + COALESCE((SELECT SUM(CASE WHEN l.tipo = 'RECEITA' THEN l.valor_liquido ELSE -l.valor_liquido END)
-                            FROM lancamentos_financeiros l WHERE l.conta_id = c.id AND l.status = 'LIQUIDADO'), 0))::text AS saldo
+                            FROM lancamentos_financeiros l WHERE l.conta_id = c.id AND l.status = 'LIQUIDADO'), 0)
+              - CASE WHEN c.tipo = 'CARTAO_CREDITO' THEN COALESCE((SELECT SUM(i.valor) FROM cartao_itens i
+                    JOIN cartao_faturas f ON f.id = i.fatura_id JOIN lancamentos_financeiros fl ON fl.id = f.lancamento_id
+                   WHERE f.cartao_id = c.id AND fl.status = 'PREVISTO'), 0) ELSE 0 END)::text AS saldo
         FROM contas_financeiras c WHERE c.loja_id = ${lojaId} ORDER BY c.ativo DESC, c.nome`);
     return rows;
   }
@@ -250,6 +282,9 @@ export async function rotasFinanceiro(app: FastifyInstance) {
     if (e.contaFinanceiraId && !(await contaDaLoja(l.lojaId, e.contaFinanceiraId))) return res.code(400).send({ erro: 'Conta ou cartão não encontrado.' });
     if (l.status !== 'PREVISTO') return res.code(409).send({ erro: 'Só dá para editar lançamento em aberto. Desfaça o pagamento antes.' });
     if (l.cartao) return res.code(409).send({ erro: 'Repasse da maquininha não se edita: desfaça o recebimento se estiver errado.' });
+    if (l.origem === 'FATURA_CARTAO' && (e.valor !== undefined || e.planoContaId !== undefined)) {
+      return res.code(409).send({ erro: 'O valor da fatura é a soma das compras. Mude as compras na aba Faturas (ou, no pagamento, informe o valor efetivamente pago).' });
+    }
     if (e.valor !== undefined && d(e.valor).lte(0)) return res.code(400).send({ erro: 'Valor precisa ser maior que zero (para tirar, use Cancelar).' });
     const valor = e.valor ?? null;
     let taxa: string | null = null;
@@ -286,6 +321,10 @@ export async function rotasFinanceiro(app: FastifyInstance) {
     if (cobrancaDePedido(l)) return res.code(409).send({ erro: 'Cobrança de pedido: use "Receber" para informar a forma de pagamento.' });
     const forma = e.forma ?? l.forma;
     const conta = e.contaFinanceiraId ?? l.contaId ?? await contaPadrao(app.db, l.lojaId, forma);
+    if (l.origem === 'FATURA_CARTAO') {
+      const [c] = conta ? (await app.db.execute<{ tipo: string }>(sql`SELECT tipo FROM contas_financeiras WHERE id = ${conta}`)).rows : [];
+      if (!c || c.tipo === 'CARTAO_CREDITO') return res.code(400).send({ erro: 'Pague a fatura com uma conta (banco ou caixa), não com outro cartão.' });
+    }
     // Valor efetivamente pago (juros/desconto): vira o valor do lançamento (caixa, saldo e DRE); o original fica em valor_original.
     await app.db.execute(sql`UPDATE lancamentos_financeiros SET status = 'LIQUIDADO', data_liquidacao = ${e.data}::date, conta_id = ${conta},
         forma_pagamento = ${forma ?? null}::forma_pagamento_enum,
@@ -322,6 +361,7 @@ export async function rotasFinanceiro(app: FastifyInstance) {
     const l = await lancamentoDaLoja(req, res);
     if (!l) return;
     if (l.status !== 'PREVISTO' || l.cartao) return res.code(409).send({ erro: 'Só dá para cancelar lançamento em aberto.' });
+    if (l.origem === 'FATURA_CARTAO') return res.code(409).send({ erro: 'Fatura de cartão não se cancela aqui: apague as compras na aba Faturas.' });
     await app.db.execute(sql`UPDATE lancamentos_financeiros SET status = 'CANCELADO', editado_manual = TRUE, atualizado_em = NOW() WHERE id = ${l.id}`);
     if (l.pedidoId && l.tipo === 'RECEITA') {
       await registrarEvento(app.db, l.pedidoId, req.usuario!.id, 'FINANCEIRO', 'Cobrança cancelada no financeiro (abatimento ao cliente).');
@@ -532,6 +572,99 @@ export async function rotasFinanceiro(app: FastifyInstance) {
     return true;
   }
   const gerar = (lojaId: string) => app.db.transaction(async (tx) => { await tx.execute(sql`SELECT pg_advisory_xact_lock(727006)`); await gerarContasFixas(tx, lojaId); });
+
+  // ---------------------------------------------------------------- cartão de crédito: compras, parcelas e faturas
+  const novaCompra = z.object({
+    cartaoId: uuid,
+    descricao: z.string().trim().min(2, 'Descreva a compra').max(200),
+    planoContaId: z.coerce.number().int(),
+    valor: dinheiroTxt,
+    parcelas: z.coerce.number().int().min(1).max(48).default(1),
+    dataCompra: dataTxt,
+    observacoes: textoOpcional(500),
+  });
+  /** A categoria existe nesta empresa e é de despesa. */
+  async function categoriaDespesa(lojaId: string, id: number) {
+    const [pc] = (await app.db.execute<{ grupo: string; codigo: string }>(sql`SELECT grupo_dre AS grupo, codigo FROM plano_contas WHERE id = ${id} AND loja_id = ${lojaId}`)).rows;
+    return !!pc && pc.grupo !== 'RECEITA' && pc.codigo !== '5.08';
+  }
+
+  app.post('/api/financeiro/compras-cartao', admin, async (req, res) => {
+    const e = corpoOu400(novaCompra, req, res);
+    if (!e) return;
+    const u = req.usuario!;
+    const cartao = await lerCartao(app.db, u.lojaId, e.cartaoId);
+    if (!cartao) return res.code(400).send({ erro: 'Cartão não encontrado.' });
+    if (!(await categoriaDespesa(u.lojaId, e.planoContaId))) return res.code(400).send({ erro: 'Escolha uma categoria de despesa.' });
+    if (d(e.valor).lte(0)) return res.code(400).send({ erro: 'Informe o valor da compra.' });
+    try {
+      const id = await app.db.transaction((tx) => lancarCompra(tx, u.lojaId, cartao, {
+        descricao: e.descricao, planoContaId: e.planoContaId, valor: d(e.valor), parcelas: e.parcelas, dataCompra: e.dataCompra, observacoes: e.observacoes ?? null,
+      }, u.id));
+      return res.code(201).send({ id });
+    } catch (x) { return falhar(res, x); }
+  });
+
+  app.delete<{ Params: { id: string } }>('/api/financeiro/compras-cartao/:id', admin, async (req, res) => {
+    if (!uuid.safeParse(req.params.id).success) return res.code(404).send({ erro: 'Compra não encontrada.' });
+    const u = req.usuario!;
+    try { await app.db.transaction((tx) => apagarCompra(tx, u.lojaId, req.params.id, u.id)); return { ok: true }; } catch (x) { return falhar(res, x); }
+  });
+
+  app.post('/api/financeiro/faturas/unica', admin, async (req, res) => {
+    const e = corpoOu400(z.object({
+      cartaoId: uuid, mes: z.string().regex(/^\d{4}-\d{2}$/, 'Mês inválido (AAAA-MM).'), vencimento: dataTxt.nullish(),
+      planoContaId: z.coerce.number().int(), valor: dinheiroTxt, descricao: textoOpcional(200),
+    }), req, res);
+    if (!e) return;
+    const u = req.usuario!;
+    const cartao = await lerCartao(app.db, u.lojaId, e.cartaoId);
+    if (!cartao) return res.code(400).send({ erro: 'Cartão não encontrado.' });
+    if (!(await categoriaDespesa(u.lojaId, e.planoContaId))) return res.code(400).send({ erro: 'Escolha uma categoria de despesa.' });
+    if (d(e.valor).lte(0)) return res.code(400).send({ erro: 'Informe o valor da fatura.' });
+    try {
+      const id = await app.db.transaction((tx) => lancarFaturaUnica(tx, u.lojaId, cartao, {
+        mes: e.mes, vencimento: e.vencimento ?? null, planoContaId: e.planoContaId, valor: d(e.valor), descricao: e.descricao ?? null,
+      }, u.id));
+      return res.code(201).send({ id });
+    } catch (x) { return falhar(res, x); }
+  });
+
+  app.delete<{ Params: { id: string } }>('/api/financeiro/faturas/:id', admin, async (req, res) => {
+    if (!uuid.safeParse(req.params.id).success) return res.code(404).send({ erro: 'Fatura não encontrada.' });
+    const u = req.usuario!;
+    try { await app.db.transaction((tx) => apagarFaturaUnica(tx, u.lojaId, req.params.id, u.id)); return { ok: true }; } catch (x) { return falhar(res, x); }
+  });
+
+  /** Faturas por cartão e mês (sem filtro: de 2 meses atrás em diante). Cada uma com total, datas, situação e itens. */
+  app.get('/api/financeiro/faturas', admin, async (req, res) => {
+    const f = z.object({ cartaoId: uuid.optional(), mes: z.string().regex(/^\d{4}-\d{2}$/).optional() }).safeParse(req.query);
+    if (!f.success) return res.code(400).send({ erro: mensagemErro(f.error) });
+    const lojaId = req.usuario!.lojaId;
+    const hoje = hojeLoja();
+    const { rows: faturas } = await app.db.execute<{ id: string }>(sql`
+      SELECT f.id, f.cartao_id AS "cartaoId", c.nome AS cartao, to_char(f.referencia, 'YYYY-MM') AS mes,
+             to_char(f.fechamento, 'YYYY-MM-DD') AS fechamento, to_char(f.vencimento, 'YYYY-MM-DD') AS vencimento, f.unica,
+             f.lancamento_id AS "lancamentoId", l.valor_bruto::text AS total, l.valor_original::text AS "totalOriginal",
+             CASE WHEN l.status = 'LIQUIDADO' THEN 'PAGA' WHEN f.vencimento < ${hoje}::date THEN 'VENCIDA'
+                  WHEN f.fechamento IS NOT NULL AND f.fechamento < ${hoje}::date THEN 'FECHADA' ELSE 'ABERTA' END AS situacao,
+             to_char(l.data_liquidacao, 'YYYY-MM-DD') AS "pagoEm"
+        FROM cartao_faturas f JOIN contas_financeiras c ON c.id = f.cartao_id JOIN lancamentos_financeiros l ON l.id = f.lancamento_id
+       WHERE f.loja_id = ${lojaId}
+         AND (${f.data.cartaoId ?? null}::uuid IS NULL OR f.cartao_id = ${f.data.cartaoId ?? null}::uuid)
+         AND (${f.data.mes ?? null}::text IS NULL OR to_char(f.referencia, 'YYYY-MM') = ${f.data.mes ?? null})
+         AND (${f.data.mes ?? null}::text IS NOT NULL OR f.vencimento >= ${hoje}::date - 62)
+       ORDER BY f.vencimento, c.nome`);
+    const ids = faturas.map((x) => x.id);
+    const itens = ids.length ? (await app.db.execute(sql`
+      SELECT i.id, i.fatura_id AS "faturaId", i.compra_id AS "compraId", i.descricao, i.numero, i.total_parcelas AS "totalParcelas", i.valor::text AS valor,
+             pc.codigo AS "contaCodigo", pc.nome AS "contaNome", to_char(i.competencia, 'YYYY-MM-DD') AS competencia
+        FROM cartao_itens i JOIN plano_contas pc ON pc.id = i.plano_conta_id
+       WHERE i.loja_id = ${lojaId} AND i.fatura_id = ANY(${sql`ARRAY[${sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `)}]`})
+       ORDER BY i.competencia, i.descricao, i.numero`)).rows as { faturaId: string }[] : [];
+    return { hoje, faturas: faturas.map((x) => ({ ...x, itens: itens.filter((i) => i.faturaId === x.id) })) };
+  });
+
 
   /** Contas fixas da empresa com os próximos meses (lançamentos de A pagar) e o histórico já pago. */
   app.get('/api/financeiro/contas-fixas', admin, async (req) => {

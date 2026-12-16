@@ -54,7 +54,23 @@ async function dre(db: Banco, lojaId: string, f: Filtros): Promise<Relatorio> {
     SELECT l.tipo, l.pedido_id AS "pedidoId", l.ordem_compra_id AS "ordemId", pc.codigo, pc.grupo_dre AS grupo,
            l.valor_bruto::text AS valor, l.taxa_transacao::text AS taxa
       FROM lancamentos_financeiros l JOIN plano_contas pc ON pc.id = l.plano_conta_id
-     WHERE l.loja_id = ${lojaId} AND ${filtro}`);
+     WHERE l.loja_id = ${lojaId} AND ${filtro} AND l.origem <> 'FATURA_CARTAO'`);
+  // Compras no cartão: a despesa é a parcela (categoria da compra); o lançamento da fatura fica de fora. Regime de caixa = data do pagamento da fatura.
+  const filtroItem = caixa
+    ? sql`fl.status = 'LIQUIDADO' AND fl.data_liquidacao BETWEEN ${f.de}::date AND ${f.ate}::date`
+    : sql`fl.status <> 'CANCELADO' AND i.competencia BETWEEN ${f.de}::date AND ${f.ate}::date`;
+  const itensCartao = await linhas<{ codigo: string; grupo: string; valor: string }>(db, sql`
+    SELECT pc.codigo, pc.grupo_dre AS grupo, i.valor::text AS valor
+      FROM cartao_itens i JOIN cartao_faturas cf ON cf.id = i.fatura_id JOIN lancamentos_financeiros fl ON fl.id = cf.lancamento_id
+      JOIN plano_contas pc ON pc.id = i.plano_conta_id
+     WHERE i.loja_id = ${lojaId} AND ${filtroItem}`);
+  for (const it of itensCartao) lancs.push({ tipo: 'DESPESA', pedidoId: null, ordemId: null, codigo: it.codigo, grupo: it.grupo, valor: it.valor, taxa: '0' });
+  // Juros/desconto no pagamento da fatura (valor pago - total da fatura) entram em 5.07 na data do pagamento.
+  const difFaturas = await linhas<{ dif: string }>(db, sql`
+    SELECT (l.valor_bruto - l.valor_original)::text AS dif FROM lancamentos_financeiros l
+     WHERE l.loja_id = ${lojaId} AND l.origem = 'FATURA_CARTAO' AND l.status = 'LIQUIDADO' AND l.valor_original IS NOT NULL
+       AND l.data_liquidacao BETWEEN ${f.de}::date AND ${f.ate}::date`);
+  for (const x of difFaturas) lancs.push({ tipo: 'DESPESA', pedidoId: null, ordemId: null, codigo: '5.07', grupo: 'DESPESA_FIXA', valor: x.dif, taxa: '0' });
   const plano = await linhas<{ codigo: string; nome: string; grupo: string }>(db, sql`
     SELECT codigo, nome, grupo_dre AS grupo FROM plano_contas WHERE loja_id = ${lojaId} ORDER BY codigo`);
   const v = new Map<string, Decimal>(plano.map((p) => [p.codigo, Z()]));
