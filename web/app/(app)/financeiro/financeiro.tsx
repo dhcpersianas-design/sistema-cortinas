@@ -40,7 +40,7 @@ export function Financeiro({ podeConfigurar = false }: { podeConfigurar?: boolea
       {aba === 'receber' && <Lista tipo="RECEITA" />}
       {aba === 'pagar' && <Lista tipo="DESPESA" />}
       {aba === 'fixas' && <ContasFixas />}
-      {aba === 'faturas' && <Faturas />}
+      {aba === 'faturas' && <Faturas irConfigurar={podeConfigurar ? () => setAba('config') : undefined} />}
       {aba === 'config' && podeConfigurar && <Configuracoes />}
     </div>
   );

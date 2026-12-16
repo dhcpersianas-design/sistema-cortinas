@@ -8,6 +8,7 @@ import type { Perfil } from '@/lib/perfis';
 const API_URL = process.env.API_URL ?? 'http://localhost:3333';
 
 export type Usuario = {
+  modoAuditoria?: boolean;
   id: string; nome: string; email: string; perfil: Perfil;
   podeVerCustos: boolean; descontoMaxPct: string | null; deveTrocarSenha: boolean; permissoes: string[];
 };

@@ -3,7 +3,7 @@ import { ehDireta, participaDaDireta, podeVerCanal } from './canais.js';
 
 /** Evento de chat entregue ao vivo (SSE). `conversa` = canal ou 'd:A:B' (canônico); cada ouvinte recebe a chave do ponto de vista dele. */
 export interface EventoChat { tipo: 'msg' | 'atualizada' | 'digitando'; lojaId: string; conversa: string; dados: Record<string, unknown> }
-export interface Ouvinte { usuarioId: string; lojaId: string; perfil: Perfil; lerAvisosFinanceiros?: boolean | null; enviar: (e: { tipo: string; conversa: string; dados: Record<string, unknown> }) => void }
+export interface Ouvinte { usuarioId: string; lojaId: string; perfil: Perfil; lerAvisosFinanceiros?: boolean | null; modoAuditoria?: boolean | null; enviar: (e: { tipo: string; conversa: string; dados: Record<string, unknown> }) => void }
 
 const ouvintes = new Set<Ouvinte>();
 

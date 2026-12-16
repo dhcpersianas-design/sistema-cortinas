@@ -27,7 +27,7 @@ const SIT: Record<Fatura['situacao'], [string, string]> = {
 };
 
 /** Faturas dos cartões de crédito: compras e parcelas por fatura (fechamento do cartão), total em A pagar e pagamento. Etapa 3 do Financeiro (16/12/2026). */
-export function Faturas() {
+export function Faturas({ irConfigurar }: { irConfigurar?: () => void } = {}) {
   const [fat, setFat] = useState<Fatura[] | null>(null);
   const [op, setOp] = useState<Opcoes | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -110,7 +110,7 @@ export function Faturas() {
             A parcela de cada compra cai na fatura certa pelo dia de fechamento do cartão. Cada fatura vira uma conta em A pagar pelo total e vencimento dela.
             A despesa (DRE) é a compra, na categoria dela: pagar a fatura só tira o dinheiro do banco, sem despesa nova.
           </p>
-          {cartoes.length === 0 && <p className="rounded-md bg-amber-500/10 px-3 py-2">Cadastre um cartão em Configurar &gt; Contas e cartões (com dia de fechamento e de vencimento).</p>}
+          {cartoes.length === 0 && <p className="rounded-md bg-amber-500/10 px-3 py-2">Cadastre um cartão em Configurar &gt; Contas e cartões (com dia de fechamento e de vencimento). {irConfigurar && <button type="button" className="font-medium underline" onClick={irConfigurar}>Abrir Contas e cartões</button>}</p>}
           <div className="flex flex-wrap items-center gap-2">
             <select aria-label="Filtrar por cartão" className={classeSelect + ' max-w-48'} value={cartao} onChange={(e) => setCartao(e.target.value)}>
               <option value="">Todos os cartões</option>{cartoes.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}

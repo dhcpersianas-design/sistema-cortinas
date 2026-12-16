@@ -193,5 +193,6 @@
  *   0.0.114 Alertas de conta a pagar (financeiro): aviso do Sistema no chat (#Financeiro e #Geral, etiqueta FINANCEIRO) quando faltam 2 dias ou menos para vencer e, uma vez, quando vence sem baixa; ícone de alerta com contador no menu Financeiro; some ao dar baixa.
  *   0.0.115 Chat: permissão por usuário "Lê avisos financeiros" (Equipe > Permissões, só o Presidente liga): lê só o canal #Financeiro, sem escrever e sem ver os outros canais (migração 0084).
  *   0.0.116 Novo cargo Atendente - Nível 1 (abaixo do Funcionário): agenda e clientes próprios, orçamento só em rascunho (Funcionário/Presidente enviam), chat só com conversas diretas, sem Financeiro/custos/avisos; permissões ajustáveis pelo Presidente por empresa (Equipe > Permissões do Atendente); troca de cargo no log (migração 0085).
+ *   0.0.118 Modo Auditoria do Funcionário sem restrições: tudo do Presidente (Equipe, preços, Backups, WhatsApp, Financeiro > Configurar), todos os canais do chat; só NÃO exclui produtos e cadastros; menu atualiza sozinho ao ativar/vencer; botão Abrir Contas e cartões nas Faturas (sem migração).
  */
-export const VERSAO_SISTEMA = '0.0.116';
+export const VERSAO_SISTEMA = '0.0.118';
