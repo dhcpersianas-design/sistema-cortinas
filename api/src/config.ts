@@ -30,6 +30,11 @@ export interface Config {
    * Só liga com TROCA_EMPRESA_ATIVA=true (uso de desenvolvimento/testes; nunca em produção).
    */
   trocaEmpresaAtiva?: boolean;
+  /**
+   * Chave de recuperação do Presidente (variável RECUPERACAO_CHAVE no Easypanel). Quem a digita na tela "Redefinir senha"
+   * devolve a senha de um Presidente para @123. Sem a variável, a redefinição fica DESLIGADA. Nunca vai para a tela nem para o log.
+   */
+  recuperacaoChave?: string;
 }
 
 export interface ConfigIntegracao {
@@ -60,6 +65,7 @@ export function lerConfig(env: NodeJS.ProcessEnv = process.env): Config {
     senhaExclusaoPedido: env.SENHA_EXCLUSAO_PEDIDO || '1234',
     excluirOrcamentosAposMeses: Number(env.ORCAMENTOS_EXCLUIR_APOS_MESES ?? 6),
     trocaEmpresaAtiva: env.TROCA_EMPRESA_ATIVA === 'true',
+    recuperacaoChave: env.RECUPERACAO_CHAVE?.trim() || undefined,
     integracao: {
       tokenAgenteHash: env.INTEGRACAO_TOKEN_AGENTE_HASH?.trim().toLowerCase() || undefined,
       tokenControleHash: env.INTEGRACAO_TOKEN_CONTROLE_HASH?.trim().toLowerCase() || undefined,
