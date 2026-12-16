@@ -187,7 +187,7 @@ describe('baixa de serviços terceirizados (vira receita no Financeiro)', () => 
       expect(c.json().conflitos).toHaveLength(1);
       expect((await novo({ horaInicio: '11:00', confirmarConflito: true })).statusCode).toBe(201);
       expect((await novo({ horaInicio: '12:00', duracaoHoras: 1 })).statusCode).toBe(409); // 11:00 (2 h) vai até 13:00
-      expect((await novo({ horaInicio: '15:00' })).statusCode).toBe(201);
+      expect((await novo({ horaInicio: '15:30' })).statusCode).toBe(201); // 2h30 livres após as 13:00
     });
 
     it('conflita também com reunião marcada e valida responsável/hora', async () => {
@@ -208,22 +208,28 @@ describe('baixa de serviços terceirizados (vira receita no Financeiro)', () => 
       const a = (await ag()).terceirizados[0]!;
       expect(a).toMatchObject({ periodo: 'TARDE', horaInicio: null });
       expect(new Date(a.inicio!).toISOString()).toBe('2026-12-21T16:00:00.000Z'); // 13:00 em São Paulo
-      expect((await novo({ periodo: 'MANHA' })).statusCode).toBe(201); // 08:00-12:00 e 13:00-18:00: mais de 2h30 entre os inícios
-      expect((await novo({ periodo: 'DIA_TODO' })).statusCode).toBe(409); // sobrepõe os dois
+      expect((await novo({ periodo: 'MANHA' })).statusCode).toBe(201); // manhã + tarde no mesmo dia: bloco de período, sem aviso de 2h30
+      expect((await novo({ horaInicio: '12:30', duracaoHoras: 1 })).statusCode).toBe(409); // hora digitada não tem a exceção
+      await pool.query("DELETE FROM servicos_terceirizados WHERE hora_inicio IS NOT NULL");
+      expect((await novo({ periodo: 'DIA_TODO' })).statusCode).toBe(409); // sobrepõe
       expect((await novo({ periodo: 'XX' })).statusCode).toBe(400);
-      const sem = await novo({ horaInicio: '19:00', periodo: 'TARDE' }); // hora digitada manda
+      const sem = await novo({ horaInicio: '21:00', periodo: 'TARDE' }); // hora digitada manda (3h após o fim das 18:00)
       expect(sem.statusCode).toBe(201);
-      expect(sem.json().servico).toMatchObject({ periodo: 'TARDE', horaInicio: '19:00' });
+      expect(sem.json().servico).toMatchObject({ periodo: 'TARDE', horaInicio: '21:00' });
     });
 
-    it('intervalo mínimo de 2h30 entre inícios vale para serviço terceirizado e pede confirmação', async () => {
+    it('intervalo mínimo de 2h30 livres (fim → início) vale para serviço terceirizado e pede confirmação', async () => {
       await pool.query('DELETE FROM servicos_terceirizados');
       await pool.query('DELETE FROM reunioes');
       expect((await novo({ horaInicio: '08:00', duracaoHoras: 1 })).statusCode).toBe(201);
-      const perto = await novo({ horaInicio: '10:00', duracaoHoras: 1 }); // não sobrepõe, mas começa 2h depois
+      // 08:00-09:00: o próximo só pode começar às 11:30
+      const perto = await novo({ horaInicio: '10:30', duracaoHoras: 1 }); // começa 1h30 depois do fim: antes, contando início → início, passaria
       expect(perto.statusCode).toBe(409);
       expect(perto.json().conflitos[0]).toMatch(/menos de 2h30 de intervalo/);
-      expect((await novo({ horaInicio: '10:30', duracaoHoras: 1 })).statusCode).toBe(201); // 2h30 exatas
+      expect((await novo({ horaInicio: '11:00', duracaoHoras: 1 })).statusCode).toBe(409); // 2h livres
+      expect((await novo({ horaInicio: '05:30', duracaoHoras: 1 })).statusCode).toBe(409); // antes: termina 06:30, só 1h30 livre
+      expect((await novo({ horaInicio: '11:30', duracaoHoras: 1 })).statusCode).toBe(201); // 2h30 livres exatas
+      expect((await novo({ horaInicio: '04:30', duracaoHoras: 1 })).statusCode).toBe(201); // termina 05:30, 2h30 livres até 08:00
     });
 
     it('grava quem criou e quem editou', async () => {

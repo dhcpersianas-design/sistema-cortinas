@@ -198,5 +198,6 @@
  *   0.0.118 Modo Auditoria do Funcionário sem restrições: tudo do Presidente (Equipe, preços, Backups, WhatsApp, Financeiro > Configurar), todos os canais do chat; só NÃO exclui produtos e cadastros; menu atualiza sozinho ao ativar/vencer; botão Abrir Contas e cartões nas Faturas (sem migração).
  *   0.0.119 Agenda única: período (Manhã/Tarde/Dia todo) no serviço terceirizado; intervalo mínimo de 2h30 entre compromissos de qualquer tipo (aviso); aviso quando a reunião parece instalação/duplica serviço; Agenda recarrega sozinha a cada 20 s (migração 0087, manual v3.15).
  *   0.0.120 Avisos da Agenda no celular (push): véspera às 18h e 1 hora antes de cada compromisso, com cliente, horário e endereço; botão Ativar avisos na Agenda; Presidente pode receber também os da equipe (migração 0088, manual v3.16).
+ *   0.0.121 Agenda: intervalo mínimo de 2h30 passa a contar do FIM de um compromisso ao INÍCIO do próximo (antes contava início a início), nos 4 tipos e a exceção manhã + tarde (período, sem hora digitada) no mesmo dia não avisa (sem migração, manual v3.17).
  */
-export const VERSAO_SISTEMA = '0.0.120';
+export const VERSAO_SISTEMA = '0.0.121';

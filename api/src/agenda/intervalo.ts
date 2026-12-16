@@ -4,7 +4,8 @@ import type { Banco } from '../db/conexao.js';
 /**
  * Regras de horário da Agenda única (Gabriel, 16/12/2026), valem para os 4 tipos (medição, instalação, reunião e serviço terceirizado):
  * - Período do serviço terceirizado (Manhã/Tarde/Dia todo) vale como horário quando o serviço não tem hora.
- * - Intervalo mínimo entre compromissos do mesmo responsável: 2h30 (do início de um ao início do outro), só avisa, não bloqueia.
+ * - Dois compromissos que são BLOCOS de período (Manhã/Tarde sem hora digitada) no mesmo dia contam só para sobreposição: manhã (8h-12h) e tarde (13h-18h) não geram o aviso de 2h30 (Gabriel, 16/12/2026).
+ * - Intervalo mínimo entre compromissos do mesmo responsável: 2h30 LIVRES entre o FIM de um e o INÍCIO do próximo (nos dois sentidos). Ex.: das 08:00 às 12:00, o próximo só a partir das 14:30. Só avisa (o terceirizado pede confirmação).
  */
 export const TZ = 'America/Sao_Paulo';
 export const INTERVALO_MIN_H = 2.5;
@@ -33,28 +34,28 @@ export type Compromisso = { tipo: string; quem: string; hora: string; sobrepoe: 
 export type Ignorar = { tipo: 'MEDICAO' | 'INSTALACAO' | 'REUNIAO' | 'TERCEIRIZADO'; id: string } | null;
 
 /**
- * Compromissos do responsável que se sobrepõem ao novo ou começam a menos de 2h30 dele.
+ * Compromissos do responsável que se sobrepõem ao novo ou ficam a menos de 2h30 livres dele (fim → início, antes ou depois).
  * `inicio` é um instante (ISO com fuso) ou uma expressão SQL já com fuso; `duracaoH` é a duração do novo compromisso.
  */
 export async function compromissosProximos(
-  db: Banco, lojaId: string, responsavelId: string, inicio: string | SQL, duracaoH: number, ignorar: Ignorar,
+  db: Banco, lojaId: string, responsavelId: string, inicio: string | SQL, duracaoH: number, ignorar: Ignorar, novoEhPeriodo = false,
 ): Promise<Compromisso[]> {
   const ini = typeof inicio === 'string' ? sql`${inicio}::timestamptz` : inicio;
   const ig = ignorar ?? { tipo: '-', id: '00000000-0000-0000-0000-000000000000' };
   const { rows } = await db.execute(sql`
     WITH c AS (
-      SELECT 'MEDICAO' AS cod, 'Medição' AS tipo, m.id, cl.nome_completo AS quem, m.data_agendada AS i, COALESCE(m.duracao_horas, 1)::float8 AS d
+      SELECT 'MEDICAO' AS cod, 'Medição' AS tipo, m.id, cl.nome_completo AS quem, m.data_agendada AS i, COALESCE(m.duracao_horas, 1)::float8 AS d, false AS bloco
         FROM medicoes m JOIN clientes cl ON cl.id = m.cliente_id
        WHERE m.loja_id = ${lojaId} AND m.tecnico_id = ${responsavelId} AND m.status = 'AGENDADA'
       UNION ALL
-      SELECT 'INSTALACAO', 'Instalação', p.id, cl.nome_completo, p.data_instalacao_agendada, COALESCE(p.instalacao_duracao_horas, 2)::float8
+      SELECT 'INSTALACAO', 'Instalação', p.id, cl.nome_completo, p.data_instalacao_agendada, COALESCE(p.instalacao_duracao_horas, 2)::float8, false
         FROM pedidos p JOIN clientes cl ON cl.id = p.cliente_id
        WHERE p.loja_id = ${lojaId} AND p.vendedor_id = ${responsavelId} AND p.status_operacional = 'INSTALACAO_AGENDADA'
       UNION ALL
-      SELECT 'REUNIAO', 'Reunião', r.id, r.titulo, r.data_inicio, COALESCE(r.duracao_horas, 1)::float8
+      SELECT 'REUNIAO', 'Reunião', r.id, r.titulo, r.data_inicio, COALESCE(r.duracao_horas, 1)::float8, false
         FROM reunioes r WHERE r.loja_id = ${lojaId} AND r.responsavel_id = ${responsavelId} AND r.status = 'AGENDADA'
       UNION ALL
-      SELECT 'TERCEIRIZADO', 'Serviço terceirizado', s.id, s.cliente, ${inicioTerceirizado('s')}, ${duracaoEfetiva('s')}
+      SELECT 'TERCEIRIZADO', 'Serviço terceirizado', s.id, s.cliente, ${inicioTerceirizado('s')}, ${duracaoEfetiva('s')}, (s.hora_inicio IS NULL AND s.periodo IS NOT NULL)
         FROM servicos_terceirizados s WHERE s.loja_id = ${lojaId} AND s.responsavel_id = ${responsavelId} AND s.status = 'A_RECEBER'
          AND ${horaEfetiva('s')} IS NOT NULL)
     SELECT tipo, quem, to_char(i AT TIME ZONE ${TZ}, 'HH24:MI') AS hora,
@@ -62,7 +63,9 @@ export async function compromissosProximos(
       FROM c
      WHERE NOT (cod = ${ig.tipo} AND id::text = ${ig.id})
        AND ((i < ${ini} + make_interval(secs => ${duracaoH * 3600}) AND i + make_interval(secs => d * 3600) > ${ini})
-            OR abs(extract(epoch FROM i - ${ini})) < ${INTERVALO_MIN_S})
+            OR (NOT (${novoEhPeriodo} AND bloco AND (i AT TIME ZONE ${TZ})::date = (${ini} AT TIME ZONE ${TZ})::date)
+                AND i < ${ini} + make_interval(secs => ${duracaoH * 3600 + INTERVALO_MIN_S})
+                AND i + make_interval(secs => d * 3600 + ${INTERVALO_MIN_S}) > ${ini}))
      ORDER BY i`);
   return rows as Compromisso[];
 }

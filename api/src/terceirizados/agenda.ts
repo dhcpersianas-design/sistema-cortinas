@@ -41,10 +41,10 @@ export async function listarTerceirizadosAgenda(db: Banco, u: UsuarioSessao, f: 
  * Recebe a hora efetiva (a digitada ou o início do período). Quem salva precisa confirmar.
  */
 export async function conflitosTerceirizado(
-  db: Banco, lojaId: string, responsavelId: string, dataServico: string, hora: string, duracaoH: number, ignorarId: string | null,
+  db: Banco, lojaId: string, responsavelId: string, dataServico: string, hora: string, duracaoH: number, ignorarId: string | null, ehPeriodo = false,
 ): Promise<string[]> {
   const ini = sql`((${dataServico}::date + ${hora}::time) AT TIME ZONE ${TZ})`;
-  const lista = await compromissosProximos(db, lojaId, responsavelId, ini, duracaoH, ignorarId ? { tipo: 'TERCEIRIZADO', id: ignorarId } : null);
+  const lista = await compromissosProximos(db, lojaId, responsavelId, ini, duracaoH, ignorarId ? { tipo: 'TERCEIRIZADO', id: ignorarId } : null, ehPeriodo);
   return lista.map(textoCompromisso);
 }
 
