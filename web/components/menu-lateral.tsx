@@ -3,11 +3,12 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import {
-  Briefcase, CalendarDays, ChevronDown, ChevronRight, House, MessagesSquare, Menu, Search, Settings2, ShoppingCart, Heart, Wallet, CircleHelp, Plus, X, type LucideIcon,
+  BellRing, Briefcase, CalendarDays, ChevronDown, ChevronRight, House, MessagesSquare, Menu, Search, Settings2, ShoppingCart, Heart, Wallet, CircleHelp, Plus, X, type LucideIcon,
 } from 'lucide-react';
 import { MarcaEmpresa } from '@/components/marca-empresa';
 import type { EmpresaAtual } from '@/lib/sessao-tipos';
 import type { CategoriaMenu, IconeMenu } from '@/lib/menu-categorias';
+import { api } from '@/lib/cliente';
 import { cn } from '@/lib/utils';
 import { VERSAO_SISTEMA } from '@/lib/versao';
 
@@ -71,6 +72,20 @@ export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTot
     return () => { document.removeEventListener('keydown', esc); document.body.style.overflow = ''; };
   }, [gaveta]);
 
+  // Alerta de contas a pagar (vencendo em até 2 dias + vencidas): ícone com contador no menu Financeiro, sem abrir a tela.
+  const temFinanceiro = categorias.some((c) => c.id === 'financeiro');
+  const [alertas, setAlertas] = useState({ total: 0, vencidas: 0 });
+  useEffect(() => {
+    if (!temFinanceiro) return;
+    let vivo = true;
+    const ler = () => api<{ total: number; vencidas: number }>('/api/financeiro/alertas/contagem').then((r) => { if (vivo) setAlertas(r); }).catch(() => {});
+    void ler();
+    const t = setInterval(ler, 60_000);
+    const aoVoltar = () => { if (document.visibilityState === 'visible') void ler(); };
+    document.addEventListener('visibilitychange', aoVoltar);
+    return () => { vivo = false; clearInterval(t); document.removeEventListener('visibilitychange', aoVoltar); };
+  }, [temFinanceiro, pathname]);
+
   const termo = semAcento(busca.trim());
   const filtradas = termo
     ? categorias.flatMap((c) => {
@@ -118,6 +133,12 @@ export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTot
               <button type="button" onClick={() => alternar(c.id)} aria-expanded={aberta} className={cn(linha, daCategoria && 'bg-accent text-accent-foreground')}>
                 <Icone className={cn('size-5 shrink-0', daCategoria && 'text-[var(--marca-1)]')} aria-hidden />
                 <span className="flex-1 text-left">{c.titulo}</span>
+                {c.id === 'financeiro' && alertas.total > 0 && (
+                  <span title={`${alertas.total} conta(s) a pagar vencendo em até 2 dias ou vencida(s)`} aria-label={`${alertas.total} contas a pagar vencendo ou vencidas`}
+                    className={cn('flex h-5 min-w-5 items-center justify-center gap-0.5 rounded-full px-1.5 text-[11px] font-bold text-white', alertas.vencidas > 0 ? 'bg-red-600' : 'bg-amber-500')}>
+                    <BellRing className="size-3" aria-hidden />{alertas.total}
+                  </span>
+                )}
                 {aberta ? <ChevronDown className="size-4 text-muted-foreground" aria-hidden /> : <ChevronRight className="size-4 text-muted-foreground" aria-hidden />}
               </button>
               {aberta && (
