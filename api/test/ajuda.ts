@@ -47,11 +47,11 @@ export async function tirarTabelasFornecedores(pool: pg.Pool) {
   await pool.query(`DELETE FROM produtos WHERE id IN (${reais})`);
 }
 
-export async function criarUsuario(pool: pg.Pool, u: { email: string; perfil: 'ADMIN' | 'VENDEDOR' | 'GERENTE' | 'MASTER_VENDAS' | 'FINANCEIRO' | 'AUXILIAR' | 'AGENDA' | 'SOCIAL'; podeVerCustos?: boolean; ativo?: boolean }) {
+export async function criarUsuario(pool: pg.Pool, u: { email: string; perfil: 'ADMIN' | 'VENDEDOR' | 'GERENTE' | 'MASTER_VENDAS' | 'FINANCEIRO' | 'AUXILIAR' | 'AGENDA' | 'SOCIAL' | 'ATENDENTE'; podeVerCustos?: boolean; ativo?: boolean; lojaId?: string }) {
   const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO usuarios (loja_id, nome, email, senha_hash, perfil, pode_ver_custos, ativo, login)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-    [LOJA, u.email.split('@')[0], u.email, await gerarHashSenha(SENHA), u.perfil, u.podeVerCustos ?? false, u.ativo ?? true, `${u.email.split('@')[0]}@`],
+    [u.lojaId ?? LOJA, u.email.split('@')[0], u.email, await gerarHashSenha(SENHA), u.perfil, u.podeVerCustos ?? false, u.ativo ?? true, `${u.email.split('@')[0]}@`],
   );
   return rows[0]!.id;
 }

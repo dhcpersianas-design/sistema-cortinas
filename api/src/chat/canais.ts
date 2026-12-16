@@ -38,7 +38,8 @@ export const CANAL_LEITURA_FINANCEIRA = 'financeiro';
 /** Canais que a pessoa vê (cargo + permissão de leitura financeira). */
 export function canaisDe(a: AcessoChat) {
   const base = canaisDoPerfil(a.perfil);
-  if (a.lerAvisosFinanceiros && !base.some((c) => c.id === CANAL_LEITURA_FINANCEIRA)) {
+  // Atendente - Nível 1 nunca lê avisos do sistema (16/12/2026), mesmo que a chave fique ligada por engano.
+  if (a.lerAvisosFinanceiros && a.perfil !== 'ATENDENTE' && !base.some((c) => c.id === CANAL_LEITURA_FINANCEIRA)) {
     return [...base, ...CANAIS.filter((c) => c.id === CANAL_LEITURA_FINANCEIRA)];
   }
   return base;

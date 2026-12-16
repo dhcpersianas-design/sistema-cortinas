@@ -61,7 +61,9 @@ export async function cancelarDuplicatas(db: Banco, lojaId: string, itens: { reu
       canceladas++; feitas.add(it.reuniaoId);
       // Avisa o responsável pela reunião (conversa direta do Sistema; o Funcionário também enxerga). Falha no chat não desfaz o cancelamento.
       const quando = `${d.reuniaoData.split('-').reverse().join('/')} ${d.reuniaoHora}`;
-      await publicarAvisoSistema(db, { lojaId, setor: 'AGENDA', canais: [chaveDireta(SISTEMA_ID, d.responsavelId)],
+      // Atendente - Nível 1 não recebe avisos do sistema (16/12/2026).
+      const [atend] = (await db.execute(sql`SELECT 1 FROM usuarios WHERE id = ${d.responsavelId} AND perfil = 'ATENDENTE'`)).rows;
+      if (!atend) await publicarAvisoSistema(db, { lojaId, setor: 'AGENDA', canais: [chaveDireta(SISTEMA_ID, d.responsavelId)],
         texto: `Sua reunião "${d.reuniaoTitulo}" de ${quando} foi cancelada. Motivo: ${motivo}.` }).catch(() => []);
     } else ignoradas.push(it.reuniaoId);
   }

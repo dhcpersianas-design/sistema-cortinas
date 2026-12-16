@@ -3,6 +3,7 @@ import fp from 'fastify-plugin';
 import { COOKIE_SESSAO, lerSessao, type UsuarioSessao } from './sessao.js';
 import { pode, type Permissao } from './permissoes.js';
 import { atualizarSeVelho } from './interruptores.js';
+import { atualizarPermissoesCargoSeVelho } from './permissoes-cargo.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -22,6 +23,7 @@ export const pluginAutenticacao = fp(async (app: FastifyInstance) => {
   app.decorateRequest('usuario', null);
   app.addHook('onRequest', async (req) => {
     await atualizarSeVelho(app.db); // interruptores do Gerente Geral: valem na próxima ação
+    await atualizarPermissoesCargoSeVelho(app.db); // permissões do Atendente por empresa: idem
     const token = req.cookies[COOKIE_SESSAO];
     req.usuario = token ? await lerSessao(app.db, token, app.config.sessaoDias, !!app.config.trocaEmpresaAtiva) : null;
   });

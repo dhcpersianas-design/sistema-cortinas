@@ -1,5 +1,6 @@
 import type { Perfil } from '../db/schema.js';
 import { permissoesDoGerente } from './interruptores.js';
+import { permissoesDoCargo } from './permissoes-cargo.js';
 
 /**
  * Permissões do sistema. Perfis (decisão do Gabriel, 08/12/2026), um por pessoa:
@@ -42,7 +43,7 @@ export const PERMISSOES = [
 ] as const;
 export type Permissao = (typeof PERMISSOES)[number];
 
-export const PERFIS = ['ADMIN', 'GERENTE', 'MASTER_VENDAS', 'VENDEDOR', 'FINANCEIRO', 'AUXILIAR', 'AGENDA', 'SOCIAL'] as const;
+export const PERFIS = ['ADMIN', 'GERENTE', 'MASTER_VENDAS', 'VENDEDOR', 'FINANCEIRO', 'AUXILIAR', 'AGENDA', 'SOCIAL', 'ATENDENTE'] as const;
 /**
  * Cargos em uso (Gabriel, 09/12/2026): "não teremos mais outros cargos". Só Administrador (Presidente) e Gerente Geral.
  * DECISÃO FINAL (Gabriel, 09/12/2026): só DOIS tipos de conta: Presidente (ADMIN, acesso total) e UM funcionário (MASTER_VENDAS, mostrado como
@@ -50,14 +51,18 @@ export const PERFIS = ['ADMIN', 'GERENTE', 'MASTER_VENDAS', 'VENDEDOR', 'FINANCE
  * Os demais (VENDEDOR, FINANCEIRO, AUXILIAR, AGENDA, SOCIAL) ficam APOSENTADOS: continuam no banco e abaixo (para o histórico
  * e para não apagar nada), mas não podem ser escolhidos na Equipe e os usuários que tinham esses cargos foram inativados (migração 0060).
  */
-export const PERFIS_ATIVOS = ['ADMIN', 'MASTER_VENDAS'] as const;
+export const PERFIS_ATIVOS = ['ADMIN', 'MASTER_VENDAS', 'ATENDENTE'] as const;
+// 16/12/2026 (Gabriel): novo cargo "Atendente - Nível 1", ABAIXO do Funcionário (Presidente > Funcionário > Atendente - Nível 1).
+// As permissões dele vêm de auth/permissoes-cargo.ts (base fixa + interruptores que o Presidente liga por empresa).
 
 export const NOMES_PERFIL: Record<Perfil, string> = {
   ADMIN: 'Administrador (Presidente)', GERENTE: 'Gerente Geral (aposentado)', MASTER_VENDAS: 'Funcionário', VENDEDOR: 'Vendas',
-  FINANCEIRO: 'Financeiro', AUXILIAR: 'Auxiliar Administrativo', AGENDA: 'Responsável pela Agenda', SOCIAL: 'Social Mídia',
+  FINANCEIRO: 'Financeiro', AUXILIAR: 'Auxiliar Administrativo', AGENDA: 'Responsável pela Agenda', SOCIAL: 'Social Mídia', ATENDENTE: 'Atendente - Nível 1',
 };
 
 const POR_PERFIL: Record<Exclude<Perfil, 'ADMIN'>, readonly Permissao[]> = {
+  /** Atendente - Nível 1: permissões calculadas por empresa em permissoes-cargo.ts (aqui só o padrão sem empresa). */
+  ATENDENTE: [],
   // Master Vendas (Gabriel, 09/12/2026): faz TUDO que um funcionário de vendas precisa, mas NÃO altera nenhum cadastro (nome, preço, regra,
   // custo, markup de produto, serviço, fornecedor, empresa, equipe, parâmetros) e NÃO envia nada pelo WhatsApp (sem 'whatsapp.enviar').
   // Cria modelo de cortina/persiana, que só vale depois da aprovação do administrador ('modelos.criar' sem 'catalogo.editar').
@@ -97,6 +102,8 @@ const POR_PERFIL: Record<Exclude<Perfil, 'ADMIN'>, readonly Permissao[]> = {
 
 export interface SujeitoPermissao {
   perfil: Perfil;
+  /** Empresa em uso: o Atendente tem permissões ajustáveis por empresa. */
+  lojaId?: string;
   podeVerCustos: boolean | null;
   /** 0.0.98: Modo Auditoria ativo (só vale para o Funcionário, 5 min depois de digitar o código do Presidente). */
   modoAuditoria?: boolean;
@@ -115,6 +122,7 @@ export const BLOQUEADAS_NA_AUDITORIA: readonly Permissao[] = [
 export function permissoesDe(u: SujeitoPermissao): Set<Permissao> {
   if (u.perfil === 'ADMIN') return new Set(PERMISSOES);
   if (u.perfil === 'GERENTE') return permissoesDoGerente();
+  if (u.perfil === 'ATENDENTE') return permissoesDoCargo(u.lojaId, 'ATENDENTE');
   if (u.perfil === 'MASTER_VENDAS' && u.modoAuditoria) return new Set(PERMISSOES.filter((p) => !BLOQUEADAS_NA_AUDITORIA.includes(p)));
   const p = new Set<Permissao>(POR_PERFIL[u.perfil]);
   // 0.0.92 (Gabriel, 13/12/2026): a chave "Pode ver custos de fábrica" (somente leitura) vale também para o Funcionário.

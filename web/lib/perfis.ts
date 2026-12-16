@@ -1,12 +1,13 @@
 /** Perfis de acesso (iguais aos da API). VENDEDOR aparece como "Vendas". */
-export type Perfil = 'ADMIN' | 'GERENTE' | 'MASTER_VENDAS' | 'VENDEDOR' | 'FINANCEIRO' | 'AUXILIAR' | 'AGENDA' | 'SOCIAL';
+export type Perfil = 'ADMIN' | 'GERENTE' | 'MASTER_VENDAS' | 'VENDEDOR' | 'FINANCEIRO' | 'AUXILIAR' | 'AGENDA' | 'SOCIAL' | 'ATENDENTE';
 
 /** Contas em uso desde 09/12/2026: só Administrador (Presidente) e um Funcionário (interno MASTER_VENDAS). Gerente Geral aposentado. Os demais estão aposentados (só histórico). */
-export const PERFIS_ATIVOS: Perfil[] = ['ADMIN', 'MASTER_VENDAS'];
+export const PERFIS_ATIVOS: Perfil[] = ['ADMIN', 'MASTER_VENDAS', 'ATENDENTE'];
+// 16/12/2026: cargo Atendente - Nível 1 (abaixo do Funcionário). Presidente > Funcionário > Atendente - Nível 1.
 
 export const NOMES_PERFIL: Record<Perfil, string> = {
   ADMIN: 'Administrador (Presidente)', GERENTE: 'Gerente Geral (aposentado)', MASTER_VENDAS: 'Funcionário', VENDEDOR: 'Vendas',
-  FINANCEIRO: 'Financeiro', AUXILIAR: 'Auxiliar Administrativo', AGENDA: 'Responsável pela Agenda', SOCIAL: 'Social Mídia',
+  FINANCEIRO: 'Financeiro', AUXILIAR: 'Auxiliar Administrativo', AGENDA: 'Responsável pela Agenda', SOCIAL: 'Social Mídia', ATENDENTE: 'Atendente - Nível 1',
 };
 
 export const DESCRICAO_PERFIL: Record<Perfil, string> = {
@@ -18,4 +19,5 @@ export const DESCRICAO_PERFIL: Record<Perfil, string> = {
   AUXILIAR: 'Auxiliar Administrativo: clientes, orçamentos (só rascunho), pedidos e agenda.',
   AGENDA: 'Responsável pela Agenda: visitas, instalações, clientes e pedidos.',
   SOCIAL: 'Social Mídia: postagens, arquivos, legendas, calendário e campanhas das redes sociais.',
+  ATENDENTE: 'Atendente - Nível 1: atendimento básico. Vê a própria agenda, cadastra e consulta os próprios clientes, monta orçamento só em rascunho (um Funcionário ou o Presidente envia) e conversa direto no chat. Sem Financeiro, custos, cadastros, WhatsApp, conversas de setor e avisos do sistema.',
 };

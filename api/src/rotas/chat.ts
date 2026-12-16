@@ -65,9 +65,11 @@ async function resolver(db: Banco, u: UsuarioSessao, chave: string): Promise<str
   if (chave.startsWith('d:')) {
     const outro = chave.slice(2);
     // "Sistema" é uma conversa direta só de leitura (avisos automáticos para a pessoa); não é um usuário.
-    if (outro === SISTEMA_ID) return chaveDireta(u.id, SISTEMA_ID);
+    // Atendente - Nível 1 (16/12/2026): não vê avisos do sistema e só conversa com Funcionário ou Presidente (não com outro Atendente).
+    if (outro === SISTEMA_ID) return u.perfil === 'ATENDENTE' ? null : chaveDireta(u.id, SISTEMA_ID);
     if (!uuid.safeParse(outro).success || outro === u.id) return null;
-    const [ok] = await linhas(db, sql`SELECT 1 FROM usuarios WHERE id = ${outro} AND loja_id = ${u.lojaId} AND ativo AND excluido_em IS NULL`);
+    const [ok] = await linhas(db, sql`SELECT 1 FROM usuarios WHERE id = ${outro} AND loja_id = ${u.lojaId} AND ativo AND excluido_em IS NULL
+      AND NOT (${u.perfil === 'ATENDENTE'}::boolean AND perfil = 'ATENDENTE')`);
     return ok ? chaveDireta(u.id, outro) : null;
   }
   return canaisDe(u).some((c) => c.id === chave) ? chave : null;
@@ -183,6 +185,7 @@ export async function rotasChat(app: FastifyInstance) {
         COALESCE(u.ultimo_acesso_em > NOW() - make_interval(mins => ${ONLINE_MIN}), false) AS online
       FROM usuarios u LEFT JOIN usuario_fotos f ON f.usuario_id = u.id
       WHERE u.loja_id = ${u.lojaId} AND u.ativo AND u.excluido_em IS NULL AND u.id <> ${u.id}
+        AND NOT (${u.perfil === 'ATENDENTE'}::boolean AND u.perfil = 'ATENDENTE')
       ORDER BY u.nome`);
     const [eu] = await linhas(db, sql`SELECT em FROM usuario_fotos WHERE usuario_id = ${u.id}`);
     // Ícone do canal: o que o Presidente escolheu nesta empresa ou o padrão do tipo.
@@ -193,11 +196,11 @@ export async function rotasChat(app: FastifyInstance) {
         tipo: 'canal' as const, id: c.id as string, nome: c.nome as string, descricao: c.descricao as string, icone: icones.get(c.id) ?? (c.icone as string),
         podePostar: podePostarNoCanal(u.perfil, c.id, pode(u, 'chat.avisos')), ...(info.get(c.id) ?? vazio), ...pref(c.id, info.get(c.id)?.ultimaId ?? 0),
       })),
-      pessoas: [{
+      pessoas: [...(u.perfil === 'ATENDENTE' ? [] : [{
         tipo: 'pessoa' as const, id: `d:${SISTEMA_ID}`, usuarioId: SISTEMA_ID, nome: SISTEMA_NOME, cargo: 'Avisos automáticos',
         perfil: 'ADMIN', online: false, fotoV: null, podePostar: false,
         ...(info.get(chaveDireta(u.id, SISTEMA_ID)) ?? vazio), ...pref(chaveDireta(u.id, SISTEMA_ID), info.get(chaveDireta(u.id, SISTEMA_ID))?.ultimaId ?? 0),
-      }, ...pessoas.map((p) => ({
+      }]), ...pessoas.map((p) => ({
         tipo: 'pessoa' as const, id: `d:${p.id}`, usuarioId: p.id as string, nome: p.nome as string, cargo: p.cargo as string | null,
         perfil: p.perfil as string, online: !!p.online, fotoV: p.foto_em ? new Date(p.foto_em).getTime() : null,
         podePostar: true, ...(info.get(chaveDireta(u.id, p.id)) ?? vazio), ...pref(chaveDireta(u.id, p.id), info.get(chaveDireta(u.id, p.id))?.ultimaId ?? 0),
