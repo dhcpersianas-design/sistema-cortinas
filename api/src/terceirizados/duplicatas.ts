@@ -1,5 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { Banco } from '../db/conexao.js';
+import { publicarAvisoSistema } from '../chat/avisos-sistema.js';
+import { chaveDireta, SISTEMA_ID } from '../chat/canais.js';
 
 /**
  * Reuniões manuais que repetem um serviço terceirizado (Gabriel, 16/12/2026, etapa 2 do espelhamento).
@@ -11,7 +13,7 @@ const norm = (s: string | null) => (s ?? '').normalize('NFD').replace(/[̀-ͯ]/g
 const bate = (a: string, b: string) => a.length >= 3 && b.length >= 3 && (a === b || a.includes(b) || b.includes(a));
 
 export type Duplicata = {
-  reuniaoId: string; reuniaoTitulo: string; reuniaoData: string; reuniaoHora: string; reuniaoCliente: string | null; responsavelNome: string;
+  reuniaoId: string; reuniaoTitulo: string; reuniaoData: string; reuniaoHora: string; reuniaoCliente: string | null; responsavelNome: string; responsavelId: string;
   servicoId: string; servicoPedido: string; servicoCliente: string; servicoProduto: string; servicoTotal: string; servicoStatus: string;
   confianca: 'ALTA' | 'MEDIA';
 };
@@ -19,10 +21,10 @@ export type Duplicata = {
 export async function listarDuplicatas(db: Banco, lojaId: string): Promise<Duplicata[]> {
   const reu = (await db.execute(sql`
     SELECT r.id, r.titulo, to_char(r.data_inicio AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD') AS data,
-           to_char(r.data_inicio AT TIME ZONE 'America/Sao_Paulo', 'HH24:MI') AS hora, c.nome_completo AS cliente, u.nome AS responsavel
+           to_char(r.data_inicio AT TIME ZONE 'America/Sao_Paulo', 'HH24:MI') AS hora, c.nome_completo AS cliente, u.nome AS responsavel, r.responsavel_id AS "responsavelId"
       FROM reunioes r JOIN usuarios u ON u.id = r.responsavel_id LEFT JOIN clientes c ON c.id = r.cliente_id
      WHERE r.loja_id = ${lojaId} AND r.status = 'AGENDADA' ORDER BY r.data_inicio`)).rows as
-    { id: string; titulo: string; data: string; hora: string; cliente: string | null; responsavel: string }[];
+    { id: string; titulo: string; data: string; hora: string; cliente: string | null; responsavel: string; responsavelId: string }[];
   const ser = (await db.execute(sql`
     SELECT id, pedido, to_char(data_servico, 'YYYY-MM-DD') AS data, cliente, produto, total_receber::text AS total, status
       FROM servicos_terceirizados WHERE loja_id = ${lojaId} ORDER BY data_servico, numero_pedido`)).rows as
@@ -35,7 +37,7 @@ export async function listarDuplicatas(db: Banco, lojaId: string): Promise<Dupli
       const ns = norm(s.cliente);
       const alta = bate(nc, ns); const media = !alta && ns.length >= 3 && nt.includes(ns);
       if (!alta && !media) continue;
-      out.push({ reuniaoId: r.id, reuniaoTitulo: r.titulo, reuniaoData: r.data, reuniaoHora: r.hora, reuniaoCliente: r.cliente, responsavelNome: r.responsavel,
+      out.push({ reuniaoId: r.id, reuniaoTitulo: r.titulo, reuniaoData: r.data, reuniaoHora: r.hora, reuniaoCliente: r.cliente, responsavelNome: r.responsavel, responsavelId: r.responsavelId,
         servicoId: s.id, servicoPedido: s.pedido, servicoCliente: s.cliente, servicoProduto: s.produto, servicoTotal: s.total, servicoStatus: s.status,
         confianca: alta ? 'ALTA' : 'MEDIA' });
     }
@@ -55,7 +57,13 @@ export async function cancelarDuplicatas(db: Banco, lojaId: string, itens: { reu
     const motivo = `Duplicada de serviço terceirizado nº ${d.servicoPedido}`;
     const { rowCount } = await db.execute(sql`UPDATE reunioes SET status = 'CANCELADA', cancelada_em = NOW(), motivo_cancelamento = ${motivo}, atualizado_em = NOW()
       WHERE id = ${it.reuniaoId} AND loja_id = ${lojaId} AND status = 'AGENDADA'`);
-    if (rowCount) { canceladas++; feitas.add(it.reuniaoId); } else ignoradas.push(it.reuniaoId);
+    if (rowCount) {
+      canceladas++; feitas.add(it.reuniaoId);
+      // Avisa o responsável pela reunião (conversa direta do Sistema; o Funcionário também enxerga). Falha no chat não desfaz o cancelamento.
+      const quando = `${d.reuniaoData.split('-').reverse().join('/')} ${d.reuniaoHora}`;
+      await publicarAvisoSistema(db, { lojaId, setor: 'AGENDA', canais: [chaveDireta(SISTEMA_ID, d.responsavelId)],
+        texto: `Sua reunião "${d.reuniaoTitulo}" de ${quando} foi cancelada. Motivo: ${motivo}.` }).catch(() => []);
+    } else ignoradas.push(it.reuniaoId);
   }
   return { canceladas, ignoradas };
 }

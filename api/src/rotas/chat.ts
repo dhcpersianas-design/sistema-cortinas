@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { exigir } from '../auth/plugin.js';
 import type { UsuarioSessao } from '../auth/sessao.js';
 import {
-  CANAIS, canaisDoPerfil, chaveDireta, ehDireta, ICONES_CANAL, outroDaDireta, participaDaDireta, podePostarNoCanal, SISTEMA_ID, TEM_SENHA,
+  CANAIS, canaisDoPerfil, chaveDireta, ehDireta, ICONES_CANAL, outroDaDireta, participaDaDireta, podePostarNoCanal, SISTEMA_ID, SISTEMA_NOME, TEM_SENHA,
 } from '../chat/canais.js';
 import { etiquetaDe } from '../chat/etiquetas.js';
 import { assinar, publicar } from '../chat/barramento.js';
@@ -64,6 +64,8 @@ const linhas = async (db: Banco, q: ReturnType<typeof sql>): Promise<Linha[]> =>
 async function resolver(db: Banco, u: UsuarioSessao, chave: string): Promise<string | null> {
   if (chave.startsWith('d:')) {
     const outro = chave.slice(2);
+    // "Sistema" é uma conversa direta só de leitura (avisos automáticos para a pessoa); não é um usuário.
+    if (outro === SISTEMA_ID) return chaveDireta(u.id, SISTEMA_ID);
     if (!uuid.safeParse(outro).success || outro === u.id) return null;
     const [ok] = await linhas(db, sql`SELECT 1 FROM usuarios WHERE id = ${outro} AND loja_id = ${u.lojaId} AND ativo AND excluido_em IS NULL`);
     return ok ? chaveDireta(u.id, outro) : null;
@@ -191,11 +193,15 @@ export async function rotasChat(app: FastifyInstance) {
         tipo: 'canal' as const, id: c.id as string, nome: c.nome as string, descricao: c.descricao as string, icone: icones.get(c.id) ?? (c.icone as string),
         podePostar: podePostarNoCanal(u.perfil, c.id, pode(u, 'chat.avisos')), ...(info.get(c.id) ?? vazio), ...pref(c.id, info.get(c.id)?.ultimaId ?? 0),
       })),
-      pessoas: pessoas.map((p) => ({
+      pessoas: [{
+        tipo: 'pessoa' as const, id: `d:${SISTEMA_ID}`, usuarioId: SISTEMA_ID, nome: SISTEMA_NOME, cargo: 'Avisos automáticos',
+        perfil: 'ADMIN', online: false, fotoV: null, podePostar: false,
+        ...(info.get(chaveDireta(u.id, SISTEMA_ID)) ?? vazio), ...pref(chaveDireta(u.id, SISTEMA_ID), info.get(chaveDireta(u.id, SISTEMA_ID))?.ultimaId ?? 0),
+      }, ...pessoas.map((p) => ({
         tipo: 'pessoa' as const, id: `d:${p.id}`, usuarioId: p.id as string, nome: p.nome as string, cargo: p.cargo as string | null,
         perfil: p.perfil as string, online: !!p.online, fotoV: p.foto_em ? new Date(p.foto_em).getTime() : null,
         podePostar: true, ...(info.get(chaveDireta(u.id, p.id)) ?? vazio), ...pref(chaveDireta(u.id, p.id), info.get(chaveDireta(u.id, p.id))?.ultimaId ?? 0),
-      })),
+      }))],
     };
   });
 
@@ -238,6 +244,7 @@ export async function rotasChat(app: FastifyInstance) {
     if (!texto && !anexo && !arquivoId) return res.code(400).send({ erro: 'Escreva uma mensagem ou anexe um arquivo.' });
     const conv = await resolver(db, u, c.data.conversa);
     if (!conv) return res.code(403).send({ erro: 'Acesso não autorizado para o seu perfil' });
+    if (conv.includes(SISTEMA_ID)) return res.code(403).send({ erro: 'O Sistema só envia avisos; não dá para responder.' });
     if (!ehDireta(conv) && !podePostarNoCanal(u.perfil, conv, pode(u, 'chat.avisos'))) {
       return res.code(403).send({ erro: 'Só o Administrador pode postar neste canal.' });
     }
