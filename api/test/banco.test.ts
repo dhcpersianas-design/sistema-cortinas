@@ -18,7 +18,7 @@ describe('migrações e seed da especificação', () => {
 
   it('carrega categorias, plano de contas, loja única e parâmetros', async () => {
     expect(await contar('SELECT COUNT(*) n FROM categorias_produto')).toBe(25); // 4 principais + Serviços + subcategorias (0011) + Persidress e Trilhos Motorizados (0014)
-    expect(await contar('SELECT COUNT(*) n FROM plano_contas')).toBe(21); // 16 da especificação + 4 do financeiro + 1.05 serviços terceirizados (0077)
+    expect(await contar('SELECT COUNT(*) n FROM plano_contas')).toBe(23); // 16 da especificação + 4 do financeiro + 1.05 serviços terceirizados (0077) + 5.06 e 5.07 (0081)
     expect(await contar('SELECT COUNT(*) n FROM lojas')).toBe(1);
     // Ordem pela vigência: fica o valor mais novo de cada chave (o que o sistema usa).
     const { rows } = await pool.query('SELECT chave, valor FROM parametros_sistema ORDER BY chave, vigente_desde');

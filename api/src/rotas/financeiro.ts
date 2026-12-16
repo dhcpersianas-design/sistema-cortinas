@@ -7,7 +7,7 @@ import { pode } from '../auth/permissoes.js';
 import { mensagemErro, termoLike, textoOpcional } from '../cadastros/campos.js';
 import { parametro } from '../catalogo/parametros.js';
 import {
-  ErroFinanceiro, estornarRecebimento, FORMAS_RECEBIMENTO, inserirLancamento, contaPadrao, receberDoCliente, rotinaFinanceira,
+  ErroFinanceiro, estornarRecebimento, FORMAS_RECEBIMENTO, inserirLancamento, contaPadrao, receberDoCliente, rotinaFinanceira, gerarContasFixas,
   situacaoMei, NOME_FORMA, taxaDe, BANDEIRAS, simularCartao,
 } from '../financeiro/servico.js';
 import { ErroPedido, lerPedido, pedidoNoEscopo, registrarEvento } from '../pedidos/servico.js';
@@ -103,7 +103,7 @@ export async function rotasFinanceiro(app: FastifyInstance) {
                       WHERE r.loja_id = ${lojaId} AND pc.codigo = '5.04' AND r.ativo AND r.valor > 0) AS das`);
     const pendencias: string[] = [];
     if (!conf!.taxas) pendencias.push('As taxas da maquininha ainda estão em 0%. Preencha em Configurar > Taxas para o lucro sair certo.');
-    if (!conf!.das) pendencias.push('O DAS do MEI ainda não está ligado. Informe o valor em Configurar > Despesas fixas.');
+    if (!conf!.das) pendencias.push('O DAS do MEI ainda não está ligado. Informe o valor em Contas fixas.');
     return {
       hoje, faixas, saldo: saldo.toFixed(2), contas, mei: await situacaoMei(app.db, lojaId),
       semNota, instaladosComSaldo, pendencias,
@@ -150,7 +150,7 @@ export async function rotasFinanceiro(app: FastifyInstance) {
              l.forma_pagamento AS forma, l.numero_parcela AS parcela, l.total_parcelas AS "totalParcelas",
              l.valor_bruto AS valor, l.taxa_transacao AS taxa, l.valor_liquido AS liquido,
              to_char(l.data_competencia, 'YYYY-MM-DD') AS competencia, to_char(l.data_vencimento, 'YYYY-MM-DD') AS vencimento,
-             to_char(l.data_liquidacao, 'YYYY-MM-DD') AS liquidacao, l.status, l.cartao, l.editado_manual AS editado,
+             to_char(l.data_liquidacao, 'YYYY-MM-DD') AS liquidacao, l.status, l.cartao, l.editado_manual AS editado, l.valor_estimado AS estimado,
              (l.status = 'PREVISTO' AND l.data_vencimento < ${hoje}::date) AS vencido,
              pc.codigo AS "contaCodigo", pc.nome AS "contaNome", pc.id AS "planoContaId", cf.nome AS "contaFinanceira", l.conta_id AS "contaFinanceiraId", l.observacoes,
              l.valor_original AS "valorOriginal", (SELECT COUNT(*) FROM lancamento_anexos a WHERE a.lancamento_id = l.id)::int AS anexos
@@ -268,6 +268,7 @@ export async function rotasFinanceiro(app: FastifyInstance) {
         forma_pagamento = CASE WHEN ${e.forma === undefined} THEN forma_pagamento ELSE ${e.forma ?? null}::forma_pagamento_enum END,
         conta_id = CASE WHEN ${e.contaFinanceiraId === undefined} THEN conta_id ELSE ${e.contaFinanceiraId ?? null}::uuid END,
         observacoes = CASE WHEN ${e.observacoes === undefined} THEN observacoes ELSE ${e.observacoes ?? null} END,
+        valor_estimado = CASE WHEN ${valor}::numeric IS NULL THEN valor_estimado ELSE FALSE END,
         editado_manual = TRUE, atualizado_em = NOW()
       WHERE id = ${l.id}`);
     return { ok: true };
@@ -291,7 +292,7 @@ export async function rotasFinanceiro(app: FastifyInstance) {
         valor_original = CASE WHEN ${e.valor ?? null}::numeric IS NOT NULL AND ${e.valor ?? null}::numeric <> valor_bruto THEN COALESCE(valor_original, valor_bruto) ELSE valor_original END,
         valor_bruto = COALESCE(${e.valor ?? null}::numeric, valor_bruto),
         valor_liquido = COALESCE(${e.valor ?? null}::numeric, valor_bruto) - taxa_transacao,
-        editado_manual = editado_manual OR ${e.valor !== undefined}, liquidado_por_id = ${req.usuario!.id}, atualizado_em = NOW()
+        valor_estimado = FALSE, editado_manual = editado_manual OR ${e.valor !== undefined}, liquidado_por_id = ${req.usuario!.id}, atualizado_em = NOW()
       WHERE id = ${l.id}`);
     return { ok: true };
   });
@@ -429,18 +430,12 @@ export async function rotasFinanceiro(app: FastifyInstance) {
         FROM taxas_pagamento WHERE loja_id = ${lojaId}
        ORDER BY array_position(ARRAY['TODAS','VISA_MASTER','LINK','ELO_AMEX']::text[], bandeira::text),
                 array_position(ARRAY['PIX','DINHEIRO','BOLETO','DEBITO','CREDITO_AVISTA','CREDITO_PARCELADO']::text[], forma_pagamento::text), parcelas`);
-    const { rows: recorrentes } = await app.db.execute(sql`
-      SELECT r.id, r.descricao, r.plano_conta_id AS "planoContaId", pc.codigo AS "contaCodigo", pc.nome AS "contaNome",
-             r.fornecedor_id AS "fornecedorId", f.nome_fantasia AS fornecedor, r.valor, r.dia_vencimento AS dia,
-             to_char(r.inicio, 'YYYY-MM-DD') AS inicio, r.ativo
-        FROM despesas_recorrentes r JOIN plano_contas pc ON pc.id = r.plano_conta_id LEFT JOIN fornecedores f ON f.id = r.fornecedor_id
-       WHERE r.loja_id = ${lojaId} ORDER BY r.ativo DESC, r.descricao`);
     const { rows: plano } = await app.db.execute(sql`SELECT id, codigo, nome, grupo_dre AS grupo FROM plano_contas WHERE loja_id = ${lojaId} ORDER BY codigo`);
     const parametros = [];
     for (const [chave, meta] of Object.entries(PARAMETROS_EDITAVEIS)) {
       parametros.push({ chave, ...meta, valor: await parametro(app.db, lojaId, chave) });
     }
-    return { taxas, contas: await saldosContas(lojaId), recorrentes, planoContas: plano, parametros };
+    return { taxas, contas: await saldosContas(lojaId), planoContas: plano, parametros };
   });
 
   app.put('/api/financeiro/taxas', config, async (req, res) => {
@@ -510,51 +505,125 @@ export async function rotasFinanceiro(app: FastifyInstance) {
     return { ok: true };
   });
 
-  const recorrenteEntrada = z.object({
+  // ---------------------------------------------------------------- contas fixas (etapa 2, 16/12/2026)
+  const fixaEntrada = z.object({
     descricao: z.string().trim().min(2).max(150),
     planoContaId: z.coerce.number().int(),
     fornecedorId: uuid.nullish(),
+    contaFinanceiraId: uuid.nullish(),
     valor: dinheiroTxt,
+    variavel: z.boolean().default(false),
     dia: z.coerce.number().int().min(1).max(28),
     inicio: dataTxt.optional(),
+    fim: dataTxt.nullish(),
+    observacoes: textoOpcional(500),
     ativo: z.boolean().default(true),
   });
   async function validarContaDespesa(lojaId: string, id: number) {
     const [pc] = (await app.db.execute<{ grupo: string }>(sql`SELECT grupo_dre AS grupo FROM plano_contas WHERE id = ${id} AND loja_id = ${lojaId}`)).rows;
     return pc && pc.grupo !== 'RECEITA';
   }
-  app.post('/api/financeiro/recorrentes', config, async (req, res) => {
-    const e = corpoOu400(recorrenteEntrada, req, res);
-    if (!e) return;
-    if (!await validarContaDespesa(req.usuario!.lojaId, e.planoContaId)) return res.code(400).send({ erro: 'Escolha uma conta de despesa.' });
-    await app.db.execute(sql`INSERT INTO despesas_recorrentes (loja_id, descricao, plano_conta_id, fornecedor_id, valor, dia_vencimento, inicio, ativo)
-      VALUES (${req.usuario!.lojaId}, ${e.descricao}, ${e.planoContaId}, ${e.fornecedorId ?? null}, ${e.valor}, ${e.dia},
-              date_trunc('month', COALESCE(${e.inicio ?? null}::date, CURRENT_DATE))::date, ${e.ativo})`);
+  async function validarFixa(req: FastifyRequest, res: FastifyReply, e: z.infer<typeof fixaEntrada>) {
+    const lojaId = req.usuario!.lojaId;
+    if (!await validarContaDespesa(lojaId, e.planoContaId)) { res.code(400).send({ erro: 'Escolha uma categoria de despesa.' }); return false; }
+    if (e.contaFinanceiraId && !(await contaDaLoja(lojaId, e.contaFinanceiraId))) { res.code(400).send({ erro: 'Conta ou cartão não encontrado.' }); return false; }
+    if (d(e.valor).lte(0)) { res.code(400).send({ erro: 'Informe o valor (na conta variável, o valor estimado).' }); return false; }
+    if (e.fim && e.inicio && e.fim < e.inicio) { res.code(400).send({ erro: 'O fim não pode ser antes do início.' }); return false; }
+    return true;
+  }
+  const gerar = (lojaId: string) => app.db.transaction(async (tx) => { await tx.execute(sql`SELECT pg_advisory_xact_lock(727006)`); await gerarContasFixas(tx, lojaId); });
+
+  /** Contas fixas da empresa com os próximos meses (lançamentos de A pagar) e o histórico já pago. */
+  app.get('/api/financeiro/contas-fixas', admin, async (req) => {
+    const lojaId = req.usuario!.lojaId;
+    await gerar(lojaId);
+    const { rows: fixas } = await app.db.execute(sql`
+      SELECT r.id, r.descricao, r.plano_conta_id AS "planoContaId", pc.codigo AS "contaCodigo", pc.nome AS "contaNome",
+             r.fornecedor_id AS "fornecedorId", f.nome_fantasia AS fornecedor, r.conta_id AS "contaFinanceiraId", cf.nome AS "contaFinanceira",
+             r.valor, r.valor_variavel AS variavel, r.dia_vencimento AS dia, to_char(r.inicio, 'YYYY-MM-DD') AS inicio,
+             to_char(r.fim, 'YYYY-MM-DD') AS fim, r.observacoes, r.ativo,
+             (SELECT COUNT(*)::int FROM lancamentos_financeiros l WHERE l.despesa_recorrente_id = r.id AND l.status = 'LIQUIDADO') AS pagos
+        FROM despesas_recorrentes r JOIN plano_contas pc ON pc.id = r.plano_conta_id
+        LEFT JOIN fornecedores f ON f.id = r.fornecedor_id LEFT JOIN contas_financeiras cf ON cf.id = r.conta_id
+       WHERE r.loja_id = ${lojaId} ORDER BY r.ativo DESC, r.descricao`);
+    const { rows: meses } = await app.db.execute(sql`
+      SELECT l.id, l.despesa_recorrente_id AS "fixaId", to_char(l.mes_referencia, 'YYYY-MM') AS mes, l.valor_bruto AS valor,
+             l.valor_original AS "valorOriginal", to_char(l.data_vencimento, 'YYYY-MM-DD') AS vencimento, l.status,
+             l.valor_estimado AS estimado, l.editado_manual AS editado
+        FROM lancamentos_financeiros l
+       WHERE l.loja_id = ${lojaId} AND l.despesa_recorrente_id IS NOT NULL AND l.status <> 'CANCELADO'
+         AND l.mes_referencia >= (date_trunc('month', CURRENT_DATE) - INTERVAL '2 months')::date
+       ORDER BY l.mes_referencia`);
+    const { rows: contas } = await app.db.execute(sql`SELECT id, nome, tipo, ativo FROM contas_financeiras WHERE loja_id = ${lojaId} ORDER BY nome`);
+    const { rows: plano } = await app.db.execute(sql`SELECT id, codigo, nome, grupo_dre AS grupo FROM plano_contas WHERE loja_id = ${lojaId} ORDER BY codigo`);
+    return { fixas, meses, contas, planoContas: plano };
+  });
+
+  app.post('/api/financeiro/contas-fixas', admin, async (req, res) => {
+    const e = corpoOu400(fixaEntrada, req, res);
+    if (!e || !await validarFixa(req, res, e)) return;
+    const lojaId = req.usuario!.lojaId;
+    await app.db.execute(sql`INSERT INTO despesas_recorrentes (loja_id, descricao, plano_conta_id, fornecedor_id, conta_id, valor, valor_variavel, dia_vencimento, inicio, fim, observacoes, ativo)
+      VALUES (${lojaId}, ${e.descricao}, ${e.planoContaId}, ${e.fornecedorId ?? null}, ${e.contaFinanceiraId ?? null}, ${e.valor}, ${e.variavel}, ${e.dia},
+              date_trunc('month', COALESCE(${e.inicio ?? null}::date, CURRENT_DATE))::date, ${e.fim ?? null}::date, ${e.observacoes ?? null}, ${e.ativo})`);
+    await gerar(lojaId);
     return res.code(201).send({ ok: true });
   });
-  app.put<{ Params: { id: string } }>('/api/financeiro/recorrentes/:id', config, async (req, res) => {
+
+  app.put<{ Params: { id: string } }>('/api/financeiro/contas-fixas/:id', admin, async (req, res) => {
     const id = Number(req.params.id);
-    if (!Number.isInteger(id)) return res.code(404).send({ erro: 'Despesa fixa não encontrada.' });
-    const e = corpoOu400(recorrenteEntrada, req, res);
-    if (!e) return;
-    if (!await validarContaDespesa(req.usuario!.lojaId, e.planoContaId)) return res.code(400).send({ erro: 'Escolha uma conta de despesa.' });
-    // Ligar uma despesa que estava desligada começa a lançar a partir deste mês (não cobra meses passados).
+    if (!Number.isInteger(id)) return res.code(404).send({ erro: 'Conta fixa não encontrada.' });
+    const e = corpoOu400(fixaEntrada, req, res);
+    if (!e || !await validarFixa(req, res, e)) return;
+    const lojaId = req.usuario!.lojaId;
+    // Ligar uma conta que estava desligada volta a lançar a partir deste mês (não cobra meses parados).
     const r = await app.db.execute(sql`UPDATE despesas_recorrentes SET descricao = ${e.descricao}, plano_conta_id = ${e.planoContaId},
-        fornecedor_id = ${e.fornecedorId ?? null}, valor = ${e.valor}, dia_vencimento = ${e.dia},
+        fornecedor_id = ${e.fornecedorId ?? null}, conta_id = ${e.contaFinanceiraId ?? null}, valor = ${e.valor}, valor_variavel = ${e.variavel},
+        dia_vencimento = ${e.dia}, fim = ${e.fim ?? null}::date, observacoes = ${e.observacoes ?? null},
         inicio = CASE WHEN ${e.inicio ?? null}::date IS NOT NULL THEN date_trunc('month', ${e.inicio ?? null}::date)::date
                       WHEN NOT ativo AND ${e.ativo} THEN date_trunc('month', CURRENT_DATE)::date ELSE inicio END,
         ativo = ${e.ativo}
-      WHERE id = ${id} AND loja_id = ${req.usuario!.lojaId}`);
-    if (!r.rowCount) return res.code(404).send({ erro: 'Despesa fixa não encontrada.' });
-    // Lançamentos futuros ainda em aberto acompanham o novo valor e o novo dia.
-    await app.db.execute(sql`UPDATE lancamentos_financeiros SET valor_bruto = ${e.valor}, valor_liquido = ${e.valor},
-        data_vencimento = (mes_referencia + (${e.dia} - 1)), data_competencia = (mes_referencia + (${e.dia} - 1)), atualizado_em = NOW()
-      WHERE despesa_recorrente_id = ${id} AND status = 'PREVISTO' AND NOT editado_manual
+      WHERE id = ${id} AND loja_id = ${lojaId}`);
+    if (!r.rowCount) return res.code(404).send({ erro: 'Conta fixa não encontrada.' });
+    // Meses futuros em aberto e sem ajuste acompanham valor, dia, categoria, fornecedor, conta e observação novos. Mês ajustado e mês pago não mudam.
+    await app.db.execute(sql`UPDATE lancamentos_financeiros SET valor_bruto = ${e.valor}, valor_liquido = ${e.valor}, valor_estimado = ${e.variavel},
+        data_vencimento = (mes_referencia + (${e.dia} - 1)), data_competencia = (mes_referencia + (${e.dia} - 1)),
+        plano_conta_id = ${e.planoContaId}, fornecedor_id = ${e.fornecedorId ?? null}, conta_id = ${e.contaFinanceiraId ?? null}, observacoes = ${e.observacoes ?? null},
+        atualizado_em = NOW()
+      WHERE despesa_recorrente_id = ${id} AND loja_id = ${lojaId} AND status = 'PREVISTO' AND NOT editado_manual
         AND mes_referencia >= date_trunc('month', CURRENT_DATE)::date`);
-    if (!e.ativo) {
-      await app.db.execute(sql`UPDATE lancamentos_financeiros SET status = 'CANCELADO', atualizado_em = NOW()
-        WHERE despesa_recorrente_id = ${id} AND status = 'PREVISTO' AND mes_referencia > date_trunc('month', CURRENT_DATE)::date`);
-    }
+    // Pausada/encerrada: some só o que ainda não aconteceu (meses futuros em aberto). Histórico e meses pagos ficam.
+    const hoje = hojeLoja();
+    await app.db.execute(sql`DELETE FROM lancamentos_financeiros
+      WHERE despesa_recorrente_id = ${id} AND loja_id = ${lojaId} AND status = 'PREVISTO' AND NOT editado_manual
+        AND mes_referencia > date_trunc('month', ${hoje}::date)::date AND (NOT ${e.ativo} OR (${e.fim ?? null}::date IS NOT NULL AND data_vencimento > ${e.fim ?? null}::date))`);
+    await app.db.execute(sql`UPDATE lancamentos_financeiros SET status = 'CANCELADO', atualizado_em = NOW()
+      WHERE despesa_recorrente_id = ${id} AND loja_id = ${lojaId} AND status = 'PREVISTO' AND editado_manual
+        AND mes_referencia > date_trunc('month', ${hoje}::date)::date AND (NOT ${e.ativo} OR (${e.fim ?? null}::date IS NOT NULL AND data_vencimento > ${e.fim ?? null}::date))`);
+    await gerar(lojaId);
+    return { ok: true };
+  });
+
+  /** Ajusta o valor (e, se quiser, o vencimento) de UM mês, sem mexer nos demais. Mês pago não se ajusta (use a baixa com valor pago). */
+  app.put<{ Params: { id: string; mes: string } }>('/api/financeiro/contas-fixas/:id/mes/:mes', admin, async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || !/^\d{4}-\d{2}$/.test(req.params.mes)) return res.code(404).send({ erro: 'Conta fixa ou mês não encontrado.' });
+    const e = corpoOu400(z.object({ valor: dinheiroTxt, vencimento: dataTxt.optional() }), req, res);
+    if (!e) return;
+    if (d(e.valor).lte(0)) return res.code(400).send({ erro: 'O valor precisa ser maior que zero.' });
+    const lojaId = req.usuario!.lojaId;
+    const [fx] = (await app.db.execute<{ id: number }>(sql`SELECT id FROM despesas_recorrentes WHERE id = ${id} AND loja_id = ${lojaId}`)).rows;
+    if (!fx) return res.code(404).send({ erro: 'Conta fixa não encontrada.' });
+    await gerar(lojaId);
+    const ref = `${req.params.mes}-01`;
+    const [l] = (await app.db.execute<{ id: string; status: string }>(sql`
+      SELECT id, status FROM lancamentos_financeiros WHERE despesa_recorrente_id = ${id} AND loja_id = ${lojaId} AND mes_referencia = ${ref}::date`)).rows;
+    if (!l) return res.code(404).send({ erro: 'Esse mês ainda não foi lançado para esta conta fixa.' });
+    if (l.status !== 'PREVISTO') return res.code(409).send({ erro: 'Mês já pago ou cancelado. Para pago com valor diferente, desfaça o pagamento ou use a baixa com valor pago.' });
+    if (e.vencimento && e.vencimento.slice(0, 7) !== req.params.mes) return res.code(400).send({ erro: 'O vencimento precisa ficar dentro do mesmo mês.' });
+    await app.db.execute(sql`UPDATE lancamentos_financeiros SET valor_bruto = ${e.valor}, valor_liquido = ${e.valor}, valor_estimado = FALSE, editado_manual = TRUE,
+        data_vencimento = COALESCE(${e.vencimento ?? null}::date, data_vencimento), data_competencia = COALESCE(${e.vencimento ?? null}::date, data_competencia),
+        atualizado_em = NOW() WHERE id = ${l.id}`);
     return { ok: true };
   });
 

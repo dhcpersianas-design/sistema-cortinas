@@ -38,7 +38,7 @@ describe('Funcionário no financeiro', () => {
     expect((await req(func, 'GET', '/api/financeiro/config')).statusCode).toBe(403);
     expect((await req(admin, 'GET', '/api/financeiro/config')).statusCode).toBe(200);
     for (const [m, u] of [['PUT', '/api/financeiro/taxas'], ['POST', '/api/financeiro/taxas'], ['POST', '/api/financeiro/contas'], ['PUT', '/api/financeiro/contas/1'],
-      ['POST', '/api/financeiro/recorrentes'], ['PUT', '/api/financeiro/recorrentes/1'], ['PUT', '/api/financeiro/parametros']] as const) {
+      ['PUT', '/api/financeiro/parametros']] as const) {
       expect((await req(func, m, u, { x: 1 })).statusCode, `${m} ${u}`).toBe(403);
     }
   });

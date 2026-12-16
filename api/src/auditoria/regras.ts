@@ -126,8 +126,9 @@ export const REGRAS: Record<string, Regra> = {
   'POST /api/pedidos/:id/receber': { tipo: 'FINANCEIRO', acao: 'Recebimento do pedido registrado', alvo: 'pedido' },
   'POST /api/financeiro/contas': { tipo: 'FINANCEIRO', acao: 'Conta criada' },
   'PUT /api/financeiro/contas/:id': { tipo: 'FINANCEIRO', acao: 'Conta editada' },
-  'POST /api/financeiro/recorrentes': { tipo: 'FINANCEIRO', acao: 'Despesa recorrente criada' },
-  'PUT /api/financeiro/recorrentes/:id': { tipo: 'FINANCEIRO', acao: 'Despesa recorrente editada' },
+  'POST /api/financeiro/contas-fixas': { tipo: 'FINANCEIRO', acao: 'Conta fixa criada' },
+  'PUT /api/financeiro/contas-fixas/:id': { tipo: 'FINANCEIRO', acao: 'Conta fixa editada/pausada' },
+  'PUT /api/financeiro/contas-fixas/:id/mes/:mes': { tipo: 'FINANCEIRO', acao: 'Valor de um mês da conta fixa ajustado' },
   // Equipe (nunca grava senha)
   'POST /api/usuarios': { tipo: 'EQUIPE', acao: 'Usuário criado', alvo: 'usuario', corpo: ['nome', 'perfil', 'cargo'] },
   'PATCH /api/usuarios/:id': { tipo: 'EQUIPE', acao: 'Usuário editado (perfil/permissões)', alvo: 'usuario', corpo: ['perfil', 'podeVerCustos', 'descontoMaxPct', 'comissaoPadrao', 'ativo', 'nome', 'cargo'] },

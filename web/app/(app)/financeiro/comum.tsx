@@ -18,7 +18,7 @@ export type Lancamento = {
   id: string; tipo: 'RECEITA' | 'DESPESA'; origem: string; descricao: string; pedidoId?: string | null; pedidoNumero?: string | null;
   cliente?: string | null; fornecedor: string | null; fornecedorId?: string | null; forma: string | null; parcela: number; totalParcelas: number;
   valor: string; taxa: string; liquido: string; competencia?: string; vencimento: string; liquidacao: string | null;
-  status: 'PREVISTO' | 'LIQUIDADO' | 'CANCELADO'; cartao: boolean; vencido: boolean; editado?: boolean;
+  status: 'PREVISTO' | 'LIQUIDADO' | 'CANCELADO'; cartao: boolean; vencido: boolean; editado?: boolean; estimado?: boolean;
   contaCodigo?: string; contaNome?: string; planoContaId?: number; contaFinanceira?: string | null; contaFinanceiraId?: string | null; observacoes?: string | null; valorOriginal?: string | null; anexos?: number;
 };
 

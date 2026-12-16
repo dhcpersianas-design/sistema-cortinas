@@ -12,6 +12,7 @@ import { moeda } from '../orcamentos/formato';
 import { hojeISO } from '../pedidos/formato';
 import { AnexosLancamento, dataCurta, enviarAnexo, FORMAS_RECEB, FormBaixa, OpcoesConta, FormReceber, nomeForma, ORIGEM, situacao, type Lancamento } from './comum';
 import { Configuracoes } from './configuracoes';
+import { ContasFixas } from './contas-fixas';
 
 type Mei = { ano: string; limite: string; vendido: string; recebido: string; usadoPct: string; restante: string; nivel: 'OK' | 'ALERTA' | 'ESTOUROU'; mensagem: string | null; alertaPct: string };
 type Resumo = {
@@ -21,7 +22,7 @@ type Resumo = {
   instaladosComSaldo: { id: string; numero: string; cliente: string; saldo: string }[];
 };
 
-const ABAS = [['resumo', 'Resumo'], ['receber', 'A receber'], ['pagar', 'A pagar'], ['config', 'Configurar']] as const;
+const ABAS = [['resumo', 'Resumo'], ['receber', 'A receber'], ['pagar', 'A pagar'], ['fixas', 'Contas fixas'], ['config', 'Configurar']] as const;
 /** O que as telas A receber/A pagar precisam (sem saldo inicial, taxas nem parâmetros, que são da aba Configurar). */
 type Opcoes = { contas: { id: string; nome: string; tipo: string; ativo: boolean }[]; planoContas: { id: number; codigo: string; nome: string; grupo: string }[] };
 
@@ -36,6 +37,7 @@ export function Financeiro({ podeConfigurar = false }: { podeConfigurar?: boolea
       {aba === 'resumo' && <PainelResumo irPara={(a) => (a === 'config' && !podeConfigurar ? undefined : setAba(a))} />}
       {aba === 'receber' && <Lista tipo="RECEITA" />}
       {aba === 'pagar' && <Lista tipo="DESPESA" />}
+      {aba === 'fixas' && <ContasFixas />}
       {aba === 'config' && podeConfigurar && <Configuracoes />}
     </div>
   );
@@ -200,7 +202,7 @@ function Lista({ tipo }: { tipo: 'RECEITA' | 'DESPESA' }) {
               <div key={l.id} className="rounded-md border bg-card p-3 text-sm">
                 <div className="flex flex-wrap items-start gap-2">
                   <div className="min-w-0 flex-1">
-                    <div className="font-medium">{l.descricao}</div>
+                    <div className="font-medium">{l.descricao}{l.estimado && <Badge className="ml-2 text-amber-700 dark:text-amber-400">valor a confirmar</Badge>}</div>
                     <div className="text-xs text-muted-foreground">
                       {[l.cliente ?? l.fornecedor, ORIGEM[l.origem], l.contaCodigo && `${l.contaCodigo} ${l.contaNome}`, l.forma && nomeForma(l.forma), l.contaFinanceira].filter(Boolean).join(' · ')}
                     </div>
