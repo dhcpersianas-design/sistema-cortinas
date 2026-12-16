@@ -37,6 +37,10 @@ const STATUS_SOCIAL: Record<string, string> = {
 };
 
 export const REGRAS: Record<string, Regra> = {
+  // Nota fiscal importada (XML): o conteúdo do XML nunca vai para o log, só o que foi feito.
+  'POST /api/notas-fiscais': { tipo: 'FINANCEIRO', acao: 'Nota fiscal importada (XML)' },
+  'POST /api/notas-fiscais/:id/vinculo': { tipo: 'FINANCEIRO', acao: 'Nota fiscal importada vinculada a pedido/cliente' },
+  'POST /api/notas-fiscais/:id/excluir': { tipo: 'FINANCEIRO', acao: 'Nota fiscal importada excluída' },
   // Vendedor do WhatsApp (12/12/2026): o detalhe de cada item fica na auditoria do orçamento.
   'POST /api/integracao/clientes': { tipo: 'CLIENTE', acao: 'Cliente cadastrado pelo atendimento do WhatsApp', alvo: 'cliente' },
   'POST /api/integracao/orcamentos': { tipo: 'ORCAMENTO', acao: 'Orçamento aberto pelo atendimento do WhatsApp' },
