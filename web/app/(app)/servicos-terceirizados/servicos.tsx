@@ -22,6 +22,8 @@ type Servico = {
   id: string; dataServico: string; cliente: string; pedido: string; endereco: string; numero: string;
   produto: string; quantidade: number; totalReceber: string; extras: Extra[];
   status: 'A_RECEBER' | 'RECEBIDO'; dataRecebimento: string | null; baixadoEm: string | null; baixadoPor: string | null;
+  horaInicio: string | null; duracaoHoras: number | null; responsavelId: string | null; responsavelNome: string | null; observacoes: string | null;
+  criadoPor: string | null; atualizadoPor: string | null;
 };
 type StatusFiltro = 'A_RECEBER' | 'RECEBIDO' | 'TODOS';
 /** Serviço adicional do mesmo registro (ex.: taxa de retorno); `valor` = valor total da linha, em texto BR. */
@@ -32,6 +34,7 @@ type Lista = { servicos: Servico[]; total: string; pecas: number };
 type Form = {
   id?: string; dataServico: string; cliente: string; pedido?: string; endereco: string; numero: string;
   produto: string; quantidade: string; totalReceber: string; extras: ExtraForm[];
+  horaInicio: string; duracaoHoras: string; responsavelId: string; observacoes: string;
 };
 
 const hojeISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
@@ -49,7 +52,7 @@ const COLS_REL = [
   { id: 'numero', nome: 'Número' }, { id: 'produto', nome: 'Produto' }, { id: 'quantidade', nome: 'Quantidade' }, { id: 'total', nome: 'Total a receber' },
   { id: 'recebimento', nome: 'Recebido em' },
 ];
-const vazio = (): Form => ({ dataServico: hojeISO(), cliente: '', endereco: '', numero: '', produto: '', quantidade: '1', totalReceber: '', extras: [] });
+const vazio = (): Form => ({ dataServico: hojeISO(), cliente: '', endereco: '', numero: '', produto: '', quantidade: '1', totalReceber: '', extras: [], horaInicio: '', duracaoHoras: '', responsavelId: '', observacoes: '' });
 
 export function ServicosTerceirizados() {
   const [de, setDe] = useState(primeiroDiaMes());
@@ -67,6 +70,10 @@ export function ServicosTerceirizados() {
   const [relAberto, setRelAberto] = useState(false);
   const [colsRel, setColsRel] = useState<string[]>(['cliente', 'pedido', 'produto', 'total']);
   const [tabela, setTabela] = useState<Tab[]>([]);
+  const [equipe, setEquipe] = useState<{ id: string; nome: string }[]>([]);
+  /** Conflitos de horário do responsável devolvidos pelo servidor: o usuário confirma para salvar mesmo assim. */
+  const [conflitos, setConflitos] = useState<string[] | null>(null);
+  useEffect(() => { api<{ vendedores: { id: string; nome: string }[] }>('/api/clientes-vendedores').then((r) => setEquipe(r.vendedores)).catch(() => {}); }, []);
   useEffect(() => { api<{ itens: Tab[] }>('/api/tabela-instalacao').then((r) => setTabela(r.itens)).catch(() => {}); }, []);
 
   const carregar = useCallback(async () => {
@@ -75,22 +82,28 @@ export function ServicosTerceirizados() {
   }, [de, ate, status]);
   useEffect(() => { void carregar(); }, [carregar]);
 
-  async function salvar() {
+  async function salvar(confirmarConflito = false) {
     if (!form) return;
     const quantidade = Number(form.quantidade);
     const totalReceber = numeroBR(form.totalReceber);
     if (!Number.isFinite(totalReceber)) { setErro(form.extras.length ? 'Informe o valor do serviço principal (ex.: 150,00).' : 'Informe o total a receber (ex.: 150,00).'); return; }
     const extras = form.extras.map((e) => ({ descricao: e.descricao, quantidade: Number(e.quantidade), valor: numeroBR(e.valor) }));
     if (extras.some((e) => !Number.isFinite(e.valor))) { setErro('Informe o valor de cada serviço adicionado (ex.: 50,00).'); return; }
-    setSalvando(true); setErro(null);
+    const duracaoHoras = form.duracaoHoras.trim() ? numeroBR(form.duracaoHoras) : null;
+    if (duracaoHoras !== null && !Number.isFinite(duracaoHoras)) { setErro('Duração inválida (em horas, ex.: 1,5).'); return; }
+    setSalvando(true); setErro(null); setConflitos(null);
     try {
-      const corpo = { dataServico: form.dataServico, cliente: form.cliente, endereco: form.endereco, numero: form.numero, produto: form.produto, quantidade, totalReceber, extras };
+      const corpo = { dataServico: form.dataServico, cliente: form.cliente, endereco: form.endereco, numero: form.numero, produto: form.produto, quantidade, totalReceber, extras,
+        horaInicio: form.horaInicio || null, duracaoHoras: form.horaInicio ? duracaoHoras : null, responsavelId: form.responsavelId || null, observacoes: form.observacoes.trim() || null, confirmarConflito };
       if (form.id) await api(`/api/servicos-terceirizados/${form.id}`, { method: 'PUT', corpo });
       else await api('/api/servicos-terceirizados', { method: 'POST', corpo });
       avisar('Serviço salvo.');
       setForm(null);
       await carregar();
-    } catch (e) { setErro((e as Error).message); } finally { setSalvando(false); }
+    } catch (e) {
+      const x = e as Error & { status?: number; dados?: { conflitos?: string[] } };
+      if (x.status === 409 && x.dados?.conflitos) setConflitos(x.dados.conflitos); else setErro(x.message);
+    } finally { setSalvando(false); }
   }
 
   /** Abre o relatório (PDF ou XLSX) do período da tela, só com as colunas marcadas. */
@@ -147,7 +160,7 @@ export function ServicosTerceirizados() {
   const mudarExtra = (i: number, parte: Partial<ExtraForm>, sugere = false) =>
     setForm((f) => (f ? { ...f, extras: f.extras.map((e, j) => (j === i ? (sugere ? sugerirExtra({ ...e, ...parte }) : { ...e, ...parte }) : e)) } : f));
 
-  const campo = (rotulo: string, chave: Exclude<keyof Form, 'extras'>, extra: { type?: string; inputMode?: 'numeric' | 'decimal'; placeholder?: string; list?: string } = {}) => (
+  const campo = (rotulo: string, chave: Exclude<keyof Form, 'extras' | 'responsavelId' | 'observacoes'>, extra: { type?: string; inputMode?: 'numeric' | 'decimal'; placeholder?: string; list?: string; disabled?: boolean } = {}) => (
     <div className="space-y-1">
       <Label htmlFor={`st-${chave}`}>{rotulo}</Label>
       <Input id={`st-${chave}`} value={String(form?.[chave] ?? '')} onChange={(e) => setForm((f) => { if (!f) return f; const n = { ...f, [chave]: e.target.value }; return chave === 'produto' || chave === 'quantidade' ? sugerir(n) : n; })} {...extra} />
@@ -185,7 +198,24 @@ export function ServicosTerceirizados() {
               {campo('Produto', 'produto', { list: 'st-produtos' })}
               {campo('Quantidade', 'quantidade', { type: 'number', inputMode: 'numeric' })}
               {campo(form.extras.length ? 'Valor deste serviço (R$)' : 'Total a receber (R$)', 'totalReceber', { inputMode: 'decimal', placeholder: '0,00' })}
+              {campo('Hora de início (opcional)', 'horaInicio', { type: 'time' })}
+              {campo('Duração em horas (padrão 2)', 'duracaoHoras', { inputMode: 'decimal', placeholder: '2', disabled: !form.horaInicio })}
+              <div className="space-y-1"><Label htmlFor="st-resp">Responsável</Label>
+                <select id="st-resp" className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={form.responsavelId} onChange={(e) => setForm((f) => (f ? { ...f, responsavelId: e.target.value } : f))}>
+                  <option value="">{form.id ? 'Manter' : 'Eu mesmo'}</option>
+                  {equipe.map((u) => <option key={u.id} value={u.id}>{u.nome}</option>)}
+                </select></div>
+              <div className="space-y-1 sm:col-span-2"><Label htmlFor="st-obs">Observações</Label>
+                <textarea id="st-obs" rows={2} maxLength={1000} className="w-full rounded-md border bg-background px-3 py-2 text-sm" value={form.observacoes} onChange={(e) => setForm((f) => (f ? { ...f, observacoes: e.target.value } : f))} /></div>
+              {form.horaInicio === '' && <p className="text-xs text-muted-foreground sm:col-span-2">Sem hora, o serviço aparece na Agenda na faixa &quot;Sem hora definida&quot; do dia.</p>}
             </div>
+            {conflitos && (
+              <div role="alert" className="space-y-2 rounded-lg border border-amber-500/60 bg-amber-500/10 p-3 text-sm">
+                <p className="font-semibold">Conflito de horário: o responsável já tem compromisso neste horário.</p>
+                <ul className="list-disc pl-5">{conflitos.map((c) => <li key={c}>{c}</li>)}</ul>
+                <div className="flex gap-2"><Button size="sm" disabled={salvando} onClick={() => salvar(true)}>Salvar mesmo assim</Button><Button size="sm" variant="outline" onClick={() => setConflitos(null)}>Ajustar horário</Button></div>
+              </div>
+            )}
             {form.extras.length > 0 && (
               <div className="space-y-2 rounded-lg border p-3">
                 <h3 className="text-sm font-semibold">Serviços adicionais</h3>
@@ -204,7 +234,7 @@ export function ServicosTerceirizados() {
             )}
             {form.extras.length > 0 && <p className="text-right text-lg font-bold">Total a receber: {dinheiro(totalForm.toFixed(2))}</p>}
             <div className="flex flex-wrap gap-2">
-              <Button onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar'}</Button>
+              <Button onClick={() => salvar()} disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar'}</Button>
               <Button variant="outline" disabled={salvando || form.extras.length >= 30}
                 onClick={() => setForm((f) => (f ? { ...f, extras: [...f.extras, { descricao: '', quantidade: '1', valor: '' }] } : f))}><Plus className="size-4" /> Adicionar serviço</Button>
               <Button variant="outline" onClick={() => setForm(null)} disabled={salvando}>Cancelar</Button>
@@ -281,7 +311,7 @@ export function ServicosTerceirizados() {
                     {lista.servicos.map((s) => (
                       <tr key={s.id} className="border-b last:border-0">
                         <td className="py-2 pr-2">{s.status === 'A_RECEBER' && <input type="checkbox" className="size-4" aria-label={`Marcar ${s.cliente}`} checked={marcados.includes(s.id)} onChange={() => alternar(s.id)} />}</td>
-                        <td className="py-2 pr-2 whitespace-nowrap">{dataBR(s.dataServico)}</td><td className="pr-2">{s.cliente}</td><td className="pr-2">{s.pedido}</td>
+                        <td className="py-2 pr-2 whitespace-nowrap">{dataBR(s.dataServico)}{s.horaInicio ? ` ${s.horaInicio}` : ''}</td><td className="pr-2">{s.cliente}</td><td className="pr-2">{s.pedido}</td>
                         <td className="pr-2">{s.endereco}</td><td className="pr-2">{s.numero}</td><td className="pr-2">{s.produto}{(s.extras ?? []).map((e, i) => <div key={i} className="text-xs text-muted-foreground">+ {e.descricao} ({e.quantidade}x) {dinheiro(String(e.valor))}</div>)}</td>
                         <td className="pr-2 text-right">{s.quantidade}</td><td className="pr-2 text-right whitespace-nowrap">{dinheiro(s.totalReceber)}{selo(s)}</td>
                         <td className="whitespace-nowrap text-right">{acoes(s)}</td>
@@ -293,7 +323,7 @@ export function ServicosTerceirizados() {
               <ul className="space-y-2 md:hidden">
                 {lista.servicos.map((s) => (
                   <li key={s.id} className="rounded-lg border p-3 text-sm">
-                    <div className="flex justify-between gap-2"><strong className="flex items-center gap-2">{s.status === 'A_RECEBER' && <input type="checkbox" className="size-5" aria-label={`Marcar ${s.cliente}`} checked={marcados.includes(s.id)} onChange={() => alternar(s.id)} />}{s.cliente}</strong><span className="whitespace-nowrap">{dataBR(s.dataServico)}</span></div>
+                    <div className="flex justify-between gap-2"><strong className="flex items-center gap-2">{s.status === 'A_RECEBER' && <input type="checkbox" className="size-5" aria-label={`Marcar ${s.cliente}`} checked={marcados.includes(s.id)} onChange={() => alternar(s.id)} />}{s.cliente}</strong><span className="whitespace-nowrap">{dataBR(s.dataServico)}{s.horaInicio ? ` ${s.horaInicio}` : ''}</span></div>
                     <div className="text-muted-foreground">Pedido {s.pedido} · {s.endereco}, {s.numero}</div>
                     <div>{s.produto} · {s.quantidade} un.</div>
                     {(s.extras ?? []).map((e, i) => <div key={i} className="text-xs text-muted-foreground">+ {e.descricao} ({e.quantidade}x) {dinheiro(String(e.valor))}</div>)}
@@ -316,7 +346,8 @@ export function ServicosTerceirizados() {
   function paraForm(s: Servico): Form {
     const ex = s.extras ?? [];
     const principal = (Math.round(Number(s.totalReceber) * 100) - ex.reduce((a, e) => a + Math.round(Number(e.valor) * 100), 0)) / 100;
-    return { ...s, quantidade: String(s.quantidade), totalReceber: principal.toFixed(2).replace('.', ','),
+    return { ...s, horaInicio: s.horaInicio ?? '', duracaoHoras: s.duracaoHoras ? String(s.duracaoHoras).replace('.', ',') : '', responsavelId: s.responsavelId ?? '', observacoes: s.observacoes ?? '',
+      quantidade: String(s.quantidade), totalReceber: principal.toFixed(2).replace('.', ','),
       extras: ex.map((e) => ({ descricao: e.descricao, quantidade: String(e.quantidade), valor: Number(e.valor).toFixed(2).replace('.', ',') })) };
   }
 
