@@ -14,6 +14,15 @@ import type { Coluna, Linha, Relatorio } from '../relatorios/tipos.js';
 const texto = (nome: string, max: number) =>
   z.string().trim().min(1, `Preencha ${nome}.`).max(max, `${nome[0]!.toUpperCase()}${nome.slice(1)} tem no máximo ${max} letras.`);
 const data = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida.').refine((d) => !Number.isNaN(Date.parse(d)), 'Data inválida.');
+const centavos = (v: number) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6;
+/** Serviços adicionais do mesmo registro (ex.: taxa de retorno, outras instalações). `valor` = valor total da linha. */
+const extra = z.object({
+  descricao: texto('a descrição do serviço adicional', 120),
+  quantidade: z.number({ error: 'Informe a quantidade do serviço adicional.' }).int('A quantidade deve ser um número inteiro.').min(1, 'A quantidade deve ser pelo menos 1.').max(9999),
+  valor: z.number({ error: 'Informe o valor do serviço adicional.' }).min(0, 'O valor não pode ser negativo.').max(9_999_999.99).refine(centavos, 'Use no máximo 2 casas decimais.'),
+});
+type Extra = z.infer<typeof extra>;
+const somaTotal = (principal: number, extras: Extra[]) => Math.round((principal * 100) + extras.reduce((a, e) => a + Math.round(e.valor * 100), 0)) / 100;
 const corpo = z.object({
   dataServico: data,
   cliente: texto('o cliente', 120),
@@ -22,12 +31,14 @@ const corpo = z.object({
   produto: texto('o produto', 120),
   quantidade: z.number({ error: 'Informe a quantidade.' }).int('A quantidade deve ser um número inteiro.').min(1, 'A quantidade deve ser pelo menos 1.').max(9999),
   totalReceber: z.number({ error: 'Informe o total a receber.' }).min(0, 'O total a receber não pode ser negativo.').max(9_999_999.99)
-    .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, 'Use no máximo 2 casas decimais.'),
+    .refine(centavos, 'Use no máximo 2 casas decimais.'),
+  /** Valor do serviço principal; o total gravado = este valor + soma dos adicionais. */
+  extras: z.array(extra).max(30, 'No máximo 30 serviços adicionais.').default([]),
 });
 const periodo = z.object({ de: data, ate: data });
 
 const COLUNAS = sql`id, to_char(data_servico, 'YYYY-MM-DD') AS "dataServico", cliente, pedido, endereco, numero, produto,
-  quantidade, total_receber::text AS "totalReceber"`;
+  quantidade, total_receber::text AS "totalReceber", extras`;
 
 /** Colunas possíveis do relatório (a ordem aqui é a ordem no arquivo). Padrão: Cliente | Pedido | Produto | Total a receber. */
 const TODAS: (Coluna & { campo: string })[] = [
@@ -79,7 +90,12 @@ export async function rotasServicosTerceirizados(app: FastifyInstance) {
       FROM servicos_terceirizados WHERE loja_id = ${lojaId} AND data_servico BETWEEN ${de}::date AND ${ate}::date`);
     const soma = t[0]!;
     const colunas: Coluna[] = cols.map(({ campo: _c, ...c }) => c);
-    const linhas: Linha[] = rows.map((r) => Object.fromEntries(cols.map((c) => [c.chave, r[c.campo] as string | number])));
+    // Produto no relatório: principal + serviços adicionais ("Taxa de retorno (1x)").
+    const produtoCom = (r: Record<string, string | number>) => {
+      const ex = (r.extras ?? []) as unknown as Extra[];
+      return [String(r.produto), ...ex.map((e) => `${e.descricao} (${e.quantidade}x)`)].join(' + ');
+    };
+    const linhas: Linha[] = rows.map((r) => Object.fromEntries(cols.map((c) => [c.chave, c.campo === 'produto' ? produtoCom(r) : (r[c.campo] as string | number)])));
     const totalLinha: Linha = Object.fromEntries(cols.map((c) => [c.chave, null]));
     totalLinha[cols[0]!.chave] = 'TOTAL';
     const temTotal = cols.some((c) => c.chave === 'total');
@@ -110,14 +126,16 @@ export async function rotasServicosTerceirizados(app: FastifyInstance) {
     const c = corpo.safeParse(req.body);
     if (!c.success) return res.code(400).send({ erro: mensagemErro(c.error) });
     const d = c.data;
+    const total = somaTotal(d.totalReceber, d.extras);
+    if (total > 9_999_999.99) return res.code(400).send({ erro: 'O total a receber é grande demais.' });
     // Pedido automático: o contador da empresa sobe +1 e o serviço nasce no mesmo comando (atômico; o UPSERT trava a linha,
     // então dois cadastros ao mesmo tempo nunca repetem o número).
     const { rows } = await app.db.execute(sql`WITH n AS (
         INSERT INTO servicos_terceirizados_contador (loja_id, ultimo) VALUES (${req.usuario!.lojaId}, 1)
         ON CONFLICT (loja_id) DO UPDATE SET ultimo = servicos_terceirizados_contador.ultimo + 1 RETURNING ultimo)
       INSERT INTO servicos_terceirizados
-      (loja_id, data_servico, cliente, numero_pedido, pedido, endereco, numero, produto, quantidade, total_receber)
-      SELECT ${req.usuario!.lojaId}, ${d.dataServico}::date, ${d.cliente}, n.ultimo, lpad(n.ultimo::text, 4, '0'), ${d.endereco}, ${d.numero}, ${d.produto}, ${d.quantidade}, ${d.totalReceber}
+      (loja_id, data_servico, cliente, numero_pedido, pedido, endereco, numero, produto, quantidade, total_receber, extras)
+      SELECT ${req.usuario!.lojaId}, ${d.dataServico}::date, ${d.cliente}, n.ultimo, lpad(n.ultimo::text, 4, '0'), ${d.endereco}, ${d.numero}, ${d.produto}, ${d.quantidade}, ${total}, ${JSON.stringify(d.extras)}::jsonb
       FROM n
       RETURNING ${COLUNAS}`);
     return res.code(201).send({ servico: rows[0] });
@@ -128,9 +146,11 @@ export async function rotasServicosTerceirizados(app: FastifyInstance) {
     const c = corpo.safeParse(req.body);
     if (!c.success) return res.code(400).send({ erro: mensagemErro(c.error) });
     const d = c.data;
+    const total = somaTotal(d.totalReceber, d.extras);
+    if (total > 9_999_999.99) return res.code(400).send({ erro: 'O total a receber é grande demais.' });
     const { rows } = await app.db.execute(sql`UPDATE servicos_terceirizados SET data_servico = ${d.dataServico}::date, cliente = ${d.cliente},
       endereco = ${d.endereco}, numero = ${d.numero}, produto = ${d.produto}, quantidade = ${d.quantidade},
-      total_receber = ${d.totalReceber}, atualizado_em = NOW()
+      total_receber = ${total}, extras = ${JSON.stringify(d.extras)}::jsonb, atualizado_em = NOW()
       WHERE id = ${req.params.id} AND loja_id = ${req.usuario!.lojaId} RETURNING ${COLUNAS}`);
     if (!rows.length) return res.code(404).send({ erro: 'Serviço não encontrado.' });
     return { servico: rows[0] };

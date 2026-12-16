@@ -77,4 +77,18 @@ describe('serviços terceirizados', () => {
     expect((await req(admin, 'GET', `${q}&colunas=xyz`)).statusCode).toBe(400);
     expect((await req(vend, 'GET', q)).statusCode).toBe(403);
   });
+
+  it('soma serviços adicionais (taxa de retorno etc.) ao total e valida', async () => {
+    const extras = [{ descricao: 'Taxa de retorno', quantidade: 1, valor: 40 }, { descricao: 'Rolo', quantidade: 2, valor: 100.25 }];
+    const r = await req(admin, 'POST', URL, { ...base, dataServico: '2026-11-05', totalReceber: 110, extras });
+    expect(r.statusCode).toBe(201);
+    const s = r.json().servico as { id: string; totalReceber: string; extras: unknown[] };
+    expect(s.totalReceber).toBe('250.25');
+    expect(s.extras).toHaveLength(2);
+    expect((await listar('2026-11-01', '2026-11-30')).total).toBe('250.25');
+    const u = await req(admin, 'PUT', `${URL}/${s.id}`, { ...base, dataServico: '2026-11-05', totalReceber: 110, extras: [extras[0]] });
+    expect(u.json().servico.totalReceber).toBe('150.00');
+    expect((await req(admin, 'POST', URL, { ...base, extras: [{ descricao: ' ', quantidade: 1, valor: 1 }] })).statusCode).toBe(400);
+    expect((await req(admin, 'POST', URL, { ...base, extras: [{ descricao: 'x', quantidade: 1, valor: -1 }] })).statusCode).toBe(400);
+  });
 });

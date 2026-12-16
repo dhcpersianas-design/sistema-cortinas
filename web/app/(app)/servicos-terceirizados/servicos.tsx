@@ -20,13 +20,16 @@ import { CabecalhoPagina, Pilulas, Numero, Vazio } from '@/components/pagina';
  */
 type Servico = {
   id: string; dataServico: string; cliente: string; pedido: string; endereco: string; numero: string;
-  produto: string; quantidade: number; totalReceber: string;
+  produto: string; quantidade: number; totalReceber: string; extras: Extra[];
 };
+/** Serviço adicional do mesmo registro (ex.: taxa de retorno); `valor` = valor total da linha, em texto BR. */
+type Extra = { descricao: string; quantidade: number; valor: string | number };
+type ExtraForm = { descricao: string; quantidade: string; valor: string };
 type Tab = { id: string; produto: string; valorUnidade: string };
 type Lista = { servicos: Servico[]; total: string; pecas: number };
 type Form = {
   id?: string; dataServico: string; cliente: string; pedido?: string; endereco: string; numero: string;
-  produto: string; quantidade: string; totalReceber: string;
+  produto: string; quantidade: string; totalReceber: string; extras: ExtraForm[];
 };
 
 const hojeISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
@@ -43,7 +46,7 @@ const COLS_REL = [
   { id: 'data', nome: 'Data' }, { id: 'cliente', nome: 'Cliente' }, { id: 'pedido', nome: 'Pedido' }, { id: 'endereco', nome: 'Endereço' },
   { id: 'numero', nome: 'Número' }, { id: 'produto', nome: 'Produto' }, { id: 'quantidade', nome: 'Quantidade' }, { id: 'total', nome: 'Total a receber' },
 ];
-const vazio = (): Form => ({ dataServico: hojeISO(), cliente: '', endereco: '', numero: '', produto: '', quantidade: '1', totalReceber: '' });
+const vazio = (): Form => ({ dataServico: hojeISO(), cliente: '', endereco: '', numero: '', produto: '', quantidade: '1', totalReceber: '', extras: [] });
 
 export function ServicosTerceirizados() {
   const [de, setDe] = useState(primeiroDiaMes());
@@ -68,10 +71,12 @@ export function ServicosTerceirizados() {
     if (!form) return;
     const quantidade = Number(form.quantidade);
     const totalReceber = numeroBR(form.totalReceber);
-    if (!Number.isFinite(totalReceber)) { setErro('Informe o total a receber (ex.: 150,00).'); return; }
+    if (!Number.isFinite(totalReceber)) { setErro(form.extras.length ? 'Informe o valor do serviço principal (ex.: 150,00).' : 'Informe o total a receber (ex.: 150,00).'); return; }
+    const extras = form.extras.map((e) => ({ descricao: e.descricao, quantidade: Number(e.quantidade), valor: numeroBR(e.valor) }));
+    if (extras.some((e) => !Number.isFinite(e.valor))) { setErro('Informe o valor de cada serviço adicionado (ex.: 50,00).'); return; }
     setSalvando(true); setErro(null);
     try {
-      const corpo = { dataServico: form.dataServico, cliente: form.cliente, endereco: form.endereco, numero: form.numero, produto: form.produto, quantidade, totalReceber };
+      const corpo = { dataServico: form.dataServico, cliente: form.cliente, endereco: form.endereco, numero: form.numero, produto: form.produto, quantidade, totalReceber, extras };
       if (form.id) await api(`/api/servicos-terceirizados/${form.id}`, { method: 'PUT', corpo });
       else await api('/api/servicos-terceirizados', { method: 'POST', corpo });
       avisar('Serviço salvo.');
@@ -108,10 +113,22 @@ export function ServicosTerceirizados() {
     return { ...f, totalReceber: (Math.round(Number(t.valorUnidade) * 100) * q / 100).toFixed(2).replace('.', ',') };
   }
 
-  const campo = (rotulo: string, chave: keyof Form, extra: { type?: string; inputMode?: 'numeric' | 'decimal'; placeholder?: string; list?: string } = {}) => (
+  const somaExtras = form ? form.extras.reduce((a, e) => a + (Number.isFinite(numeroBR(e.valor)) ? Math.round(numeroBR(e.valor) * 100) : 0), 0) / 100 : 0;
+  const totalForm = form ? (Number.isFinite(numeroBR(form.totalReceber)) ? Math.round(numeroBR(form.totalReceber) * 100) / 100 : 0) + somaExtras : 0;
+  /** Sugestão do valor da linha adicional: descrição igual a um item da tabela x quantidade (sempre editável). */
+  function sugerirExtra(e: ExtraForm): ExtraForm {
+    const t = tabela.find((x) => x.produto.toLowerCase() === e.descricao.trim().toLowerCase());
+    const q = Number(e.quantidade);
+    if (!t || !Number.isInteger(q) || q < 1) return e;
+    return { ...e, valor: (Math.round(Number(t.valorUnidade) * 100) * q / 100).toFixed(2).replace('.', ',') };
+  }
+  const mudarExtra = (i: number, parte: Partial<ExtraForm>, sugere = false) =>
+    setForm((f) => (f ? { ...f, extras: f.extras.map((e, j) => (j === i ? (sugere ? sugerirExtra({ ...e, ...parte }) : { ...e, ...parte }) : e)) } : f));
+
+  const campo = (rotulo: string, chave: Exclude<keyof Form, 'extras'>, extra: { type?: string; inputMode?: 'numeric' | 'decimal'; placeholder?: string; list?: string } = {}) => (
     <div className="space-y-1">
       <Label htmlFor={`st-${chave}`}>{rotulo}</Label>
-      <Input id={`st-${chave}`} value={form?.[chave] ?? ''} onChange={(e) => setForm((f) => { if (!f) return f; const n = { ...f, [chave]: e.target.value }; return chave === 'produto' || chave === 'quantidade' ? sugerir(n) : n; })} {...extra} />
+      <Input id={`st-${chave}`} value={String(form?.[chave] ?? '')} onChange={(e) => setForm((f) => { if (!f) return f; const n = { ...f, [chave]: e.target.value }; return chave === 'produto' || chave === 'quantidade' ? sugerir(n) : n; })} {...extra} />
       {chave === 'produto' && <datalist id="st-produtos">{tabela.map((t) => <option key={t.id} value={t.produto} />)}</datalist>}
     </div>
   );
@@ -138,10 +155,29 @@ export function ServicosTerceirizados() {
               {campo('Número', 'numero')}
               {campo('Produto', 'produto', { list: 'st-produtos' })}
               {campo('Quantidade', 'quantidade', { type: 'number', inputMode: 'numeric' })}
-              {campo('Total a receber (R$)', 'totalReceber', { inputMode: 'decimal', placeholder: '0,00' })}
+              {campo(form.extras.length ? 'Valor deste serviço (R$)' : 'Total a receber (R$)', 'totalReceber', { inputMode: 'decimal', placeholder: '0,00' })}
             </div>
-            <div className="flex gap-2">
+            {form.extras.length > 0 && (
+              <div className="space-y-2 rounded-lg border p-3">
+                <h3 className="text-sm font-semibold">Serviços adicionais</h3>
+                {form.extras.map((e, i) => (
+                  <div key={i} className="grid grid-cols-[1fr_5rem_7rem_auto] items-end gap-2 max-sm:grid-cols-2">
+                    <div className="space-y-1 max-sm:col-span-2"><Label htmlFor={`st-xd-${i}`}>Serviço (ex.: Taxa de retorno)</Label>
+                      <Input id={`st-xd-${i}`} list="st-produtos" value={e.descricao} onChange={(ev) => mudarExtra(i, { descricao: ev.target.value }, true)} /></div>
+                    <div className="space-y-1"><Label htmlFor={`st-xq-${i}`}>Qtd</Label>
+                      <Input id={`st-xq-${i}`} type="number" inputMode="numeric" value={e.quantidade} onChange={(ev) => mudarExtra(i, { quantidade: ev.target.value }, true)} /></div>
+                    <div className="space-y-1"><Label htmlFor={`st-xv-${i}`}>Valor (R$)</Label>
+                      <Input id={`st-xv-${i}`} inputMode="decimal" placeholder="0,00" value={e.valor} onChange={(ev) => mudarExtra(i, { valor: ev.target.value })} /></div>
+                    <Button type="button" variant="ghost" aria-label="Remover serviço adicional" onClick={() => setForm((f) => (f ? { ...f, extras: f.extras.filter((_, j) => j !== i) } : f))}><Trash2 className="size-4" /></Button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {form.extras.length > 0 && <p className="text-right text-lg font-bold">Total a receber: {dinheiro(totalForm.toFixed(2))}</p>}
+            <div className="flex flex-wrap gap-2">
               <Button onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar'}</Button>
+              <Button variant="outline" disabled={salvando || form.extras.length >= 30}
+                onClick={() => setForm((f) => (f ? { ...f, extras: [...f.extras, { descricao: '', quantidade: '1', valor: '' }] } : f))}><Plus className="size-4" /> Adicionar serviço</Button>
               <Button variant="outline" onClick={() => setForm(null)} disabled={salvando}>Cancelar</Button>
             </div>
           </CardContent>
@@ -194,7 +230,7 @@ export function ServicosTerceirizados() {
                     {lista.servicos.map((s) => (
                       <tr key={s.id} className="border-b last:border-0">
                         <td className="py-2 pr-2 whitespace-nowrap">{dataBR(s.dataServico)}</td><td className="pr-2">{s.cliente}</td><td className="pr-2">{s.pedido}</td>
-                        <td className="pr-2">{s.endereco}</td><td className="pr-2">{s.numero}</td><td className="pr-2">{s.produto}</td>
+                        <td className="pr-2">{s.endereco}</td><td className="pr-2">{s.numero}</td><td className="pr-2">{s.produto}{(s.extras ?? []).map((e, i) => <div key={i} className="text-xs text-muted-foreground">+ {e.descricao} ({e.quantidade}x) {dinheiro(String(e.valor))}</div>)}</td>
                         <td className="pr-2 text-right">{s.quantidade}</td><td className="pr-2 text-right whitespace-nowrap">{dinheiro(s.totalReceber)}</td>
                         <td className="whitespace-nowrap text-right">{acoes(s)}</td>
                       </tr>
@@ -208,6 +244,7 @@ export function ServicosTerceirizados() {
                     <div className="flex justify-between gap-2"><strong>{s.cliente}</strong><span className="whitespace-nowrap">{dataBR(s.dataServico)}</span></div>
                     <div className="text-muted-foreground">Pedido {s.pedido} · {s.endereco}, {s.numero}</div>
                     <div>{s.produto} · {s.quantidade} un.</div>
+                    {(s.extras ?? []).map((e, i) => <div key={i} className="text-xs text-muted-foreground">+ {e.descricao} ({e.quantidade}x) {dinheiro(String(e.valor))}</div>)}
                     <div className="mt-1 flex items-center justify-between"><strong>{dinheiro(s.totalReceber)}</strong><span>{acoes(s)}</span></div>
                   </li>
                 ))}
@@ -223,6 +260,14 @@ export function ServicosTerceirizados() {
     </div>
   );
 
+  /** Edição: o campo principal = total gravado menos a soma dos adicionais. */
+  function paraForm(s: Servico): Form {
+    const ex = s.extras ?? [];
+    const principal = (Math.round(Number(s.totalReceber) * 100) - ex.reduce((a, e) => a + Math.round(Number(e.valor) * 100), 0)) / 100;
+    return { ...s, quantidade: String(s.quantidade), totalReceber: principal.toFixed(2).replace('.', ','),
+      extras: ex.map((e) => ({ descricao: e.descricao, quantidade: String(e.quantidade), valor: Number(e.valor).toFixed(2).replace('.', ',') })) };
+  }
+
   function acoes(s: Servico) {
     if (excluir === s.id) {
       return (
@@ -235,7 +280,7 @@ export function ServicosTerceirizados() {
     }
     return (
       <span className="inline-flex gap-1">
-        <Button size="sm" variant="ghost" aria-label="Editar" onClick={() => { setErro(null); setForm({ ...s, quantidade: String(s.quantidade), totalReceber: s.totalReceber.replace('.', ',') }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><Pencil className="size-4" /></Button>
+        <Button size="sm" variant="ghost" aria-label="Editar" onClick={() => { setErro(null); setForm(paraForm(s)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><Pencil className="size-4" /></Button>
         <Button size="sm" variant="ghost" aria-label="Excluir" onClick={() => setExcluir(s.id)}><Trash2 className="size-4" /></Button>
       </span>
     );
