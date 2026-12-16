@@ -11,8 +11,9 @@ import { z } from 'zod';
 import { exigir } from '../auth/plugin.js';
 import type { UsuarioSessao } from '../auth/sessao.js';
 import {
-  CANAIS, canaisDoPerfil, chaveDireta, ehDireta, outroDaDireta, participaDaDireta, podePostarNoCanal, TEM_SENHA,
+  CANAIS, canaisDoPerfil, chaveDireta, ehDireta, ICONES_CANAL, outroDaDireta, participaDaDireta, podePostarNoCanal, SISTEMA_ID, TEM_SENHA,
 } from '../chat/canais.js';
+import { etiquetaDe } from '../chat/etiquetas.js';
 import { assinar, publicar } from '../chat/barramento.js';
 import type { Banco } from '../db/conexao.js';
 
@@ -97,6 +98,9 @@ function rotuloArquivo(arq: string | null): string {
   return `📄 ${nome ?? 'Arquivo'}`;
 }
 
+/** Lista para `IN (...)`; Funcionário não tem canais, e `IN ()` vazio dá erro no SQL. */
+const emLista = (ids: string[]) => (ids.length ? sql.join(ids.map((c) => sql`${c}`), sql`, `) : sql`NULL`);
+
 const resumo = (t: string) => (t.length > 120 ? `${t.slice(0, 120)}…` : t);
 
 function mensagemParaTela(m: Linha, euId: string) {
@@ -109,6 +113,7 @@ function mensagemParaTela(m: Linha, euId: string) {
       id: String(m.arq_id), nome: m.arq_nome as string, tipo: m.arq_tipo as string, categoria: TIPOS_CAT[m.arq_tipo as string] ?? 'pdf',
       tamanho: Number(m.arq_tamanho), duracaoMs: m.arq_duracao == null ? null : Number(m.arq_duracao),
     } : null,
+    sistema: m.autor_id === SISTEMA_ID, etiqueta: etiquetaDe(m.etiqueta as string | null),
     apagada: m.apagada_em ? { em: new Date(m.apagada_em).toISOString(), por: m.apagada_por as string } : null,
     resolvida: m.resolvida_em ? { em: new Date(m.resolvida_em).toISOString(), por: m.resolvida_por } : null,
   };
@@ -146,7 +151,7 @@ export async function rotasChat(app: FastifyInstance) {
         COUNT(*) FILTER (WHERE m.id > COALESCE(l.ate_id, 0) AND m.autor_id <> ${u.id} AND m.apagada_em IS NULL) AS nao_lidas,
         COUNT(*) FILTER (WHERE m.id > COALESCE(l.ate_id, 0) AND m.autor_id <> ${u.id} AND m.apagada_em IS NULL AND ${u.id}::uuid = ANY(m.mencoes)) AS mencoes
       FROM chat_mensagens m LEFT JOIN chat_leituras l ON l.usuario_id = ${u.id} AND l.conversa = m.conversa
-      WHERE m.loja_id = ${u.lojaId} AND ${aPartirDe(dsd)} AND (m.conversa IN (${sql.join(canais.map((c) => sql`${c}`), sql`, `)})
+      WHERE m.loja_id = ${u.lojaId} AND ${aPartirDe(dsd)} AND (m.conversa IN (${emLista(canais)})
         OR (m.conversa LIKE 'd:%' AND POSITION(${u.id} IN m.conversa) > 0))
       GROUP BY m.conversa`);
     const ids = naoLidas.map((n) => n.ultima_id);
@@ -178,10 +183,12 @@ export async function rotasChat(app: FastifyInstance) {
       WHERE u.loja_id = ${u.lojaId} AND u.ativo AND u.excluido_em IS NULL AND u.id <> ${u.id}
       ORDER BY u.nome`);
     const [eu] = await linhas(db, sql`SELECT em FROM usuario_fotos WHERE usuario_id = ${u.id}`);
+    // Ícone do canal: o que o Presidente escolheu nesta empresa ou o padrão do tipo.
+    const icones = new Map((await linhas(db, sql`SELECT canal, icone FROM chat_canais_icone WHERE loja_id = ${u.lojaId}`)).map((i) => [i.canal as string, i.icone as string]));
     return {
       eu: { id: u.id, nome: u.nome, perfil: u.perfil, fotoV: eu ? new Date(eu.em).getTime() : null },
       canais: CANAIS.filter((c) => canais.includes(c.id)).map((c) => ({
-        tipo: 'canal' as const, id: c.id as string, nome: c.nome as string, descricao: c.descricao as string,
+        tipo: 'canal' as const, id: c.id as string, nome: c.nome as string, descricao: c.descricao as string, icone: icones.get(c.id) ?? (c.icone as string),
         podePostar: podePostarNoCanal(u.perfil, c.id, pode(u, 'chat.avisos')), ...(info.get(c.id) ?? vazio), ...pref(c.id, info.get(c.id)?.ultimaId ?? 0),
       })),
       pessoas: pessoas.map((p) => ({
@@ -296,6 +303,21 @@ export async function rotasChat(app: FastifyInstance) {
     return { mensagem: (await buscarUma(db, id, u.id))!.tela };
   });
 
+  // Ícone do canal (só o Presidente; vale para a empresa dele). `padrao: true` volta ao ícone padrão do tipo.
+  app.post('/api/chat/canais/icone', pre, async (req, res) => {
+    const u = req.usuario!;
+    if (u.perfil !== 'ADMIN') return res.code(403).send({ erro: 'Só o Presidente troca o ícone do canal.' });
+    const c = z.object({ canal: z.string().min(1).max(30), icone: z.enum(ICONES_CANAL).optional() }).safeParse(req.body);
+    if (!c.success || !CANAIS.some((k) => k.id === c.data.canal)) return res.code(400).send({ erro: 'Pedido inválido.' });
+    if (c.data.icone) {
+      await db.execute(sql`INSERT INTO chat_canais_icone (loja_id, canal, icone) VALUES (${u.lojaId}, ${c.data.canal}, ${c.data.icone})
+        ON CONFLICT (loja_id, canal) DO UPDATE SET icone = EXCLUDED.icone`);
+    } else {
+      await db.execute(sql`DELETE FROM chat_canais_icone WHERE loja_id = ${u.lojaId} AND canal = ${c.data.canal}`);
+    }
+    return { ok: true };
+  });
+
   // Fixar no topo / ocultar a conversa (só para quem pediu).
   app.post('/api/chat/conversas/preferencia', pre, async (req, res) => {
     const u = req.usuario!;
@@ -380,7 +402,7 @@ export async function rotasChat(app: FastifyInstance) {
     const padrao = `%${q.data.q.replace(/[\\%_]/g, '\\$&')}%`;
     const rows = await linhas(db, sql`SELECT ${COLUNAS} ${JUNCAO}
       WHERE m.loja_id = ${u.lojaId} AND ${aPartirDe(dsd)} AND m.apagada_em IS NULL AND m.texto ILIKE ${padrao}
-        AND ${conv ? sql`m.conversa = ${conv}` : sql`(m.conversa IN (${sql.join(canais.map((c) => sql`${c}`), sql`, `)})
+        AND ${conv ? sql`m.conversa = ${conv}` : sql`(m.conversa IN (${emLista(canais)})
           OR (m.conversa LIKE 'd:%' AND POSITION(${u.id} IN m.conversa) > 0))`}
         ${q.data.de ? sql`AND m.em >= (${q.data.de}::date)::timestamp AT TIME ZONE 'America/Sao_Paulo'` : sql``}
         ${q.data.ate ? sql`AND m.em < ((${q.data.ate}::date + 1)::timestamp AT TIME ZONE 'America/Sao_Paulo')` : sql``}

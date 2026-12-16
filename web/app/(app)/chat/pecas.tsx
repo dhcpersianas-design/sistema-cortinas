@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { CheckCircle2, EyeOff, FileText, Hash, Megaphone, MessageSquareReply, Mic, Paperclip, Pin, PinOff, Send, Smile, Trash2, X } from 'lucide-react';
+import { Banknote, Bot, CalendarDays, Camera, CheckCircle2, EyeOff, FileText, Hash, Landmark, Megaphone, MessageCircle, ShoppingCart, Star, Tag, Users, Wrench, MessageSquareReply, Mic, Paperclip, Pin, PinOff, Send, Smile, Trash2, X } from 'lucide-react';
 import { api } from '@/lib/cliente';
 import { NOMES_PERFIL, type Perfil } from '@/lib/perfis';
 import { cn } from '@/lib/utils';
@@ -16,7 +16,7 @@ export type Resumo = {
   naoLidas: number; mencoes: number; ultimaId: number; ultima: { autor: string; texto: string; em: string } | null;
   fixadaEm: string | null; oculta: boolean;
 };
-export type Canal = Resumo & { tipo: 'canal'; id: string; nome: string; descricao: string; podePostar: boolean };
+export type Canal = Resumo & { tipo: 'canal'; id: string; nome: string; descricao: string; icone: string; podePostar: boolean };
 export type Pessoa = Resumo & {
   tipo: 'pessoa'; id: string; usuarioId: string; nome: string; cargo: string | null; perfil: Perfil; online: boolean; fotoV: number | null; podePostar: boolean;
 };
@@ -25,6 +25,8 @@ export type Msg = {
   id: string; conversa: string; autorId: string; autor: string; perfil: Perfil; texto: string; em: string; minha: boolean;
   respostaA: { id: string; autor: string; texto: string; apagada?: boolean } | null; respostas: number; mencionaMim: boolean; anexo: boolean; arquivo: ArquivoMsg | null;
   resolvida: { em: string; por: string } | null; apagada: { em: string; por: string } | null;
+  /** Aviso automático do sistema (remetente "Sistema") e etiqueta colorida do setor (ex.: FINANCEIRO). */
+  sistema: boolean; etiqueta: { setor: string; nome: string; cor: string } | null;
 };
 export type Item = Canal | Pessoa;
 export type EventoChat = { tipo: 'msg' | 'atualizada'; conversa: string; id: string } | { tipo: 'alcancar' };
@@ -199,12 +201,55 @@ export function Digitando({ nomes }: { nomes: string[] }) {
   );
 }
 
+/** Ícones que o Presidente pode escolher para um canal (mesmas chaves de api/src/chat/canais.ts). */
+export const ICONES_CANAL: { chave: string; nome: string; Icone: typeof Hash }[] = [
+  { chave: 'pessoas', nome: 'Pessoas', Icone: Users },
+  { chave: 'megafone', nome: 'Aviso', Icone: Megaphone },
+  { chave: 'etiqueta', nome: 'Etiqueta', Icone: Tag },
+  { chave: 'carrinho', nome: 'Carrinho', Icone: ShoppingCart },
+  { chave: 'banco', nome: 'Banco', Icone: Landmark },
+  { chave: 'dinheiro', nome: 'Dinheiro', Icone: Banknote },
+  { chave: 'calendario', nome: 'Calendário', Icone: CalendarDays },
+  { chave: 'camera', nome: 'Câmera', Icone: Camera },
+  { chave: 'mensagem', nome: 'Mensagem', Icone: MessageCircle },
+  { chave: 'estrela', nome: 'Estrela', Icone: Star },
+  { chave: 'ferramenta', nome: 'Ferramenta', Icone: Wrench },
+  { chave: 'hash', nome: 'Hashtag', Icone: Hash },
+];
+const iconeDe = (chave: string) => ICONES_CANAL.find((i) => i.chave === chave)?.Icone ?? Hash;
+
+/** Presidente escolhe o ícone do canal (vale para a empresa toda). */
+export function SeletorIcone({ canal, onMudou }: { canal: Canal; onMudou: () => void }) {
+  const [aberto, setAberto] = useState(false);
+  async function escolher(icone?: string) {
+    setAberto(false);
+    await api('/api/chat/canais/icone', { method: 'POST', corpo: { canal: canal.id, ...(icone ? { icone } : {}) } }).catch(() => {});
+    onMudou();
+  }
+  return (
+    <div className="relative ml-auto">
+      <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto} className="h-9 rounded-md border px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted max-md:min-h-10">Ícone</button>
+      {aberto && (
+        <div className="absolute right-0 z-30 mt-1 w-60 rounded-lg border bg-card p-2 shadow-lg" role="menu" aria-label="Escolher ícone do canal">
+          <div className="grid grid-cols-4 gap-1">
+            {ICONES_CANAL.map(({ chave, nome, Icone }) => (
+              <button key={chave} type="button" role="menuitem" title={nome} aria-label={nome} onClick={() => void escolher(chave)}
+                className={cn('flex h-10 items-center justify-center rounded-md hover:bg-muted', canal.icone === chave && 'bg-primary/15 text-primary')}><Icone className="size-5" aria-hidden /></button>
+            ))}
+          </div>
+          <button type="button" onClick={() => void escolher()} className="mt-2 w-full rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-muted">Voltar ao ícone padrão</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Rosto da pessoa ou ícone do canal. */
 export function IconeConversa({ item, tamanho = 40, online = true }: { item: Item; tamanho?: number; online?: boolean }) {
   if (item.tipo === 'pessoa') return <Avatar nome={item.nome} usuarioId={item.usuarioId} fotoV={item.fotoV} online={online ? item.online : undefined} tamanho={tamanho} />;
   return (
     <span className="flex shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary" style={{ width: tamanho, height: tamanho }}>
-      {item.id === 'avisos' ? <Megaphone className="size-1/2" aria-hidden /> : <Hash className="size-1/2" aria-hidden />}
+      {(() => { const Icone = iconeDe(item.icone); return <Icone className="size-1/2" aria-hidden />; })()}
     </span>
   );
 }
@@ -228,16 +273,20 @@ export function Mensagem({ m, nomes, fotoV, destacada, podeResponder, podeApagar
   const [acoes, setAcoes] = useState(false); // celular/tablet: toque na mensagem mostra Responder/Resolver/Apagar (no computador aparece ao passar o mouse)
   return (
     <div id={`msg-${m.id}`} className={cn('group flex items-start gap-2', m.minha && 'flex-row-reverse')}>
-      {!m.minha && <Avatar nome={m.autor} usuarioId={m.autorId} fotoV={fotoV} tamanho={28} />}
+      {!m.minha && (m.sistema
+        ? <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-foreground/10 text-foreground/70" title="Aviso do sistema"><Bot className="size-4" aria-hidden /></span>
+        : <Avatar nome={m.autor} usuarioId={m.autorId} fotoV={fotoV} tamanho={28} />)}
       <div className={cn('relative flex min-w-0 max-w-[85%] flex-col', m.minha ? 'items-end' : 'items-start')}>
         <div onClick={(e) => { if (!(e.target as HTMLElement).closest('a,button,input,audio')) setAcoes((v) => !v); }} className={cn(
           'min-w-0 max-w-full rounded-2xl px-3 py-1.5 shadow-sm transition-colors',
           m.minha ? 'rounded-br-md bg-primary/15' : 'rounded-bl-md border bg-card',
+          m.sistema && 'border-l-4 bg-muted/60',
           m.mencionaMim && 'ring-1 ring-primary/50', destacada && 'bg-amber-200/60 dark:bg-amber-400/30',
-        )}>
-          <p className="flex flex-wrap items-baseline gap-x-2">
+        )} style={m.sistema && m.etiqueta ? { borderLeftColor: m.etiqueta.cor } : undefined}>
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <b className="text-sm">{m.autor}</b>
-            <span className="text-[11px] text-muted-foreground">{NOMES_PERFIL[m.perfil]}</span>
+            {m.sistema ? <span className="text-[11px] text-muted-foreground">Aviso automático</span> : <span className="text-[11px] text-muted-foreground">{NOMES_PERFIL[m.perfil]}</span>}
+            {m.etiqueta && <span className="rounded px-1.5 py-px text-[10px] font-bold tracking-wide text-white" style={{ backgroundColor: m.etiqueta.cor }}>{m.etiqueta.nome}</span>}
           </p>
           {m.apagada ? (
             <p className="py-0.5 text-sm italic text-muted-foreground">Mensagem apagada por {m.apagada.por}</p>
@@ -265,7 +314,7 @@ export function Mensagem({ m, nomes, fotoV, destacada, podeResponder, podeApagar
         </div>
         {!semAcoes && !m.apagada && (
           <div className={cn('mt-0.5 flex flex-wrap items-center gap-0.5 text-xs text-muted-foreground md:absolute md:-top-4 md:right-2 md:z-10 md:mt-0 md:flex-nowrap md:rounded-md md:border md:bg-card md:opacity-0 md:shadow-sm md:transition-opacity md:group-hover:opacity-100 md:group-focus-within:opacity-100', !acoes && !confirmar && 'max-md:hidden', acoes && 'md:opacity-100')}>
-            {podeResponder && <button type="button" onClick={onResponder} className="inline-flex h-8 items-center gap-1 rounded-md px-2 hover:bg-muted"><MessageSquareReply className="size-3.5" aria-hidden />Responder</button>}
+            {podeResponder && !m.sistema && <button type="button" onClick={onResponder} className="inline-flex h-8 items-center gap-1 rounded-md px-2 hover:bg-muted"><MessageSquareReply className="size-3.5" aria-hidden />Responder</button>}
             <button type="button" onClick={onResolver} className="inline-flex h-8 items-center gap-1 rounded-md px-2 hover:bg-muted"><CheckCircle2 className="size-3.5" aria-hidden />{m.resolvida ? 'Reabrir' : 'Resolver'}</button>
             {podeApagar && onApagar && !confirmar && (
               <button type="button" onClick={() => setConfirmar(true)} className="inline-flex h-8 items-center gap-1 rounded-md px-2 hover:bg-muted hover:text-destructive"><Trash2 className="size-3.5" aria-hidden />Apagar</button>

@@ -184,5 +184,6 @@
  *   0.0.105 Serviços terceirizados: botão "Adicionar serviço" (quantos precisar, ex.: taxa de retorno) com soma no total a receber.
  *   0.0.106 Serviços terceirizados: baixa (individual e em lote) com data do recebimento, estorno, filtro A receber/Recebidos/Todos e relatório de recebidos; a baixa vira receita (conta 1.05) no Financeiro.
  *   0.0.107 Serviços terceirizados na Agenda: hora, duração, responsável e observações no serviço; compromisso espelhado na Agenda (tipo próprio, faixa "Sem hora definida"), conflito de horário com confirmação, baixa vira concluído. Edição só em Serviços terceirizados.
+ *   0.0.108 Chat interno: canais e avisos do sistema só para o Presidente (Funcionário vê só conversas diretas); avisos automáticos com remetente "Sistema" e etiqueta colorida por setor (FINANCEIRO em #Financeiro e #Geral); ícone por canal (padrão por tipo, o Presidente troca).
  */
-export const VERSAO_SISTEMA = '0.0.107';
+export const VERSAO_SISTEMA = '0.0.108';
