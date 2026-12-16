@@ -7,7 +7,7 @@
 //   lib/orcamentos-offline.ts), não aqui.
 // - Demais chamadas à API (login, gravações) nunca são cacheadas; gravações
 //   offline vão para a fila local (IndexedDB) do app, não para o SW.
-const VERSAO = 'v8';
+const VERSAO = 'v9';
 const ESTATICO = `estatico-${VERSAO}`;
 const PAGINAS = `paginas-${VERSAO}`;
 const DADOS = `dados-${VERSAO}`;
@@ -62,4 +62,21 @@ self.addEventListener('fetch', (e) => {
   if (req.mode === 'navigate') {
     e.respondWith(redePrimeiro(req, PAGINAS, '/offline'));
   }
+});
+
+// Avisos da Agenda no celular (0.0.120): o servidor manda { title, body, url, tag }; ao tocar, abre (ou foca) a Agenda.
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch { d = { title: 'Agenda', body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Agenda', {
+    body: d.body || '', tag: d.tag || undefined, icon: '/icone.svg', badge: '/icone.svg', data: { url: d.url || '/agenda' },
+  }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || '/agenda';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((lista) => {
+    for (const c of lista) { if ('focus' in c) { c.navigate(url).catch(() => {}); return c.focus(); } }
+    return self.clients.openWindow(url);
+  }));
 });

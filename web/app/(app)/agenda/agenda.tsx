@@ -17,6 +17,7 @@ import { dataBR, dataHoraBR, isoParaLocal, localParaIso, STATUS_PEDIDO } from '.
 import { TelaMedicao } from './medicao';
 import { Aceite } from '../instalacoes/instalacoes';
 import { CabecalhoPagina } from '@/components/pagina';
+import { AvisosAgenda } from '@/components/avisos-agenda';
 import {
   COR_TIPO, GradeMes, GradeTempo, horaEvento, horaTxt, isoDia, NOME_TIPO, nivelAlerta, type Alerta, type EventoAgenda, type TipoEvento,
 } from '@/components/agenda-grade';
@@ -285,6 +286,7 @@ export function Agenda({ admin }: { admin: boolean }) {
           <Button variant="outline" onClick={() => { setFormReuniao({ reuniao: null }); setPrefill(null); }} disabled={Boolean(offline)}>Marcar reunião</Button>
           <Button onClick={() => { setPrefill({ clienteId: '', clienteNome: '' }); setFormReuniao(null); }}>Marcar medição</Button>
         </>} />
+      <AvisosAgenda admin={admin} />
       {offline && (
         <p className="rounded-xl border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm">
           Sem internet: mostrando as suas visitas e instalações guardadas no aparelho{offline.baixadoEm ? ` (baixadas em ${dataHoraBR(offline.baixadoEm)})` : ''}.
