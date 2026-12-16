@@ -9,6 +9,7 @@ import {
   montarMedicao, pacoteOffline, projetosDoCliente, registrarMedicao, remarcarMedicao, salvarFoto,
 } from '../medicoes/servico.js';
 import { listarReunioes } from '../reunioes/servico.js';
+import { listarTerceirizadosAgenda } from '../terceirizados/agenda.js';
 import { hojeLoja, somarDiasUteis } from '../pedidos/dias-uteis.js';
 
 /**
@@ -74,7 +75,7 @@ export async function rotasMedicoes(app: FastifyInstance) {
     const ate = f.data.ate ?? somarDiasUteis(de, 10);
     if (ate < de) return res.code(400).send({ erro: 'Período inválido.' });
     const filtro = { de, ate, responsavelId: f.data.responsavel ?? null };
-    return { ...(await listarAgenda(app.db, req.usuario!, filtro)), reunioes: await listarReunioes(app.db, req.usuario!, filtro) };
+    return { ...(await listarAgenda(app.db, req.usuario!, filtro)), reunioes: await listarReunioes(app.db, req.usuario!, filtro), terceirizados: await listarTerceirizadosAgenda(app.db, req.usuario!, filtro) };
   });
 
   app.get<{ Params: { id: string } }>('/api/clientes/:id/projetos', ver, async (req, res) => {

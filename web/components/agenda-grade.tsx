@@ -10,20 +10,23 @@ import { cn } from '@/lib/utils';
  * alerta = selo discreto no canto (vermelho: atrasado/conflito; âmbar: atenção).
  */
 
-export type TipoEvento = 'MEDICAO' | 'INSTALACAO' | 'REUNIAO';
+export type TipoEvento = 'MEDICAO' | 'INSTALACAO' | 'REUNIAO' | 'TERCEIRIZADO';
 export type Alerta = { nivel: 'perigo' | 'aviso'; texto: string };
 export type EventoAgenda = {
   chave: string; tipo: TipoEvento; id: string; inicio: string; duracaoH: number; titulo: string; subtitulo: string;
   situacao: 'ABERTO' | 'CONCLUIDO' | 'CANCELADO'; situacaoNome: string; responsavel: string | null; alertas: Alerta[];
   /** Dados para a janela de detalhes (telefone, endereço, número, etc.). */
   extra: Record<string, string | null>;
+  /** Serviço terceirizado sem hora: aparece na faixa "Sem hora definida" do dia (nunca some). `inicio` = começo do dia. */
+  semHora?: boolean;
 };
 
-export const NOME_TIPO: Record<TipoEvento, string> = { MEDICAO: 'Medição', INSTALACAO: 'Instalação', REUNIAO: 'Reunião' };
+export const NOME_TIPO: Record<TipoEvento, string> = { MEDICAO: 'Medição', INSTALACAO: 'Instalação', REUNIAO: 'Reunião', TERCEIRIZADO: 'Serviço terceirizado' };
 export const COR_TIPO: Record<TipoEvento, { faixa: string; ponto: string; pilula: string }> = {
   MEDICAO: { faixa: 'border-l-rose-500', ponto: 'bg-rose-500', pilula: 'border-rose-500/40 text-rose-700 dark:text-rose-300' },
   INSTALACAO: { faixa: 'border-l-orange-500', ponto: 'bg-orange-500', pilula: 'border-orange-500/40 text-orange-700 dark:text-orange-300' },
   REUNIAO: { faixa: 'border-l-violet-500', ponto: 'bg-violet-500', pilula: 'border-violet-500/40 text-violet-700 dark:text-violet-300' },
+  TERCEIRIZADO: { faixa: 'border-l-teal-500', ponto: 'bg-teal-500', pilula: 'border-teal-500/40 text-teal-700 dark:text-teal-300' },
 };
 
 /** Maior gravidade entre os alertas abertos do evento (ou null). */
@@ -46,6 +49,8 @@ function Selo({ e }: { e: EventoAgenda }) {
 const p2 = (n: number) => String(n).padStart(2, '0');
 export const isoDia = (dt: Date) => `${dt.getFullYear()}-${p2(dt.getMonth() + 1)}-${p2(dt.getDate())}`;
 export const horaTxt = (v: string) => new Date(v).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+/** Hora do evento para exibir; serviço sem hora mostra "Sem hora". */
+export const horaEvento = (e: EventoAgenda) => (e.semHora ? 'Sem hora' : horaTxt(e.inicio));
 const horaDecimal = (v: string) => { const d = new Date(v); return d.getHours() + d.getMinutes() / 60; };
 const nomeDia = (iso: string, fmt: 'curto' | 'longo') => {
   const d = new Date(`${iso}T12:00:00`);
@@ -87,7 +92,9 @@ export function GradeTempo({ dias, eventos, hoje, onAbrir, onDia }: {
   dias: string[]; eventos: EventoAgenda[]; hoje: string; onAbrir: (e: EventoAgenda) => void; onDia?: (iso: string) => void;
 }) {
   const porDia = new Map<string, EventoAgenda[]>(dias.map((d) => [d, []]));
-  for (const e of eventos) porDia.get(isoDia(new Date(e.inicio)))?.push(e);
+  const semHora = new Map<string, EventoAgenda[]>(dias.map((d) => [d, []]));
+  for (const e of eventos) (e.semHora ? semHora : porDia).get(isoDia(new Date(e.inicio)))?.push(e);
+  const temFaixa = [...semHora.values()].some((l) => l.length > 0);
   const todos = [...porDia.values()].flat();
   const ini = Math.min(7, ...todos.map((e) => Math.floor(horaDecimal(e.inicio))));
   const fim = Math.min(24, Math.max(19, ...todos.map((e) => Math.ceil(horaDecimal(e.inicio) + Math.max(e.duracaoH, 0.75)))));
@@ -126,6 +133,22 @@ export function GradeTempo({ dias, eventos, hoje, onAbrir, onDia }: {
             );
           })}
         </div>
+        {temFaixa && (
+          <div className="grid border-b bg-muted/20" style={{ gridTemplateColumns: colunasCss }} aria-label="Sem hora definida">
+            <div className="pr-2 pt-1.5 text-right text-[10px] leading-tight text-muted-foreground">Sem hora</div>
+            {dias.map((d) => (
+              <div key={d} className={cn('flex min-w-0 flex-col gap-1 border-l p-1', ehFimDeSemana(d) && FDS_FUNDO)}>
+                {(semHora.get(d) ?? []).map((e) => (
+                  <button key={e.chave} type="button" onClick={() => onAbrir(e)} title={`Sem hora definida · ${NOME_TIPO[e.tipo]} · ${e.titulo}`}
+                    className={cn('relative flex min-w-0 items-center gap-1 overflow-hidden rounded-md border py-1 pl-3 pr-1.5 text-left text-xs', classeBloco(e))}>
+                    <span aria-hidden className={cn('absolute inset-y-1 left-1 w-[3px] rounded-full', e.situacao === 'CANCELADO' ? 'bg-muted-foreground/40' : COR_TIPO[e.tipo].ponto)} />
+                    <span className="min-w-0 flex-1 truncate font-semibold">{e.titulo}</span><Selo e={e} />
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
         <div className="grid" style={{ gridTemplateColumns: colunasCss }}>
           <div className="relative">
             {horas.map((h) => (
@@ -198,14 +221,14 @@ export function GradeMes({ dias, mesAtual, eventos, hoje, onAbrir, onDia }: {
               </button>
               {/* Celular: bolinhas na cor do tipo; telas maiores: linhas com a hora. */}
               <div className="flex flex-wrap gap-1 px-0.5 sm:hidden">
-                {lista.slice(0, 6).map((e) => <button key={e.chave} type="button" aria-label={`${horaTxt(e.inicio)} ${e.titulo}`} onClick={() => onDia(d)} className={cn('h-2 w-2 rounded-full', e.situacao === 'CANCELADO' ? 'bg-muted-foreground/40' : COR_TIPO[e.tipo].ponto)} />)}
+                {lista.slice(0, 6).map((e) => <button key={e.chave} type="button" aria-label={`${horaEvento(e)} ${e.titulo}`} onClick={() => onDia(d)} className={cn('h-2 w-2 rounded-full', e.situacao === 'CANCELADO' ? 'bg-muted-foreground/40' : COR_TIPO[e.tipo].ponto)} />)}
               </div>
               <div className="hidden min-w-0 flex-col gap-0.5 sm:flex">
                 {lista.slice(0, 3).map((e) => (
-                  <button key={e.chave} type="button" onClick={() => onAbrir(e)} title={`${horaTxt(e.inicio)} ${e.titulo}`}
+                  <button key={e.chave} type="button" onClick={() => onAbrir(e)} title={`${horaEvento(e)} ${e.titulo}`}
                     className={cn('flex w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left text-[11px] transition-colors hover:bg-muted', e.situacao === 'CANCELADO' && 'text-muted-foreground line-through')}>
                     <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', e.situacao === 'CANCELADO' ? 'bg-muted-foreground/40' : COR_TIPO[e.tipo].ponto)} />
-                    <span className="shrink-0 tabular-nums text-muted-foreground">{horaTxt(e.inicio)}</span>
+                    <span className="shrink-0 tabular-nums text-muted-foreground">{e.semHora ? '—' : horaTxt(e.inicio)}</span>
                     <span className="min-w-0 flex-1 truncate font-medium">{e.titulo}</span>
                     <Selo e={e} />
                   </button>

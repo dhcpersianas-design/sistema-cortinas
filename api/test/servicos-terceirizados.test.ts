@@ -142,4 +142,69 @@ describe('baixa de serviços terceirizados (vira receita no Financeiro)', () => 
     expect(JSON.stringify(dre.json())).toContain('1.05 Serviços Terceirizados');
     expect(dre.json().relatorio.resumo[0].valor).toBe('250.00');
   });
+
+  describe('espelho na Agenda (0.0.107)', () => {
+    const hoje = '2026-12-21';
+    const ag = async (cookie = admin) => (await req(cookie, 'GET', `/api/agenda?de=${hoje}&ate=${hoje}`)).json() as { terceirizados: { id: string; horaInicio: string | null; inicio: string | null; status: string; responsavelNome: string | null; observacoes: string | null }[] };
+    const novo = (extra: object = {}) => req(admin, 'POST', URL, { ...base, dataServico: hoje, ...extra });
+
+    it('serviço com hora aparece na Agenda e edição/exclusão refletem na hora', async () => {
+      await pool.query('DELETE FROM servicos_terceirizados');
+      const c = await novo({ horaInicio: '09:00', duracaoHoras: 1.5, observacoes: 'Levar escada' });
+      expect(c.statusCode).toBe(201);
+      const id = c.json().servico.id as string;
+      let a = (await ag()).terceirizados;
+      expect(a).toHaveLength(1);
+      expect(a[0]).toMatchObject({ id, horaInicio: '09:00', status: 'A_RECEBER', observacoes: 'Levar escada' });
+      expect(a[0]!.responsavelNome).toBeTruthy();
+      expect(new Date(a[0]!.inicio!).toISOString()).toBe('2026-12-21T12:00:00.000Z'); // 09:00 em São Paulo (UTC-3)
+      expect((await req(admin, 'PUT', `${URL}/${id}`, { ...base, dataServico: hoje, horaInicio: '14:00', cliente: 'Joana' })).statusCode).toBe(200);
+      a = (await ag()).terceirizados;
+      expect(a).toHaveLength(1);
+      expect(a[0]!.horaInicio).toBe('14:00');
+      expect((await req(admin, 'DELETE', `${URL}/${id}`)).statusCode).toBe(200);
+      expect((await ag()).terceirizados).toHaveLength(0);
+    });
+
+    it('serviço só com data aparece sem hora; baixa vira concluído e estorno volta', async () => {
+      await pool.query('DELETE FROM servicos_terceirizados');
+      const id = (await novo()).json().servico.id as string;
+      let a = (await ag()).terceirizados;
+      expect(a[0]).toMatchObject({ id, horaInicio: null, inicio: null });
+      await req(admin, 'POST', `${URL}/baixa`, { ids: [id], dataRecebimento: hoje });
+      expect((await ag()).terceirizados[0]!.status).toBe('RECEBIDO');
+      await req(admin, 'POST', `${URL}/${id}/estornar`);
+      a = (await ag()).terceirizados;
+      expect(a[0]!.status).toBe('A_RECEBER');
+    });
+
+    it('conflito do mesmo responsável alerta, só salva com confirmação, e horário vizinho não conflita', async () => {
+      await pool.query('DELETE FROM servicos_terceirizados');
+      expect((await novo({ horaInicio: '10:00', duracaoHoras: 2 })).statusCode).toBe(201);
+      const c = await novo({ horaInicio: '11:00' });
+      expect(c.statusCode).toBe(409);
+      expect(c.json()).toMatchObject({ exigeConfirmacao: true });
+      expect(c.json().conflitos).toHaveLength(1);
+      expect((await novo({ horaInicio: '11:00', confirmarConflito: true })).statusCode).toBe(201);
+      expect((await novo({ horaInicio: '12:00', duracaoHoras: 1 })).statusCode).toBe(409); // 11:00 (2 h) vai até 13:00
+      expect((await novo({ horaInicio: '15:00' })).statusCode).toBe(201);
+    });
+
+    it('conflita também com reunião marcada e valida responsável/hora', async () => {
+      await pool.query('DELETE FROM servicos_terceirizados');
+      const adm = (await pool.query("SELECT id FROM usuarios WHERE email = 'admin@loja.com'")).rows[0].id as string;
+      await pool.query("INSERT INTO reunioes (loja_id, titulo, responsavel_id, data_inicio, duracao_horas) VALUES ('00000000-0000-0000-0000-000000000001', 'Alinhamento', $1, '2026-12-21T17:00:00Z', 1)", [adm]); // 14:00 SP
+      expect((await novo({ horaInicio: '14:30' })).statusCode).toBe(409);
+      expect((await novo({ horaInicio: '9h' })).statusCode).toBe(400);
+      expect((await novo({ horaInicio: '08:00', responsavelId: '11111111-1111-4111-8111-111111111111' })).statusCode).toBe(400);
+    });
+
+    it('grava quem criou e quem editou', async () => {
+      await pool.query('DELETE FROM servicos_terceirizados');
+      const id = (await novo({ horaInicio: '07:00', duracaoHoras: 1 })).json().servico.id as string;
+      const r = (await req(admin, 'PUT', `${URL}/${id}`, { ...base, dataServico: hoje, horaInicio: '07:00', duracaoHoras: 1 })).json().servico;
+      expect(r.criadoPor).toBeTruthy();
+      expect(r.atualizadoPor).toBeTruthy();
+    });
+  });
 });

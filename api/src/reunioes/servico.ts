@@ -73,7 +73,9 @@ async function avisosDeHorario(db: Banco, lojaId: string, responsavelId: string,
          + (SELECT COUNT(*)::int FROM pedidos p WHERE p.loja_id = ${lojaId} AND p.vendedor_id = ${responsavelId}
               AND p.status_operacional = 'INSTALACAO_AGENDADA' AND abs(extract(epoch FROM p.data_instalacao_agendada - ${data}::timestamptz)) < 7200)
          + (SELECT COUNT(*)::int FROM reunioes r WHERE r.loja_id = ${lojaId} AND r.responsavel_id = ${responsavelId} AND r.status = 'AGENDADA'
-              AND (${ignorarId}::uuid IS NULL OR r.id <> ${ignorarId}::uuid) AND abs(extract(epoch FROM r.data_inicio - ${data}::timestamptz)) < 7200) AS n,
+              AND (${ignorarId}::uuid IS NULL OR r.id <> ${ignorarId}::uuid) AND abs(extract(epoch FROM r.data_inicio - ${data}::timestamptz)) < 7200)
+         + (SELECT COUNT(*)::int FROM servicos_terceirizados s WHERE s.loja_id = ${lojaId} AND s.responsavel_id = ${responsavelId} AND s.status = 'A_RECEBER'
+              AND s.hora_inicio IS NOT NULL AND abs(extract(epoch FROM ((s.data_servico + s.hora_inicio) AT TIME ZONE 'America/Sao_Paulo') - ${data}::timestamptz)) < 7200) AS n,
            (SELECT nome FROM usuarios WHERE id = ${responsavelId}) AS nome`);
   const r = rows[0] as { n: number; nome: string } | undefined;
   return r?.n ? [`${r.nome} já tem ${r.n} compromisso(s) a menos de 2 horas deste horário. Confira se dá tempo.`] : [];

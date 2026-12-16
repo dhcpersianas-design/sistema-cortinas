@@ -13,12 +13,12 @@ import { carregarInstalacoes, contarAceitesPendentes, enviarAceitesPendentes, ty
 import { gravar, ler, todos } from '@/lib/offline-db';
 import type { Orcamento } from '@/lib/orcamentos-offline';
 import { cn } from '@/lib/utils';
-import { dataHoraBR, isoParaLocal, localParaIso, STATUS_PEDIDO } from '../pedidos/formato';
+import { dataBR, dataHoraBR, isoParaLocal, localParaIso, STATUS_PEDIDO } from '../pedidos/formato';
 import { TelaMedicao } from './medicao';
 import { Aceite } from '../instalacoes/instalacoes';
 import { CabecalhoPagina } from '@/components/pagina';
 import {
-  COR_TIPO, GradeMes, GradeTempo, horaTxt, isoDia, NOME_TIPO, nivelAlerta, type Alerta, type EventoAgenda, type TipoEvento,
+  COR_TIPO, GradeMes, GradeTempo, horaEvento, horaTxt, isoDia, NOME_TIPO, nivelAlerta, type Alerta, type EventoAgenda, type TipoEvento,
 } from '@/components/agenda-grade';
 
 /**
@@ -40,9 +40,14 @@ type Reuniao = {
   clienteId: string | null; clienteNome: string | null; clienteTelefone: string | null; responsavelId: string; responsavelNome: string;
   motivoCancelamento: string | null;
 };
+type Terceirizado = {
+  id: string; pedido: string; dataServico: string; horaInicio: string | null; inicio: string | null; duracaoHoras: string | null;
+  cliente: string; endereco: string; numero: string; produto: string; quantidade: number; extras: { descricao: string; quantidade: number }[];
+  observacoes: string | null; status: string; responsavelNome: string | null;
+};
 type SemVisita = { tipo: 'ORCAMENTO' | 'PEDIDO'; id: string; orcamentoId: string; codigo: string; clienteId: string; clienteNome: string; vendedorNome: string; status: string };
 type RespostaAgenda = {
-  de: string; ate: string; medicoes: ResumoMedicao[]; instalacoes: Instalacao[]; reunioes: Reuniao[];
+  de: string; ate: string; medicoes: ResumoMedicao[]; instalacoes: Instalacao[]; reunioes: Reuniao[]; terceirizados?: Terceirizado[];
   pendencias: { semVisita: SemVisita[]; aConferir: ResumoMedicao[]; atrasadas: ResumoMedicao[] };
 };
 type SemData = { id: string; numero: string; clienteNome: string; status: string };
@@ -93,7 +98,7 @@ function alertar(lista: EventoAgenda[]) {
       e.alertas.push({ nivel: 'aviso', texto: `Pedido ainda não está pronto (${e.situacaoNome}).` });
     }
   }
-  const abertos = lista.filter((e) => e.situacao === 'ABERTO' && e.responsavel);
+  const abertos = lista.filter((e) => e.situacao === 'ABERTO' && e.responsavel && !e.semHora);
   for (const a of abertos) {
     for (const b of abertos) {
       if (a === b || a.responsavel !== b.responsavel) continue;
@@ -112,7 +117,7 @@ export function Agenda({ admin }: { admin: boolean }) {
   const [hoje, setHoje] = useState('');
   const [visao, setVisao] = useState<Visao>('SEMANA');
   const [ref, setRef] = useState('');
-  const [tipos, setTipos] = useState<Record<TipoEvento, boolean>>({ MEDICAO: true, INSTALACAO: true, REUNIAO: true });
+  const [tipos, setTipos] = useState<Record<TipoEvento, boolean>>({ MEDICAO: true, INSTALACAO: true, REUNIAO: true, TERCEIRIZADO: true });
   const [mostrarCanceladas, setMostrarCanceladas] = useState(false);
   const [responsavel, setResponsavel] = useState('');
   const [vendedores, setVendedores] = useState<{ id: string; nome: string }[]>([]);
@@ -229,9 +234,25 @@ export function Agenda({ admin }: { admin: boolean }) {
         extra: { telefone: r.clienteTelefone, cliente: r.clienteNome, local: r.local, obs: r.observacoes, motivo: r.motivoCancelamento },
       }));
     }
+    (dados?.terceirizados ?? []).forEach((t) => {
+      const semHora = !t.horaInicio || !t.inicio;
+      const inicio = semHora ? new Date(`${t.dataServico}T00:00:00`).toISOString() : t.inicio!;
+      const qtd = `${t.produto} x${t.quantidade}`;
+      lista.push({
+        chave: `T${t.id}`, tipo: 'TERCEIRIZADO', id: t.id, inicio, duracaoH: horasNum(t.duracaoHoras, 2), semHora,
+        titulo: `[TERCEIRIZADO] ${t.cliente} - ${qtd}`, subtitulo: [`${t.endereco}, ${t.numero}`, t.responsavelNome].filter(Boolean).join(' · '),
+        situacao: t.status === 'RECEBIDO' ? 'CONCLUIDO' : 'ABERTO', situacaoNome: t.status === 'RECEBIDO' ? 'Concluído (baixa feita)' : semHora ? 'Sem hora definida' : 'Agendado',
+        responsavel: t.responsavelNome, alertas: [],
+        extra: {
+          numero: `Pedido ${t.pedido}`, endereco: `${t.endereco}, ${t.numero}`, cliente: t.cliente, obs: t.observacoes,
+          produto: [qtd, ...(t.extras ?? []).map((x) => `${x.descricao} x${x.quantidade}`)].join(' + '), data: t.dataServico,
+        },
+      });
+    });
     alertar(lista);
     return lista.sort((a, b) => a.inicio.localeCompare(b.inicio));
   }, [dados, offline, locais]);
+
 
   const visiveis = eventos.filter((e) => tipos[e.tipo] && (mostrarCanceladas || e.situacao !== 'CANCELADO'));
   const doDia = visiveis.filter((e) => isoDia(new Date(e.inicio)) === hoje);
@@ -291,7 +312,7 @@ export function Agenda({ admin }: { admin: boolean }) {
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 sm:gap-x-4">
-            {(['MEDICAO', 'INSTALACAO', 'REUNIAO'] as TipoEvento[]).map((t) => (
+            {(['MEDICAO', 'INSTALACAO', 'REUNIAO', 'TERCEIRIZADO'] as TipoEvento[]).map((t) => (
               <button key={t} type="button" aria-pressed={tipos[t]} onClick={() => setTipos({ ...tipos, [t]: !tipos[t] })}
                 className={cn('inline-flex min-h-8 items-center gap-1.5 rounded-md px-0.5 text-xs font-medium transition-opacity hover:opacity-100', !tipos[t] && 'opacity-40')}>
                 <span className={cn('h-2.5 w-2.5 rounded-full', COR_TIPO[t].ponto)} />{NOME_TIPO[t]}
@@ -330,7 +351,7 @@ export function Agenda({ admin }: { admin: boolean }) {
             {comAlerta.length > 0 && (
               <GrupoAlerta titulo="Alertas neste período" total={comAlerta.length}>
                 {comAlerta.map((e) => (
-                  <LinhaAlerta key={e.chave} onClick={() => abrirEvento(e)} ponto={COR_TIPO[e.tipo].ponto} titulo={`${horaTxt(e.inicio)} · ${e.titulo}`}
+                  <LinhaAlerta key={e.chave} onClick={() => abrirEvento(e)} ponto={COR_TIPO[e.tipo].ponto} titulo={`${horaEvento(e)} · ${e.titulo}`}
                     detalhe={e.alertas[0]!.texto} nivel={nivelAlerta(e)} />
                 ))}
               </GrupoAlerta>
@@ -453,8 +474,9 @@ function Detalhe({ e, offline, dados, onFechar, onEditar, onMudou }: {
           </ul>
         )}
         <dl className="grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-2 border-y py-3">
-          <dt className="text-muted-foreground">Quando</dt><dd className="font-medium">{dataHoraBR(e.inicio)} <span className="font-normal text-muted-foreground">até {horaTxt(new Date(fimDe(e)).toISOString())}</span></dd>
+          <dt className="text-muted-foreground">Quando</dt><dd className="font-medium">{e.semHora ? <>{dataBR(e.extra.data!)} <span className="font-normal text-muted-foreground">· sem hora definida</span></> : <>{dataHoraBR(e.inicio)} <span className="font-normal text-muted-foreground">até {horaTxt(new Date(fimDe(e)).toISOString())}</span></>}</dd>
           {e.responsavel && <><dt className="text-muted-foreground">Responsável</dt><dd>{e.responsavel}</dd></>}
+          {e.extra.produto && <><dt className="text-muted-foreground">Produto</dt><dd>{e.extra.produto}</dd></>}
           {e.extra.instalador && <><dt className="text-muted-foreground">Instalador</dt><dd>{e.extra.instalador}</dd></>}
           {e.extra.cliente && <><dt className="text-muted-foreground">Cliente</dt><dd>{e.extra.cliente}</dd></>}
           {e.extra.endereco && <><dt className="text-muted-foreground">Endereço</dt><dd>{e.extra.endereco} {mapa && <a className="whitespace-nowrap text-primary underline" href={mapa} target="_blank" rel="noopener">ver mapa</a>}</dd></>}
@@ -479,6 +501,8 @@ function Detalhe({ e, offline, dados, onFechar, onEditar, onMudou }: {
             {e.tipo === 'INSTALACAO' && e.extra.status !== 'INSTALADO_CONCLUIDO' && <Button onClick={() => irPara(`i=${e.id}`)}>Abrir na obra / aceite</Button>}
             {e.tipo === 'INSTALACAO' && !offline && <Button asChild variant="outline"><a href={`/pedidos?p=${e.id}`}>Pedido</a></Button>}
             {e.tipo === 'INSTALACAO' && !offline && <Button asChild variant="outline"><a href={`/api/pedidos/${e.id}/os.pdf`} target="_blank" rel="noopener">OS (PDF)</a></Button>}
+            {e.tipo === 'TERCEIRIZADO' && !offline && <Button asChild variant="outline"><a href="/servicos-terceirizados">Editar em Serviços terceirizados</a></Button>}
+            {e.tipo === 'TERCEIRIZADO' && <p className="w-full text-xs text-muted-foreground">Este compromisso espelha o serviço lançado em Serviços terceirizados. Para alterar data, hora, cliente ou valores, edite lá; a Agenda atualiza sozinha.</p>}
             {e.tipo === 'REUNIAO' && e.situacao === 'ABERTO' && reuniao && (
               <>
                 <Button disabled={ocupado} onClick={() => acao(`/api/reunioes/${e.id}/concluir`)}>Concluir</Button>
