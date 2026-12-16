@@ -11,7 +11,7 @@ import { z } from 'zod';
 import { exigir } from '../auth/plugin.js';
 import type { UsuarioSessao } from '../auth/sessao.js';
 import {
-  CANAIS, canaisDoPerfil, chaveDireta, ehDireta, ICONES_CANAL, outroDaDireta, participaDaDireta, podePostarNoCanal, SISTEMA_ID, SISTEMA_NOME, TEM_SENHA,
+  CANAIS, canaisDe, chaveDireta, podeVerCanal, ehDireta, ICONES_CANAL, outroDaDireta, participaDaDireta, podePostarNoCanal, SISTEMA_ID, SISTEMA_NOME, TEM_SENHA,
 } from '../chat/canais.js';
 import { etiquetaDe } from '../chat/etiquetas.js';
 import { assinar, publicar } from '../chat/barramento.js';
@@ -70,14 +70,14 @@ async function resolver(db: Banco, u: UsuarioSessao, chave: string): Promise<str
     const [ok] = await linhas(db, sql`SELECT 1 FROM usuarios WHERE id = ${outro} AND loja_id = ${u.lojaId} AND ativo AND excluido_em IS NULL`);
     return ok ? chaveDireta(u.id, outro) : null;
   }
-  return canaisDoPerfil(u.perfil).some((c) => c.id === chave) ? chave : null;
+  return canaisDe(u).some((c) => c.id === chave) ? chave : null;
 }
 
 /** Guardada -> chave do ponto de vista de quem está vendo. */
 const paraNavegador = (conversa: string, euId: string) => (ehDireta(conversa) ? `d:${outroDaDireta(conversa, euId)}` : conversa);
 
 function acessoGuardada(u: UsuarioSessao, conversa: string): boolean {
-  return ehDireta(conversa) ? participaDaDireta(conversa, u.id) : canaisDoPerfil(u.perfil).some((c) => c.id === conversa);
+  return ehDireta(conversa) ? participaDaDireta(conversa, u.id) : canaisDe(u).some((c) => c.id === conversa);
 }
 
 /**
@@ -147,7 +147,7 @@ export async function rotasChat(app: FastifyInstance) {
   app.get('/api/chat/conversas', pre, async (req) => {
     const u = req.usuario!;
     const dsd = await desde(db, u);
-    const canais = canaisDoPerfil(u.perfil).map((c) => c.id as string);
+    const canais = canaisDe(u).map((c) => c.id as string);
     const naoLidas = await linhas(db, sql`
       SELECT m.conversa, MAX(m.id) AS ultima_id,
         COUNT(*) FILTER (WHERE m.id > COALESCE(l.ate_id, 0) AND m.autor_id <> ${u.id} AND m.apagada_em IS NULL) AS nao_lidas,
@@ -266,10 +266,10 @@ export async function rotasChat(app: FastifyInstance) {
       respostaA = String(alvo.resposta_a ?? alvo.id);
     }
     // Menção: @Nome (nome completo ou primeiro nome) de alguém que participa desta conversa.
-    const gente = await linhas(db, sql`SELECT id, nome, perfil FROM usuarios WHERE loja_id = ${u.lojaId} AND ativo AND excluido_em IS NULL AND id <> ${u.id}`);
+    const gente = await linhas(db, sql`SELECT id, nome, perfil, ler_avisos_financeiros AS ler FROM usuarios WHERE loja_id = ${u.lojaId} AND ativo AND excluido_em IS NULL AND id <> ${u.id}`);
     const minusculo = texto.toLowerCase();
     const mencoes = gente.filter((g) => {
-      if (ehDireta(conv) ? !participaDaDireta(conv, g.id) : !canaisDoPerfil(g.perfil).some((k) => k.id === conv)) return false;
+      if (ehDireta(conv) ? !participaDaDireta(conv, g.id) : !canaisDe({ perfil: g.perfil, lerAvisosFinanceiros: !!g.ler }).some((k) => k.id === conv)) return false;
       const nome = String(g.nome).toLowerCase();
       const primeiro = nome.split(/\s+/)[0]!;
       const acha = (n: string) => new RegExp(`@${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u').test(minusculo);
@@ -352,6 +352,8 @@ export async function rotasChat(app: FastifyInstance) {
     if (!resolvida.success) return res.code(400).send({ erro: 'Pedido inválido.' });
     const [m] = await linhas(db, sql`SELECT conversa, em FROM chat_mensagens WHERE id = ${id} AND loja_id = ${u.lojaId}`);
     if (!m || !acessoGuardada(u, m.conversa) || new Date(m.em) < new Date(await desde(db, u))) return res.code(404).send({ erro: 'Mensagem não encontrada.' });
+    // Quem só tem a permissão de leitura do #Financeiro não marca como resolvida (só leitura).
+    if (!ehDireta(m.conversa) && !podeVerCanal({ perfil: u.perfil }, m.conversa)) return res.code(403).send({ erro: 'Este canal é só para leitura.' });
     await db.execute(resolvida.data.resolvida
       ? sql`UPDATE chat_mensagens SET resolvida_em = NOW(), resolvida_por = ${u.nome} WHERE id = ${id}`
       : sql`UPDATE chat_mensagens SET resolvida_em = NULL, resolvida_por = NULL WHERE id = ${id}`);
@@ -387,6 +389,7 @@ export async function rotasChat(app: FastifyInstance) {
     if (!c.success) return res.code(400).send({ erro: 'Pedido inválido.' });
     const conv = await resolver(db, u, c.data.conversa);
     if (!conv) return res.code(403).send({ erro: 'Acesso não autorizado para o seu perfil' });
+    if (!ehDireta(conv) && !podeVerCanal({ perfil: u.perfil }, conv)) return res.code(403).send({ erro: 'Este canal é só para leitura.' });
     publicar({ tipo: 'digitando', lojaId: u.lojaId, conversa: conv, dados: { usuarioId: u.id, nome: u.nome } });
     return { ok: true };
   });
@@ -404,7 +407,7 @@ export async function rotasChat(app: FastifyInstance) {
       conv = await resolver(db, u, q.data.conversa);
       if (!conv) return res.code(403).send({ erro: 'Acesso não autorizado para o seu perfil' });
     }
-    const canais = canaisDoPerfil(u.perfil).map((c) => c.id as string);
+    const canais = canaisDe(u).map((c) => c.id as string);
     const dsd = await desde(db, u);
     const padrao = `%${q.data.q.replace(/[\\%_]/g, '\\$&')}%`;
     const rows = await linhas(db, sql`SELECT ${COLUNAS} ${JUNCAO}
@@ -559,7 +562,7 @@ export async function rotasChat(app: FastifyInstance) {
     });
     raw.write('retry: 3000\n: ok\n\n');
     const fim = assinar({
-      usuarioId: u.id, lojaId: u.lojaId, perfil: u.perfil,
+      usuarioId: u.id, lojaId: u.lojaId, perfil: u.perfil, lerAvisosFinanceiros: u.lerAvisosFinanceiros,
       enviar: (e) => { raw.write(`event: ${e.tipo}\ndata: ${JSON.stringify({ conversa: e.conversa, ...e.dados })}\n\n`); },
     });
     const batida = setInterval(() => { raw.write(': batida\n\n'); }, 20_000);

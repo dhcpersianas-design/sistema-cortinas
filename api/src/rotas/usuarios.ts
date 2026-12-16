@@ -18,6 +18,7 @@ const corpoCriar = z.object({
   cargo: z.string().trim().max(80).optional(),
   perfil: z.enum(PERFIS_ATIVOS).default('MASTER_VENDAS'),
   podeVerCustos: z.boolean().default(false),
+  lerAvisosFinanceiros: z.boolean().default(false),
   descontoMaxPct: pct.default('10.00'),
   comissaoPadrao: pct.default('0.00'),
   /** Empresa do usuário: definida só no cadastro (depois não muda). Vazio = a empresa em uso. */
@@ -28,6 +29,7 @@ const corpoEditar = z.object({
   nome: z.string().trim().min(2).max(120).optional(),
   perfil: z.enum(PERFIS_ATIVOS).optional(),
   podeVerCustos: z.boolean().optional(),
+  lerAvisosFinanceiros: z.boolean().optional(),
   descontoMaxPct: pct.optional(),
   comissaoPadrao: pct.optional(),
   cargo: z.string().trim().max(80).optional(),
@@ -41,7 +43,7 @@ const contaDoPresidente = (alvo: { perfil: string; id: string }, quemPede: strin
 
 const colunasPublicas = {
   id: usuarios.id, nome: usuarios.nome, login: usuarios.login, cargo: usuarios.cargo, perfil: usuarios.perfil,
-  podeVerCustos: usuarios.podeVerCustos, descontoMaxPct: usuarios.descontoMaxPct,
+  podeVerCustos: usuarios.podeVerCustos, lerAvisosFinanceiros: usuarios.lerAvisosFinanceiros, descontoMaxPct: usuarios.descontoMaxPct,
   comissaoPadrao: usuarios.comissaoPadrao, ativo: usuarios.ativo, ultimoLoginEm: usuarios.ultimoLoginEm,
   deveTrocarSenha: usuarios.deveTrocarSenha, lojaId: usuarios.lojaId, empresa: lojas.nome,
   /** 0.0.98: segundos que faltam do Modo Auditoria (0 = inativo). */

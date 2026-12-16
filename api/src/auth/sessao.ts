@@ -26,6 +26,8 @@ export type UsuarioSessao = {
   /** `lojaId` = empresa EM USO nesta sessão; `lojaOrigemId` = a do cadastro do usuário (o administrador pode trocar de empresa). */
   id: string; lojaId: string; lojaOrigemId: string; nome: string; email: string;
   perfil: Perfil; podeVerCustos: boolean | null; descontoMaxPct: string | null;
+  /** 0.0.115: permissão por usuário de LEITURA do #Financeiro no chat (ligada pelo Presidente na Equipe). */
+  lerAvisosFinanceiros: boolean;
   deveTrocarSenha: boolean;
   /** 0.0.98: Modo Auditoria ativo (Funcionário digitou o código de 6 dígitos há menos de 5 min). */
   modoAuditoria: boolean;
@@ -37,7 +39,7 @@ export async function lerSessao(db: Banco, token: string, dias: number, trocaEmp
   const [linha] = await db
     .select({
       id: usuarios.id, lojaOrigemId: usuarios.lojaId, lojaAtivaId: sessoes.lojaAtivaId, nome: usuarios.nome, email: usuarios.email,
-      perfil: usuarios.perfil, podeVerCustos: usuarios.podeVerCustos, descontoMaxPct: usuarios.descontoMaxPct,
+      perfil: usuarios.perfil, podeVerCustos: usuarios.podeVerCustos, descontoMaxPct: usuarios.descontoMaxPct, lerAvisosFinanceiros: usuarios.lerAvisosFinanceiros,
       deveTrocarSenha: usuarios.deveTrocarSenha, modoAuditoria: sql<boolean>`COALESCE(${usuarios.auditoriaAte} > NOW(), false)`, ultimoUsoEm: sessoes.ultimoUsoEm, ultimoAcessoEm: usuarios.ultimoAcessoEm,
     })
     .from(sessoes)
