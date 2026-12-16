@@ -32,7 +32,7 @@ export type Item = Canal | Pessoa;
 export type EventoChat = { tipo: 'msg' | 'atualizada'; conversa: string; id: string } | { tipo: 'alcancar' };
 
 /** Cargo e perfil, sem repetir quando são iguais. */
-export const legendaPessoa = (p: Pessoa) => (p.cargo && p.cargo.toLowerCase() !== NOMES_PERFIL[p.perfil].toLowerCase() ? `${p.cargo} · ${NOMES_PERFIL[p.perfil]}` : NOMES_PERFIL[p.perfil]);
+export const legendaPessoa = (p: Pessoa) => p.usuarioId === '00000000-0000-0000-0000-000000000000' ? 'Avisos automáticos' : (p.cargo && p.cargo.toLowerCase() !== NOMES_PERFIL[p.perfil].toLowerCase() ? `${p.cargo} · ${NOMES_PERFIL[p.perfil]}` : NOMES_PERFIL[p.perfil]);
 const FUSO = 'America/Sao_Paulo';
 export const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: FUSO });
 export const diaChave = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: FUSO });

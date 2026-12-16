@@ -229,6 +229,15 @@ describe('baixa de serviços terceirizados (vira receita no Financeiro)', () => 
       expect(reu.status).toBe('CANCELADA');
       expect(reu.motivo_cancelamento).toBe(`Duplicada de serviço terceirizado nº ${s1.pedido}`);
       expect((await pool.query('SELECT total_receber::text AS t, status FROM servicos_terceirizados WHERE id = $1', [s1.id])).rows[0]).toEqual({ t: '200.00', status: 'A_RECEBER' });
+      // Aviso no chat (conversa direta do Sistema com o responsável), visível por /api/chat e sem resposta possível.
+      const msg = (await pool.query("SELECT texto, etiqueta, autor_nome FROM chat_mensagens WHERE conversa LIKE 'd:%' AND autor_nome = 'Sistema'")).rows;
+      expect(msg).toHaveLength(1);
+      expect(msg[0].etiqueta).toBe('AGENDA');
+      expect(msg[0].texto).toContain(`Duplicada de serviço terceirizado nº ${s1.pedido}`);
+      const conv = (await req(admin, 'GET', '/api/chat/conversas')).json() as { pessoas: { nome: string; podePostar: boolean; naoLidas: number }[] };
+      const sis = conv.pessoas.find((p) => p.nome === 'Sistema');
+      expect(sis).toMatchObject({ podePostar: false, naoLidas: 1 });
+      expect((await req(admin, 'POST', '/api/chat/mensagens', { conversa: 'd:00000000-0000-0000-0000-000000000000', texto: 'oi' })).statusCode).toBe(403);
       expect(((await req(admin, 'GET', `${URL}/duplicatas`)).json() as { duplicatas: unknown[] }).duplicatas).toHaveLength(0);
     });
   });

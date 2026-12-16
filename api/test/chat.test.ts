@@ -35,7 +35,8 @@ describe('chat interno: canais só do Presidente', () => {
     expect(await nomesCanais('fun')).toEqual([]);
     const j = (await ch('fun', 'GET', '/api/chat/conversas')).json();
     expect(JSON.stringify(j)).not.toMatch(/Financeiro|Avisos da Administração/);
-    expect(j.pessoas.map((p: { usuarioId: string }) => p.usuarioId).sort()).toEqual([id.adm, id.adm2, id.fun2].sort());
+    // "Sistema" (avisos automáticos, só leitura) aparece para todos como conversa direta; fora ele, só as pessoas da empresa.
+    expect(j.pessoas.map((p: { usuarioId: string }) => p.usuarioId).filter((x: string) => x !== '00000000-0000-0000-0000-000000000000').sort()).toEqual([id.adm, id.adm2, id.fun2].sort());
   });
   it('canal é recusado ao Funcionário no servidor (ler, postar, leitura, digitando, busca, arquivo, preferência)', async () => {
     for (const canal of TODOS) {
