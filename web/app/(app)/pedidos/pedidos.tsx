@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { classeSelect, classeTextarea, Mensagens } from '@/components/cadastro/campos';
 import { api } from '@/lib/cliente';
 import { FORMAS, metros, moeda } from '../orcamentos/formato';
+import { NotasImportadas } from './notas-importadas';
 import { CartaoOrdem, type Ordem } from './ordens';
 import { FinanceiroPedido, type FinanceiroDoPedido } from './financeiro-pedido';
 import { CamposCartao, FORMAS_RECEB } from '../financeiro/comum';
@@ -396,6 +397,7 @@ function DetalhePedido({ id, admin, onVoltar }: { id: string; admin: boolean; on
           </CardContent>
         </Card>
       )}
+      {tem('REGISTRAR_NF') && <NotasImportadas pedidoId={id} />}
       {/* Aceite */}
       {p.aceite && (
         <Card>
