@@ -52,6 +52,7 @@ export const CATEGORIAS: CategoriaMenu[] = [
   {
     id: 'financeiro', titulo: 'Financeiro', icone: 'financeiro', itens: [
       { titulo: 'Financeiro', href: '/financeiro', permissao: 'financeiro.gerenciar' },
+      { titulo: 'Notas fiscais', href: '/financeiro/notas-fiscais', permissao: 'financeiro.gerenciar' },
       { titulo: 'Serviços terceirizados', href: '/servicos-terceirizados', permissao: 'terceirizados.gerenciar' },
       { titulo: 'Relatórios', href: '/relatorios', permissao: 'relatorios.ver' },
     ],
