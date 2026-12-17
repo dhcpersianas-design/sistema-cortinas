@@ -28,7 +28,7 @@ export interface Regra {
   snapshot?: TipoSnapshot;
 }
 
-export type TipoSnapshot = 'servico' | 'reuniao' | 'medicao';
+export type TipoSnapshot = 'servico' | 'reuniao' | 'medicao' | 'orcamento';
 
 const PRECO_PRODUTO = ['precoVendaUnitario', 'custoUnitario', 'motivo', 'disponibilidade'] as const;
 
@@ -170,6 +170,10 @@ export const REGRAS: Record<string, Regra> = {
   'PATCH /api/v1/compromissos/:id': { tipo: 'AGENDA', acao: 'Compromisso editado (API)', snapshot: 'reuniao' },
   'POST /api/v1/compromissos/:id/cancelar': { tipo: 'AGENDA', acao: 'Compromisso cancelado (API)', snapshot: 'reuniao' },
   'POST /api/v1/compromissos/:id/concluir': { tipo: 'AGENDA', acao: 'Compromisso concluído (API)', snapshot: 'reuniao' },
+  // API da Gabrielly, Fase 2 (0.0.125): orçamento em rascunho (antes/depois com itens e totais) e resposta no chat (sem o conteúdo).
+  'POST /api/v1/orcamentos': { tipo: 'ORCAMENTO', acao: 'Orçamento criado em rascunho (API)', snapshot: 'orcamento' },
+  'POST /api/v1/orcamentos/:id/itens': { tipo: 'ORCAMENTO', acao: 'Item incluído no orçamento por modelo pronto (API)', snapshot: 'orcamento' },
+  'POST /api/v1/chat/mensagens': { tipo: 'CHAT', acao: 'Mensagem enviada no chat interno (API)' },
   'POST /api/v1/visitas': { tipo: 'AGENDA', acao: 'Visita (medição) agendada (API)', snapshot: 'medicao' },
   'PATCH /api/v1/visitas/:id': { tipo: 'AGENDA', acao: 'Visita (medição) remarcada (API)', snapshot: 'medicao' },
   'POST /api/v1/visitas/:id/cancelar': { tipo: 'AGENDA', acao: 'Visita (medição) cancelada (API)', snapshot: 'medicao' },
