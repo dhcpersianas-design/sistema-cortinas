@@ -6,10 +6,9 @@ import { exigir } from '../auth/plugin.js';
 import { registrar } from '../auditoria/servico.js';
 import { excluirClienteComHistorico, senhaConfere, vinculosDoCliente } from '../orcamentos/exclusao.js';
 import { pode } from '../auth/permissoes.js';
-import {
-  documentoOpcional, emailOpcional, endereco, mensagemErro, telefoneObrigatorio, telefoneOpcional, termoLike, textoOpcional,
-} from '../cadastros/campos.js';
-import { formatarDocumento, formatarTelefone, linkWhatsapp, soDigitos } from '../cadastros/validacao.js';
+import { mensagemErro, termoLike } from '../cadastros/campos.js';
+import { soDigitos } from '../cadastros/validacao.js';
+import { buscarCliente, colunas, corpoCriar, corpoEditar, criarCliente, editarCliente, escopoDeClientes, publico } from '../clientes/servico.js';
 
 /**
  * CRM de clientes (especificação v1.1, seção 10).
@@ -20,99 +19,20 @@ import { formatarDocumento, formatarTelefone, linkWhatsapp, soDigitos } from '..
  * - O app offline gera o UUID no aparelho: reenviar o mesmo POST não duplica.
  */
 
-const camposCliente = {
-  nomeCompleto: z.string().trim().min(2, 'Informe o nome completo').max(150),
-  documento: documentoOpcional,
-  telefoneWhatsapp: telefoneObrigatorio,
-  telefoneSecundario: telefoneOpcional,
-  email: emailOpcional,
-  origemLead: textoOpcional(60),
-  ...endereco,
-  tipoImovel: textoOpcional(30),
-  obsAcessoInstalacao: textoOpcional(2000),
-  observacoes: textoOpcional(4000),
-};
-
-const corpoCriar = z.object({
-  id: z.uuid().optional(),
-  ...camposCliente,
-  vendedorResponsavelId: z.uuid().optional(),
-});
-
-const corpoEditar = z.object({
-  ...camposCliente,
-  vendedorResponsavelId: z.uuid(),
-  ativo: z.boolean(),
-}).partial().extend({
-  /** `atualizadoEm` que o aparelho tinha: se o cadastro mudou depois, devolve 409 em vez de sobrescrever. */
-  atualizadoEmBase: z.iso.datetime({ offset: true }).optional(),
-});
-
 const filtrosLista = z.object({
   q: z.string().trim().max(100).optional(),
   inativos: z.enum(['0', '1']).optional(),
   limite: z.coerce.number().int().min(1).max(200).default(50),
 });
 
-const colunas = {
-  cliente: clientes,
-  vendedorNome: usuarios.nome,
-};
-
-function publico(l: { cliente: typeof clientes.$inferSelect; vendedorNome: string | null }) {
-  const { nomeBusca: _b, lojaId: _l, cpfCnpj, ...c } = l.cliente;
-  return {
-    ...c,
-    cpfCnpj,
-    cpfCnpjFormatado: formatarDocumento(cpfCnpj),
-    telefoneFormatado: formatarTelefone(c.telefoneWhatsapp),
-    whatsappLink: linkWhatsapp(c.telefoneWhatsapp),
-    vendedorResponsavelNome: l.vendedorNome,
-  };
-}
-export type ClientePublico = ReturnType<typeof publico>;
-
 export async function rotasClientes(app: FastifyInstance) {
   /** Restrição de escopo: VENDEDOR só enxerga os próprios clientes. */
   function escopo(req: FastifyRequest): SQL {
-    const u = req.usuario!;
-    const daLoja = eq(clientes.lojaId, u.lojaId);
-    return pode(u, 'clientes.todos') ? daLoja : and(daLoja, eq(clientes.vendedorResponsavelId, u.id))!;
+    return escopoDeClientes(req.usuario!);
   }
 
   async function buscarUm(req: FastifyRequest, id: string) {
-    const [l] = await app.db.select(colunas).from(clientes)
-      .leftJoin(usuarios, eq(usuarios.id, clientes.vendedorResponsavelId))
-      .where(and(eq(clientes.id, id), escopo(req)));
-    return l ? publico(l) : null;
-  }
-
-  async function vendedorValido(lojaId: string, id: string) {
-    const [v] = await app.db.select({ id: usuarios.id }).from(usuarios)
-      .where(and(eq(usuarios.id, id), eq(usuarios.lojaId, lojaId), eq(usuarios.ativo, true)));
-    return Boolean(v);
-  }
-
-  /**
-   * CPF/CNPJ e WhatsApp são únicos (decisão do Gabriel: um cadastro por pessoa).
-   * Se o outro cliente é de outro vendedor, a mensagem não expõe os dados dele.
-   */
-  async function emUso(req: FastifyRequest, d: { cpfCnpj?: string | null; telefoneWhatsapp?: string }, ignorarId?: string) {
-    const checagens = [
-      { coluna: clientes.cpfCnpj, valor: d.cpfCnpj, rotulo: 'CPF/CNPJ' },
-      { coluna: clientes.telefoneWhatsapp, valor: d.telefoneWhatsapp, rotulo: 'WhatsApp' },
-    ];
-    for (const c of checagens) {
-      if (!c.valor) continue;
-      const [outro] = await app.db.select({ id: clientes.id, vendedor: clientes.vendedorResponsavelId, nome: clientes.nomeCompleto, ativo: clientes.ativo }).from(clientes)
-        .where(and(eq(clientes.lojaId, req.usuario!.lojaId), eq(c.coluna, c.valor), ignorarId ? sql`${clientes.id} <> ${ignorarId}` : undefined));
-      if (!outro) continue;
-      const visivel = pode(req.usuario!, 'clientes.todos') || outro.vendedor === req.usuario!.id;
-      return visivel
-        ? { erro: `Já existe cliente com este ${c.rotulo}: ${outro.nome}${outro.ativo ? '' : ' (cadastro INATIVO — procure pelo nome e reative-o)'}.`, clienteId: outro.id }
-        : { erro: `Este ${c.rotulo} já está cadastrado para outro vendedor. Peça ao administrador para transferir o cliente para você.` };
-    }
-    return null;
+    return buscarCliente(app.db, req.usuario!, id);
   }
 
   // ---------------------------------------------------------------- lista e busca
@@ -198,39 +118,8 @@ export async function rotasClientes(app: FastifyInstance) {
   app.post('/api/clientes', { preHandler: exigir('clientes.editar') }, async (req, res) => {
     const corpo = corpoCriar.safeParse(req.body);
     if (!corpo.success) return res.code(400).send({ erro: mensagemErro(corpo.error) });
-    const u = req.usuario!;
-    const { id, documento, vendedorResponsavelId, ...dados } = corpo.data;
-
-    // Reenvio do app offline (mesmo UUID): devolve o que já foi gravado.
-    if (id) {
-      const [existe] = await app.db.select({ id: clientes.id }).from(clientes).where(eq(clientes.id, id));
-      if (existe) {
-        const meu = await buscarUm(req, id);
-        if (!meu) return res.code(409).send({ erro: 'Identificador já usado.' });
-        return res.code(200).send({ cliente: meu, jaExistia: true, avisos: [] });
-      }
-    }
-
-    let responsavel = u.id;
-    if (vendedorResponsavelId && vendedorResponsavelId !== u.id) {
-      if (!pode(u, 'clientes.transferir')) return res.code(403).send({ erro: 'Só o administrador escolhe outro vendedor responsável.' });
-      if (!(await vendedorValido(u.lojaId, vendedorResponsavelId))) return res.code(400).send({ erro: 'Vendedor responsável inválido.' });
-      responsavel = vendedorResponsavelId;
-    }
-    const uso = await emUso(req, { cpfCnpj: documento?.digitos, telefoneWhatsapp: dados.telefoneWhatsapp });
-    if (uso) return res.code(409).send(uso);
-    const [novo] = await app.db.insert(clientes).values({
-      ...(id ? { id } : {}),
-      ...dados,
-      cpfCnpj: documento?.digitos ?? null,
-      tipoPessoa: documento?.tipo ?? 'PF',
-      lojaId: u.lojaId,
-      vendedorResponsavelId: responsavel,
-      criadoPorId: u.id,
-      atualizadoEm: sql`date_trunc('milliseconds', NOW())`,
-    }).returning({ id: clientes.id });
-    const cliente = (await buscarUm(req, novo!.id))!;
-    return res.code(201).send({ cliente, jaExistia: false, avisos: [] });
+    const r = await criarCliente(app.db, req.usuario!, corpo.data);
+    return res.code(r.status).send(r.corpo);
   });
 
   // ---------------------------------------------------------------- editar
@@ -238,43 +127,8 @@ export async function rotasClientes(app: FastifyInstance) {
     if (!z.uuid().safeParse(req.params.id).success) return res.code(404).send({ erro: 'Cliente não encontrado.' });
     const corpo = corpoEditar.safeParse(req.body);
     if (!corpo.success) return res.code(400).send({ erro: mensagemErro(corpo.error) });
-    const u = req.usuario!;
-    const atual = await buscarUm(req, req.params.id);
-    if (!atual) return res.code(404).send({ erro: 'Cliente não encontrado.' });
-
-    const { atualizadoEmBase, documento, vendedorResponsavelId, ativo, ...campos } = corpo.data;
-    if ((vendedorResponsavelId !== undefined && vendedorResponsavelId !== atual.vendedorResponsavelId) || ativo !== undefined) {
-      if (!pode(u, 'clientes.transferir')) return res.code(403).send({ erro: 'Só o administrador transfere ou inativa clientes.' });
-    }
-    if (vendedorResponsavelId && !(await vendedorValido(u.lojaId, vendedorResponsavelId))) {
-      return res.code(400).send({ erro: 'Vendedor responsável inválido.' });
-    }
-    const mudancas: Partial<typeof clientes.$inferInsert> = { ...campos };
-    if (vendedorResponsavelId !== undefined) mudancas.vendedorResponsavelId = vendedorResponsavelId;
-    if (ativo !== undefined) mudancas.ativo = ativo;
-    const uso = await emUso(req, { cpfCnpj: documento?.digitos, telefoneWhatsapp: campos.telefoneWhatsapp }, atual.id);
-    if (uso) return res.code(409).send(uso);
-    if (documento !== undefined) {
-      mudancas.cpfCnpj = documento?.digitos ?? null;
-      if (documento) mudancas.tipoPessoa = documento.tipo;
-    }
-    if (Object.keys(mudancas).length === 0) return res.code(400).send({ erro: 'Nada para alterar.' });
-
-    const condicao = atualizadoEmBase
-      ? and(eq(clientes.id, atual.id), sql`date_trunc('milliseconds', ${clientes.atualizadoEm}) = ${atualizadoEmBase}::timestamptz`)
-      : eq(clientes.id, atual.id);
-    const feitos = await app.db.update(clientes)
-      .set({ ...mudancas, atualizadoEm: sql`date_trunc('milliseconds', NOW())` })
-      .where(condicao).returning({ id: clientes.id });
-    if (feitos.length === 0) {
-      // Editado em outro aparelho depois que este baixou: não sobrescreve.
-      return res.code(409).send({
-        erro: 'Este cliente foi alterado em outro lugar depois que você abriu. Confira os dados atuais e refaça a alteração.',
-        conflito: true, cliente: atual,
-      });
-    }
-    const cliente = await buscarUm(req, atual.id);
-    return { cliente, avisos: [] };
+    const r = await editarCliente(app.db, req.usuario!, req.params.id, corpo.data);
+    return res.code(r.status).send(r.corpo);
   });
 
   /**
