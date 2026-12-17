@@ -16,7 +16,7 @@ import { registrarOrcamentoCompleto } from './api-v1-orcamento-completo.js';
 import {
   contexto, emFila, exigirRascunho, gravarItens, idPorCodigo, itensDoDocumento, lerNoEscopo, type Documento,
 } from '../integracao/servico.js';
-import { montarPedido } from '../pedidos/servico.js';
+import { listarOrdens, montarPedido } from '../pedidos/servico.js';
 import { hojeLoja } from '../pedidos/dias-uteis.js';
 import { faixasApi, lancamentosApi, saldosApi, saldosDePedidosApi } from '../financeiro/leitura-api.js';
 import { CANAIS, SISTEMA_ID, SISTEMA_NOME, TEM_SENHA, canaisDe, chaveDireta, ehDireta, podePostarNoCanal } from '../chat/canais.js';
@@ -319,6 +319,9 @@ export function registrarFase2(x: DepsFase2) {
     if (!p) throw naoAchou('Pedido não encontrado.');
     const x = p as unknown as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
     const fin = x['financeiro'] as { lancamentos: unknown[] } | null;
+    // Ordens de compra e status da fábrica (sem custo, sem telefone do fornecedor).
+    const ordens = (await listarOrdens(db, u(req).lojaId, { pedidoId: req.params.id })) as unknown as Record<string, any>[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const abertas = ordens.filter((o) => o['status'] === 'ABERTA' || o['status'] === 'ENVIADA');
     return {
       pedido: {
         id: x['id'], numero: x['numero'], titulo: x['titulo'], status: x['status'], statusNome: x['statusNome'], orcamentoCodigo: x['orcamentoCodigo'],
@@ -327,6 +330,17 @@ export function registrarFase2(x: DepsFase2) {
         instalacaoAgendada: x['instalacaoAgendada'], duracaoHoras: x['duracaoHoras'], instalacaoRealizada: x['instalacaoRealizada'],
         formaPagamento: x['formaPagamento'], valorTotal: x['valorTotal'], valorOriginal: x['valorOriginal'],
         sinal: { valor: x['sinalValor'], forma: x['sinalForma'], recebidoEm: x['sinalRecebidoEm'] }, saldoAReceber: x['saldo'],
+        instalador: x['instaladorId'] ? { id: x['instaladorId'], nome: x['instaladorNome'] } : null, obsInstalacao: x['obsInstalacao'],
+        ordensDeCompra: ordens.filter((o) => o['status'] !== 'CANCELADA').map((o) => ({
+          id: o['id'], numero: o['numero'], tipo: o['tipo'], status: o['status'], fornecedor: o['fornecedorNome'], previsaoEntrega: o['previsaoEntrega'],
+          atrasada: Boolean(o['atrasada']), enviadaEm: o['enviadaEm'], recebidaEm: o['recebidaEm'], observacoes: o['observacoes'],
+          itens: ((o['itens'] ?? []) as { sku: string; descricao: string; unidade: string; quantidade: string; ambiente: string }[])
+            .map((i) => ({ sku: i.sku, descricao: i.descricao, unidade: i.unidade, quantidade: i.quantidade, ambiente: i.ambiente })),
+        })),
+        statusFabrica: {
+          ordens: ordens.length, emAberto: abertas.length, recebidas: ordens.filter((o) => o['status'] === 'RECEBIDA').length,
+          atrasadas: ordens.filter((o) => o['atrasada']).length, proximaPrevisao: abertas.map((o) => o['previsaoEntrega'] as string | null).filter(Boolean).sort()[0] ?? null,
+        },
         notaFiscal: { nfe: x['nfeNumero'], nfse: x['nfseNumero'] },
         cancelado: x['canceladoEm'] ? { em: x['canceladoEm'], motivo: x['motivoCancelamento'] } : null,
         itens: (x['itens'] as { id: string; ambiente: string; tipo: string; descricaoComercial: string; vendaTotal: string }[])

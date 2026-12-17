@@ -168,6 +168,13 @@ const FOTOS: Record<TipoSnapshot, string> = {
   medicao: `SELECT 'Visita ' || numero AS alvo, jsonb_build_object('numero', numero, 'status', status, 'inicio', ${SP('data_agendada')},
       'duracaoHoras', duracao_horas, 'clienteId', cliente_id, 'responsavelId', tecnico_id, 'observacoes', observacoes,
       'motivoCancelamento', motivo_cancelamento) AS dados FROM medicoes WHERE id = $1`,
+  pedido: `SELECT 'Pedido ' || p.numero_pedido AS alvo, jsonb_build_object('status', p.status_operacional, 'previsaoEntrega', to_char(p.data_previsao_entrega, 'YYYY-MM-DD'),
+      'instalacaoAgendada', to_char(p.data_instalacao_agendada AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD"T"HH24:MI'), 'duracaoHoras', p.instalacao_duracao_horas,
+      'instalador', f.nome_fantasia, 'instalacaoRealizada', to_char(p.data_instalacao_realizada AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD'), 'obsInstalacao', p.obs_instalacao) AS dados
+    FROM pedidos p LEFT JOIN fornecedores f ON f.id = p.instalador_fornecedor_id WHERE p.id = $1`,
+  postagem: `SELECT 'Criativo ' || titulo AS alvo, jsonb_build_object('titulo', titulo, 'rede', rede, 'formato', formato, 'modelo', modelo, 'status', status,
+      'data', to_char(data_postagem, 'YYYY-MM-DD'), 'horario', to_char(horario, 'HH24:MI'), 'legenda', legenda, 'observacao', observacao,
+      'linkPublicado', link_publicado, 'campanhaId', campanha_id) AS dados FROM social_postagens WHERE id = $1`,
   cliente: `SELECT 'Cliente ' || nome_completo AS alvo, jsonb_build_object('nome', nome_completo, 'ativo', ativo, 'telefone', telefone_whatsapp,
       'telefoneSecundario', telefone_secundario, 'email', email, 'cep', cep, 'logradouro', logradouro, 'numero', numero, 'complemento', complemento,
       'bairro', bairro, 'cidade', cidade, 'uf', uf, 'tipoImovel', tipo_imovel, 'origemLead', origem_lead, 'responsavelId', vendedor_responsavel_id) AS dados

@@ -582,7 +582,7 @@ export async function atualizarOrdem(db: Banco, u: UsuarioSessao, ordemId: strin
 export type EntradaAgenda = { data: string; instaladorId: string; duracaoHoras?: string | null; observacoes?: string | null };
 
 /** Agenda (ou reagenda) a instalação. Antes de ficar pronto vale como pré-agendamento. */
-export async function agendarInstalacao(db: Banco, u: UsuarioSessao, pedidoId: string, e: EntradaAgenda): Promise<string[]> {
+export async function agendarInstalacao(db: Banco, u: UsuarioSessao, pedidoId: string, e: EntradaAgenda, opcoes: { semFinanceiro?: boolean } = {}): Promise<string[]> {
   return db.transaction(async (tx) => {
     const p = await pedidoDoUsuario(tx, u, pedidoId, true);
     if (!ETAPAS_AGENDA.includes(p.status)) {
@@ -600,8 +600,11 @@ export async function agendarInstalacao(db: Banco, u: UsuarioSessao, pedidoId: s
     await registrarEvento(tx, p.id, u.id, 'AGENDA', `Instalação ${re} para ${quando} com ${f.nome}${p.status === 'PRONTO_ESTOQUE' || p.status === 'INSTALACAO_AGENDADA' ? '' : ' (pré-agendada: ainda em produção)'}.`,
       { data: e.data, instaladorId: e.instaladorId });
     if (p.status === 'PRONTO_ESTOQUE') await mudarStatus(tx, p, 'INSTALACAO_AGENDADA', u.id);
-    await sincronizarPagarInstalacao(tx, p.id, u.id);
-    await atualizarVencimentoSaldo(tx, p.id);
+    // A tela acerta a conta a pagar do instalador e o vencimento do saldo; a API da Gabrielly pode pedir para NÃO tocar no financeiro.
+    if (!opcoes.semFinanceiro) {
+      await sincronizarPagarInstalacao(tx, p.id, u.id);
+      await atualizarVencimentoSaldo(tx, p.id);
+    }
     // Aviso (não bloqueia): outro compromisso do responsável a menos de 2h30 (Agenda única, 16/12/2026).
     return avisosDeIntervalo(tx as unknown as Banco, u.lojaId, p.vendedorId, e.data, Number(e.duracaoHoras ?? 2) || 2, { tipo: 'INSTALACAO', id: p.id });
   });
@@ -615,6 +618,24 @@ export async function desmarcarInstalacao(db: Banco, u: UsuarioSessao, pedidoId:
     await registrarEvento(tx, p.id, u.id, 'AGENDA', 'Instalação desmarcada.');
     if (p.status === 'INSTALACAO_AGENDADA') await mudarStatus(tx, p, 'PRONTO_ESTOQUE', u.id);
     await atualizarVencimentoSaldo(tx, p.id);
+  });
+}
+
+/**
+ * Marca a instalação como realizada SÓ com a data (API da Gabrielly, Gabriel 17/12/2026): não conclui o pedido, não cria pós-venda e não mexe
+ * em recebimento nem contas a pagar. A conclusão continua pelo aceite assinado na tela.
+ */
+export async function marcarInstalacaoRealizada(db: Banco, u: UsuarioSessao, pedidoId: string, e: { data: string; observacoes?: string | null }) {
+  await db.transaction(async (tx) => {
+    const p = await pedidoDoUsuario(tx, u, pedidoId, true);
+    if (p.status === 'INSTALADO_CONCLUIDO') throw new ErroPedido('Este pedido já foi concluído com o aceite do cliente.', 409);
+    if (!ETAPAS_COMPRA.includes(p.status)) throw new ErroPedido(`Pedido ${STATUS_PEDIDO[p.status]?.toLowerCase()}: não dá para marcar a instalação.`, 409);
+    if (p.instalacaoRealizada) throw new ErroPedido('A instalação já está marcada como realizada.', 409);
+    if (e.data > hojeLoja()) throw new ErroPedido('A data da instalação realizada não pode ser no futuro.');
+    await tx.execute(sql`UPDATE pedidos SET data_instalacao_realizada = (${e.data}::date + time '12:00') AT TIME ZONE 'America/Sao_Paulo',
+      obs_instalacao = CASE WHEN ${e.observacoes ?? null}::text IS NULL THEN obs_instalacao ELSE ${e.observacoes ?? null} END, atualizado_em = NOW() WHERE id = ${p.id}`);
+    const [a, m, dia] = e.data.split('-');
+    await registrarEvento(tx, p.id, u.id, 'INSTALACAO_REALIZADA', `Instalação marcada como realizada em ${dia}/${m}/${a} pela API (sem aceite assinado; o pedido segue aberto).`, { data: e.data });
   });
 }
 

@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { createWriteStream } from 'node:fs';
@@ -12,9 +12,10 @@ import { exigir } from '../auth/plugin.js';
 import { pode } from '../auth/permissoes.js';
 import { mensagemErro } from '../cadastros/campos.js';
 import type { Banco } from '../db/conexao.js';
+import { conteudoConfere, DIAS_ARQUIVO_ANTIGO, NOMES_STATUS, REDES, STATUS, TIPOS_ARQUIVO, type Extensao } from '../social/regras.js';
 import {
-  conteudoConfere, DIAS_ARQUIVO_ANTIGO, faltaNoPacote, FORMATOS, NOMES_STATUS, REDES, STATUS, TIPOS_ARQUIVO, type Extensao, type StatusPostagem,
-} from '../social/regras.js';
+  arquivoTela, COLS_POSTAGEM, corpoPostagem, criarPostagem, DE_POSTAGEM, dataIso, detalhePostagem, editarPostagem, ErroSocial, mudarStatusPostagem, postagemTela,
+} from '../social/servico.js';
 
 /**
  * Social Mídia (Gabriel, 09/12/2026): calendário de postagens, banco de conteúdo, pacote para o Presidente e campanhas.
@@ -28,21 +29,7 @@ const uuid = z.uuid();
 const pastaBase = () => process.env.SOCIAL_PASTA || '/dados/social';
 const caminhoArquivo = (lojaId: string, id: string, ext: string) => join(pastaBase(), lojaId, `${id}.${ext}`);
 
-const dataIso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida.');
-const hora = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Horário inválido (use HH:MM).');
 const texto = (max: number) => z.string().trim().max(max);
-
-const corpoPostagem = z.object({
-  titulo: texto(140).min(1, 'Informe o título da postagem.'),
-  rede: z.enum(REDES, { message: 'Escolha a rede.' }),
-  formato: z.enum(FORMATOS).default('FOTO'),
-  dataPostagem: dataIso.nullable().optional(),
-  horario: hora.nullable().optional(),
-  legenda: texto(5000).default(''),
-  observacao: texto(2000).default(''),
-  campanhaId: uuid.nullable().optional(),
-  arquivos: z.array(uuid).max(30).default([]),
-});
 
 const corpoCampanha = z.object({
   nome: texto(120).min(1, 'Informe o nome da campanha.'),
@@ -55,30 +42,6 @@ const corpoCampanha = z.object({
   resultados: texto(4000).default(''),
 });
 
-const postagemTela = (p: Linha) => ({
-  id: p.id as string, titulo: p.titulo as string, rede: p.rede as string, formato: p.formato as string,
-  dataPostagem: (p.data_iso as string | null) ?? null, horario: (p.hora_txt as string | null) ?? null, legenda: p.legenda as string,
-  observacao: p.observacao as string, status: p.status as StatusPostagem, statusNome: NOMES_STATUS[p.status as StatusPostagem],
-  campanhaId: (p.campanha_id as string | null) ?? null, campanha: (p.campanha_nome as string | null) ?? null,
-  criadoPor: p.criado_por as string, atualizadoEm: new Date(p.atualizado_em).toISOString(),
-  enviadoEm: p.enviado_em ? new Date(p.enviado_em).toISOString() : null,
-  publicadoEm: p.publicado_em ? new Date(p.publicado_em).toISOString() : null, publicadoPor: (p.publicado_por as string | null) ?? null,
-  qtdArquivos: Number(p.qtd_arquivos ?? 0), capaId: (p.capa_id as string | null) ?? null,
-});
-
-const COLS_POSTAGEM = sql`p.*, to_char(p.data_postagem, 'YYYY-MM-DD') AS data_iso, to_char(p.horario, 'HH24:MI') AS hora_txt,
-  c.nome AS campanha_nome,
-  (SELECT COUNT(*) FROM social_postagem_arquivos pa JOIN social_arquivos a ON a.id = pa.arquivo_id AND a.apagado_em IS NULL WHERE pa.postagem_id = p.id) AS qtd_arquivos,
-  (SELECT a.id FROM social_postagem_arquivos pa JOIN social_arquivos a ON a.id = pa.arquivo_id AND a.apagado_em IS NULL AND a.tipo = 'FOTO'
-     WHERE pa.postagem_id = p.id ORDER BY pa.ordem LIMIT 1) AS capa_id`;
-const DE_POSTAGEM = sql`FROM social_postagens p LEFT JOIN social_campanhas c ON c.id = p.campanha_id`;
-
-const arquivoTela = (a: Linha) => ({
-  id: a.id as string, nome: a.nome as string, tipo: a.tipo as string, extensao: a.extensao as string, tamanho: Number(a.tamanho),
-  produto: a.produto as string, ambiente: a.ambiente as string, enviadoPor: a.enviado_por as string, enviadoEm: new Date(a.enviado_em).toISOString(),
-  ...(a.ordem !== undefined ? { ordem: Number(a.ordem) } : {}), ...(a.usos !== undefined ? { usos: Number(a.usos) } : {}),
-});
-
 export async function rotasSocial(app: FastifyInstance) {
   const db = app.db;
   const ver = { preHandler: exigir('social.ver') };
@@ -88,28 +51,12 @@ export async function rotasSocial(app: FastifyInstance) {
   // O arquivo chega "cru" no corpo; a rota grava aos poucos no disco (não carrega na memória).
   app.addContentTypeParser('application/octet-stream', (_req, payload, done) => done(null, payload));
 
-  async function detalhe(lojaId: string, id: string) {
-    const [p] = await linhas(db, sql`SELECT ${COLS_POSTAGEM} ${DE_POSTAGEM} WHERE p.id = ${id} AND p.loja_id = ${lojaId}`);
-    if (!p) return null;
-    const arqs = await linhas(db, sql`SELECT a.*, pa.ordem FROM social_postagem_arquivos pa JOIN social_arquivos a ON a.id = pa.arquivo_id
-      WHERE pa.postagem_id = ${id} AND a.apagado_em IS NULL ORDER BY pa.ordem, a.enviado_em`);
-    return { ...postagemTela(p), arquivos: arqs.map(arquivoTela) };
-  }
-
-  async function ligarArquivos(lojaId: string, postagemId: string, ids: string[]) {
-    await db.execute(sql`DELETE FROM social_postagem_arquivos WHERE postagem_id = ${postagemId}`);
-    let ordem = 0;
-    for (const a of new Set(ids)) {
-      await db.execute(sql`INSERT INTO social_postagem_arquivos (postagem_id, arquivo_id, ordem)
-        SELECT ${postagemId}, id, ${ordem++} FROM social_arquivos WHERE id = ${a} AND loja_id = ${lojaId} AND apagado_em IS NULL`);
-    }
-  }
-
-  async function campanhaValida(lojaId: string, id: string | null | undefined) {
-    if (!id) return true;
-    const [c] = await linhas(db, sql`SELECT 1 FROM social_campanhas WHERE id = ${id} AND loja_id = ${lojaId}`);
-    return !!c;
-  }
+  const detalhe = (lojaId: string, id: string) => detalhePostagem(db as unknown as Banco, lojaId, id);
+  /** Erro de regra (tela e API compartilham social/servico.ts) vira a resposta de sempre: { erro }. */
+  const falhar = (res: FastifyReply, e: unknown) => {
+    if (e instanceof ErroSocial) return res.code(e.status).send({ erro: e.message });
+    throw e;
+  };
 
   // ---------- Calendário de postagens ----------
   app.get('/api/social/postagens', ver, async (req, res) => {
@@ -139,13 +86,10 @@ export async function rotasSocial(app: FastifyInstance) {
     const u = req.usuario!;
     const c = corpoPostagem.safeParse(req.body);
     if (!c.success) return res.code(400).send({ erro: mensagemErro(c.error) });
-    const d = c.data;
-    if (!(await campanhaValida(u.lojaId, d.campanhaId))) return res.code(400).send({ erro: 'Campanha não encontrada.' });
-    const [n] = await linhas(db, sql`INSERT INTO social_postagens (loja_id, titulo, rede, formato, data_postagem, horario, legenda, observacao, campanha_id, criado_por)
-      VALUES (${u.lojaId}, ${d.titulo}, ${d.rede}, ${d.formato}, ${d.dataPostagem ?? null}, ${d.horario ?? null}, ${d.legenda}, ${d.observacao}, ${d.campanhaId ?? null}, ${u.nome})
-      RETURNING id`);
-    await ligarArquivos(u.lojaId, n!.id, d.arquivos);
-    return res.code(201).send({ postagem: await detalhe(u.lojaId, n!.id) });
+    try {
+      const id = await criarPostagem(db as unknown as Banco, u, { ...c.data, arquivos: c.data.arquivos ?? [] });
+      return res.code(201).send({ postagem: await detalhe(u.lojaId, id) });
+    } catch (e) { return falhar(res, e); }
   });
 
   app.put('/api/social/postagens/:id', editar, async (req, res) => {
@@ -153,18 +97,10 @@ export async function rotasSocial(app: FastifyInstance) {
     const id = (req.params as { id: string }).id;
     const c = corpoPostagem.safeParse(req.body);
     if (!c.success) return res.code(400).send({ erro: mensagemErro(c.error) });
-    const d = c.data;
-    const atual = uuid.safeParse(id).success ? (await linhas(db, sql`SELECT status FROM social_postagens WHERE id = ${id} AND loja_id = ${u.lojaId}`))[0] : null;
-    if (!atual) return res.code(404).send({ erro: 'Postagem não encontrada.' });
-    if (atual.status === 'PUBLICADO' && !pode(u, 'social.publicar')) return res.code(409).send({ erro: 'Postagem já publicada: só o Presidente altera.' });
-    if (!(await campanhaValida(u.lojaId, d.campanhaId))) return res.code(400).send({ erro: 'Campanha não encontrada.' });
-    // Mudou o pacote que já estava com o Presidente: volta para "Em produção" para ele não postar a versão antiga.
-    const voltou = atual.status === 'ENVIADO';
-    await db.execute(sql`UPDATE social_postagens SET titulo = ${d.titulo}, rede = ${d.rede}, formato = ${d.formato}, data_postagem = ${d.dataPostagem ?? null},
-      horario = ${d.horario ?? null}, legenda = ${d.legenda}, observacao = ${d.observacao}, campanha_id = ${d.campanhaId ?? null}, atualizado_em = NOW()
-      ${voltou ? sql`, status = 'EM_PRODUCAO', enviado_em = NULL` : sql``} WHERE id = ${id}`);
-    await ligarArquivos(u.lojaId, id, d.arquivos);
-    return { postagem: await detalhe(u.lojaId, id), voltouParaProducao: voltou };
+    try {
+      const { voltouParaProducao } = await editarPostagem(db as unknown as Banco, u, id, { ...c.data, arquivos: c.data.arquivos ?? [] });
+      return { postagem: await detalhe(u.lojaId, id), voltouParaProducao };
+    } catch (e) { return falhar(res, e); }
   });
 
   app.post('/api/social/postagens/:id/status', editar, async (req, res) => {
@@ -172,23 +108,10 @@ export async function rotasSocial(app: FastifyInstance) {
     const id = (req.params as { id: string }).id;
     const c = z.object({ status: z.enum(STATUS, { message: 'Status inválido.' }) }).safeParse(req.body);
     if (!c.success) return res.code(400).send({ erro: mensagemErro(c.error) });
-    const novo = c.data.status;
-    const p = uuid.safeParse(id).success ? await detalhe(u.lojaId, id) : null;
-    if (!p) return res.code(404).send({ erro: 'Postagem não encontrada.' });
-    const ehPresidente = pode(u, 'social.publicar');
-    if (novo === 'PUBLICADO') {
-      if (!ehPresidente) return res.code(403).send({ erro: 'Só o Presidente marca como Publicado.' });
-      // Gabriel (13/12/2026): publicar vale de qualquer status, sem exigir sequência nem pacote completo (a publicação acontece fora do sistema).
-    }
-    if (p.status === 'PUBLICADO' && !ehPresidente) return res.code(403).send({ erro: 'Postagem já publicada: só o Presidente altera.' });
-    if (novo === 'ENVIADO') {
-      const falta = faltaNoPacote({ legenda: p.legenda, dataPostagem: p.dataPostagem, horario: p.horario }, p.arquivos.length);
-      if (falta.length) return res.code(409).send({ erro: `Pacote incompleto. Falta: ${falta.join(', ')}.` });
-    }
-    await db.execute(sql`UPDATE social_postagens SET status = ${novo}, atualizado_em = NOW(),
-      enviado_em = ${novo === 'ENVIADO' ? sql`NOW()` : novo === 'PUBLICADO' ? sql`enviado_em` : sql`NULL`},
-      publicado_em = ${novo === 'PUBLICADO' ? sql`NOW()` : sql`NULL`}, publicado_por = ${novo === 'PUBLICADO' ? u.nome : null} WHERE id = ${id}`);
-    return { postagem: await detalhe(u.lojaId, id), status: novo, statusNome: NOMES_STATUS[novo] };
+    try {
+      await mudarStatusPostagem(db as unknown as Banco, u, id, c.data.status);
+      return { postagem: await detalhe(u.lojaId, id), status: c.data.status, statusNome: NOMES_STATUS[c.data.status] };
+    } catch (e) { return falhar(res, e); }
   });
 
   app.delete('/api/social/postagens/:id', editar, async (req, res) => {
