@@ -58,10 +58,10 @@ const TIPOS_CAT: Record<string, 'imagem' | 'pdf' | 'audio'> = {
 };
 
 type Linha = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-const linhas = async (db: Banco, q: ReturnType<typeof sql>): Promise<Linha[]> => (await db.execute(q)).rows as Linha[];
+export const linhas = async (db: Banco, q: ReturnType<typeof sql>): Promise<Linha[]> => (await db.execute(q)).rows as Linha[];
 
 /** Chave do navegador -> chave guardada. null = sem acesso. */
-async function resolver(db: Banco, u: UsuarioSessao, chave: string): Promise<string | null> {
+export async function resolver(db: Banco, u: UsuarioSessao, chave: string): Promise<string | null> {
   if (chave.startsWith('d:')) {
     const outro = chave.slice(2);
     // "Sistema" é uma conversa direta só de leitura (avisos automáticos para a pessoa); não é um usuário.
@@ -86,11 +86,11 @@ function acessoGuardada(u: UsuarioSessao, conversa: string): boolean {
  * Funcionário novo NÃO vê o que foi dito antes de ele existir (Gabriel, 11/12/2026): só vale mensagem, arquivo e áudio
  * enviados depois da criação do usuário. Vale em lista, leitura, busca, anexos e download direto.
  */
-async function desde(db: Banco, u: UsuarioSessao): Promise<string> {
+export async function desde(db: Banco, u: UsuarioSessao): Promise<string> {
   const [x] = await linhas(db, sql`SELECT criado_em FROM usuarios WHERE id = ${u.id}`);
   return x?.criado_em ? new Date(x.criado_em).toISOString() : '1970-01-01T00:00:00Z';
 }
-const aPartirDe = (d: string) => sql`m.em >= ${d}::timestamptz`;
+export const aPartirDe = (d: string) => sql`m.em >= ${d}::timestamptz`;
 
 /** Texto curto de um arquivo na lista de conversas ("tipo|nome|duração"). */
 function rotuloArquivo(arq: string | null): string {
@@ -103,11 +103,11 @@ function rotuloArquivo(arq: string | null): string {
 }
 
 /** Lista para `IN (...)`; Funcionário não tem canais, e `IN ()` vazio dá erro no SQL. */
-const emLista = (ids: string[]) => (ids.length ? sql.join(ids.map((c) => sql`${c}`), sql`, `) : sql`NULL`);
+export const emLista = (ids: string[]) => (ids.length ? sql.join(ids.map((c) => sql`${c}`), sql`, `) : sql`NULL`);
 
 const resumo = (t: string) => (t.length > 120 ? `${t.slice(0, 120)}…` : t);
 
-function mensagemParaTela(m: Linha, euId: string) {
+export function mensagemParaTela(m: Linha, euId: string) {
   return {
     id: String(m.id), conversa: paraNavegador(m.conversa, euId), autorId: m.autor_id, autor: m.autor_nome, perfil: m.autor_perfil,
     texto: m.apagada_em ? '' : m.texto, em: new Date(m.em).toISOString(), minha: m.autor_id === euId,
@@ -123,10 +123,10 @@ function mensagemParaTela(m: Linha, euId: string) {
   };
 }
 
-const COLUNAS = sql`m.*, ar.id AS arq_id, ar.nome AS arq_nome, ar.tipo AS arq_tipo, ar.tamanho AS arq_tamanho, ar.duracao_ms AS arq_duracao,
+export const COLUNAS = sql`m.*, ar.id AS arq_id, ar.nome AS arq_nome, ar.tipo AS arq_tipo, ar.tamanho AS arq_tamanho, ar.duracao_ms AS arq_duracao,
   r.autor_nome AS resp_autor, r.texto AS resp_texto, (r.apagada_em IS NOT NULL) AS resp_apagada,
   (SELECT COUNT(*) FROM chat_mensagens x WHERE x.resposta_a = m.id) AS respostas`;
-const JUNCAO = sql`FROM chat_mensagens m LEFT JOIN chat_mensagens r ON r.id = m.resposta_a LEFT JOIN chat_arquivos ar ON ar.mensagem_id = m.id`;
+export const JUNCAO = sql`FROM chat_mensagens m LEFT JOIN chat_mensagens r ON r.id = m.resposta_a LEFT JOIN chat_arquivos ar ON ar.mensagem_id = m.id`;
 
 async function buscarUma(db: Banco, id: string | number, euId: string) {
   const [m] = await linhas(db, sql`SELECT ${COLUNAS} ${JUNCAO} WHERE m.id = ${id}`);
@@ -140,6 +140,53 @@ const corpoEnviar = z.object({
   anexo: z.object({ dados: z.string().max(3_600_000) }).optional(),
   arquivoId: z.uuid().optional(),
 });
+
+/**
+ * Grava a mensagem já validada (permissão da conversa, senha no texto e foto conferidas por quem chama): resposta, menção, leitura e tempo real.
+ * A tela e a API da Gabrielly (/api/v1) usam esta mesma função.
+ */
+export async function gravarMensagem(
+  db: Banco, u: UsuarioSessao, conv: string,
+  msg: { texto: string; foto?: Buffer | null; arquivoId?: string; respostaA?: string },
+): Promise<{ erro: string } | { mensagem: ReturnType<typeof mensagemParaTela> }> {
+  const { texto, arquivoId } = msg;
+  const foto = msg.foto ?? null;
+  if (arquivoId) {
+    const [arq] = await linhas(db, sql`SELECT 1 FROM chat_arquivos WHERE id = ${arquivoId} AND autor_id = ${u.id} AND loja_id = ${u.lojaId} AND conversa = ${conv} AND mensagem_id IS NULL`);
+    if (!arq) return { erro: 'Arquivo não encontrado. Envie o arquivo de novo.' };
+  }
+  let respostaA: string | null = null;
+  if (msg.respostaA) {
+    // Responder uma resposta continua na mesma conversa (thread da mensagem original).
+    const [alvo] = await linhas(db, sql`SELECT id, resposta_a FROM chat_mensagens WHERE id = ${msg.respostaA} AND loja_id = ${u.lojaId} AND conversa = ${conv}`);
+    if (!alvo) return { erro: 'Mensagem original não encontrada.' };
+    respostaA = String(alvo.resposta_a ?? alvo.id);
+  }
+  // Menção: @Nome (nome completo ou primeiro nome) de alguém que participa desta conversa.
+  const gente = await linhas(db, sql`SELECT id, nome, perfil, ler_avisos_financeiros AS ler FROM usuarios WHERE loja_id = ${u.lojaId} AND ativo AND excluido_em IS NULL AND id <> ${u.id}`);
+  const minusculo = texto.toLowerCase();
+  const mencoes = gente.filter((g) => {
+    if (ehDireta(conv) ? !participaDaDireta(conv, g.id) : !canaisDe({ perfil: g.perfil, lerAvisosFinanceiros: !!g.ler }).some((k) => k.id === conv)) return false;
+    const nome = String(g.nome).toLowerCase();
+    const primeiro = nome.split(/\s+/)[0]!;
+    const acha = (n: string) => new RegExp(`@${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u').test(minusculo);
+    return acha(nome) || acha(primeiro);
+  }).map((g) => g.id as string);
+  const [nova] = await linhas(db, sql`
+    INSERT INTO chat_mensagens (loja_id, conversa, autor_id, autor_nome, autor_perfil, texto, resposta_a, mencoes, tem_anexo)
+    VALUES (${u.lojaId}, ${conv}, ${u.id}, ${u.nome}, ${u.perfil}, ${texto}, ${respostaA},
+      ${mencoes.length ? sql`ARRAY[${sql.join(mencoes.map((m) => sql`${m}`), sql`, `)}]::uuid[]` : sql`'{}'::uuid[]`}, ${!!foto})
+    RETURNING id`);
+  if (foto) await db.execute(sql`INSERT INTO chat_anexos (mensagem_id, tipo, dados) VALUES (${nova!.id}, 'image/jpeg', ${foto})`);
+  if (arquivoId) await db.execute(sql`UPDATE chat_arquivos SET mensagem_id = ${nova!.id} WHERE id = ${arquivoId}`);
+  // Quem enviou já leu até aqui.
+  await db.execute(sql`INSERT INTO chat_leituras (usuario_id, conversa, ate_id) VALUES (${u.id}, ${conv}, ${nova!.id})
+    ON CONFLICT (usuario_id, conversa) DO UPDATE SET ate_id = GREATEST(chat_leituras.ate_id, EXCLUDED.ate_id)`);
+  const m = (await buscarUma(db, nova!.id, u.id))!;
+  // Cada pessoa recebe a mensagem já com os campos dela ("minha", "mencionaMim").
+  publicar({ tipo: 'msg', lojaId: u.lojaId, conversa: conv, dados: { id: String(nova!.id), mencoes } });
+  return { mensagem: m.tela };
+}
 
 export async function rotasChat(app: FastifyInstance) {
   const db = app.db;
@@ -257,41 +304,9 @@ export async function rotasChat(app: FastifyInstance) {
       foto = Buffer.from(anexo.dados, 'base64');
       if (!ehJpeg(foto) || foto.length > MAX_ANEXO) return res.code(400).send({ erro: 'Foto inválida ou grande demais.' });
     }
-    if (arquivoId) {
-      const [arq] = await linhas(db, sql`SELECT 1 FROM chat_arquivos WHERE id = ${arquivoId} AND autor_id = ${u.id} AND loja_id = ${u.lojaId} AND conversa = ${conv} AND mensagem_id IS NULL`);
-      if (!arq) return res.code(400).send({ erro: 'Arquivo não encontrado. Envie o arquivo de novo.' });
-    }
-    let respostaA: string | null = null;
-    if (c.data.respostaA) {
-      // Responder uma resposta continua na mesma conversa (thread da mensagem original).
-      const [alvo] = await linhas(db, sql`SELECT id, resposta_a FROM chat_mensagens WHERE id = ${c.data.respostaA} AND loja_id = ${u.lojaId} AND conversa = ${conv}`);
-      if (!alvo) return res.code(400).send({ erro: 'Mensagem original não encontrada.' });
-      respostaA = String(alvo.resposta_a ?? alvo.id);
-    }
-    // Menção: @Nome (nome completo ou primeiro nome) de alguém que participa desta conversa.
-    const gente = await linhas(db, sql`SELECT id, nome, perfil, ler_avisos_financeiros AS ler FROM usuarios WHERE loja_id = ${u.lojaId} AND ativo AND excluido_em IS NULL AND id <> ${u.id}`);
-    const minusculo = texto.toLowerCase();
-    const mencoes = gente.filter((g) => {
-      if (ehDireta(conv) ? !participaDaDireta(conv, g.id) : !canaisDe({ perfil: g.perfil, lerAvisosFinanceiros: !!g.ler }).some((k) => k.id === conv)) return false;
-      const nome = String(g.nome).toLowerCase();
-      const primeiro = nome.split(/\s+/)[0]!;
-      const acha = (n: string) => new RegExp(`@${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'u').test(minusculo);
-      return acha(nome) || acha(primeiro);
-    }).map((g) => g.id as string);
-    const [nova] = await linhas(db, sql`
-      INSERT INTO chat_mensagens (loja_id, conversa, autor_id, autor_nome, autor_perfil, texto, resposta_a, mencoes, tem_anexo)
-      VALUES (${u.lojaId}, ${conv}, ${u.id}, ${u.nome}, ${u.perfil}, ${texto}, ${respostaA},
-        ${mencoes.length ? sql`ARRAY[${sql.join(mencoes.map((m) => sql`${m}`), sql`, `)}]::uuid[]` : sql`'{}'::uuid[]`}, ${!!foto})
-      RETURNING id`);
-    if (foto) await db.execute(sql`INSERT INTO chat_anexos (mensagem_id, tipo, dados) VALUES (${nova!.id}, 'image/jpeg', ${foto})`);
-    if (arquivoId) await db.execute(sql`UPDATE chat_arquivos SET mensagem_id = ${nova!.id} WHERE id = ${arquivoId}`);
-    // Quem enviou já leu até aqui.
-    await db.execute(sql`INSERT INTO chat_leituras (usuario_id, conversa, ate_id) VALUES (${u.id}, ${conv}, ${nova!.id})
-      ON CONFLICT (usuario_id, conversa) DO UPDATE SET ate_id = GREATEST(chat_leituras.ate_id, EXCLUDED.ate_id)`);
-    const m = (await buscarUma(db, nova!.id, u.id))!;
-    // Cada pessoa recebe a mensagem já com os campos dela ("minha", "mencionaMim").
-    publicar({ tipo: 'msg', lojaId: u.lojaId, conversa: conv, dados: { id: String(nova!.id), mencoes } });
-    return res.code(201).send({ mensagem: m.tela });
+    const r = await gravarMensagem(db, u, conv, { texto, foto, arquivoId, respostaA: c.data.respostaA });
+    if ('erro' in r) return res.code(400).send({ erro: r.erro });
+    return res.code(201).send({ mensagem: r.mensagem });
   });
 
   // Apagar mensagem: cada pessoa apaga as suas; o Administrador apaga qualquer uma das conversas que pode ver.

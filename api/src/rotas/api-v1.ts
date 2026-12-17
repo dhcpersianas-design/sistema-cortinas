@@ -18,6 +18,10 @@ import { comFuso, deSP, FUSO, paraSP } from '../api-externa/fuso.js';
 import { concluirReserva, liberarReserva, reservar } from '../api-externa/idempotencia.js';
 import { termoLike } from '../cadastros/campos.js';
 import { soDigitos } from '../cadastros/validacao.js';
+import { ErroOrcamento } from '../orcamentos/servico.js';
+import { ErroIntegracao } from '../integracao/itens.js';
+import { ErroEntrada } from '@sistema/motor-calculo';
+import { registrarFase2 } from './api-v1-fase2.js';
 
 /**
  * API da Gabrielly (Gabriel, 17/12/2026), Fase 1: serviços terceirizados, agenda e consulta de clientes.
@@ -90,7 +94,8 @@ export async function rotasApiV1(app: FastifyInstance) {
     r.setNotFoundHandler((_req, res) => res.code(404).send({ erro: 'Rota inexistente na API v1.', codigo: 'ROTA_INEXISTENTE' }));
     r.setErrorHandler((e, req, res) => {
       if (e instanceof ErroApi) return res.code(e.status).send({ erro: e.message, codigo: e.codigo, ...e.extra });
-      if (e instanceof ErroServico || e instanceof ErroReuniao || e instanceof ErroMedicao) {
+      if (e instanceof ErroEntrada) return res.code(400).send({ erro: e.message, codigo: 'VALIDACAO' });
+      if (e instanceof ErroServico || e instanceof ErroReuniao || e instanceof ErroMedicao || e instanceof ErroOrcamento || e instanceof ErroIntegracao) {
         const extra = 'extra' in e ? (e as { extra?: Record<string, unknown> }).extra : undefined;
         return res.code(e.status).send({ erro: e.message, ...(extra ?? {}) });
       }
@@ -324,6 +329,9 @@ export async function rotasApiV1(app: FastifyInstance) {
       await concluirReuniao(app.db, u(req), id);
       return { compromisso: compromisso(await lerReuniao(app.db, u(req), id)) };
     });
+
+    // ================================================================ Fase 2: orçamentos (rascunho), pedidos e Financeiro (leitura), chat
+    registrarFase2({ app, r, ErroApi, ler, u, criando });
 
     // ================================================================ clientes (só leitura)
     const cli = { preHandler: exigir('clientes.ver') };

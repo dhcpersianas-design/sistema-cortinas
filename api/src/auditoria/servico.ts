@@ -155,6 +155,12 @@ const FOTOS: Record<TipoSnapshot, string> = {
   reuniao: `SELECT tipo || ': ' || titulo AS alvo, jsonb_build_object('tipo', tipo, 'titulo', titulo, 'status', status, 'inicio', ${SP('data_inicio')},
       'duracaoHoras', duracao_horas, 'local', local, 'clienteId', cliente_id, 'responsavelId', responsavel_id, 'observacoes', observacoes,
       'motivoCancelamento', motivo_cancelamento) AS dados FROM reunioes WHERE id = $1`,
+  orcamento: `SELECT 'Orçamento ' || o.codigo_sequencial || ' v' || o.versao || ' (' || c.nome_completo || ')' AS alvo,
+      jsonb_build_object('status', o.status, 'titulo', o.titulo, 'cliente', c.nome_completo, 'subtotal', o.subtotal_venda, 'total', o.valor_total_venda,
+      'semaforo', o.semaforo, 'margemLiquidaPct', o.margem_prevista_pct,
+      'itens', COALESCE((SELECT jsonb_agg(i.ambiente || ' (' || i.tipo_item || '): ' || COALESCE(i.descricao_comercial, '') || ' - R$ ' || i.venda_total_item ORDER BY i.ordem)
+         FROM orcamento_itens_compostos i WHERE i.orcamento_id = o.id), '[]'::jsonb)) AS dados
+    FROM orcamentos o JOIN clientes c ON c.id = o.cliente_id WHERE o.id = $1`,
   medicao: `SELECT 'Visita ' || numero AS alvo, jsonb_build_object('numero', numero, 'status', status, 'inicio', ${SP('data_agendada')},
       'duracaoHoras', duracao_horas, 'clienteId', cliente_id, 'responsavelId', tecnico_id, 'observacoes', observacoes,
       'motivoCancelamento', motivo_cancelamento) AS dados FROM medicoes WHERE id = $1`,

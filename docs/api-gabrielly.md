@@ -1,4 +1,4 @@
-# API da Gabrielly (v1, Fase 1)
+# API da Gabrielly (v1, Fases 1 e 2)
 
 Porta de máquina para a agente operar o sistema DHC sem passar pelas telas. As regras são **as mesmas da tela** (validação no servidor, conflito de agenda, intervalo de 2h30, espelhamento na Agenda). Empresas continuam isoladas: o token é de **uma empresa e um usuário**.
 
@@ -76,8 +76,58 @@ POST /api/v1/compromissos
 - `GET /clientes/:id`.
 Valem as mesmas regras de visibilidade da tela (Funcionário vê todos da empresa).
 
-## Fora desta fase
-Orçamentos, Pedidos e Financeiro (Fase 2), exclusão definitiva, catálogo/preço/markup/modelo, envio de WhatsApp ou proposta.
+## Orçamentos (`orcamentos.proprios`) — Fase 2
+Só **rascunho**. Nada é enviado ao cliente, não muda status, não dá desconto, não libera margem, não gera link nem WhatsApp, e **não há DELETE**. O cálculo é o mesmo da tela (motor, catálogo, instalação, PIX, semáforo).
+
+| Rota | O que faz |
+|---|---|
+| `GET /orcamentos?situacao=&cliente=&busca=&limite=` | Lista (versão mais nova de cada projeto). `situacao`: ATIVOS (padrão), NAO_ENVIADO, AGUARDANDO_RETORNO, PEDIDO_FECHADO, NAO_FECHOU, ARQUIVADOS, TODOS. |
+| `GET /orcamentos/parados?dias=7` | Rascunho não enviado ou proposta sem retorno, sem mexer há N dias (`diasParado`). |
+| `GET /orcamentos/:ref` | Por id ou código (`ORC-2026-0042`): itens, componentes, totais, semáforo, liberação e `atencao`. |
+| `GET /modelos?tipo=CORTINA\|PERSIANA&busca=` | Modelos prontos ativos e aprovados (id para usar no item). |
+| `POST /orcamentos` | Cria o rascunho: `{ "clienteId", "titulo"?, "observacoesCliente"?, "observacoesInternas"? }`. Aceita `Idempotency-Key`. |
+| `POST /orcamentos/:id/itens/simular` | Mesmo corpo do item. Calcula e **desfaz**: devolve o orçamento COMO FICARIA (`"simulacao": true, "gravado": false`). Não entra na auditoria. |
+| `POST /orcamentos/:id/itens` | Inclui o item por modelo pronto (só por UUID do orçamento). Aceita `Idempotency-Key`. |
+
+Item (persiana):
+```
+POST /api/v1/orcamentos/{id}/itens          Idempotency-Key: item-20261218-001
+{ "tipo": "PERSIANA", "ambiente": "Sala", "modeloId": "<id de GET /modelos>", "larguraM": 1.4, "alturaM": "1,6",
+  "cor": "Areia", "acionamento": "MANUAL",
+  "persiana": { "tipoMedida": "MEDIDA_FINAL", "ladoComando": "ESQUERDO", "alturaComando": "1,50", "enrolamento": "NORMAL",
+                "bando": false, "guiaLateral": false, "hubWifi": 0, "dividirPecas": 1, "corComponentes": "Branco" } }
+-> 201 { "sucesso": true, "itemId": "...", "orcamento": { "id": "...", "codigo": "ORC-2026-0042", "status": "RASCUNHO", "editavel": true,
+         "itens": [ { "id": "...", "ambiente": "Sala", "tipo": "PERSIANA", "valor": "826.80", "componentes": [ { "sku": "PER-001", "quantidade": "2.2400", "precoTotal": "..." } ] } ],
+         "totais": { "subtotal": "826.80", "total": "790.96", "totalPix": "...", "semaforo": "VERDE", "margemLiquidaPct": "61.77" }, "liberacao": { ... } },
+       "atencao": { "precisaAtencao": false, "componentesSemPreco": [], "alertasDoSistema": [], "produtosIndisponiveis": [], "liberacaoPendente": false, "motivosLiberacao": [] },
+       "mostraMargem": true }
+```
+Cortina: `"tipo": "CORTINA"`, `"cortina": { "folhas": 2, "barraCm": 20, "tipoBarra": "Padrao", "fatorFranzimento": 2.8, "trilhoSku": "...", "corForro": "...", "corTrilho": "..." }` (todos opcionais; o modelo traz tecido, forro, trilho, acessórios e mão de obra).
+
+- **Margem e custo:** `totais.margemLiquidaPct`, `margemBrutaPct`, `custo` e `custoUnitario` só aparecem para quem tem **"Pode ver custos"** (`"mostraMargem": true`). Sem isso vem só o `semaforo`.
+- **`atencao`:** `componentesSemPreco` (preço zero), `alertasDoSistema` (alertas do motor, com severidade), `produtosIndisponiveis` (em falta, sob consulta, fora de linha) e `liberacaoPendente`. Use a **simulação** para conferir antes de gravar e sinalizar ao Presidente.
+- Orçamento enviado, congelado, aprovado ou de outra versão: `409` com a mensagem. Modelo inexistente ou pendente de aprovação: `400 VALIDACAO`.
+
+## Pedidos (leitura, `pedidos.proprios`)
+- `GET /pedidos?busca=&status=&abertos=true&limite=`: lista (situação, valor, previsão de entrega, instalação, atrasado, sem nota).
+- `GET /pedidos/:id`: situação, cliente, entrega, instalação, forma de pagamento, sinal, `saldoAReceber`, itens e `lancamentos` (só com permissão do Financeiro). **Sem custo, lucro, compras nem ações.**
+
+## Financeiro (leitura, `financeiro.gerenciar`)
+Sem dado bancário (nada de limite/fechamento de cartão, anexos, observações, conta ou plano de contas) e **sem escrita**: quitar, lançar e configurar continuam só na tela. A API **não dispara** a rotina de contas fixas que a tela roda ao abrir.
+- `GET /financeiro/resumo`: `aReceber` e `aPagar` (vencido, hoje, próximos 7 e 30 dias, total em aberto), `aCaminhoDaMaquininha`, `contas` com saldo (sem cartão de crédito), `saldoTotal` e `pedidosComSaldoAReceber`.
+- `GET /financeiro/a-receber?situacao=ABERTO|VENCIDO&de=&ate=&busca=`: receitas em aberto.
+- `GET /financeiro/vencimentos?dias=7&tipo=`: tudo em aberto que vence até daqui a N dias (inclui atrasados).
+- `GET /financeiro/lancamentos?tipo=&situacao=ABERTO|VENCIDO|PAGO|TODOS&de=&ate=&busca=&pedidoId=`.
+
+## Chat interno (`chat.usar`): só conversas diretas, só texto
+Canais e anexos ficam para uma próxima fase. O Sistema (avisos automáticos) é só leitura. Senha no texto continua barrada; o conteúdo **nunca** vai para o log (só "mensagem enviada").
+- `GET /chat/conversas`: colegas e Sistema, com `naoLidas` e `ultima`.
+- `GET /chat/mensagens?conversa=d:<id>&antes=&depois=&limite=`.
+- `POST /chat/mensagens`: `{ "conversa": "d:<id>", "texto": "...", "respostaA"? }` (aceita `Idempotency-Key`).
+- `POST /chat/leituras`: `{ "conversa": "d:<id>", "ateId"? }`.
+
+## Fora do escopo (de propósito)
+Exclusão definitiva, catálogo/preço/markup/modelo, envio de WhatsApp ou proposta, status e desconto do orçamento, escrita financeira, canais e anexos do chat.
 
 ## Se algo não funcionar
 - `403 HTTPS_OBRIGATORIO` logo após a implantação: chame `GET /ping` pelo endereço público. Se a cadeia de proxies não repassar `X-Forwarded-Proto`, ajuste o proxy ou, em emergência, defina `API_EXIGIR_HTTPS=false` no Easypanel (volta a aceitar http; use só até corrigir).
