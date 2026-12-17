@@ -22,6 +22,8 @@ import { ErroOrcamento } from '../orcamentos/servico.js';
 import { ErroIntegracao } from '../integracao/itens.js';
 import { ErroEntrada } from '@sistema/motor-calculo';
 import { registrarFase2 } from './api-v1-fase2.js';
+import { MANUAL_COMPLEMENTO_REFERE_SE } from './manual-sistema.js';
+import { lerDocumentoApi } from './api-v1-docs.js';
 
 /**
  * API da Gabrielly (Gabriel, 17/12/2026), Fase 1: serviços terceirizados, agenda e consulta de clientes.
@@ -156,8 +158,21 @@ export async function rotasApiV1(app: FastifyInstance) {
     // ================================================================ utilitário
     r.get('/api/v1/ping', { preHandler: exigir() }, async (req) => ({
       usuario: { id: u(req).id, nome: u(req).nome, perfil: u(req).perfil }, https: ehHttps(req), agora: paraSP(new Date()),
-      permissoes: { terceirizados: pode(u(req), 'terceirizados.gerenciar'), agenda: pode(u(req), 'medicoes.proprias'), clientes: pode(u(req), 'clientes.ver') },
+      versaoSistema: MANUAL_COMPLEMENTO_REFERE_SE,
+      permissoes: {
+        terceirizados: pode(u(req), 'terceirizados.gerenciar'), agenda: pode(u(req), 'medicoes.proprias'), clientes: pode(u(req), 'clientes.ver'),
+        orcamentos: pode(u(req), 'orcamentos.proprios'), pedidos: pode(u(req), 'pedidos.proprios'), financeiro: pode(u(req), 'financeiro.gerenciar'),
+        chat: pode(u(req), 'chat.usar'), social: pode(u(req), 'social.ver'), socialEditar: pode(u(req), 'social.editar'),
+        podeVerCustos: pode(u(req), 'custos.ver'),
+      },
     }));
+
+    /** Documento vigente da API (Markdown), o mesmo do repositório (docs/api-gabrielly.md), para a agente se orientar sozinha. */
+    r.get('/api/v1/docs', { preHandler: exigir() }, async (req, res) => {
+      semAuditoria(req);
+      const texto = await lerDocumentoApi();
+      return res.header('content-type', 'text/markdown; charset=utf-8').send(texto);
+    });
 
     // ================================================================ serviços terceirizados
     const terc = { preHandler: exigir('terceirizados.gerenciar') };

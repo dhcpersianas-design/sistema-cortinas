@@ -75,6 +75,16 @@ describe('autenticação, HTTPS e permissões', () => {
     expect(ok.json()).toMatchObject({ sucesso: true, fuso: 'America/Sao_Paulo', https: true, usuario: { nome: 'Gabrielly Pazello (API)' } });
     expect(ok.json().agora).toMatch(/-03:00$/);
     expect(ok.json().permissoes.terceirizados).toBe(true);
+    expect(Object.keys(ok.json().permissoes).sort()).toEqual(['agenda', 'chat', 'clientes', 'financeiro', 'orcamentos', 'pedidos', 'podeVerCustos', 'social', 'socialEditar', 'terceirizados']);
+    expect(ok.json().versaoSistema).toMatch(/^\d+\.\d+\.\d+$/);
+    expect((await api(outroToken, 'GET', '/api/v1/ping')).json().permissoes).toMatchObject({ terceirizados: false, financeiro: false, podeVerCustos: false });
+  });
+  it('GET /docs devolve o documento vigente e exige token', async () => {
+    const r = await g('GET', '/api/v1/docs');
+    expect(r.statusCode).toBe(200);
+    expect(r.headers['content-type']).toMatch(/text\/markdown/);
+    expect(r.body).toMatch(/^# API da Gabrielly/);
+    expect((await api(null, 'GET', '/api/v1/docs')).json()).toMatchObject({ codigo: 'NAO_AUTENTICADO' });
   });
   it('sem token, token errado e cookie de sessão não valem; token não vale fora de /api/v1', async () => {
     expect((await api(null, 'GET', '/api/v1/ping')).json()).toMatchObject({ sucesso: false, codigo: 'NAO_AUTENTICADO' });
