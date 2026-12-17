@@ -18,10 +18,13 @@ Porta de máquina para a agente operar o sistema DHC sem passar pelas telas. As 
 - **Conflito de agenda:** horário igual ou menos de 2h30 de intervalo devolve `409 CONFLITO_AGENDA` com `conflitos: [...]` e `exigeConfirmacao: true`. Só grava com `"confirmarConflito": true` (decisão do Gabriel).
 - **Sem DELETE.** Cancelar sim (com motivo e registro).
 
-## Conferir a conexão
+## Conferir a conexão e ler este documento
+- `GET /api/v1/docs`: devolve este documento (Markdown) na versão em vigor.
+
 ```
 GET /api/v1/ping
--> { "sucesso": true, "https": true, "agora": "2026-12-17T10:20:50-03:00", "usuario": { "nome": "Gabrielly Pazello (API)" }, "permissoes": { "terceirizados": true, "agenda": true, "clientes": true } }
+-> { "sucesso": true, "https": true, "agora": "2026-12-17T10:20:50-03:00", "usuario": { "nome": "Gabrielly Pazello (API)" }, "versaoSistema": "0.0.126",
+     "permissoes": { "terceirizados": true, "agenda": true, "clientes": true, "orcamentos": true, "pedidos": true, "financeiro": true, "chat": true, "social": true, "socialEditar": true, "podeVerCustos": true } }
 ```
 
 ## Serviços terceirizados (`terceirizados.gerenciar`)
