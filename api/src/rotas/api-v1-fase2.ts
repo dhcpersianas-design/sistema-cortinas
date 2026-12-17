@@ -10,7 +10,9 @@ import type { Banco } from '../db/conexao.js';
 import { textoOpcional } from '../cadastros/campos.js';
 import { condicoes as esquemaCondicoes } from '../orcamentos/esquemas.js';
 import { auditar, documentoPublico, lerDocumento, salvarDocumento, situacaoLiberacao } from '../orcamentos/servico.js';
-import { argsAdicionar, montarItem, validar } from '../integracao/itens.js';
+import { montarItem } from '../integracao/itens.js';
+import { pedidoDoItem as pedidoDoItemApi } from './api-v1-item.js';
+import { registrarOrcamentoCompleto } from './api-v1-orcamento-completo.js';
 import {
   contexto, emFila, exigirRascunho, gravarItens, idPorCodigo, itensDoDocumento, lerNoEscopo, type Documento,
 } from '../integracao/servico.js';
@@ -104,9 +106,10 @@ export function registrarFase2(x: DepsFase2) {
       return {
         id: it['id'], ambiente: it['ambiente'], tipo: it['tipo'], descricao: it['descricaoComercial'], valor: it['vendaTotal'],
         ...(verCusto ? { custo: it['custoTotal'] } : {}),
-        alertas: it['alertas'],
+        alertas: it['alertas'], ajustes: it['ajustes'] ?? [],
         componentes: it.componentes.map((k) => ({
           sku: k['sku'], descricao: k['descricao'], quantidade: k['quantidade'], unidade: k['unidade'], precoUnitario: k['precoUnitario'], precoTotal: k['precoTotal'], origem: k['origem'],
+          semPreco: Number(k['precoTotal']) === 0 && Number(k['quantidade']) > 0, quantidadeCalculada: k['quantidadeCalculada'] ?? null, quantidadeManual: k['quantidadeOverride'] ?? null,
           ...(verCusto ? { custoUnitario: k['custoUnitario'], custoTotal: k['custoTotal'] } : {}),
         })),
       };
@@ -214,6 +217,8 @@ export function registrarFase2(x: DepsFase2) {
     return { total: cortinas.length + persianas.length, modelos: [...cortinas, ...persianas] };
   });
 
+  registrarOrcamentoCompleto({ ...x, documentoDe, orcamentoApi, orc });
+
   r.get<{ Params: { ref: string } }>('/api/v1/orcamentos/:ref', orc, async (req) => {
     const doc = await documentoDe(req, req.params.ref);
     return orcamentoApi(db, req, doc.c.id);
@@ -239,44 +244,8 @@ export function registrarFase2(x: DepsFase2) {
     });
   });
 
-  // ---- item por modelo pronto
-  const numero = z.union([z.number(), z.string()]);
-  const corpoItem = z.object({
-    tipo: z.enum(['CORTINA', 'PERSIANA']),
-    ambiente: z.string().trim().min(1, 'Informe o ambiente (ex.: Sala).').max(100),
-    modeloId: uuid,
-    larguraM: numero, alturaM: numero,
-    cor: z.string().trim().max(60).optional(),
-    acionamento: z.enum(['MANUAL', 'MOTORIZADO']).optional(),
-    cortina: z.object({
-      folhas: z.union([z.literal(1), z.literal(2)]), barraCm: numero, tipoBarra: z.string().trim().max(40), fatorFranzimento: numero,
-      trilhoSku: z.string().trim().max(30), corForro: z.string().trim().max(60), corTrilho: z.string().trim().max(60),
-    }).partial().optional(),
-    persiana: z.object({
-      tipoMedida: z.enum(['MEDIDA_FINAL', 'VAO_BRUTO_DENTRO', 'VAO_BRUTO_FORA', 'VAO_BRUTO_TETO']),
-      ladoComando: z.enum(['DIREITO', 'ESQUERDO']), alturaComando: numero, enrolamento: z.enum(['NORMAL', 'REVERSO']), corComponentes: z.string().trim().max(40),
-      bando: z.boolean(), guiaLateral: z.boolean(), hubWifi: numero, dividirPecas: numero,
-    }).partial().optional(),
-  });
-  const TIPO_MEDIDA_TEXTO = { MEDIDA_FINAL: 'medida final', VAO_BRUTO_DENTRO: 'vao bruto dentro', VAO_BRUTO_FORA: 'vao bruto fora', VAO_BRUTO_TETO: 'vao bruto teto' } as const;
-
-  function pedidoDoItem(corpo: unknown) {
-    const b = ler(corpoItem, corpo);
-    const c = b.cortina ?? {};
-    const p = b.persiana ?? {};
-    const bruto = {
-      tipo_item: b.tipo, ambiente: b.ambiente, modelo_id: b.modeloId, largura_m: b.larguraM, altura_m: b.alturaM, cor: b.cor, acionamento: b.acionamento,
-      ...(b.tipo === 'CORTINA' ? {
-        dados_cortina: { folhas: c.folhas, tamanho_barra_cm: c.barraCm, tipo_barra: c.tipoBarra, fator_franzimento: c.fatorFranzimento, trilho_sku: c.trilhoSku, cor_forro: c.corForro, cor_trilho: c.corTrilho },
-      } : {
-        dados_persiana: {
-          tipo_medida: p.tipoMedida ? TIPO_MEDIDA_TEXTO[p.tipoMedida] : undefined, lado_comando: p.ladoComando, altura_comando: p.alturaComando, enrolamento: p.enrolamento,
-          cor_componentes: p.corComponentes, incluir_bando: p.bando, incluir_guia_lateral: p.guiaLateral, hub_wifi_qtd: p.hubWifi, dividir_pecas: p.dividirPecas,
-        },
-      }),
-    };
-    return validar(argsAdicionar, bruto);
-  }
+  // ---- item por modelo pronto (corpo e tradução em api-v1-item.ts)
+  const pedidoDoItem = (corpo: unknown) => pedidoDoItemApi(corpo, ler);
 
   /** Mesmo cálculo da gravação, com a gravação DESFEITA: mostra totais, margem e atenção do orçamento COMO FICARIA com o item. */
   r.post<{ Params: { ref: string } }>('/api/v1/orcamentos/:ref/itens/simular', orc, async (req) => {

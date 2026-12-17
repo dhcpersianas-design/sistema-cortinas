@@ -209,5 +209,6 @@
  *   0.0.129 API da Gabrielly (Fase 3, Agenda inteligente): sugestões de agrupar, rota do dia e janelas livres em leitura, sem nunca expor a base; sem migração (manual v3.25).
  *   0.0.130 API da Gabrielly (Fase 3, Financeiro em leitura): vencimentos por período com origem, contas a pagar por categoria, cartões e faturas e DRE do mês (com Pode ver custos); sem migração (manual v3.26).
  *   0.0.131 API da Gabrielly: avisos desde uma data
+ *   0.0.132 API da Gabrielly: orçamento inteiro em rascunho e catálogo
  */
-export const VERSAO_SISTEMA = '0.0.131';
+export const VERSAO_SISTEMA = '0.0.132';

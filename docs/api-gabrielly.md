@@ -137,6 +137,25 @@ Cortina: `"tipo": "CORTINA"`, `"cortina": { "folhas": 2, "barraCm": 20, "tipoBar
 - **`atencao`:** `componentesSemPreco` (preço zero), `alertasDoSistema` (alertas do motor, com severidade), `produtosIndisponiveis` (em falta, sob consulta, fora de linha) e `liberacaoPendente`. Use a **simulação** para conferir antes de gravar e sinalizar ao Presidente.
 - Orçamento enviado, congelado, aprovado ou de outra versão: `409` com a mensagem. Modelo inexistente ou pendente de aprovação: `400 VALIDACAO`.
 
+### Orçamento inteiro em rascunho (item 4)
+Tudo passa pelo mesmo gravador da tela (motor, instalação, PIX, semáforo e liberação), só em **rascunho da versão mais nova**, por **UUID** e com **auditoria "Gabrielly (API)" com antes/depois**. Orçamento enviado/congelado: `409` (use `nova-versao`).
+
+| Rota | O que faz |
+|---|---|
+| `PATCH /orcamentos/:id/itens/:itemId` | Edita o item (`ambiente`, `modeloId`, `larguraM`, `alturaM`, `cor`, `acionamento`, e os blocos `cortina`, `persiana` ou `servico`). **`motivo` obrigatório** (mín. 3 letras). O que não vier fica como estava. |
+| `POST /orcamentos/:id/itens/:itemId/remover` | Tira o item do rascunho. `{ "motivo" }` obrigatório; fica na auditoria do orçamento (não há DELETE). |
+| `POST /orcamentos/:id/itens/servico` | Item de **serviço** do catálogo ou **avulso "a combinar"**: `{ "ambiente", "servicoSku", "quantidade", "descricao"?, "valor"? }`. `valor` (preço de 1 unidade) só vale para serviço "a combinar" (ex.: taxa de retorno, andaime); serviço com preço de catálogo recusa `valor`. Mesmas travas de margem. |
+| `GET /orcamentos/:id/itens/:itemId/componentes` | Componentes do item com `precoUnitario`, `precoTotal`, `origem`, `quantidadeCalculada`/`quantidadeManual`, `semPreco: true` quando o preço é zero e `ajustes`. Custo só com "Pode ver custos". |
+| `POST /orcamentos/:id/itens/:itemId/ajustes` | Ajusta componente: `{ "tipo": "QUANTIDADE"\|"REMOVER"\|"ADICIONAR"\|"SUBSTITUIR", "sku", "quantidade"?, "novoSku"?, "motivo" }`. **`motivo` obrigatório.** A troca refaz o cálculo com o produto novo. Um ajuste por componente (o novo substitui o anterior). |
+| `POST /orcamentos/:id/itens/:itemId/ajustes/desfazer` | `{ "sku", "motivo" }`: volta o componente ao cálculo do sistema. |
+| `PATCH /orcamentos/:id/condicoes` | `validadeAte`, `formaPagamento`, `parcelas` (2 a 12 no crédito parcelado), `prazoEntregaDias`, `garantiaTexto`, `condicoesPagamentoTexto`, `observacoesCliente`, `observacoesInternas` (separadas), `mostrarMedidasPdf`, `titulo`. **Desconto e acréscimo ficam só na tela** (mexem no preço): campo desconhecido = `400`. A instalação é calculada pelo sistema (regra global), não é condição. |
+| `POST /orcamentos/:ref/duplicar` | Copia os itens para um orçamento **novo** em rascunho (`clienteId`? outro cliente, `titulo`?), recalculado pelo catálogo de hoje. Aceita `Idempotency-Key`. |
+| `POST /orcamentos/:ref/nova-versao` | `{ "motivo", "atualizarPrecos"? }`. Se já há rascunho aberto, devolve ele (`jaEraRascunho: true`, 200); senão abre a v2 (201). |
+| `GET /orcamentos/:ref/proposta.pdf?detalhar=1` | **Gera e devolve o PDF** da proposta (arquivo, autenticado pelo mesmo token; sem link público). Exige `proposta.pdf`; `409 LIBERACAO_PENDENTE` se a margem/desconto pedem liberação. **Não envia, não muda o status e não congela** o orçamento. O PDF nunca mostra custo nem margem. |
+
+## Catálogo (leitura, `catalogo.ver`)
+`GET /catalogo?tipo=tecido|persiana|trilho|servico|componente|todos&busca=&situacao=&limite=`: `sku`, `nome`, `tipo`, `categoria`, `unidade`, `precoVenda`, `precoPor` (persiana: **m²**), `valorACombinar`, `situacao` (DISPONIVEL, EM_FALTA, FORA_DE_LINHA, SOB_CONSULTA), `previsao`, `cores`. **`custo` só com "Pode ver custos"** (`mostraCusto`). **Nenhuma escrita** em catálogo, preço, custo, markup ou modelo.
+
 ## Pedidos (leitura, `pedidos.proprios`)
 - `GET /pedidos?busca=&status=&abertos=true&limite=`: lista (situação, valor, previsão de entrega, instalação, atrasado, sem nota).
 - `GET /pedidos/:id`: situação, cliente, entrega, instalação, forma de pagamento, sinal, `saldoAReceber`, itens e `lancamentos` (só com permissão do Financeiro). **Sem custo, lucro, compras nem ações.**
