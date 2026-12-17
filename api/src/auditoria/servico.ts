@@ -158,7 +158,11 @@ const FOTOS: Record<TipoSnapshot, string> = {
   orcamento: `SELECT 'Orçamento ' || o.codigo_sequencial || ' v' || o.versao || ' (' || c.nome_completo || ')' AS alvo,
       jsonb_build_object('status', o.status, 'titulo', o.titulo, 'cliente', c.nome_completo, 'subtotal', o.subtotal_venda, 'total', o.valor_total_venda,
       'semaforo', o.semaforo, 'margemLiquidaPct', o.margem_prevista_pct,
-      'itens', COALESCE((SELECT jsonb_agg(i.ambiente || ' (' || i.tipo_item || '): ' || COALESCE(i.descricao_comercial, '') || ' - R$ ' || i.venda_total_item ORDER BY i.ordem)
+      'validadeAte', o.validade_ate, 'formaPagamento', o.forma_pagamento_prevista, 'parcelas', o.parcelas, 'prazoEntregaDias', o.prazo_entrega_dias,
+      'garantia', o.garantia_texto, 'condicoesPagamento', o.condicoes_pagamento_texto, 'observacoesCliente', o.observacoes_cliente, 'observacoesInternas', o.observacoes_internas,
+      'itens', COALESCE((SELECT jsonb_agg(i.ambiente || ' (' || i.tipo_item || '): ' || COALESCE(i.descricao_comercial, '') || ' - R$ ' || i.venda_total_item
+         || COALESCE((SELECT ' [ajustes: ' || string_agg(a->>'tipo' || ' ' || (a->>'sku') || COALESCE(' -> ' || (a->>'novoSku'), '') || COALESCE(' x' || (a->>'quantidade'), '')
+            || COALESCE(' (' || (a->>'motivo') || ')', ''), '; ') || ']' FROM jsonb_array_elements(i.ajustes) a HAVING COUNT(*) > 0), '') ORDER BY i.ordem)
          FROM orcamento_itens_compostos i WHERE i.orcamento_id = o.id), '[]'::jsonb)) AS dados
     FROM orcamentos o JOIN clientes c ON c.id = o.cliente_id WHERE o.id = $1`,
   medicao: `SELECT 'Visita ' || numero AS alvo, jsonb_build_object('numero', numero, 'status', status, 'inicio', ${SP('data_agendada')},

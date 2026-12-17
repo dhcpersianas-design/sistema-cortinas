@@ -173,6 +173,15 @@ export const REGRAS: Record<string, Regra> = {
   // API da Gabrielly, Fase 2 (0.0.125): orçamento em rascunho (antes/depois com itens e totais) e resposta no chat (sem o conteúdo).
   'POST /api/v1/orcamentos': { tipo: 'ORCAMENTO', acao: 'Orçamento criado em rascunho (API)', snapshot: 'orcamento' },
   'POST /api/v1/orcamentos/:id/itens': { tipo: 'ORCAMENTO', acao: 'Item incluído no orçamento por modelo pronto (API)', snapshot: 'orcamento' },
+  // Item 4 (0.0.132): orçamento inteiro em rascunho. O antes/depois traz itens (com ajustes de componente) e condições.
+  'PATCH /api/v1/orcamentos/:id/itens/:itemId': { tipo: 'ORCAMENTO', acao: 'Item do orçamento editado (API)', snapshot: 'orcamento' },
+  'POST /api/v1/orcamentos/:id/itens/:itemId/remover': { tipo: 'ORCAMENTO', acao: 'Item removido do rascunho (API)', snapshot: 'orcamento' },
+  'POST /api/v1/orcamentos/:id/itens/servico': { tipo: 'ORCAMENTO', acao: 'Item de serviço incluído no orçamento (API)', snapshot: 'orcamento' },
+  'POST /api/v1/orcamentos/:id/itens/:itemId/ajustes': { tipo: 'ORCAMENTO', acao: 'Componente do item ajustado (API)', snapshot: 'orcamento' },
+  'POST /api/v1/orcamentos/:id/itens/:itemId/ajustes/desfazer': { tipo: 'ORCAMENTO', acao: 'Ajuste de componente desfeito (API)', snapshot: 'orcamento' },
+  'PATCH /api/v1/orcamentos/:id/condicoes': { tipo: 'ORCAMENTO', acao: 'Condições da proposta alteradas (API)', snapshot: 'orcamento' },
+  'POST /api/v1/orcamentos/:ref/duplicar': { tipo: 'ORCAMENTO', acao: 'Orçamento duplicado em novo rascunho (API)', snapshot: 'orcamento' },
+  'POST /api/v1/orcamentos/:ref/nova-versao': { tipo: 'ORCAMENTO', acao: 'Nova versão do orçamento (API)', snapshot: 'orcamento' },
   'POST /api/v1/chat/mensagens': { tipo: 'CHAT', acao: 'Mensagem enviada no chat interno (API)' },
   'POST /api/v1/visitas': { tipo: 'AGENDA', acao: 'Visita (medição) agendada (API)', snapshot: 'medicao' },
   'PATCH /api/v1/visitas/:id': { tipo: 'AGENDA', acao: 'Visita (medição) remarcada (API)', snapshot: 'medicao' },
