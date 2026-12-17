@@ -395,10 +395,16 @@ export type RotaDoDia = {
 
 export async function rotaDoDia(db: Banco, u: UsuarioSessao, dia: string, responsavelId?: string | null): Promise<RotaDoDia> {
   exigirPresidente(u);
+  return rotaDoDiaDe(db, u.lojaId, responsavelId ?? u.id, dia);
+}
+
+/** Mesma rota da tela, sem a checagem de perfil: quem chama decide quem pode ver (a API da Gabrielly só devolve distâncias, nunca a base). */
+export async function rotaDoDiaDe(db: Banco, lojaId: string, responsavelId: string, dia: string): Promise<RotaDoDia> {
+  const u = { lojaId };
   const cfg = await lerConfig(db, u.lojaId);
-  const comps = (await carregarCompromissos(db, { lojaId: u.lojaId, de: dia, ate: dia, responsavelId: responsavelId ?? u.id, soPresidente: true })).filter((c) => c.item.responsavelId);
+  const comps = (await carregarCompromissos(db, { lojaId: u.lojaId, de: dia, ate: dia, responsavelId, soPresidente: true })).filter((c) => c.item.responsavelId);
   for (const c of comps) { try { await localizar(db, c); } catch { /* sem provedor: segue sem ponto */ } }
-  const depois = (await carregarCompromissos(db, { lojaId: u.lojaId, de: dia, ate: dia, responsavelId: responsavelId ?? u.id, soPresidente: true })).filter((c) => c.item.responsavelId);
+  const depois = (await carregarCompromissos(db, { lojaId: u.lojaId, de: dia, ate: dia, responsavelId, soPresidente: true })).filter((c) => c.item.responsavelId);
   const b = cfg.base;
   const baseOk = !!b && b.status === 'OK' && b.lat !== null && b.lon !== null;
   const base = baseOk ? { lat: b!.lat!, lon: b!.lon!, endereco: textoEndereco(b!) } : null;
