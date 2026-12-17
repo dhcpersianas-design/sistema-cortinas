@@ -158,6 +158,22 @@ O Sistema (avisos automáticos) é só leitura. Senha no texto continua barrada;
 - `POST /chat/mensagens`: `{ "conversa": "d:<id>" | "<canal>", "texto": "...", "respostaA"? }` (aceita `Idempotency-Key`). Em canal em que o cargo só lê: `403 SEM_PERMISSAO`. Menção por `@Nome` avisa o colega, como na tela.
 - `POST /chat/leituras`: `{ "conversa": "...", "ateId"? }` zera as não lidas e as menções.
 
+## Avisos: o que mudou desde uma data (`GET /api/v1/avisos?desde=`)
+
+A agente **consulta**; não há webhook. Só leitura, nada é enviado a cliente. `desde` aceita `2026-12-17` ou `2026-12-17T08:00:00-03:00` (padrão: últimas 24 h). `limite` (1 a 200, padrão 100).
+
+| Tipo | O que é | Permissão |
+|---|---|---|
+| `ORCAMENTO_RESPONDIDO` | orçamento que saiu de Enviado (em negociação, aguardando medição, perdido) ou virou pedido, desde a data | `orcamentos.proprios` |
+| `PEDIDO_PRONTO` | pedido que passou a Pronto, desde a data | `pedidos.proprios` |
+| `INSTALACAO_AMANHA` | instalações de pedido e serviços terceirizados agendados para amanhã (situação de agora) | `pedidos.proprios` / `terceirizados.gerenciar` |
+| `VENCIMENTO_HOJE` | lançamentos previstos que vencem hoje (situação de agora) | `financeiro.gerenciar` |
+| `MENSAGEM_NOVA` | conversas com mensagens não lidas desde a data (só contagem e menções; o texto não vai no aviso, leia por `/chat/mensagens`) | `chat.usar` |
+
+- **"Sem confirmação":** o sistema não registra confirmação da instalação com o cliente. Por isso toda instalação de amanhã vem com `confirmacaoDoCliente: "NAO_REGISTRADA"`, além de `pedidoNaoPronto` e `semInstalador`. Confirme com o cliente por fora.
+- Tipos sem permissão para o token não aparecem e vêm listados em `semPermissao`.
+- Resposta: `desde`, `geradoEm`, `hoje`, `amanha`, `total`, `contagem` por tipo e `avisos[]` (`tipo`, `quando`, `titulo`, `detalhe`, `ref`), do mais recente ao mais antigo.
+
 ## Fora do escopo (de propósito)
 Exclusão definitiva, catálogo/preço/markup/modelo, envio de WhatsApp ou proposta, status e desconto do orçamento, escrita financeira, anexos do chat.
 
