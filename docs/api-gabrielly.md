@@ -37,6 +37,9 @@ GET /api/v1/ping
 | `PATCH /terceirizados/:id` | Edita só o que for enviado. |
 | `POST /terceirizados/:id/cancelar` | `{ "motivo": "..." }`. Sai da Agenda e do A receber; não aceita baixa nem edição. Já recebido: estorne a baixa antes. |
 | `POST /terceirizados/:id/concluir` | Marca como feito. Não mexe no valor nem na baixa. |
+| `GET /terceirizados/relatorio?mes=AAAA-MM` | **Relatório do mês em leitura** (padrão: mês atual; ou `de`/`ate`; `empresa` filtra por parte do nome). Devolve `totais` (serviços, peças, totalReceber, recebido, aReceber, cancelados), `porEmpresa` e `pendencias`: `semEndereco` (vazio ou "-", "a definir"...) e `semHora` (agendado sem hora e sem período). "Empresa" é o campo Cliente do serviço. Cancelado não entra nos totais. |
+
+**Extras e taxa de retorno:** `PATCH /terceirizados/:id` com `"extras": [{ "descricao": "Taxa de retorno", "quantidade": 1, "valor": 30 }]` (a lista inteira substitui a anterior; o total soma o principal + extras). **Observação:** o campo `observacoes` (até 1000 letras) serve para a observação do pedido da fábrica; um campo separado exigiria migração e não foi criado.
 
 Criar:
 ```

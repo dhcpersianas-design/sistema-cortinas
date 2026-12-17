@@ -23,6 +23,7 @@ import { ErroIntegracao } from '../integracao/itens.js';
 import { ErroEntrada } from '@sistema/motor-calculo';
 import { registrarFase2 } from './api-v1-fase2.js';
 import { registrarClientes } from './api-v1-clientes.js';
+import { registrarRelatorioTerceirizados } from './api-v1-terceirizados.js';
 import { MANUAL_COMPLEMENTO_REFERE_SE } from './manual-sistema.js';
 import { lerDocumentoApi } from './api-v1-docs.js';
 
@@ -177,6 +178,8 @@ export async function rotasApiV1(app: FastifyInstance) {
 
     // ================================================================ serviços terceirizados
     const terc = { preHandler: exigir('terceirizados.gerenciar') };
+    // O relatório (rota fixa) precisa vir antes de GET /terceirizados/:id.
+    registrarRelatorioTerceirizados({ app, r, ErroApi, ler, u, criando });
 
     r.get('/api/v1/terceirizados', terc, async (req) => {
       const q = ler(z.object({
