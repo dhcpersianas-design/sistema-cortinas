@@ -69,6 +69,7 @@ export const CATEGORIAS: CategoriaMenu[] = [
   {
     id: 'admin', titulo: 'Administração', icone: 'admin', itens: [
       { titulo: 'Equipe', href: '/equipe', permissao: 'usuarios.gerenciar' },
+      { titulo: 'Token da API', href: '/equipe/api', permissao: 'gerente.permissoes' },
       { titulo: 'Empresas', href: '/empresas', permissao: 'usuarios.gerenciar' },
       { titulo: 'Configurar PDF', href: '/configurar-pdf', permissao: 'parametros.editar' },
       { titulo: 'Logs e auditoria', href: '/logs', permissao: 'logs.ver' },

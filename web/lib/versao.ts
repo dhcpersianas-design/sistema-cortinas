@@ -201,5 +201,6 @@
  *   0.0.121 Intervalo mínimo de 2h30 corrigido: conta do FIM de um compromisso ao INÍCIO do próximo (antes: início a início), nos 4 tipos (sem migração, manual v3.17).
  *   0.0.122 Agenda: serviços terceirizados só por período (Manhã/Tarde, sem hora digitada) no mesmo dia não geram o aviso de 2h30; sobreposição continua conflitando (sem migração, manual v3.18).
  *   0.0.123 Agenda por proximidade (só o Presidente): base digitada na tela, endereço próprio por compromisso, sugestão de agrupar instalações/visitas próximas (visita sempre antes da instalação, 2h30, economia mínima), mapa do dia e combustível em R$ só com dados cadastrados (migração 0089, manual v3.19).
+ *   0.0.124 API da Gabrielly (Fase 1, /api/v1 com token do Presidente): serviços terceirizados, Agenda (visita, ligação, reunião, pessoal) e consulta de clientes com as mesmas regras da tela; serviço terceirizado Concluído/Cancelado (cancelado sai da Agenda e do A receber); tela Token da API (migração 0090, manual v3.20).
  */
-export const VERSAO_SISTEMA = '0.0.123';
+export const VERSAO_SISTEMA = '0.0.124';

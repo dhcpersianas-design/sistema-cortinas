@@ -27,7 +27,7 @@ export async function listarDuplicatas(db: Banco, lojaId: string): Promise<Dupli
     { id: string; titulo: string; data: string; hora: string; cliente: string | null; responsavel: string; responsavelId: string }[];
   const ser = (await db.execute(sql`
     SELECT id, pedido, to_char(data_servico, 'YYYY-MM-DD') AS data, cliente, produto, total_receber::text AS total, status
-      FROM servicos_terceirizados WHERE loja_id = ${lojaId} ORDER BY data_servico, numero_pedido`)).rows as
+      FROM servicos_terceirizados WHERE loja_id = ${lojaId} AND situacao <> 'CANCELADO' ORDER BY data_servico, numero_pedido`)).rows as
     { id: string; pedido: string; data: string; cliente: string; produto: string; total: string; status: string }[];
   const out: Duplicata[] = [];
   for (const r of reu) {

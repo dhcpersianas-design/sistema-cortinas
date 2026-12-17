@@ -24,7 +24,11 @@ export interface Regra {
   alvo?: TipoAlvo;
   /** Campos do corpo que podem ir para o log (nunca senha, token nem dado de cartão). */
   corpo?: readonly string[];
+  /** API v1: grava o estado ANTES e DEPOIS do registro (lido do banco) em vez de só o corpo enviado. */
+  snapshot?: TipoSnapshot;
 }
+
+export type TipoSnapshot = 'servico' | 'reuniao' | 'medicao';
 
 const PRECO_PRODUTO = ['precoVendaUnitario', 'custoUnitario', 'motivo', 'disponibilidade'] as const;
 
@@ -157,6 +161,21 @@ export const REGRAS: Record<string, Regra> = {
   'DELETE /api/servicos-terceirizados/:id': { tipo: 'FINANCEIRO', acao: 'Serviço terceirizado excluído' },
   'POST /api/servicos-terceirizados/baixa': { tipo: 'FINANCEIRO', acao: 'Serviço terceirizado: baixa (recebido)', corpo: ['dataRecebimento'] },
   'POST /api/servicos-terceirizados/:id/estornar': { tipo: 'FINANCEIRO', acao: 'Serviço terceirizado: baixa estornada' },
+  // API da Gabrielly (/api/v1, 0.0.124): toda escrita fica como "Nome (API)", com o estado antes/depois lido do banco.
+  'POST /api/v1/terceirizados': { tipo: 'FINANCEIRO', acao: 'Serviço terceirizado criado (API)', snapshot: 'servico' },
+  'PATCH /api/v1/terceirizados/:id': { tipo: 'FINANCEIRO', acao: 'Serviço terceirizado editado (API)', snapshot: 'servico' },
+  'POST /api/v1/terceirizados/:id/cancelar': { tipo: 'FINANCEIRO', acao: 'Serviço terceirizado cancelado (API)', snapshot: 'servico' },
+  'POST /api/v1/terceirizados/:id/concluir': { tipo: 'FINANCEIRO', acao: 'Serviço terceirizado concluído (API)', snapshot: 'servico' },
+  'POST /api/v1/compromissos': { tipo: 'AGENDA', acao: (c) => ({ acao: `${c.tipo === 'LIGACAO' ? 'Ligação' : c.tipo === 'PESSOAL' ? 'Compromisso pessoal' : 'Reunião'} criado(a) (API)` }), snapshot: 'reuniao' },
+  'PATCH /api/v1/compromissos/:id': { tipo: 'AGENDA', acao: 'Compromisso editado (API)', snapshot: 'reuniao' },
+  'POST /api/v1/compromissos/:id/cancelar': { tipo: 'AGENDA', acao: 'Compromisso cancelado (API)', snapshot: 'reuniao' },
+  'POST /api/v1/compromissos/:id/concluir': { tipo: 'AGENDA', acao: 'Compromisso concluído (API)', snapshot: 'reuniao' },
+  'POST /api/v1/visitas': { tipo: 'AGENDA', acao: 'Visita (medição) agendada (API)', snapshot: 'medicao' },
+  'PATCH /api/v1/visitas/:id': { tipo: 'AGENDA', acao: 'Visita (medição) remarcada (API)', snapshot: 'medicao' },
+  'POST /api/v1/visitas/:id/cancelar': { tipo: 'AGENDA', acao: 'Visita (medição) cancelada (API)', snapshot: 'medicao' },
+  // Tokens da API (só o Presidente): nunca grava o token.
+  'POST /api/api-tokens': { tipo: 'EQUIPE', acao: 'Token da API gerado', corpo: ['usuarioId', 'nome'] },
+  'POST /api/api-tokens/:id/revogar': { tipo: 'EQUIPE', acao: 'Token da API revogado' },
   'POST /api/auth/trocar-senha': { tipo: 'ACESSO', acao: 'Senha trocada pelo próprio usuário' },
   'POST /api/admin/backups': { tipo: 'SISTEMA', acao: 'Backup manual criado' },
 };

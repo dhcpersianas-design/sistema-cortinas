@@ -35,6 +35,8 @@ export interface Config {
    * devolve a senha de um Presidente para @123. Sem a variável, a redefinição fica DESLIGADA. Nunca vai para a tela nem para o log.
    */
   recuperacaoChave?: string;
+  /** API /api/v1 (Gabrielly): exige HTTPS (X-Forwarded-Proto). Padrão true; só desligue em teste local (API_EXIGIR_HTTPS=false). */
+  apiExigirHttps?: boolean;
 }
 
 export interface ConfigIntegracao {
@@ -66,6 +68,7 @@ export function lerConfig(env: NodeJS.ProcessEnv = process.env): Config {
     excluirOrcamentosAposMeses: Number(env.ORCAMENTOS_EXCLUIR_APOS_MESES ?? 6),
     trocaEmpresaAtiva: env.TROCA_EMPRESA_ATIVA === 'true',
     recuperacaoChave: env.RECUPERACAO_CHAVE?.trim() || undefined,
+    apiExigirHttps: env.API_EXIGIR_HTTPS !== 'false',
     integracao: {
       tokenAgenteHash: env.INTEGRACAO_TOKEN_AGENTE_HASH?.trim().toLowerCase() || undefined,
       tokenControleHash: env.INTEGRACAO_TOKEN_CONTROLE_HASH?.trim().toLowerCase() || undefined,
