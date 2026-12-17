@@ -6,6 +6,7 @@ import { BotaoSite } from '@/components/botao-site';
 // import { BotaoMuse } from '@/components/botao-muse'; // desativado
 import { GuardaEmpresa } from '@/components/guarda-empresa';
 import { AvisoChat } from '@/components/aviso-chat';
+import { SugestoesAoSalvar } from '@/components/logistica';
 import { BuscaCatalogo } from '@/components/busca-catalogo';
 import { SincronizaAuditoria } from '@/components/sincroniza-auditoria';
 import { Presenca } from '@/components/presenca';
@@ -37,6 +38,8 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
       {/* Busca rápida do catálogo (só leitura): para quem pode ver o catálogo. */}
       {u.permissoes.includes('catalogo.ver') && <BuscaCatalogo verCusto={u.permissoes.includes('custos.ver')} />}
       <AvisoFlutuante />
+      {/* Logística por proximidade (0.0.123): sugestão de agrupar depois de salvar um compromisso. Só o Presidente. */}
+      {u.perfil === 'ADMIN' && <SugestoesAoSalvar />}
       {u.permissoes.includes('chat.usar') && <AvisoChat />}
     </div>
   );

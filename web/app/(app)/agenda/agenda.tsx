@@ -18,6 +18,7 @@ import { TelaMedicao } from './medicao';
 import { Aceite } from '../instalacoes/instalacoes';
 import { CabecalhoPagina } from '@/components/pagina';
 import { AvisosAgenda } from '@/components/avisos-agenda';
+import { avisarProximidade, ConfigLogistica, LocalCompromisso, MapaDoDia, OportunidadesAgrupar, SugestoesDoCompromisso } from '@/components/logistica';
 import {
   COR_TIPO, GradeMes, GradeTempo, horaEvento, horaTxt, isoDia, NOME_TIPO, nivelAlerta, type Alerta, type EventoAgenda, type TipoEvento,
 } from '@/components/agenda-grade';
@@ -110,7 +111,7 @@ function alertar(lista: EventoAgenda[]) {
   }
 }
 
-export function Agenda({ admin }: { admin: boolean }) {
+export function Agenda({ admin, presidente = false }: { admin: boolean; presidente?: boolean }) {
   const sp = useSearchParams();
   const aberta = sp.get('m');
   const aceite = sp.get('i');
@@ -134,6 +135,8 @@ export function Agenda({ admin }: { admin: boolean }) {
   const [locais, setLocais] = useState<Medicao[]>([]);
   const [detalhe, setDetalhe] = useState<EventoAgenda | null>(null);
   const [recarregar, setRecarregar] = useState(0);
+  const [configLog, setConfigLog] = useState(false);
+  const [mapaDia, setMapaDia] = useState(false);
 
   // No celular a agenda abre no dia; no resto, na semana.
   // O dia de hoje vem do aparelho (o servidor roda em UTC e erraria o dia depois das 21h).
@@ -285,8 +288,13 @@ export function Agenda({ admin }: { admin: boolean }) {
         acoes={<>
           <Button variant="outline" onClick={() => { setFormReuniao({ reuniao: null }); setPrefill(null); }} disabled={Boolean(offline)}>Marcar reunião</Button>
           <Button onClick={() => { setPrefill({ clienteId: '', clienteNome: '' }); setFormReuniao(null); }}>Marcar medição</Button>
+          {presidente && !offline && <Button variant="outline" onClick={() => setMapaDia(true)}>Mapa do dia</Button>}
+          {presidente && !offline && <Button variant="outline" onClick={() => setConfigLog(true)}>Logística</Button>}
         </>} />
       <AvisosAgenda admin={admin} />
+      {presidente && !offline && visao === 'SEMANA' && de && <OportunidadesAgrupar de={de} ate={ate} recarregar={recarregar} onMudou={() => setRecarregar((n) => n + 1)} onConfigurar={() => setConfigLog(true)} />}
+      {mapaDia && <MapaDoDia dia={visao === 'DIA' ? ref : hoje} onFechar={() => setMapaDia(false)} />}
+      {configLog && <ConfigLogistica onFechar={() => setConfigLog(false)} onMudou={() => setRecarregar((n) => n + 1)} />}
       {offline && (
         <p className="rounded-xl border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm">
           Sem internet: mostrando as suas visitas e instalações guardadas no aparelho{offline.baixadoEm ? ` (baixadas em ${dataHoraBR(offline.baixadoEm)})` : ''}.
@@ -299,7 +307,7 @@ export function Agenda({ admin }: { admin: boolean }) {
       {prefill && (
         <FormAgendar admin={admin} vendedores={vendedores} prefill={prefill}
           onFechar={() => { setPrefill(null); if (novo) irPara(null); }}
-          onFeito={(id) => { setPrefill(null); setPendentes(-1); irPara(`m=${id}`); }} />
+          onFeito={(id) => { setPrefill(null); setPendentes(-1); irPara(`m=${id}`); if (presidente) avisarProximidade('MEDICAO', id); }} />
       )}
       {formReuniao && (
         <FormReuniao admin={admin} vendedores={vendedores} reuniao={formReuniao.reuniao} onFechar={() => setFormReuniao(null)}
@@ -413,7 +421,7 @@ export function Agenda({ admin }: { admin: boolean }) {
       {!offline && <p className="text-xs text-muted-foreground">As instalações são marcadas no pedido (tela Pedidos) e aparecem aqui junto com as medições e reuniões.</p>}
 
       {detalhe && (
-        <Detalhe e={detalhe} offline={Boolean(offline)} dados={dados} onFechar={() => setDetalhe(null)}
+        <Detalhe e={detalhe} offline={Boolean(offline)} dados={dados} presidente={presidente} onFechar={() => setDetalhe(null)}
           onEditar={(r) => { setDetalhe(null); setFormReuniao({ reuniao: r }); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
           onMudou={(av) => { setDetalhe(null); setAvisos(av); setRecarregar((n) => n + 1); }} />
       )}
@@ -446,8 +454,8 @@ function LinhaAlerta({ ponto, titulo, detalhe, nivel, onClick }: { ponto: string
 
 // ------------------------------------------------------------------ janela do compromisso
 
-function Detalhe({ e, offline, dados, onFechar, onEditar, onMudou }: {
-  e: EventoAgenda; offline: boolean; dados: RespostaAgenda | null; onFechar: () => void;
+function Detalhe({ e, offline, dados, presidente, onFechar, onEditar, onMudou }: {
+  e: EventoAgenda; offline: boolean; dados: RespostaAgenda | null; presidente: boolean; onFechar: () => void;
   onEditar: (r: Reuniao) => void; onMudou: (avisos: string[]) => void;
 }) {
   const [cancelando, setCancelando] = useState(false);
@@ -497,6 +505,12 @@ function Detalhe({ e, offline, dados, onFechar, onEditar, onMudou }: {
           {e.extra.obs && <><dt className="text-muted-foreground">Observações</dt><dd>{e.extra.obs}</dd></>}
           {e.extra.motivo && <><dt className="text-muted-foreground">Cancelada</dt><dd>{e.extra.motivo}</dd></>}
         </dl>
+        {!offline && e.situacao === 'ABERTO' && (
+          <>
+            <LocalCompromisso tipo={e.tipo} id={e.id} onMudou={() => onMudou([])} />
+            {presidente && e.tipo !== 'REUNIAO' && <SugestoesDoCompromisso tipo={e.tipo} id={e.id} />}
+          </>
+        )}
         {erro && <p className="rounded-lg border border-red-500/50 bg-red-500/10 px-2 py-1 text-red-700 dark:text-red-300">{erro}</p>}
 
         {cancelando ? (

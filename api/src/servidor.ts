@@ -5,6 +5,7 @@ import { agendarLimpezaOrcamentos } from './orcamentos/exclusao.js';
 import { agendarLimpezaAuditoria } from './auditoria/servico.js';
 import { agendarAlertasVencimento } from './financeiro/alertas.js';
 import { agendarLembretesAgenda } from './push/servico.js';
+import { agendarFilaLogistica } from './logistica/servico.js';
 import { semearLogoOriginal } from './empresas/identidade.js';
 
 const config = lerConfig();
@@ -29,3 +30,4 @@ agendarLimpezaAuditoria({ db: app.db, log: { info: (m) => app.log.info(m), error
 agendarAlertasVencimento({ db: app.db, log: { info: (m) => app.log.info(m), error: (m) => app.log.error(m) } });
 // Lembretes da Agenda no celular (véspera às 18h e 1 hora antes), a cada minuto (Gabriel, 16/12/2026).
 agendarLembretesAgenda({ db: app.db, log: { info: (m) => app.log.info(m), error: (m) => app.log.error(m) } });
+agendarFilaLogistica({ db: app.db, log: { info: (m) => app.log.info(m), error: (m) => app.log.error(m) } });

@@ -1,4 +1,5 @@
 'use client';
+import { avisarProximidade } from '@/components/logistica';
 import { useCallback, useEffect, useState } from 'react';
 import { useBuscaComLista } from '@/lib/teclado';
 import { useSearchParams } from 'next/navigation';
@@ -271,7 +272,7 @@ function DetalhePedido({ id, admin, onVoltar }: { id: string; admin: boolean; on
               acao(`/api/pedidos/${id}/agendar`, {
                 data: localParaIso(String(f.get('data'))), instaladorId: f.get('instalador'),
                 duracaoHoras: f.get('duracao') || null, observacoes: f.get('obs') || null,
-              }, 'Instalação agendada.');
+              }, 'Instalação agendada.').then((r) => { if (r) avisarProximidade('INSTALACAO', id); });
             }}>
               <label className="flex flex-col gap-1">Data e hora<Input type="datetime-local" name="data" required defaultValue={isoParaLocal(p.instalacaoAgendada)} /></label>
               <label className="flex flex-col gap-1">Instalador
