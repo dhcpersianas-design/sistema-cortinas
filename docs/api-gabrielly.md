@@ -74,10 +74,25 @@ POST /api/v1/compromissos
 -> 201 { "sucesso": true, "compromisso": { "id": "...", "tipo": "LIGACAO", "status": "AGENDADA", "inicio": "2026-12-18T15:00:00-03:00" }, "avisos": [] }
 ```
 
-## Clientes, só leitura (`clientes.ver`)
-- `GET /clientes?busca=maria` (nome ou telefone; mínimo 2 letras ou 4 números; `limite` até 50).
-- `GET /clientes/:id`.
-Valem as mesmas regras de visibilidade da tela (Funcionário vê todos da empresa).
+## Clientes (`clientes.ver` para ler, `clientes.editar` para gravar)
+Criar e editar passam pelo **mesmo serviço da tela**: mesma validação (telefone com DDD, CPF/CNPJ com dígitos conferidos, UF), WhatsApp e CPF/CNPJ únicos e a mesma trava de edição concorrente. Valem as regras de visibilidade da tela.
+
+| Rota | O que faz |
+|---|---|
+| `GET /clientes?busca=maria&limite=` | Nome ou telefone (mínimo 2 letras ou 4 números; até 50). |
+| `GET /clientes/duplicado?telefone=&documento=` | **Chame antes de criar.** Compara pelos 8 últimos dígitos (tolera 55, 0 e nono dígito). `{ existe, clientes:[{id,nome,telefone,ativo}], outrosVendedores }`. |
+| `GET /clientes/:id` | Ficha com o endereço (`cep`, `logradouro`, `numero`, `complemento`, `bairro`, `cidade`, `uf`). |
+| `POST /clientes` | Cria. Aceita `Idempotency-Key` e `id` (UUID seu). Duplicado: `409 CLIENTE_DUPLICADO` com `clienteId`. |
+| `PATCH /clientes/:id` | Edita só o que for enviado, inclusive o endereço. Transferir vendedor e inativar seguem **só com o Presidente** (`403`). `atualizadoEmBase` opcional: se o cadastro mudou depois, `409 CONFLITO`. |
+| `GET /clientes/:id/historico` | `orcamentos`, `pedidos`, `instalacoes`, `visitas`, `reunioes` e `ultimaInteracao` (fato mais recente já ocorrido; compromisso futuro não conta). |
+
+```
+POST /api/v1/clientes   Idempotency-Key: cli-20261218-001
+{ "nomeCompleto": "Maria Souza", "telefoneWhatsapp": "(11) 98765-4321", "documento": "123.456.789-09",
+  "cep": "01001-000", "logradouro": "Rua das Flores", "numero": "100", "bairro": "Centro", "cidade": "São Paulo", "uf": "SP", "obsAcessoInstalacao": "Portaria 24h" }
+-> 201 { "sucesso": true, "cliente": { "id": "...", ... }, "jaExistia": false }
+```
+O cadastro tem **um endereço por cliente** (o da tela); o endereço de um compromisso específico se informa no próprio compromisso. Excluir cliente não existe na API.
 
 ## Orçamentos (`orcamentos.proprios`) — Fase 2
 Só **rascunho**. Nada é enviado ao cliente, não muda status, não dá desconto, não libera margem, não gera link nem WhatsApp, e **não há DELETE**. O cálculo é o mesmo da tela (motor, catálogo, instalação, PIX, semáforo).

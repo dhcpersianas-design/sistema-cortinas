@@ -28,7 +28,7 @@ export interface Regra {
   snapshot?: TipoSnapshot;
 }
 
-export type TipoSnapshot = 'servico' | 'reuniao' | 'medicao' | 'orcamento';
+export type TipoSnapshot = 'servico' | 'reuniao' | 'medicao' | 'orcamento' | 'cliente';
 
 const PRECO_PRODUTO = ['precoVendaUnitario', 'custoUnitario', 'motivo', 'disponibilidade'] as const;
 
@@ -177,6 +177,8 @@ export const REGRAS: Record<string, Regra> = {
   'POST /api/v1/visitas': { tipo: 'AGENDA', acao: 'Visita (medição) agendada (API)', snapshot: 'medicao' },
   'PATCH /api/v1/visitas/:id': { tipo: 'AGENDA', acao: 'Visita (medição) remarcada (API)', snapshot: 'medicao' },
   'POST /api/v1/visitas/:id/cancelar': { tipo: 'AGENDA', acao: 'Visita (medição) cancelada (API)', snapshot: 'medicao' },
+  'POST /api/v1/clientes': { tipo: 'CLIENTE', acao: 'Cliente criado (API)', snapshot: 'cliente' },
+  'PATCH /api/v1/clientes/:id': { tipo: 'CLIENTE', acao: 'Cliente editado (API)', snapshot: 'cliente' },
   // Tokens da API (só o Presidente): nunca grava o token.
   'POST /api/api-tokens': { tipo: 'EQUIPE', acao: 'Token da API gerado', corpo: ['usuarioId', 'nome'] },
   'POST /api/api-tokens/:id/revogar': { tipo: 'EQUIPE', acao: 'Token da API revogado' },

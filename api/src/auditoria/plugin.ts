@@ -80,7 +80,7 @@ export const pluginAuditoria = fp(async (app: FastifyInstance) => {
       }
       let depoisFoto: Record<string, unknown> | null = null;
       if (e.regra.snapshot) {
-        const chaveResp = { servico: 'servico', reuniao: 'compromisso', medicao: 'visita', orcamento: 'orcamento' }[e.regra.snapshot];
+        const chaveResp = { servico: 'servico', reuniao: 'compromisso', medicao: 'visita', orcamento: 'orcamento', cliente: 'cliente' }[e.regra.snapshot];
         const idAlvo = (req.params as { id?: string } | undefined)?.id ?? (resp[chaveResp] as { id?: unknown } | undefined)?.id;
         const f = await fotoDoAlvo(app.db, e.regra.snapshot, idAlvo);
         depoisFoto = f?.dados ?? null;

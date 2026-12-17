@@ -164,6 +164,10 @@ const FOTOS: Record<TipoSnapshot, string> = {
   medicao: `SELECT 'Visita ' || numero AS alvo, jsonb_build_object('numero', numero, 'status', status, 'inicio', ${SP('data_agendada')},
       'duracaoHoras', duracao_horas, 'clienteId', cliente_id, 'responsavelId', tecnico_id, 'observacoes', observacoes,
       'motivoCancelamento', motivo_cancelamento) AS dados FROM medicoes WHERE id = $1`,
+  cliente: `SELECT 'Cliente ' || nome_completo AS alvo, jsonb_build_object('nome', nome_completo, 'ativo', ativo, 'telefone', telefone_whatsapp,
+      'telefoneSecundario', telefone_secundario, 'email', email, 'cep', cep, 'logradouro', logradouro, 'numero', numero, 'complemento', complemento,
+      'bairro', bairro, 'cidade', cidade, 'uf', uf, 'tipoImovel', tipo_imovel, 'origemLead', origem_lead, 'responsavelId', vendedor_responsavel_id) AS dados
+    FROM clientes WHERE id = $1`,
 };
 
 /** Estado do registro (API v1) para o antes/depois da auditoria. */

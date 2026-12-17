@@ -22,6 +22,7 @@ import { ErroOrcamento } from '../orcamentos/servico.js';
 import { ErroIntegracao } from '../integracao/itens.js';
 import { ErroEntrada } from '@sistema/motor-calculo';
 import { registrarFase2 } from './api-v1-fase2.js';
+import { registrarClientes } from './api-v1-clientes.js';
 import { MANUAL_COMPLEMENTO_REFERE_SE } from './manual-sistema.js';
 import { lerDocumentoApi } from './api-v1-docs.js';
 
@@ -347,6 +348,7 @@ export async function rotasApiV1(app: FastifyInstance) {
 
     // ================================================================ Fase 2: orçamentos (rascunho), pedidos e Financeiro (leitura), chat
     registrarFase2({ app, r, ErroApi, ler, u, criando });
+    registrarClientes({ app, r, ErroApi, ler, u, criando });
 
     // ================================================================ clientes (só leitura)
     const cli = { preHandler: exigir('clientes.ver') };
