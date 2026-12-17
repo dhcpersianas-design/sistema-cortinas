@@ -160,6 +160,15 @@ Tudo passa pelo mesmo gravador da tela (motor, instalação, PIX, semáforo e li
 - `GET /pedidos?busca=&status=&abertos=true&limite=`: lista (situação, valor, previsão de entrega, instalação, atrasado, sem nota).
 - `GET /pedidos/:id`: situação, cliente, entrega, instalação, forma de pagamento, sinal, `saldoAReceber`, itens e `lancamentos` (só com permissão do Financeiro). **Sem custo, lucro, compras nem ações.**
 
+### Instalação do pedido (`instalacao.gerenciar`)
+O detalhe `GET /pedidos/:id` agora traz também `ordensDeCompra` (número, tipo, status, fornecedor, previsão, atrasada, itens), `statusFabrica` (ordens, em aberto, recebidas, atrasadas, próxima previsão), `instalador` e `obsInstalacao`. **Sem custo e sem telefone do fornecedor.**
+
+| Rota | O que faz |
+|---|---|
+| `GET /instaladores` | Instaladores cadastrados (`id` e `nome`), para usar em agendar. |
+| `POST /pedidos/:id/instalacao/agendar` | `{ "data": "2026-12-18T14:00:00-03:00", "instaladorId", "duracaoHoras"?, "observacoes"?, "confirmarPedidoNaoPronto"? }`. Agenda ou **reagenda** (`reagendado`). Pedido ainda em compra/produção: `409 PEDIDO_NAO_PRONTO` até você mandar `"confirmarPedidoNaoPronto": true` (vira pré-agendamento, `preAgendado: true`). Pedido sem compras liberadas ou já instalado: `409`. `avisos` traz conflito com outro compromisso a menos de 2h30 (não bloqueia). **Não mexe no financeiro:** a previsão da conta a pagar do instalador e o vencimento do saldo se acertam quando o agendamento é salvo na tela. |
+| `POST /pedidos/:id/instalacao/realizada` | `{ "data"?: "AAAA-MM-DD" (padrão hoje, não pode ser futura), "observacoes"? }`. **Grava só a data** da instalação realizada: o pedido **não é concluído**, não cria pós-venda e não mexe em recebimento nem em contas a pagar. A conclusão continua pelo aceite assinado do cliente na tela. Repetir: `409`. |
+
 ## Financeiro (leitura, `financeiro.gerenciar`)
 Sem dado bancário (nada de número ou limite de cartão, anexos, observações nem conta bancária do lançamento) e **sem escrita**: quitar, lançar e configurar continuam só na tela. A API **não dispara** a rotina de contas fixas que a tela roda ao abrir.
 - `GET /financeiro/resumo`: `aReceber` e `aPagar` (vencido, hoje, próximos 7 e 30 dias, total em aberto), `aCaminhoDaMaquininha`, `contas` com saldo (sem cartão de crédito), `saldoTotal` e `pedidosComSaldoAReceber`.
@@ -192,6 +201,20 @@ A agente **consulta**; não há webhook. Só leitura, nada é enviado a cliente.
 - **"Sem confirmação":** o sistema não registra confirmação da instalação com o cliente. Por isso toda instalação de amanhã vem com `confirmacaoDoCliente: "NAO_REGISTRADA"`, além de `pedidoNaoPronto` e `semInstalador`. Confirme com o cliente por fora.
 - Tipos sem permissão para o token não aparecem e vêm listados em `semPermissao`.
 - Resposta: `desde`, `geradoEm`, `hoje`, `amanha`, `total`, `contagem` por tipo e `avisos[]` (`tipo`, `quando`, `titulo`, `detalhe`, `ref`), do mais recente ao mais antigo.
+
+## Social Mídia (`social.ver` para ler, `social.editar` para gravar)
+Mesmas regras da tela. A Gabrielly (Funcionária) tem acesso total ao Social, inclusive **Publicado**. **Sem DELETE.** Fotos e vídeos (arquivos) continuam pela tela; "Enviado ao Presidente" exige pacote completo (arquivo, legenda, data e hora), então um criativo só chega a Enviado depois de ter arquivo ligado na tela.
+
+| Rota | O que faz |
+|---|---|
+| `GET /social/postagens?de=&ate=&status=&rede=&campanha=&limite=` | Calendário por período (`AAAA-MM-DD`). Sem data de postagem só aparece sem filtro de período. |
+| `GET /social/postagens/:id` | Uma postagem, com arquivos. |
+| `POST /social/postagens` | Cria o criativo: `{ "titulo", "rede": "INSTAGRAM"\|"FACEBOOK"\|"WHATSAPP_STATUS", "formato": "FOTO"\|"CARROSSEL"\|"VIDEO" (tipo de layout), "dataPostagem"?, "horario"? (HH:MM), "legenda"?, "modelo"? (nome do modelo do criativo), "observacao"?, "campanhaId"? }`. Aceita `Idempotency-Key`. |
+| `PATCH /social/postagens/:id` | Edita só o que vier. Pacote já Enviado volta para "Em produção" (`voltouParaProducao`). Publicado: só quem tem `social.publicar`. |
+| `POST /social/postagens/:id/status` | `{ "status": "IDEIA"\|"EM_PRODUCAO"\|"APROVADO"\|"ENVIADO"\|"PUBLICADO" }` ou `{ "acao": "AVANCAR"\|"VOLTAR" }` (um passo). |
+| `POST /social/postagens/:id/link` | Guarda o link do post publicado (`https://...`, ou `null` para limpar). Funciona também em postagem já Publicada: só o link muda. |
+
+Auditoria "Gabrielly (API)" com antes/depois do criativo (título, rede, layout, modelo, status, data, hora, legenda, link).
 
 ## Fora do escopo (de propósito)
 Exclusão definitiva, catálogo/preço/markup/modelo, envio de WhatsApp ou proposta, status e desconto do orçamento, escrita financeira, anexos do chat.

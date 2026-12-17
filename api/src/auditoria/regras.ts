@@ -28,7 +28,7 @@ export interface Regra {
   snapshot?: TipoSnapshot;
 }
 
-export type TipoSnapshot = 'servico' | 'reuniao' | 'medicao' | 'orcamento' | 'cliente';
+export type TipoSnapshot = 'servico' | 'reuniao' | 'medicao' | 'orcamento' | 'cliente' | 'postagem' | 'pedido';
 
 const PRECO_PRODUTO = ['precoVendaUnitario', 'custoUnitario', 'motivo', 'disponibilidade'] as const;
 
@@ -182,6 +182,14 @@ export const REGRAS: Record<string, Regra> = {
   'PATCH /api/v1/orcamentos/:id/condicoes': { tipo: 'ORCAMENTO', acao: 'Condições da proposta alteradas (API)', snapshot: 'orcamento' },
   'POST /api/v1/orcamentos/:ref/duplicar': { tipo: 'ORCAMENTO', acao: 'Orçamento duplicado em novo rascunho (API)', snapshot: 'orcamento' },
   'POST /api/v1/orcamentos/:ref/nova-versao': { tipo: 'ORCAMENTO', acao: 'Nova versão do orçamento (API)', snapshot: 'orcamento' },
+  // Item 2 (0.0.133): Social Mídia pela API, com antes/depois da postagem.
+  'POST /api/v1/social/postagens': { tipo: 'SOCIAL', acao: 'Criativo de Social Mídia criado (API)', snapshot: 'postagem' },
+  'PATCH /api/v1/social/postagens/:id': { tipo: 'SOCIAL', acao: 'Criativo de Social Mídia editado (API)', snapshot: 'postagem' },
+  'POST /api/v1/social/postagens/:id/status': { tipo: 'SOCIAL', acao: (c) => ({ acao: `Status do criativo de Social Mídia alterado (API)${c.status ? `: ${String(c.status)}` : ''}` }), snapshot: 'postagem' },
+  'POST /api/v1/social/postagens/:id/link': { tipo: 'SOCIAL', acao: 'Link do post publicado guardado (API)', snapshot: 'postagem' },
+  // Item 7 (0.0.134): instalação do pedido pela API (antes/depois do pedido).
+  'POST /api/v1/pedidos/:id/instalacao/agendar': { tipo: 'AGENDA', acao: 'Instalação agendada ou reagendada (API)', snapshot: 'pedido' },
+  'POST /api/v1/pedidos/:id/instalacao/realizada': { tipo: 'AGENDA', acao: 'Instalação marcada como realizada, só a data (API)', snapshot: 'pedido' },
   'POST /api/v1/chat/mensagens': { tipo: 'CHAT', acao: 'Mensagem enviada no chat interno (API)' },
   'POST /api/v1/visitas': { tipo: 'AGENDA', acao: 'Visita (medição) agendada (API)', snapshot: 'medicao' },
   'PATCH /api/v1/visitas/:id': { tipo: 'AGENDA', acao: 'Visita (medição) remarcada (API)', snapshot: 'medicao' },
