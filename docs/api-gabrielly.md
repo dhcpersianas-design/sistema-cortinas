@@ -77,6 +77,14 @@ POST /api/v1/compromissos
 -> 201 { "sucesso": true, "compromisso": { "id": "...", "tipo": "LIGACAO", "status": "AGENDADA", "inicio": "2026-12-18T15:00:00-03:00" }, "avisos": [] }
 ```
 
+### Agenda inteligente (só leitura, `medicoes.proprias`)
+Mesmas regras e mesmo código da Agenda por proximidade da tela. **A base residencial do Presidente nunca sai**: nem endereço, nem coordenada, nem traçado do mapa; só distâncias e tempos **estimados** (sem trânsito). Nada é remarcado por estas rotas (aceitar uma sugestão continua na tela, com a confirmação do Presidente). A logística considera a Agenda do **Presidente**; o resto vale para qualquer responsável.
+| Rota | O que faz |
+|---|---|
+| `GET /agenda/sugestoes?de=&ate=` | Sugestões de agrupar (padrão: 7 dias a partir de hoje): instalação+instalação e visita **antes** de instalação, raio e economia mínima vigentes, com `economia` (km, min, reais se houver consumo e preço cadastrados), `entreKm`, `aproximada`. Usa só distâncias já guardadas (`pendentesDeDistancia` conta as que ainda faltam). |
+| `GET /agenda/rota?dia=&responsavel=` | Rota do dia na ordem do relógio: `paradas` com `ordem`, `de`/`ate`, `trechoKm`, `trechoMin` (da parada anterior ou da base), `volta` e `total`. Sem `responsavel` = o Presidente da empresa. |
+| `GET /agenda/janelas-livres?dia=&duracaoHoras=1&tipo=INSTALACAO&responsavel=` | **Horários de início possíveis** do dia (07:00 a 19:00, de 30 em 30 min) pelas regras: sem sobreposição, **2h30 do fim ao início**, exceção manhã+tarde e visita antes da instalação. Devolve `janelasLivres` (`inicioDe`, `inicioAte`, `terminaAte`), `iniciosPossiveis` e `ocupados`. `tipo`: MEDICAO (visita), INSTALACAO, REUNIAO, TERCEIRIZADO. Responsável padrão: dono do token. |
+
 ## Clientes (`clientes.ver` para ler, `clientes.editar` para gravar)
 Criar e editar passam pelo **mesmo serviço da tela**: mesma validação (telefone com DDD, CPF/CNPJ com dígitos conferidos, UF), WhatsApp e CPF/CNPJ únicos e a mesma trava de edição concorrente. Valem as regras de visibilidade da tela.
 
