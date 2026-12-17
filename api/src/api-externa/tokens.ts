@@ -58,14 +58,14 @@ export async function resolverToken(db: Banco, token: string): Promise<{ usuario
   const { rows } = await db.execute(sql`
     SELECT t.id AS "tokenId", t.loja_id AS "tokenLoja", t.ultimo_uso_em AS "ultimoUsoEm",
            u.id, u.loja_id AS "lojaId", u.nome, u.email, u.perfil::text AS perfil, u.pode_ver_custos AS "podeVerCustos",
-           u.desconto_max_pct::text AS "descontoMaxPct"
+           u.desconto_max_pct::text AS "descontoMaxPct", COALESCE(u.ler_avisos_financeiros, false) AS "lerAvisosFinanceiros"
       FROM api_tokens t JOIN usuarios u ON u.id = t.usuario_id
      WHERE t.token_hash = ${hashToken(token)} AND t.revogado_em IS NULL AND u.ativo AND u.excluido_em IS NULL`);
-  const r = rows[0] as (Omit<UsuarioSessao, 'lojaOrigemId' | 'lerAvisosFinanceiros' | 'deveTrocarSenha' | 'modoAuditoria'> & { tokenId: string; tokenLoja: string; ultimoUsoEm: Date | null }) | undefined;
+  const r = rows[0] as (Omit<UsuarioSessao, 'lojaOrigemId' | 'deveTrocarSenha' | 'modoAuditoria'> & { tokenId: string; tokenLoja: string; ultimoUsoEm: Date | null }) | undefined;
   if (!r || r.tokenLoja !== r.lojaId || r.perfil === 'ADMIN' || r.perfil === 'GERENTE') return null;
   if (!r.ultimoUsoEm || Date.now() - new Date(r.ultimoUsoEm).getTime() > 60_000) {
     await db.execute(sql`UPDATE api_tokens SET ultimo_uso_em = NOW() WHERE id = ${r.tokenId}`);
   }
   const { tokenId, tokenLoja: _t, ultimoUsoEm: _u, ...usuario } = r;
-  return { tokenId, usuario: { ...usuario, lojaOrigemId: usuario.lojaId, lerAvisosFinanceiros: false, deveTrocarSenha: false, modoAuditoria: false } };
+  return { tokenId, usuario: { ...usuario, lojaOrigemId: usuario.lojaId, deveTrocarSenha: false, modoAuditoria: false } };
 }

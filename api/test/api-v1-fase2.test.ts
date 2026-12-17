@@ -266,8 +266,8 @@ describe('chat interno: conversas diretas, só texto', () => {
     expect((await g('POST', '/api/v1/chat/leituras', { conversa: `d:${colegaId}` })).json()).toMatchObject({ lida: true });
     expect((await g('GET', '/api/v1/chat/conversas')).json().conversas.find((x: { usuarioId: string }) => x.usuarioId === colegaId).naoLidas).toBe(0);
 
-    // Fora do escopo: canais, Sistema (só leitura) e senha no texto.
-    expect((await g('GET', '/api/v1/chat/mensagens?conversa=geral')).json()).toMatchObject({ codigo: 'CANAL_FORA_DO_ESCOPO' });
+    // Canais que o cargo dela não enxerga, Sistema (só leitura) e senha no texto.
+    expect((await g('GET', '/api/v1/chat/mensagens?conversa=geral')).json()).toMatchObject({ codigo: 'SEM_PERMISSAO' });
     expect((await g('POST', '/api/v1/chat/mensagens', { conversa: 'vendas', texto: 'oi' })).statusCode).toBe(403);
     const sis = await g('POST', '/api/v1/chat/mensagens', { conversa: 'd:00000000-0000-0000-0000-000000000000', texto: 'oi' });
     expect(sis.statusCode).toBe(403);
@@ -277,5 +277,36 @@ describe('chat interno: conversas diretas, só texto', () => {
     expect(aud.rows).toHaveLength(1);
     expect(aud.rows[0].usuario_nome).toBe('Gabrielly Pazello (API)');
     expect(JSON.stringify(aud.rows[0].detalhes)).not.toContain('amanhã');
+  });
+});
+
+describe('ACEITE: chat com canais, menções e não lidas (item 9)', () => {
+  it('lê #Financeiro com a permissão de leitura, vê a menção e as não lidas, mas não escreve nele', async () => {
+    // Sem a permissão "Lê avisos financeiros": nenhum canal.
+    expect((await g('GET', '/api/v1/chat/conversas')).json().conversas.filter((x: { tipo?: string }) => x.tipo === 'canal')).toHaveLength(0);
+    await pool.query('UPDATE usuarios SET ler_avisos_financeiros = true WHERE id = $1', [gabriellyId]);
+    const post = await tela(admin, 'POST', '/api/chat/mensagens', { conversa: 'financeiro', texto: '@Gabrielly confira o vencimento de hoje' });
+    expect(post.statusCode, post.body).toBe(201);
+
+    const conv = (await g('GET', '/api/v1/chat/conversas')).json().conversas;
+    const fin = conv.find((x: { conversa: string }) => x.conversa === 'financeiro');
+    expect(fin).toMatchObject({ tipo: 'canal', nome: 'Financeiro', podeResponder: false, naoLidas: 1, mencoesNaoLidas: 1 });
+    expect(conv.some((x: { conversa: string }) => x.conversa === 'geral')).toBe(false);
+
+    const msgs = (await g('GET', '/api/v1/chat/mensagens?conversa=financeiro')).json().mensagens;
+    expect(msgs).toHaveLength(1);
+    expect(msgs[0]).toMatchObject({ texto: '@Gabrielly confira o vencimento de hoje', mencionaMim: true, minha: false });
+
+    // Lê, mas não escreve.
+    const esc = await g('POST', '/api/v1/chat/mensagens', { conversa: 'financeiro', texto: 'oi' });
+    expect(esc.statusCode).toBe(403);
+    expect(esc.json().codigo).toBe('SEM_PERMISSAO');
+    expect((await pool.query("SELECT count(*)::int AS n FROM chat_mensagens WHERE conversa = 'financeiro' AND texto = 'oi'")).rows[0].n).toBe(0);
+
+    expect((await g('POST', '/api/v1/chat/leituras', { conversa: 'financeiro' })).json()).toMatchObject({ lida: true });
+    const depois = (await g('GET', '/api/v1/chat/conversas')).json().conversas.find((x: { conversa: string }) => x.conversa === 'financeiro');
+    expect(depois).toMatchObject({ naoLidas: 0, mencoesNaoLidas: 0 });
+    // Outros canais continuam fechados.
+    expect((await g('GET', '/api/v1/chat/mensagens?conversa=vendas')).statusCode).toBe(403);
   });
 });

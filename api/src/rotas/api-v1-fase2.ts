@@ -17,8 +17,8 @@ import {
 import { montarPedido } from '../pedidos/servico.js';
 import { hojeLoja } from '../pedidos/dias-uteis.js';
 import { faixasApi, lancamentosApi, saldosApi, saldosDePedidosApi } from '../financeiro/leitura-api.js';
-import { SISTEMA_ID, SISTEMA_NOME, TEM_SENHA, chaveDireta, ehDireta } from '../chat/canais.js';
-import { COLUNAS, JUNCAO, aPartirDe, desde, gravarMensagem, linhas, mensagemParaTela, resolver } from './chat.js';
+import { CANAIS, SISTEMA_ID, SISTEMA_NOME, TEM_SENHA, canaisDe, chaveDireta, ehDireta, podePostarNoCanal } from '../chat/canais.js';
+import { COLUNAS, JUNCAO, aPartirDe, desde, emLista, gravarMensagem, linhas, mensagemParaTela, resolver } from './chat.js';
 
 /**
  * API da Gabrielly, Fase 2 (Gabriel, 17/12/2026): orçamentos (só rascunho, nada enviado ao cliente), pedidos e Financeiro em LEITURA e chat interno
@@ -386,17 +386,25 @@ export function registrarFase2(x: DepsFase2) {
     return lancamentosApi(db, u(req).lojaId, { tipo: 'RECEITA', ...q });
   });
 
-  /** Vencimentos próximos (e atrasados): tudo o que está em aberto e vence até daqui a N dias. */
+  /** Vencimentos: por N dias (padrão 7, inclui atrasados) OU por período (de/ate). Cada linha traz cliente, fornecedor e origem. */
   r.get('/api/v1/financeiro/vencimentos', fin, async (req) => {
     const q = ler(z.object({
-      dias: z.coerce.number().int().min(0).max(90).default(7), tipo: z.enum(['RECEITA', 'DESPESA']).optional(), limite: limiteFin,
+      dias: z.coerce.number().int().min(0).max(90).optional(), de: dataTxt.optional(), ate: dataTxt.optional(),
+      situacao: z.enum(['ABERTO', 'VENCIDO', 'PAGO', 'TODOS']).default('ABERTO'),
+      tipo: z.enum(['RECEITA', 'DESPESA']).optional(), limite: limiteFin,
     }), req.query);
+    if (q.de || q.ate) {
+      if (q.de && q.ate && q.ate < q.de) throw new ErroApi('A data final não pode ser antes da inicial.', 400, 'VALIDACAO');
+      const r3 = await lancamentosApi(db, u(req).lojaId, { tipo: q.tipo, situacao: q.situacao, de: q.de, ate: q.ate, limite: q.limite });
+      return { ...r3, periodo: { de: q.de ?? null, ate: q.ate ?? null } };
+    }
+    const dias = q.dias ?? 7;
     const hoje = hojeLoja();
     const limite = new Date(`${hoje}T00:00:00Z`);
-    limite.setUTCDate(limite.getUTCDate() + q.dias);
+    limite.setUTCDate(limite.getUTCDate() + dias);
     const ate = limite.toISOString().slice(0, 10);
     const r2 = await lancamentosApi(db, u(req).lojaId, { tipo: q.tipo, situacao: 'ABERTO', ate, limite: q.limite });
-    return { ...r2, ate, dias: q.dias };
+    return { ...r2, ate, dias };
   });
 
   r.get('/api/v1/financeiro/lancamentos', fin, async (req) => {
@@ -407,13 +415,9 @@ export function registrarFase2(x: DepsFase2) {
     return lancamentosApi(db, u(req).lojaId, q);
   });
 
-  // ================================================================ chat interno (conversas diretas, só texto)
+  // ================================================================ chat interno (conversas diretas e canais do cargo, só texto)
   const chat = { preHandler: exigir('chat.usar') };
-  const soDireta = (conversa: string) => {
-    if (!conversa.startsWith('d:')) throw new ErroApi('Esta API só atende conversas diretas (d:<id do colega>). Canais e anexos ficam para uma próxima fase.', 403, 'CANAL_FORA_DO_ESCOPO');
-  };
   const conversaDe = async (usr: UsuarioSessao, chave: string) => {
-    soDireta(chave);
     const conv = await resolver(db, usr, chave);
     if (!conv) throw new ErroApi('Acesso não autorizado a esta conversa.', 403, 'SEM_PERMISSAO');
     return conv;
@@ -422,11 +426,13 @@ export function registrarFase2(x: DepsFase2) {
   r.get('/api/v1/chat/conversas', chat, async (req) => {
     const usr = u(req);
     const dsd = await desde(db, usr);
+    const canais = canaisDe(usr).map((c) => c.id as string);
     const info = await linhas(db, sql`
       SELECT m.conversa, MAX(m.id) AS ultima_id,
-        COUNT(*) FILTER (WHERE m.id > COALESCE(l.ate_id, 0) AND m.autor_id <> ${usr.id} AND m.apagada_em IS NULL) AS nao_lidas
+        COUNT(*) FILTER (WHERE m.id > COALESCE(l.ate_id, 0) AND m.autor_id <> ${usr.id} AND m.apagada_em IS NULL) AS nao_lidas,
+        COUNT(*) FILTER (WHERE m.id > COALESCE(l.ate_id, 0) AND m.autor_id <> ${usr.id} AND m.apagada_em IS NULL AND ${usr.id}::uuid = ANY(m.mencoes)) AS mencoes
       FROM chat_mensagens m LEFT JOIN chat_leituras l ON l.usuario_id = ${usr.id} AND l.conversa = m.conversa
-      WHERE m.loja_id = ${usr.lojaId} AND ${aPartirDe(dsd)} AND m.conversa LIKE 'd:%' AND POSITION(${usr.id} IN m.conversa) > 0
+      WHERE m.loja_id = ${usr.lojaId} AND ${aPartirDe(dsd)} AND (m.conversa IN (${emLista(canais)}) OR (m.conversa LIKE 'd:%' AND POSITION(${usr.id} IN m.conversa) > 0))
       GROUP BY m.conversa`);
     const ultimas = info.length
       ? await linhas(db, sql`SELECT id, conversa, autor_nome, texto, tem_anexo, apagada_em, em FROM chat_mensagens WHERE id IN (${sql.join(info.map((n) => sql`${n.ultima_id}`), sql`, `)})`)
@@ -434,7 +440,7 @@ export function registrarFase2(x: DepsFase2) {
     const por = new Map(info.map((n) => {
       const ult = ultimas.find((y) => String(y.id) === String(n.ultima_id));
       return [n.conversa as string, {
-        naoLidas: Number(n.nao_lidas),
+        naoLidas: Number(n.nao_lidas), mencoesNaoLidas: Number(n.mencoes),
         ultima: ult ? { autor: ult.autor_nome as string, texto: ult.apagada_em ? 'Mensagem apagada' : (ult.texto as string) || (ult.tem_anexo ? '[anexo]' : ''), em: new Date(ult.em).toISOString() } : null,
       }];
     }));
@@ -443,10 +449,16 @@ export function registrarFase2(x: DepsFase2) {
        WHERE us.loja_id = ${usr.lojaId} AND us.ativo AND us.excluido_em IS NULL AND us.id <> ${usr.id}
          AND NOT (${usr.perfil === 'ATENDENTE'}::boolean AND us.perfil = 'ATENDENTE') ORDER BY us.nome`);
     const item = (id: string, nome: string, cargo: string | null, podeResponder: boolean) => ({
-      conversa: `d:${id}`, usuarioId: id, nome, cargo, podeResponder, ...(por.get(chaveDireta(usr.id, id)) ?? { naoLidas: 0, ultima: null }),
+      conversa: `d:${id}`, usuarioId: id, nome, cargo, podeResponder, ...(por.get(chaveDireta(usr.id, id)) ?? { naoLidas: 0, mencoesNaoLidas: 0, ultima: null }),
+    });
+    // Canais que o cargo dela enxerga (o Funcionário comum não tem nenhum; "Lê avisos financeiros" libera só #Financeiro, só leitura).
+    const canal = (c: (typeof CANAIS)[number]) => ({
+      conversa: c.id as string, tipo: 'canal' as const, nome: c.nome as string, descricao: c.descricao as string,
+      podeResponder: podePostarNoCanal(usr.perfil, c.id, pode(usr, 'chat.avisos')), ...(por.get(c.id) ?? { naoLidas: 0, mencoesNaoLidas: 0, ultima: null }),
     });
     return {
       conversas: [
+        ...CANAIS.filter((c) => canais.includes(c.id)).map(canal),
         ...(usr.perfil === 'ATENDENTE' ? [] : [item(SISTEMA_ID, SISTEMA_NOME, 'Avisos automáticos', false)]),
         ...pessoas.map((p) => item(p.id as string, p.nome as string, (p.cargo as string | null) ?? null, true)),
       ],
@@ -473,7 +485,7 @@ export function registrarFase2(x: DepsFase2) {
 
   const deTela = (t: ReturnType<typeof mensagemParaTela>) => ({
     id: t.id, conversa: t.conversa, autorId: t.autorId, autor: t.autor, texto: t.texto, em: t.em, minha: t.minha, respostaA: t.respostaA,
-    sistema: t.sistema, apagada: Boolean(t.apagada), temAnexo: t.anexo || Boolean(t.arquivo),
+    sistema: t.sistema, apagada: Boolean(t.apagada), temAnexo: t.anexo || Boolean(t.arquivo), mencionaMim: t.mencionaMim, resolvida: Boolean(t.resolvida),
   });
   const mensagemApi = (m: Record<string, unknown>, euId: string) => deTela(mensagemParaTela(m, euId));
 
@@ -485,7 +497,9 @@ export function registrarFase2(x: DepsFase2) {
     }), req.body);
     const conv = await conversaDe(usr, b.conversa);
     if (conv.includes(SISTEMA_ID)) throw new ErroApi('O Sistema só envia avisos; não dá para responder.', 403, 'SEM_PERMISSAO');
-    if (!ehDireta(conv)) throw new ErroApi('Conversa inválida.', 400, 'VALIDACAO');
+    if (!ehDireta(conv) && !podePostarNoCanal(usr.perfil, conv, pode(usr, 'chat.avisos'))) {
+      throw new ErroApi('Seu cargo lê este canal, mas não escreve nele.', 403, 'SEM_PERMISSAO');
+    }
     if (TEM_SENHA.test(b.texto)) throw new ErroApi('Por segurança, não é permitido compartilhar senhas no chat.', 422, 'NAO_PROCESSAVEL');
     return criando(req, res, req.body, async () => {
       const g = await gravarMensagem(db, usr, conv, { texto: b.texto, respostaA: b.respostaA });

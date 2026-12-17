@@ -142,21 +142,24 @@ Cortina: `"tipo": "CORTINA"`, `"cortina": { "folhas": 2, "barraCm": 20, "tipoBar
 - `GET /pedidos/:id`: situação, cliente, entrega, instalação, forma de pagamento, sinal, `saldoAReceber`, itens e `lancamentos` (só com permissão do Financeiro). **Sem custo, lucro, compras nem ações.**
 
 ## Financeiro (leitura, `financeiro.gerenciar`)
-Sem dado bancário (nada de limite/fechamento de cartão, anexos, observações, conta ou plano de contas) e **sem escrita**: quitar, lançar e configurar continuam só na tela. A API **não dispara** a rotina de contas fixas que a tela roda ao abrir.
+Sem dado bancário (nada de número ou limite de cartão, anexos, observações nem conta bancária do lançamento) e **sem escrita**: quitar, lançar e configurar continuam só na tela. A API **não dispara** a rotina de contas fixas que a tela roda ao abrir.
 - `GET /financeiro/resumo`: `aReceber` e `aPagar` (vencido, hoje, próximos 7 e 30 dias, total em aberto), `aCaminhoDaMaquininha`, `contas` com saldo (sem cartão de crédito), `saldoTotal` e `pedidosComSaldoAReceber`.
 - `GET /financeiro/a-receber?situacao=ABERTO|VENCIDO&de=&ate=&busca=`: receitas em aberto.
-- `GET /financeiro/vencimentos?dias=7&tipo=`: tudo em aberto que vence até daqui a N dias (inclui atrasados).
+- `GET /financeiro/vencimentos?dias=7&tipo=`: tudo em aberto que vence até daqui a N dias (inclui atrasados). **Por período:** `?de=&ate=&situacao=ABERTO|VENCIDO|PAGO|TODOS&tipo=`. Cada linha traz `cliente`, `fornecedor` e `origem` (SALDO, SINAL, INSTALACAO, FATURA_CARTAO, MANUAL...).
+- `GET /financeiro/a-pagar/categorias?de=&ate=&situacao=ABERTO|VENCIDO|PAGO|TODOS`: despesas por categoria do plano de contas (`codigo`, `categoria`, `grupo`, `quantidade`, `total`, `vencidos`, `totalVencido`) e o `total` geral.
+- `GET /financeiro/cartoes`: cartões de crédito com `diaFechamento` e `diaVencimento` e as faturas de 2 meses atrás em diante (`mes`, `fechamento`, `vencimento`, `total`, `situacao` ABERTA/FECHADA/VENCIDA/PAGA). Sem número, limite nem compras.
+- `GET /financeiro/dre?mes=AAAA-MM&regime=competencia|caixa`: a mesma DRE gerencial da tela. Mostra custo (CMV) e lucro: **exige também "Pode ver custos"** (`403` sem isso).
 - `GET /financeiro/lancamentos?tipo=&situacao=ABERTO|VENCIDO|PAGO|TODOS&de=&ate=&busca=&pedidoId=`.
 
-## Chat interno (`chat.usar`): só conversas diretas, só texto
-Canais e anexos ficam para uma próxima fase. O Sistema (avisos automáticos) é só leitura. Senha no texto continua barrada; o conteúdo **nunca** vai para o log (só "mensagem enviada").
-- `GET /chat/conversas`: colegas e Sistema, com `naoLidas` e `ultima`.
-- `GET /chat/mensagens?conversa=d:<id>&antes=&depois=&limite=`.
-- `POST /chat/mensagens`: `{ "conversa": "d:<id>", "texto": "...", "respostaA"? }` (aceita `Idempotency-Key`).
-- `POST /chat/leituras`: `{ "conversa": "d:<id>", "ateId"? }`.
+## Chat interno (`chat.usar`): conversas diretas e canais do cargo, só texto
+O Sistema (avisos automáticos) é só leitura. Senha no texto continua barrada; o conteúdo **nunca** vai para o log (só "mensagem enviada"). **Anexos** (foto, PDF, voz) ficam para depois.
+- `GET /chat/conversas`: canais que o cargo enxerga (`tipo: "canal"`, `conversa: "financeiro"`...) e colegas/Sistema (`conversa: "d:<id>"`). Cada item traz `naoLidas`, `mencoesNaoLidas`, `ultima` e `podeResponder`. O Funcionário comum não tem canal; **"Lê avisos financeiros" libera só o #Financeiro, só leitura**.
+- `GET /chat/mensagens?conversa=financeiro|d:<id>&antes=&depois=&limite=`: cada mensagem tem `mencionaMim`, `resolvida` e `temAnexo`. Canal fora do cargo: `403 SEM_PERMISSAO`.
+- `POST /chat/mensagens`: `{ "conversa": "d:<id>" | "<canal>", "texto": "...", "respostaA"? }` (aceita `Idempotency-Key`). Em canal em que o cargo só lê: `403 SEM_PERMISSAO`. Menção por `@Nome` avisa o colega, como na tela.
+- `POST /chat/leituras`: `{ "conversa": "...", "ateId"? }` zera as não lidas e as menções.
 
 ## Fora do escopo (de propósito)
-Exclusão definitiva, catálogo/preço/markup/modelo, envio de WhatsApp ou proposta, status e desconto do orçamento, escrita financeira, canais e anexos do chat.
+Exclusão definitiva, catálogo/preço/markup/modelo, envio de WhatsApp ou proposta, status e desconto do orçamento, escrita financeira, anexos do chat.
 
 ## Se algo não funcionar
 - `403 HTTPS_OBRIGATORIO` logo após a implantação: chame `GET /ping` pelo endereço público. Se a cadeia de proxies não repassar `X-Forwarded-Proto`, ajuste o proxy ou, em emergência, defina `API_EXIGIR_HTTPS=false` no Easypanel (volta a aceitar http; use só até corrigir).

@@ -74,7 +74,7 @@ export async function lancamentosApi(db: Banco, lojaId: string, f: FiltroLancame
   const termo = f.busca ? termoLike(f.busca) : null;
   const { rows } = await db.execute(sql`
     SELECT l.id, l.tipo, l.descricao, l.pedido_id AS "pedidoId", p.numero_pedido AS "pedidoNumero",
-           c.nome_completo AS cliente, fo.nome_fantasia AS fornecedor, l.forma_pagamento AS forma,
+           c.nome_completo AS cliente, fo.nome_fantasia AS fornecedor, l.forma_pagamento AS forma, l.origem,
            l.numero_parcela AS parcela, l.total_parcelas AS "totalParcelas", l.valor_bruto::text AS valor,
            to_char(l.data_vencimento, 'YYYY-MM-DD') AS vencimento, to_char(l.data_liquidacao, 'YYYY-MM-DD') AS liquidacao,
            l.status, l.cartao AS "viaMaquininha", (l.status = 'PREVISTO' AND l.data_vencimento < ${hoje}::date) AS vencido
