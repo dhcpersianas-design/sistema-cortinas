@@ -2,9 +2,9 @@ import type { FastifyInstance, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
 import { sql } from 'drizzle-orm';
 import { ANTES_PRODUTO, REGRAS, type Regra } from './regras.js';
-import { nomeDoAlvo, registrar } from './servico.js';
+import { fotoDoAlvo, nomeDoAlvo, registrar } from './servico.js';
 
-interface Estado { regra: Regra; chave: string; alvo: string | null; antes: Record<string, unknown> | null }
+interface Estado { regra: Regra; chave: string; alvo: string | null; antes: Record<string, unknown> | null; fotoAntes?: boolean }
 declare module 'fastify' {
   interface FastifyRequest { auditoria?: Estado }
 }
@@ -45,6 +45,10 @@ export const pluginAuditoria = fp(async (app: FastifyInstance) => {
     try {
       const id = (req.params as { id?: string } | undefined)?.id;
       if (e.regra.alvo && id) e.alvo = await nomeDoAlvo(app.db, e.regra.alvo, id);
+      if (e.regra.snapshot && id) {
+        const f = await fotoDoAlvo(app.db, e.regra.snapshot, id);
+        e.antes = f?.dados ?? null; e.alvo = f?.alvo ?? null; e.fotoAntes = true;
+      }
       if (ANTES_PRODUTO.has(e.chave) && id && /^[0-9a-f-]{36}$/i.test(id)) {
         const { rows } = await app.db.execute(sql`SELECT preco_venda_unitario AS "precoVendaUnitario", custo_unitario AS "custoUnitario", disponibilidade FROM produtos WHERE id = ${id}`);
         e.antes = (rows[0] as Record<string, unknown>) ?? null;
@@ -74,10 +78,19 @@ export const pluginAuditoria = fp(async (app: FastifyInstance) => {
         const sub = resp[e.regra.alvo] as { id?: unknown } | undefined;
         alvo = await nomeDoAlvo(app.db, e.regra.alvo, sub?.id ?? resp.id);
       }
+      let depoisFoto: Record<string, unknown> | null = null;
+      if (e.regra.snapshot) {
+        const chaveResp = e.regra.snapshot === 'servico' ? 'servico' : e.regra.snapshot === 'reuniao' ? 'compromisso' : 'visita';
+        const idAlvo = (req.params as { id?: string } | undefined)?.id ?? (resp[chaveResp] as { id?: unknown } | undefined)?.id;
+        const f = await fotoDoAlvo(app.db, e.regra.snapshot, idAlvo);
+        depoisFoto = f?.dados ?? null;
+        alvo = f?.alvo ?? alvo;
+      }
       const enviado: Record<string, unknown> = {};
       for (const k of e.regra.corpo ?? []) if (corpo[k] !== undefined) enviado[k] = corpo[k];
       // Preço: mostra "antes" e "depois" lado a lado.
-      const detalhes: Record<string, unknown> = e.antes ? { antes: e.antes, depois: enviado } : enviado;
+      const detalhes: Record<string, unknown> = e.regra.snapshot ? { antes: e.antes, depois: depoisFoto }
+        : e.antes ? { antes: e.antes, depois: enviado } : enviado;
       await registrar(app.db, { tipo, acao, alvo, detalhes, usuario: req.usuario, ip: req.ip }, app.log);
     } catch (erro) { app.log.error(erro); }
     return payload;

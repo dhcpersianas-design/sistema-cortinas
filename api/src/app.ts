@@ -39,6 +39,9 @@ import { rotasMensagensRapidas } from './rotas/mensagens-rapidas.js';
 import { rotasServicosTerceirizados } from './rotas/servicos-terceirizados.js';
 import { rotasTabelaInstalacaoTerceirizada } from './rotas/tabela-instalacao-terceirizada.js';
 import { rotasConfigPdf } from './rotas/config-pdf.js';
+import { pluginApiExterna } from './api-externa/plugin.js';
+import { rotasApiV1 } from './rotas/api-v1.js';
+import { rotasApiTokens } from './rotas/api-tokens.js';
 import { rotasEmpresas } from './rotas/empresas.js';
 import { rotasAppIcone } from './rotas/app-icone.js';
 import { rotasIntegracao } from './rotas/integracao.js';
@@ -69,6 +72,7 @@ export async function criarApp(config: Config, opcoes: { log?: boolean } = {}): 
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
   await app.register(pluginAutenticacao);
+  await app.register(pluginApiExterna);
   await app.register(pluginAuditoria);
 
   app.get('/api/saude', async () => {
@@ -112,5 +116,8 @@ export async function criarApp(config: Config, opcoes: { log?: boolean } = {}): 
   await app.register(rotasSocial);
   // Vendedor do WhatsApp (n8n + Chatwoot + Groq): token Bearer próprio, fora do cookie de sessão.
   await app.register(rotasIntegracao);
+  // API da Gabrielly (/api/v1): Bearer próprio, mesmas regras da tela.
+  await app.register(rotasApiV1);
+  await app.register(rotasApiTokens);
   return app;
 }

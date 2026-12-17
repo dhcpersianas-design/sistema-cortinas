@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { Banco } from '../db/conexao.js';
 import type { UsuarioSessao } from '../auth/sessao.js';
-import type { TipoAlvo, TipoAuditoria } from './regras.js';
+import type { TipoAlvo, TipoAuditoria, TipoSnapshot } from './regras.js';
 
 /** O log de auditoria fica guardado 30 dias (Gabriel, 09/12/2026); depois a rotina apaga sozinha. */
 export const AUDITORIA_DIAS = 30;
@@ -143,4 +143,29 @@ export async function registrarConsultaCatalogo(
     if (rows.length) return;
   } catch (erro) { log?.error(erro); return; }
   await registrar(db, { tipo: 'ORCAMENTO', acao: 'Catálogo consultado', alvo: 'Catálogo', usuario, ip }, log);
+}
+
+const SP = (c: string) => `to_char(${c} AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD"T"HH24:MI:SS') || ' (America/Sao_Paulo)'`;
+const FOTOS: Record<TipoSnapshot, string> = {
+  servico: `SELECT 'Serviço terceirizado nº ' || pedido || ' (' || cliente || ')' AS alvo, jsonb_build_object('situacao', situacao, 'status', status,
+      'dataServico', data_servico, 'horaInicio', to_char(hora_inicio, 'HH24:MI'), 'periodo', periodo, 'duracaoHoras', duracao_horas, 'cliente', cliente,
+      'endereco', endereco, 'numero', numero, 'produto', produto, 'quantidade', quantidade, 'totalReceber', total_receber, 'extras', extras,
+      'responsavelId', responsavel_id, 'observacoes', observacoes, 'motivoCancelamento', motivo_cancelamento) AS dados
+    FROM servicos_terceirizados WHERE id = $1`,
+  reuniao: `SELECT tipo || ': ' || titulo AS alvo, jsonb_build_object('tipo', tipo, 'titulo', titulo, 'status', status, 'inicio', ${SP('data_inicio')},
+      'duracaoHoras', duracao_horas, 'local', local, 'clienteId', cliente_id, 'responsavelId', responsavel_id, 'observacoes', observacoes,
+      'motivoCancelamento', motivo_cancelamento) AS dados FROM reunioes WHERE id = $1`,
+  medicao: `SELECT 'Visita ' || numero AS alvo, jsonb_build_object('numero', numero, 'status', status, 'inicio', ${SP('data_agendada')},
+      'duracaoHoras', duracao_horas, 'clienteId', cliente_id, 'responsavelId', tecnico_id, 'observacoes', observacoes,
+      'motivoCancelamento', motivo_cancelamento) AS dados FROM medicoes WHERE id = $1`,
+};
+
+/** Estado do registro (API v1) para o antes/depois da auditoria. */
+export async function fotoDoAlvo(db: Banco, tipo: TipoSnapshot, id: unknown): Promise<{ alvo: string; dados: Record<string, unknown> } | null> {
+  if (typeof id !== 'string' || !UUID.test(id)) return null;
+  try {
+    const { rows } = await db.execute(sql.raw(FOTOS[tipo].replace('$1', `'${id}'`)));
+    const r = rows[0] as { alvo: string; dados: Record<string, unknown> } | undefined;
+    return r ?? null;
+  } catch { return null; }
 }

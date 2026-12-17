@@ -67,7 +67,7 @@ export async function carregarCompromissos(db: Banco, f: Filtro): Promise<Comp[]
       UNION ALL
       SELECT 'TERCEIRIZADO', s.id, s.loja_id, s.responsavel_id, s.criado_por_id, ${inicioTerceirizado('s')}, ${duracaoEfetiva('s')}, (s.hora_inicio IS NULL AND s.periodo IS NOT NULL), s.periodo, s.cliente,
              NULL, NULL, s.numero, NULL, NULL, NULL, s.endereco
-        FROM servicos_terceirizados s WHERE s.status = 'A_RECEBER' AND ${horaEfetiva('s')} IS NOT NULL)
+        FROM servicos_terceirizados s WHERE s.status = 'A_RECEBER' AND s.situacao <> 'CANCELADO' AND ${horaEfetiva('s')} IS NOT NULL)
     SELECT c.cod, c.id, c.loja_id, c.resp, c.criador, c.i, c.d, c.bloco, c.periodo, c.rotulo, c.cep, c.logradouro, c.numero, c.bairro, c.cidade, c.uf, c.texto,
            to_char(c.i AT TIME ZONE ${TZ}, 'YYYY-MM-DD') AS dia,
            (extract(hour FROM c.i AT TIME ZONE ${TZ}) * 60 + extract(minute FROM c.i AT TIME ZONE ${TZ}))::int AS min_ini,

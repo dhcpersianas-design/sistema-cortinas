@@ -25,6 +25,8 @@ type Servico = {
   status: 'A_RECEBER' | 'RECEBIDO'; dataRecebimento: string | null; baixadoEm: string | null; baixadoPor: string | null;
   horaInicio: string | null; periodo: Periodo | null; duracaoHoras: number | null; responsavelId: string | null; responsavelNome: string | null; observacoes: string | null;
   criadoPor: string | null; atualizadoPor: string | null;
+  /** 0.0.124 (API): AGENDADO, CONCLUIDO ou CANCELADO (cancelado sai da Agenda e do A receber e não aceita baixa). */
+  situacao?: 'AGENDADO' | 'CONCLUIDO' | 'CANCELADO'; motivoCancelamento?: string | null;
 };
 type Periodo = 'MANHA' | 'TARDE' | 'DIA_TODO';
 const NOME_PERIODO: Record<Periodo, string> = { MANHA: 'Manhã (8h às 12h)', TARDE: 'Tarde (13h às 18h)', DIA_TODO: 'Dia todo (8h às 18h)' };
@@ -173,10 +175,12 @@ export function ServicosTerceirizados() {
     </div>
   );
 
-  const aReceber = (lista?.servicos ?? []).filter((x) => x.status === 'A_RECEBER');
+  const aReceber = (lista?.servicos ?? []).filter((x) => x.status === 'A_RECEBER' && x.situacao !== 'CANCELADO');
   const alternar = (id: string) => setMarcados((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
   /** Serviço recebido: mostra data e quem deu a baixa (histórico preservado). */
-  const selo = (s: Servico) => s.status === 'RECEBIDO' ? (
+  const selo = (s: Servico) => s.situacao === 'CANCELADO' ? (
+    <div className="text-xs text-red-700 dark:text-red-400">Cancelado{s.motivoCancelamento ? `: ${s.motivoCancelamento}` : ''}</div>
+  ) : s.status === 'RECEBIDO' ? (
     <div className="text-xs text-green-700 dark:text-green-400">Recebido em {s.dataRecebimento ? dataBR(s.dataRecebimento) : ''}{s.baixadoPor ? ` · baixa: ${s.baixadoPor}` : ''}</div>
   ) : null;
 
@@ -363,6 +367,7 @@ export function ServicosTerceirizados() {
   }
 
   function acoes(s: Servico) {
+    if (s.situacao === 'CANCELADO') return null;
     if (s.status === 'RECEBIDO') {
       return estornar === s.id ? (
         <span className="inline-flex items-center gap-1">

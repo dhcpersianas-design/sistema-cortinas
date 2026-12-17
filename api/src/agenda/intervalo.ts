@@ -56,7 +56,7 @@ export async function compromissosProximos(
         FROM reunioes r WHERE r.loja_id = ${lojaId} AND r.responsavel_id = ${responsavelId} AND r.status = 'AGENDADA'
       UNION ALL
       SELECT 'TERCEIRIZADO', 'Serviço terceirizado', s.id, s.cliente, ${inicioTerceirizado('s')}, ${duracaoEfetiva('s')}, (s.hora_inicio IS NULL AND s.periodo IS NOT NULL)
-        FROM servicos_terceirizados s WHERE s.loja_id = ${lojaId} AND s.responsavel_id = ${responsavelId} AND s.status = 'A_RECEBER'
+        FROM servicos_terceirizados s WHERE s.loja_id = ${lojaId} AND s.responsavel_id = ${responsavelId} AND s.status = 'A_RECEBER' AND s.situacao <> 'CANCELADO'
          AND ${horaEfetiva('s')} IS NOT NULL)
     SELECT tipo, quem, to_char(i AT TIME ZONE ${TZ}, 'HH24:MI') AS hora,
            (i < ${ini} + make_interval(secs => ${duracaoH * 3600}) AND i + make_interval(secs => d * 3600) > ${ini}) AS sobrepoe

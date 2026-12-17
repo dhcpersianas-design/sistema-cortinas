@@ -743,7 +743,7 @@ export async function baixarServicoTerceirizado(db: Exec, lojaId: string, usuari
   const alvos = await linhas<{ id: string; cliente: string; pedido: string; total: string }>(db, sql`
     SELECT id, cliente, pedido, total_receber::text AS total FROM servicos_terceirizados
      WHERE loja_id = ${lojaId} AND id = ANY(${sql`ARRAY[${sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `)}]`})
-       AND status = 'A_RECEBER' ORDER BY data_servico, criado_em FOR UPDATE`);
+       AND status = 'A_RECEBER' AND situacao <> 'CANCELADO' ORDER BY data_servico, criado_em FOR UPDATE`);
   let soma = d(0);
   for (const s of alvos) {
     const valor = d(s.total);

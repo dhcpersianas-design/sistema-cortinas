@@ -29,7 +29,7 @@ export async function listarTerceirizadosAgenda(db: Banco, u: UsuarioSessao, f: 
            CASE WHEN ${horaEfetiva('s')} IS NULL THEN NULL ELSE ${duracaoEfetiva('s')}::text END AS "duracaoHoras", s.cliente, s.endereco, s.numero, s.produto, s.quantidade, s.extras,
            s.observacoes, s.status, s.responsavel_id AS "responsavelId", r.nome AS "responsavelNome"
       FROM servicos_terceirizados s LEFT JOIN usuarios r ON r.id = s.responsavel_id
-     WHERE s.loja_id = ${u.lojaId} AND s.data_servico BETWEEN ${f.de}::date AND ${f.ate}::date
+     WHERE s.loja_id = ${u.lojaId} AND s.situacao <> 'CANCELADO' AND s.data_servico BETWEEN ${f.de}::date AND ${f.ate}::date
        AND (${todas}::boolean OR s.responsavel_id = ${u.id} OR s.criado_por_id = ${u.id})
        AND (${resp}::uuid IS NULL OR s.responsavel_id = ${resp}::uuid)
      ORDER BY s.data_servico, ${horaEfetiva('s')} NULLS FIRST, s.criado_em`);

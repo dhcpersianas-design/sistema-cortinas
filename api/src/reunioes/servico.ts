@@ -15,17 +15,17 @@ export class ErroReuniao extends Error {
 }
 
 export type Reuniao = {
-  id: string; titulo: string; status: string; dataInicio: string; duracaoHoras: string | null; local: string | null;
+  id: string; titulo: string; tipo: string; status: string; dataInicio: string; duracaoHoras: string | null; local: string | null;
   observacoes: string | null; clienteId: string | null; clienteNome: string | null; clienteTelefone: string | null;
   responsavelId: string; responsavelNome: string; criadoPorId: string | null; motivoCancelamento: string | null;
 };
 export type EntradaReuniao = {
-  titulo: string; dataInicio: string; duracaoHoras: string | null; local: string | null; observacoes: string | null;
+  titulo: string; tipo?: 'REUNIAO' | 'LIGACAO' | 'PESSOAL'; dataInicio: string; duracaoHoras: string | null; local: string | null; observacoes: string | null;
   clienteId: string | null; responsavelId?: string | null;
 };
 
 const SELECT = sql`
-  SELECT r.id, r.titulo, r.status, r.data_inicio AS "dataInicio", r.duracao_horas::text AS "duracaoHoras", r.local, r.observacoes,
+  SELECT r.id, r.titulo, r.tipo, r.status, r.data_inicio AS "dataInicio", r.duracao_horas::text AS "duracaoHoras", r.local, r.observacoes,
          r.cliente_id AS "clienteId", c.nome_completo AS "clienteNome", c.telefone_whatsapp AS "clienteTelefone",
          r.responsavel_id AS "responsavelId", u.nome AS "responsavelNome", r.criado_por_id AS "criadoPorId",
          r.motivo_cancelamento AS "motivoCancelamento"
@@ -84,7 +84,7 @@ async function avisosDeDuplicidade(db: Banco, lojaId: string, e: EntradaReuniao)
   const bate = (a: string) => a.length >= 3 && ((nc.length >= 3 && (a === nc || a.includes(nc) || nc.includes(a))) || nt.includes(a));
   const { rows: ser } = await db.execute(sql`
     SELECT 'Serviço terceirizado nº ' || s.pedido AS rotulo, s.cliente AS nome FROM servicos_terceirizados s
-     WHERE s.loja_id = ${lojaId} AND s.data_servico = (${e.dataInicio}::timestamptz AT TIME ZONE 'America/Sao_Paulo')::date
+     WHERE s.loja_id = ${lojaId} AND s.situacao <> 'CANCELADO' AND s.data_servico = (${e.dataInicio}::timestamptz AT TIME ZONE 'America/Sao_Paulo')::date
     UNION ALL
     SELECT 'Instalação do pedido ' || p.numero_pedido, c.nome_completo FROM pedidos p JOIN clientes c ON c.id = p.cliente_id
      WHERE p.loja_id = ${lojaId} AND p.status_operacional = 'INSTALACAO_AGENDADA'
@@ -99,8 +99,8 @@ export async function marcarReuniao(db: Banco, u: UsuarioSessao, e: EntradaReuni
   const responsavel = await validar(db, u, e);
   const avisos = [...await avisosDeHorario(db, u.lojaId, responsavel, e.dataInicio, null, e.duracaoHoras), ...await avisosDeDuplicidade(db, u.lojaId, e)];
   const { rows } = await db.execute(sql`
-    INSERT INTO reunioes (loja_id, titulo, cliente_id, responsavel_id, data_inicio, duracao_horas, local, observacoes, criado_por_id)
-    VALUES (${u.lojaId}, ${e.titulo}, ${e.clienteId}, ${responsavel}, ${e.dataInicio}::timestamptz, ${e.duracaoHoras}, ${e.local}, ${e.observacoes}, ${u.id})
+    INSERT INTO reunioes (loja_id, titulo, tipo, cliente_id, responsavel_id, data_inicio, duracao_horas, local, observacoes, criado_por_id)
+    VALUES (${u.lojaId}, ${e.titulo}, ${e.tipo ?? 'REUNIAO'}, ${e.clienteId}, ${responsavel}, ${e.dataInicio}::timestamptz, ${e.duracaoHoras}, ${e.local}, ${e.observacoes}, ${u.id})
     RETURNING id`);
   return { id: (rows[0] as { id: string }).id, avisos };
 }
@@ -110,7 +110,7 @@ export async function editarReuniao(db: Banco, u: UsuarioSessao, id: string, e: 
   if (atual.status !== 'AGENDADA') throw new ErroReuniao('Só dá para editar uma reunião ainda marcada.', 409);
   const responsavel = await validar(db, u, e, atual);
   const avisos = [...await avisosDeHorario(db, u.lojaId, responsavel, e.dataInicio, id, e.duracaoHoras), ...await avisosDeDuplicidade(db, u.lojaId, e)];
-  await db.execute(sql`UPDATE reunioes SET titulo = ${e.titulo}, cliente_id = ${e.clienteId}, responsavel_id = ${responsavel},
+  await db.execute(sql`UPDATE reunioes SET titulo = ${e.titulo}, tipo = COALESCE(${e.tipo ?? null}, tipo), cliente_id = ${e.clienteId}, responsavel_id = ${responsavel},
     data_inicio = ${e.dataInicio}::timestamptz, duracao_horas = ${e.duracaoHoras}, local = ${e.local}, observacoes = ${e.observacoes},
     atualizado_em = NOW() WHERE id = ${id}`);
   return { avisos };

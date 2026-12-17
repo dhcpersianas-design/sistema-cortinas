@@ -109,7 +109,7 @@ async function proximosCompromissos(db: Banco, agora: Date): Promise<Comp[]> {
         FROM reunioes r LEFT JOIN clientes cl ON cl.id = r.cliente_id WHERE r.status = 'AGENDADA'
       UNION ALL
       SELECT 'TERCEIRIZADO', s.id, s.loja_id, s.responsavel_id, ${inicioTerceirizado('s')}, s.cliente, CONCAT_WS(', ', s.endereco, s.numero)
-        FROM servicos_terceirizados s WHERE s.status = 'A_RECEBER' AND s.responsavel_id IS NOT NULL AND ${horaEfetiva('s')} IS NOT NULL)
+        FROM servicos_terceirizados s WHERE s.status = 'A_RECEBER' AND s.situacao <> 'CANCELADO' AND s.responsavel_id IS NOT NULL AND ${horaEfetiva('s')} IS NOT NULL)
     SELECT cod, id, "lojaId", "responsavelId", ini, cliente, endereco FROM c
      WHERE ini > ${agora.toISOString()}::timestamptz AND ini <= ${ate.toISOString()}::timestamptz AND "responsavelId" IS NOT NULL`);
   return (rows as (Omit<Comp, 'tipo' | 'ini'> & { ini: Date | string })[]).map((r) => ({ ...r, tipo: NOME[r.cod]!, ini: new Date(r.ini) }));
