@@ -207,5 +207,6 @@
  *   0.0.127 API da Gabrielly (Fase 3, clientes): criar e editar cliente (endereço incluso) pelo mesmo serviço da tela, duplicado por telefone/CPF antes de criar e histórico do cliente em leitura; sem migração (manual v3.23).
  *   0.0.128 API da Gabrielly (Fase 3, terceirizados): relatório mensal em leitura (serviços por empresa, peças, total, recebidos e pendências sem endereço ou sem hora); sem migração (manual v3.24).
  *   0.0.129 API da Gabrielly (Fase 3, Agenda inteligente): sugestões de agrupar, rota do dia e janelas livres em leitura, sem nunca expor a base; sem migração (manual v3.25).
+ *   0.0.130 API da Gabrielly (Fase 3, Financeiro em leitura): vencimentos por período com origem, contas a pagar por categoria, cartões e faturas e DRE do mês (com Pode ver custos); sem migração (manual v3.26).
  */
-export const VERSAO_SISTEMA = '0.0.129';
+export const VERSAO_SISTEMA = '0.0.130';
