@@ -33,6 +33,7 @@ import { rotasRelatorios } from './rotas/relatorios.js';
 import { rotasMedicoes } from './rotas/medicoes.js';
 import { rotasReunioes } from './rotas/reunioes.js';
 import { rotasPush } from './rotas/push.js';
+import { rotasLogistica } from './rotas/logistica.js';
 import { rotasPreferencias } from './rotas/preferencias.js';
 import { rotasMensagensRapidas } from './rotas/mensagens-rapidas.js';
 import { rotasServicosTerceirizados } from './rotas/servicos-terceirizados.js';
@@ -92,6 +93,7 @@ export async function criarApp(config: Config, opcoes: { log?: boolean } = {}): 
   await app.register(rotasMedicoes);
   await app.register(rotasReunioes);
   await app.register(rotasPush);
+  await app.register(rotasLogistica);
   await app.register(rotasPreferencias);
   await app.register(rotasMensagensRapidas);
   await app.register(rotasServicosTerceirizados);

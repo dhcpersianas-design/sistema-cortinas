@@ -1,4 +1,5 @@
 'use client';
+import { avisarProximidade } from '@/components/logistica';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, CopyCheck, FileText, Pencil, Plus, Table2, Trash2, Undo2 } from 'lucide-react';
@@ -97,8 +98,10 @@ export function ServicosTerceirizados() {
     try {
       const corpo = { dataServico: form.dataServico, cliente: form.cliente, endereco: form.endereco, numero: form.numero, produto: form.produto, quantidade, totalReceber, extras,
         horaInicio: form.horaInicio || null, periodo: form.periodo || null, duracaoHoras: form.horaInicio ? duracaoHoras : null, responsavelId: form.responsavelId || null, observacoes: form.observacoes.trim() || null, confirmarConflito };
-      if (form.id) await api(`/api/servicos-terceirizados/${form.id}`, { method: 'PUT', corpo });
-      else await api('/api/servicos-terceirizados', { method: 'POST', corpo });
+      const salvo = form.id
+        ? await api<{ servico: { id: string } }>(`/api/servicos-terceirizados/${form.id}`, { method: 'PUT', corpo })
+        : await api<{ servico: { id: string } }>('/api/servicos-terceirizados', { method: 'POST', corpo });
+      avisarProximidade('TERCEIRIZADO', salvo.servico.id);
       avisar('Serviço salvo.');
       setForm(null);
       await carregar();
