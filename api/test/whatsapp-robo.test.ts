@@ -96,8 +96,7 @@ describe('manual versionado', () => {
     expect(m.texto.startsWith('## 1. Quem você é')).toBe(true);
     expect(m.texto).toContain('## 9. Horário');
     expect(m.texto).not.toContain('Roteiros de teste');
-    expect(m.texto).toContain('crédito em até 4x sem juros');
-    expect(m.texto).not.toMatch(/12x com acr/);
+    expect(m.texto).toContain('crédito em até 4x sem juros, ou em até 12x com acréscimo');
     expect(m.texto).not.toMatch(/[\u2013\u2014]/);
   });
 });
@@ -110,7 +109,7 @@ describe('filtro de saída', () => {
     expect(f.texto).not.toMatch(/[\u2013\u2014]/);
   });
   it.each([
-    ['Fica R$ 1.200,00 no total', 'PRECO'], ['sai por 800 reais', 'PRECO'], ['tem 10% de desconto', 'PERCENTUAL'], ['em 6x de 200', 'PARCELA_CALCULADA'], ['parcelamos em 12x', 'PARCELA_CALCULADA'],
+    ['Fica R$ 1.200,00 no total', 'PRECO'], ['sai por 800 reais', 'PRECO'], ['tem 10% de desconto', 'PERCENTUAL'], ['em 6x de 200', 'PARCELA_CALCULADA'], ['parcelamos em 12x', 'PARCELA_CALCULADA'], ['em 6x sem juros', 'PARCELA_CALCULADA'],
     ['a visita é grátis', 'GRATIS'], ['orçamento sem compromisso', 'GRATIS'], ['é gratuito', 'GRATIS'], ['o custo de fábrica', 'CUSTO_INTERNO'], ['nosso fornecedor entrega', 'CUSTO_INTERNO'],
     ['somos da Vizare', 'OUTRA_EMPRESA'], ['sou uma pessoa de verdade', 'FINGE_HUMANO'], ['não sou robô', 'FINGE_HUMANO'], ['confirmado para terça às 14h', 'DATA_CONFIRMADA'],
     ['a visita está confirmada', 'DATA_CONFIRMADA'], ['me manda seu CPF', 'PEDE_DADO_SENSIVEL'], ['como modelo de linguagem não posso', 'LINGUAGEM_DE_ROBO'], ['', 'VAZIA'], ['a'.repeat(901), 'LONGA_DEMAIS'],
@@ -120,7 +119,7 @@ describe('filtro de saída', () => {
     expect(f.motivos).toContain(motivo);
   });
   it('deixa passar o que o manual permite', () => {
-    for (const t of ['Aceitamos Pix, dinheiro, débito ou crédito em até 4x sem juros.', 'A entrega é em até 12 dias úteis depois da confirmação das medidas.', 'A proposta vale por 15 dias.', 'O Gabriel confirma o horário com você.', 'Tem desconto à vista no Pix, está na proposta.']) {
+    for (const t of ['Aceitamos Pix, dinheiro, débito ou crédito em até 4x sem juros.', 'Crédito em até 4x sem juros, ou em até 12x com acréscimo.', 'A entrega é em até 12 dias úteis depois da confirmação das medidas.', 'A proposta vale por 15 dias.', 'O Gabriel confirma o horário com você.', 'Tem desconto à vista no Pix, está na proposta.']) {
       expect(filtrarSaida(t), t).toMatchObject({ ok: true });
     }
   });
