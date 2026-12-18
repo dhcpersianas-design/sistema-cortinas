@@ -110,6 +110,7 @@ describe('entrada: pacote de 1.000 e rolo de 150 m, sem duplicar o caixa', () =>
 describe('pedido: custo unitário, fora do a pagar da ordem, baixa na costura e na instalação', () => {
   let pedido: Awaited<ReturnType<typeof pedidoComCompras>>;
   let nessario: Record<string, number>;
+  const nec = (sku: string) => nessario[sku]!;
   it('as linhas do insumo ficam na ordem, mas o valor a pagar da ordem não leva elas', async () => {
     const { rows: [c] } = await pool.query(`SELECT id FROM clientes LIMIT 1`).then((r) => (r.rows.length ? r : { rows: [{ id: null }] }));
     const cli = c.id ?? (await chamar(ana, 'POST', '/api/clientes', { nomeCompleto: 'João Estoque', telefoneWhatsapp: '11 98765-4321', cidade: 'São Paulo', uf: 'SP' })).json().cliente.id;
@@ -140,8 +141,8 @@ describe('pedido: custo unitário, fora do a pagar da ordem, baixa na costura e 
   it('prévia mostra o que será baixado e o aviso de saldo no orçamento e no pedido (sem bloquear)', async () => {
     const pre = (await chamar(ana, 'GET', `/api/pedidos/${pedido.pedidoId}/estoque?momento=COSTURA`)).json();
     const des = pre.linhas.find((l: { sku: string }) => l.sku === 'DES-001');
-    expect(num(des.pendente)).toBe(nessario['DES-001']);
-    expect(num(des.saldoApos)).toBe(1000 - nessario['DES-001']);
+    expect(num(des.pendente)).toBe(nec('DES-001'));
+    expect(num(des.saldoApos)).toBe(1000 - nec('DES-001'));
     expect(pre.linhas.every((l: { momento: string }) => l.momento === 'COSTURA')).toBe(true);
     expect((await chamar(ana, 'GET', `/api/orcamentos/${pedido.orcamentoId}/estoque`)).json().aviso).toEqual([]);
   });
@@ -152,14 +153,14 @@ describe('pedido: custo unitário, fora do a pagar da ordem, baixa na costura e 
     expect(ruim.statusCode).toBe(400);
     expect((await pool.query(`SELECT status FROM ordens_compra WHERE id = $1`, [costura.id])).rows[0].status).toBe('ABERTA'); // nada foi gravado
     const ok = await chamar(admin, 'POST', `/api/compras/${costura.id}`, {
-      acao: 'ENVIAR', baixasEstoque: [{ produtoId: P['DES-001'], quantidade: String(nessario['DES-001'] + 2), motivo: 'Costureira levou 2 de reserva' }],
+      acao: 'ENVIAR', baixasEstoque: [{ produtoId: P['DES-001'], quantidade: String(nec('DES-001') + 2), motivo: 'Costureira levou 2 de reserva' }],
     });
     expect(ok.statusCode, ok.body).toBe(200);
-    expect(await saldo('DES-001')).toBe(1000 - nessario['DES-001'] - 2);
-    expect(await saldo('DES-003')).toBeCloseTo(300 - nessario['DES-003'], 3);
+    expect(await saldo('DES-001')).toBe(1000 - nec('DES-001') - 2);
+    expect(await saldo('DES-003')).toBeCloseTo(300 - nec('DES-003'), 3);
     // reabrir, enviar e receber não baixam de novo
     for (const acao of ['REABRIR', 'ENVIAR', 'RECEBER']) expect((await chamar(admin, 'POST', `/api/compras/${costura.id}`, { acao })).statusCode, acao).toBe(200);
-    expect(await saldo('DES-001')).toBe(1000 - nessario['DES-001'] - 2);
+    expect(await saldo('DES-001')).toBe(1000 - nec('DES-001') - 2);
     const { rows } = await pool.query(`SELECT tipo, motivo, quantidade::float AS q, pedido_id FROM estoque_movimentos WHERE produto_id = $1 AND tipo = 'BAIXA'`, [P['DES-001']]);
     expect(rows).toHaveLength(1);
     expect(rows[0].motivo).toContain('reserva');
