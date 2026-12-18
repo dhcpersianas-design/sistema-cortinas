@@ -254,7 +254,7 @@ export function Agenda({ admin, presidente = false }: { admin: boolean; presiden
       const qtd = `${t.produto} x${t.quantidade}`;
       lista.push({
         chave: `T${t.id}`, tipo: 'TERCEIRIZADO', id: t.id, inicio, duracaoH: horasNum(t.duracaoHoras, 2), semHora,
-        titulo: `[TERCEIRIZADO] ${t.cliente} - ${qtd}`, subtitulo: [`${t.endereco}, ${t.numero}`, t.responsavelNome].filter(Boolean).join(' · '),
+        titulo: t.cliente, subtitulo: [qtd, `${t.endereco}, ${t.numero}`, t.responsavelNome].filter(Boolean).join(' · '),
         situacao: t.status === 'RECEBIDO' ? 'CONCLUIDO' : 'ABERTO', situacaoNome: t.status === 'RECEBIDO' ? 'Concluído (baixa feita)' : semHora ? 'Sem hora definida' : t.horaInicio ? 'Agendado' : `Período: ${nomePeriodo}`,
         responsavel: t.responsavelNome, alertas: [],
         extra: {
