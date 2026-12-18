@@ -211,5 +211,6 @@
  *   0.0.131 API da Gabrielly: avisos desde uma data
  *   0.0.132 API da Gabrielly: orçamento inteiro em rascunho e catálogo
  *   0.0.133 API da Gabrielly: Social Mídia e pedidos
+ *   0.0.134 Meta do mês (ganho líquido) no Financeiro e na tela inicial, com ritmo, falta por dia útil e API; migração 0092 (manual v3.30).
  */
-export const VERSAO_SISTEMA = '0.0.133';
+export const VERSAO_SISTEMA = '0.0.134';

@@ -5,6 +5,7 @@ import { pode } from '../auth/permissoes.js';
 import type { Banco } from '../db/conexao.js';
 import { hojeLoja } from '../pedidos/dias-uteis.js';
 import { gerarRelatorio } from '../relatorios/relatorios.js';
+import { situacaoMeta } from '../financeiro/meta.js';
 import type { DepsFase2 } from './api-v1-fase2.js';
 
 /**
@@ -73,5 +74,15 @@ export function registrarFinanceiro2(x: DepsFase2) {
     const mes = q.mes ?? hojeLoja().slice(0, 7);
     const rel = await gerarRelatorio(db, u(req).lojaId, 'dre', { de: `${mes}-01`, ate: ultimoDia(mes), regime: q.regime });
     return { mes, regime: q.regime, relatorio: rel };
+  });
+
+  /** Meta do mês (ganho líquido): meta, realizado, faltam, percentual, ritmo, falta por dia útil e quebra por origem. Só leitura.
+   *  O detalhe do DHC líquido (recebido menos custo de fábrica/costura/material) mostra custo: só com "Pode ver custos". */
+  r.get('/api/v1/financeiro/meta', fin, async (req) => {
+    const q = ler(z.object({ mes: mesTxt.optional() }), req.query);
+    const m = await situacaoMeta(db, u(req).lojaId, q.mes);
+    if (pode(u(req), 'custos.ver')) return m;
+    const { dhcDetalhe: _oculto, ...semCusto } = m;
+    return semCusto;
   });
 }
