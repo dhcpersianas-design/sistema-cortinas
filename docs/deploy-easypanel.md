@@ -43,6 +43,12 @@ Internet ──HTTPS──> Traefik (Easypanel) ──> serviço "sistema" (port
 | `BACKUP_MANTER` | não | `14` | Quantos backups diários manter |
 | `BACKUP_HORA` | não | `3` | Hora (Brasília) a partir da qual roda o backup |
 | `RECUPERACAO_CHAVE` | não | (desligado) | Chave que só o dono guarda: permite, na tela "Redefinir senha" do login, voltar a senha de um Presidente para @123. Use algo longo (16+ caracteres). Sem ela o botão não funciona |
+| `WHATSAPP_TOKEN` | não | (desligado) | Token permanente do usuário do sistema da Meta (WhatsApp Cloud API). Só no Easypanel; nunca no código, no chat nem no banco. Ver docs/whatsapp-ia.md |
+| `WHATSAPP_APP_SECRET` | não | (desligado) | App Secret do app da Meta: valida a assinatura do webhook. Sem ele o webhook responde 503 |
+| `WHATSAPP_VERIFY_TOKEN` | não | (desligado) | Texto combinado ao cadastrar o webhook na Meta |
+| `WHATSAPP_PHONE_NUMBER_ID` | não | (desligado) | Id do número na Meta; o webhook só aceita eventos deste número |
+| `WHATSAPP_LOJA_ID` | não | empresa original (DHC) | Empresa dona do número. Outra empresa nunca recebe |
+| `WHATSAPP_API_VERSION` | não | `v23.0` | Versão da Graph API |
 | `SENHA_EXCLUSAO_PEDIDO` | não | `1234` | Senha que o ADMIN digita para excluir orçamento que virou pedido. A padrão é fraca: troque se quiser |
 | `ORCAMENTOS_EXCLUIR_APOS_MESES` | não | `6` | Orçamento sem pedido e sem atualização há esse tempo é excluído sozinho (`0` desliga) |
 

@@ -1,0 +1,74 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import type { ConfigWhatsapp } from '../config.js';
+
+/**
+ * Fala com a Meta (WhatsApp Cloud API). Sem segredo no código: tudo vem da ConfigWhatsapp (variáveis de ambiente).
+ * `usarFetch` existe só para os testes trocarem a rede por um simulador.
+ */
+let fetchImpl: typeof fetch = (...a) => fetch(...a);
+export const usarFetch = (f: typeof fetch | null) => { fetchImpl = f ?? ((...a) => fetch(...a)); };
+
+export class ErroMeta extends Error {
+  constructor(message: string, public status = 502) { super(message); }
+}
+
+const comparar = (a: string, b: string) => {
+  const x = Buffer.from(a), y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+};
+
+/** Confere o X-Hub-Signature-256 ("sha256=<hex>") do corpo CRU com o App Secret. Sem cabeçalho ou com valor errado = recusa. */
+export function assinaturaValida(corpoCru: Buffer, cabecalho: string | undefined, appSecret: string): boolean {
+  const m = /^sha256=([0-9a-f]{64})$/i.exec(cabecalho ?? '');
+  if (!m) return false;
+  const esperado = createHmac('sha256', appSecret).update(corpoCru).digest('hex');
+  return comparar(esperado, m[1]!.toLowerCase());
+}
+
+export const verifyTokenValido = (recebido: string | undefined, esperado: string) => comparar(recebido ?? '', esperado);
+
+const base = (c: ConfigWhatsapp) => `https://graph.facebook.com/${c.versaoApi}`;
+
+/** Mensagem de erro segura (nunca devolve o token nem o corpo cru da Meta). */
+function erroDaMeta(status: number, corpo: unknown): ErroMeta {
+  const e = (corpo as { error?: { message?: string; code?: number } } | null)?.error;
+  const detalhe = e?.message ? `${String(e.message).slice(0, 200)}${e.code ? ` (código ${e.code})` : ''}` : `HTTP ${status}`;
+  return new ErroMeta(`A Meta recusou o envio: ${detalhe}`);
+}
+
+/** Envia texto livre (só vale dentro da janela de 24h; quem chama confere). Devolve o wamid. */
+export async function enviarTextoMeta(c: ConfigWhatsapp, para: string, texto: string): Promise<string> {
+  if (!c.token || !c.phoneNumberId) throw new ErroMeta('WhatsApp não configurado no servidor.', 503);
+  let r: Response;
+  try {
+    r = await fetchImpl(`${base(c)}/${c.phoneNumberId}/messages`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${c.token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', recipient_type: 'individual', to: para, type: 'text', text: { preview_url: false, body: texto } }),
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch { throw new ErroMeta('Sem resposta da Meta (rede ou tempo esgotado).'); }
+  const corpo = await r.json().catch(() => null);
+  if (!r.ok) throw erroDaMeta(r.status, corpo);
+  const wamid = (corpo as { messages?: { id?: string }[] } | null)?.messages?.[0]?.id;
+  if (!wamid) throw new ErroMeta('A Meta não devolveu o id da mensagem.');
+  return wamid;
+}
+
+const MAX_MIDIA = 8 * 1024 * 1024;
+/** Baixa a mídia recebida (2 passos: id -> url -> bytes, ambos com o token). null se passar de 8 MB. */
+export async function baixarMidiaMeta(c: ConfigWhatsapp, midiaId: string): Promise<{ dados: Buffer; tipo: string } | null> {
+  if (!c.token) throw new ErroMeta('WhatsApp não configurado no servidor.', 503);
+  const h = { authorization: `Bearer ${c.token}` };
+  const r1 = await fetchImpl(`${base(c)}/${encodeURIComponent(midiaId)}`, { headers: h, signal: AbortSignal.timeout(15000) });
+  const meta = (await r1.json().catch(() => null)) as { url?: string; mime_type?: string; file_size?: number } | null;
+  if (!r1.ok || !meta?.url) throw erroDaMeta(r1.status, meta);
+  if ((meta.file_size ?? 0) > MAX_MIDIA) return null;
+  const alvo = new URL(meta.url);
+  if (alvo.protocol !== 'https:') throw new ErroMeta('Endereço de mídia inválido.');
+  const r2 = await fetchImpl(alvo, { headers: h, signal: AbortSignal.timeout(30000) });
+  if (!r2.ok) throw new ErroMeta(`Falha ao baixar a mídia (HTTP ${r2.status}).`);
+  const dados = Buffer.from(await r2.arrayBuffer());
+  if (dados.length > MAX_MIDIA) return null;
+  return { dados, tipo: (meta.mime_type ?? r2.headers.get('content-type') ?? 'application/octet-stream').split(';')[0]!.trim() };
+}

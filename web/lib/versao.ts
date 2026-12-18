@@ -213,5 +213,6 @@
  *   0.0.133 API da Gabrielly: Social Mídia e pedidos
  *   0.0.134 Meta do mês (ganho líquido) no Financeiro e na tela inicial, com ritmo, falta por dia útil e API; migração 0092 (manual v3.30).
  *   0.0.135 Estoque de insumos (deslizante, entretela, garra, terminal): saldo, compra do pacote/rolo, baixa automática por momento, inventário, aviso de saldo e API em leitura; migração 0093 (manual v3.31).
+ *   0.0.136 Atendimento IA (WhatsApp), base: webhook seguro da Meta (assinatura), recebe e envia, conversas, pausa geral e por conversa, teto de gasto da IA e log; só Presidente; migração 0094 (manual v3.32).
  */
-export const VERSAO_SISTEMA = '0.0.135';
+export const VERSAO_SISTEMA = '0.0.136';
