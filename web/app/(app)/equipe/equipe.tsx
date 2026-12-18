@@ -95,6 +95,21 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
     }
   }
 
+  async function copiarId(m: Membro) {
+    setErro(null); setOk(null);
+    try {
+      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(m.id);
+      else {
+        const t = document.createElement('textarea');
+        t.value = m.id; t.style.position = 'fixed'; t.style.opacity = '0';
+        document.body.appendChild(t); t.select(); document.execCommand('copy'); document.body.removeChild(t);
+      }
+      setOk(`ID de ${m.nome} copiado: ${m.id}`);
+    } catch {
+      setErro(`Não deu para copiar sozinho. ID de ${m.nome}: ${m.id}`);
+    }
+  }
+
   async function redefinir(m: Membro) {
     if (!confirm(`Voltar a senha de ${m.nome} para @123? Ele será desconectado e terá que trocar a senha ao entrar.`)) return;
     setErro(null); setOk(null);
@@ -182,6 +197,7 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
               {m.id !== meuId && (
                 <div className="flex flex-wrap gap-2">
                   <Button variant="outline" size="sm" onClick={() => abrirPermissoes(m)} aria-expanded={permAberto === m.id}>Permissões</Button>
+                  <Button variant="outline" size="sm" onClick={() => copiarId(m)}>Copiar ID</Button>
                   <Button variant="outline" size="sm" onClick={() => redefinir(m)}>Redefinir senha</Button>
                   <Button variant="outline" size="sm" onClick={() => alterar(m.id, { ativo: !m.ativo })}>{m.ativo ? 'Desativar' : 'Reativar'}</Button>
                   <Button variant="outline" size="sm" className="text-destructive" onClick={() => excluir(m)}>Excluir</Button>

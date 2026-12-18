@@ -217,5 +217,6 @@
  *   0.0.137 Atendimento IA (WhatsApp), robô: Claude atende em modo Teste com o manual da Gabrielly (v1), filtro de saída, ficha, cliente e rascunho vazio, passa ao Gabriel, horário e teto; sem migração (manual v3.33).
  *   0.0.138 Robô do WhatsApp: manual da Gabrielly volta a citar crédito em até 12x com acréscimo (filtro aceita só essa frase); sem migração (manual v3.34).
  *   0.0.139 Agenda: serviço terceirizado mostra o nome do cliente no lugar de [TERCEIRIZADO] (o tipo fica na cor teal); sem migração (manual v3.35).
+ *   0.0.140 Equipe: botão "Copiar ID" em cada integrante (para configurar integrações, ex.: WHATSAPP_USUARIO_ID); sem migração.
  */
-export const VERSAO_SISTEMA = '0.0.139';
+export const VERSAO_SISTEMA = '0.0.140';
