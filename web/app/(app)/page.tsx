@@ -5,6 +5,7 @@ import { DESCRICAO_PERFIL } from '@/lib/perfis';
 import { VERSAO_SISTEMA } from '@/lib/versao';
 import { CodigoProvisorio } from '@/components/codigo-provisorio';
 import { AlertaChat, AvisoSemConexao, NaoLidasChat } from './painel-cliente';
+import { BarraMeta } from './financeiro/barra-meta';
 import { MenuInicial, type ModuloMenu, type PreferenciasMenu } from './menu-inicial';
 
 type Modulo = ModuloMenu & { permissao: string };
@@ -246,6 +247,7 @@ export default async function Painel() {
               <div className="h-full rounded-full bg-gradient-to-r from-[var(--marca-1)] to-[var(--marca-2)]" style={{ width: `${pctMei}%` }} />
             </div>
             <p className="text-xs text-muted-foreground">{dinheiro(baseMei)} de {dinheiro(mei.limite)}</p>
+            <div className="mt-3 border-t pt-3"><BarraMeta compacta podeConfigurar={u.perfil === 'ADMIN'} /></div>
             <div className="mt-3 divide-y border-t">
               <div className="flex min-h-12 items-center justify-between gap-3 py-2.5 text-sm"><span>Vence hoje</span><span className="font-bold">{dinheiro(receberHoje)}</span></div>
               <div className="flex min-h-12 items-center justify-between gap-3 py-2.5 text-sm"><span>Vencido</span><span className={`font-bold ${receberVencido > 0 ? 'text-destructive' : ''}`}>{dinheiro(receberVencido)}</span></div>

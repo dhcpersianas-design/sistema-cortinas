@@ -13,6 +13,7 @@ import {
 import { apagarCompra, apagarFaturaUnica, lancarCompra, lancarFaturaUnica, lerCartao } from '../financeiro/cartao.js';
 import { ErroPedido, lerPedido, pedidoNoEscopo, registrarEvento } from '../pedidos/servico.js';
 import { hojeLoja } from '../pedidos/dias-uteis.js';
+import { gravarMeta, historicoMetas, mesValido, situacaoMeta } from '../financeiro/meta.js';
 import { contarAlertas, resolverAlertas } from '../financeiro/alertas.js';
 
 /**
@@ -798,6 +799,31 @@ export async function rotasFinanceiro(app: FastifyInstance) {
 
   // ---------------------------------------------------------------- MEI (alerta para o painel inicial)
   app.get('/api/financeiro/mei', admin, async (req) => ({ mei: await situacaoMei(app.db, req.usuario!.lojaId) }));
+
+  // ---------------------------------------------------------------- Meta do mês (ganho líquido; leitura em financeiro.gerenciar, cadastro só do Presidente)
+  app.get('/api/financeiro/meta', admin, async (req, res) => {
+    const mes = (req.query as { mes?: string }).mes;
+    if (mes && !mesValido(mes)) return res.code(400).send({ erro: 'Mês inválido (use AAAA-MM).' });
+    return situacaoMeta(app.db, req.usuario!.lojaId, mes);
+  });
+  app.get('/api/financeiro/meta/historico', config, async (req, res) => {
+    if (req.usuario!.perfil !== 'ADMIN') return res.code(403).send({ erro: 'Só o Presidente vê o histórico da meta.' });
+    return { historico: await historicoMetas(app.db, req.usuario!.lojaId) };
+  });
+  /** Cadastra a meta a valer do mês atual (ou de um mês futuro) em diante. Meses passados não mudam. */
+  app.put('/api/financeiro/meta', config, async (req, res) => {
+    if (req.usuario!.perfil !== 'ADMIN') return res.code(403).send({ erro: 'Só o Presidente cadastra a meta mensal.' });
+    const e = corpoOu400(z.object({ valor: z.union([z.string(), z.number()]), mes: z.string().optional() }), req, res);
+    if (!e) return;
+    const t = String(e.valor).trim();
+    const v = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t;
+    if (!/^\d+(\.\d{1,2})?$/.test(v) || Number(v) <= 0 || Number(v) > 100_000_000) return res.code(400).send({ erro: 'Meta mensal líquida: valor inválido.' });
+    const atual = hojeLoja().slice(0, 7);
+    const mes = e.mes ?? atual;
+    if (!mesValido(mes) || mes < atual) return res.code(400).send({ erro: 'A meta só vale do mês atual em diante (meses passados não mudam).' });
+    await gravarMeta(app.db, req.usuario!.lojaId, mes, v);
+    return { ok: true, mes };
+  });
 
   // ---------------------------------------------------------------- pós-venda
   app.get('/api/pos-venda', { preHandler: exigir('pedidos.proprios') }, async (req, res) => {

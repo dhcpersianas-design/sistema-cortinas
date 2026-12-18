@@ -32,6 +32,7 @@ export function Configuracoes() {
       <Mensagens erro={erro} ok={ok} />
       <Taxas c={c} onFeito={feito} onErro={falha} />
       <Contas c={c} onFeito={feito} onErro={falha} />
+      <MetaMensal onFeito={feito} onErro={falha} />
       <Parametros c={c} onFeito={feito} onErro={falha} />
     </div>
   );
@@ -136,6 +137,39 @@ function Contas({ c, onFeito, onErro }: P) {
           </div>
         ))}
         {editando === 'nova' ? form() : <Button variant="outline" onClick={() => abrir('nova')}>Nova conta ou cartão</Button>}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Meta mensal líquida (só Presidente; o servidor também recusa os demais). Vale do mês atual em diante; meses passados não mudam. */
+function MetaMensal({ onFeito, onErro }: Pick<P, 'onFeito' | 'onErro'>) {
+  const [hist, setHist] = useState<{ mes: string; valor: string }[] | null>(null);
+  const [sem, setSem] = useState(false);
+  const carregar = useCallback(() => api<{ historico: { mes: string; valor: string }[] }>('/api/financeiro/meta/historico').then((r) => setHist(r.historico)).catch(() => setSem(true)), []);
+  useEffect(() => { carregar(); }, [carregar]);
+  if (sem) return null;
+  const atual = hist?.[0];
+  return (
+    <Card>
+      <CardHeader><CardTitle>Meta mensal líquida</CardTitle></CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <p className="text-muted-foreground">Meta de ganho líquido do mês (não é faturamento bruto). A nova meta vale do mês atual em diante; os meses passados ficam como estavam.</p>
+        <form className="flex flex-wrap items-end gap-2" onSubmit={async (e) => {
+          e.preventDefault();
+          const f = new FormData(e.currentTarget);
+          try { await api('/api/financeiro/meta', { method: 'PUT', corpo: { valor: String(f.get('valor') ?? '') } }); onFeito('Meta mensal salva. Vale do mês atual em diante.'); carregar(); } catch (x) { onErro(x); }
+        }}>
+          <label className="flex flex-col gap-1">Meta mensal líquida (R$)
+            <Input name="valor" inputMode="decimal" placeholder="0,00" defaultValue={atual ? Number(atual.valor).toFixed(2).replace('.', ',') : ''} />
+          </label>
+          <Button>Salvar meta</Button>
+        </form>
+        {hist && hist.length > 0 && (
+          <div className="text-xs text-muted-foreground">
+            Histórico: {hist.map((h) => `${h.mes.slice(5)}/${h.mes.slice(0, 4)}: ${moeda(h.valor)}`).join(' · ')}
+          </div>
+        )}
       </CardContent>
     </Card>
   );

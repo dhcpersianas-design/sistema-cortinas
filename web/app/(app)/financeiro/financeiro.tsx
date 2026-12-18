@@ -14,6 +14,7 @@ import { AnexosLancamento, dataCurta, enviarAnexo, FORMAS_RECEB, FormBaixa, Opco
 import { Configuracoes } from './configuracoes';
 import { ContasFixas } from './contas-fixas';
 import { Faturas } from './faturas';
+import { BarraMeta } from './barra-meta';
 
 type Mei = { ano: string; limite: string; vendido: string; recebido: string; usadoPct: string; restante: string; nivel: 'OK' | 'ALERTA' | 'ESTOUROU'; mensagem: string | null; alertaPct: string };
 type Resumo = {
@@ -36,7 +37,7 @@ export function Financeiro({ podeConfigurar = false }: { podeConfigurar?: boolea
     <div className="space-y-4">
       <CabecalhoPagina titulo="Financeiro" descricao="Contas a receber, a pagar, caixa e limite do MEI" />
       <Pilulas rotulo="Seção do financeiro" valor={aba} onChange={setAba} opcoes={abas} />
-      {aba === 'resumo' && <PainelResumo irPara={(a) => (a === 'config' && !podeConfigurar ? undefined : setAba(a))} />}
+      {aba === 'resumo' && <PainelResumo podeConfigurar={podeConfigurar} irPara={(a) => (a === 'config' && !podeConfigurar ? undefined : setAba(a))} />}
       {aba === 'receber' && <Lista tipo="RECEITA" />}
       {aba === 'pagar' && <Lista tipo="DESPESA" />}
       {aba === 'fixas' && <ContasFixas />}
@@ -61,7 +62,7 @@ export function BarraMei({ mei }: { mei: Mei }) {
   );
 }
 
-function PainelResumo({ irPara }: { irPara: (a: 'receber' | 'pagar' | 'config' | 'faturas') => void }) {
+function PainelResumo({ irPara, podeConfigurar }: { irPara: (a: 'receber' | 'pagar' | 'config' | 'faturas') => void; podeConfigurar: boolean }) {
   const [r, setR] = useState<Resumo | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   useEffect(() => { api<Resumo>('/api/financeiro/resumo').then(setR).catch((e) => setErro((e as Error).message)); }, []);
@@ -96,6 +97,7 @@ function PainelResumo({ irPara }: { irPara: (a: 'receber' | 'pagar' | 'config' |
         <Numero rotulo={`MEI ${r.mei.ano}`} valor={`${Number(r.mei.usadoPct).toFixed(0)}% do limite`} tom={r.mei.nivel === 'ESTOUROU' ? 'alerta' : r.mei.nivel === 'ALERTA' ? 'aviso' : undefined} apoio={`Ainda cabe ${moeda(r.mei.restante)}`} />
       </div>
       <Painel><BarraMei mei={r.mei} /></Painel>
+      <Painel><BarraMeta podeConfigurar={podeConfigurar} /></Painel>
       <div className="grid gap-3 sm:grid-cols-2">
         <Bloco titulo="A receber dos clientes" k="receber" onClick={() => irPara('receber')} />
         <Bloco titulo="A pagar" k="pagar" onClick={() => irPara('pagar')} />
