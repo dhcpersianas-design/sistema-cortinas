@@ -46,6 +46,7 @@ export const CATEGORIAS: CategoriaMenu[] = [
   {
     id: 'compras', titulo: 'Compras', icone: 'compras', itens: [
       { titulo: 'Compras e produção', href: '/compras', permissao: 'compras.gerenciar' },
+      { titulo: 'Estoque de insumos', href: '/estoque', permissao: 'compras.gerenciar' },
       { titulo: 'Fornecedores', href: '/fornecedores', permissao: 'fornecedores.ver' },
     ],
   },

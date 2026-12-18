@@ -12,6 +12,8 @@ import { hojeLoja } from '../pedidos/dias-uteis.js';
  *    menos o custo de fábrica, costura e material (ordens de compra) do pedido. O custo de cada pedido é descontado UMA vez só:
  *    no mês do primeiro recebimento do pedido, pago ou ainda em aberto; se foi pago antes, no mês do pagamento.
  *    Custo pago depois em outro mês não desconta de novo.
+ *    Insumos com estoque (deslizante, entretela, garra, terminal): o pedido entra pelo CUSTO UNITÁRIO (linhas da ordem de compra marcadas
+ *    `estoque`, mesmo mês do primeiro recebimento) e a compra do pacote NÃO entra na meta (é caixa à parte, origem ESTOQUE): nunca os dois.
  *  - Terceirizado: receita origem TERCEIRIZADO (conta 1.05) baixada no mês. Fixo: conta 1.06. Comissão: conta 1.07.
  *  - Não entram: empréstimo, Pronampe, venda de maquininha para cobrir caixa, transferência entre contas, fatura de cartão
  *    (nenhum deles tem a origem/conta acima).
@@ -70,11 +72,16 @@ async function realizadoDoMes(db: Banco, lojaId: string, mes: string) {
                     THEN date_trunc('month', COALESCE(l.data_liquidacao, l.data_vencimento))::date
                   ELSE p.mes END AS mes_custo
         FROM lancamentos_financeiros l LEFT JOIN primeiro p ON p.pedido_id = l.pedido_id
-       WHERE l.loja_id = ${lojaId} AND l.tipo = 'DESPESA' AND l.origem = 'ORDEM_COMPRA' AND l.status <> 'CANCELADO' AND l.pedido_id IS NOT NULL)
+       WHERE l.loja_id = ${lojaId} AND l.tipo = 'DESPESA' AND l.origem = 'ORDEM_COMPRA' AND l.status <> 'CANCELADO' AND l.pedido_id IS NOT NULL),
+    est AS (
+      SELECT o.pedido_id, SUM(it.custo_total) AS v FROM ordem_compra_itens it JOIN ordens_compra o ON o.id = it.ordem_id
+       WHERE o.loja_id = ${lojaId} AND o.status <> 'CANCELADA' AND it.estoque GROUP BY o.pedido_id),
+    custo_est AS (SELECT e.v, p.mes AS mes_custo FROM est e JOIN primeiro p ON p.pedido_id = e.pedido_id)
     SELECT
       (SELECT COALESCE(SUM(v), 0) FROM rec WHERE dt BETWEEN ${ini}::date AND ${fim}::date)::text AS "recebidoDhc",
       (SELECT COALESCE(SUM(v), 0) FROM custo WHERE pago AND mes_custo = ${ini}::date)::text AS "custoPago",
       (SELECT COALESCE(SUM(v), 0) FROM custo WHERE NOT pago AND mes_custo = ${ini}::date)::text AS "custoAberto",
+      (SELECT COALESCE(SUM(v), 0) FROM custo_est WHERE mes_custo = ${ini}::date)::text AS "custoEstoque",
       (SELECT COALESCE(SUM(l.valor_liquido), 0) FROM lancamentos_financeiros l
         WHERE l.loja_id = ${lojaId} AND l.tipo = 'RECEITA' AND l.origem = 'TERCEIRIZADO' AND l.status = 'LIQUIDADO'
           AND l.data_liquidacao BETWEEN ${ini}::date AND ${fim}::date)::text AS terceirizado,
@@ -85,13 +92,13 @@ async function realizadoDoMes(db: Banco, lojaId: string, mes: string) {
         WHERE l.loja_id = ${lojaId} AND l.tipo = 'RECEITA' AND pc.codigo = '1.07' AND l.status = 'LIQUIDADO'
           AND l.data_liquidacao BETWEEN ${ini}::date AND ${fim}::date)::text AS comissao`);
   const r = rows[0] as Record<string, string>;
-  const dhc = d(r.recebidoDhc!).minus(r.custoPago!).minus(r.custoAberto!);
+  const dhc = d(r.recebidoDhc!).minus(r.custoPago!).minus(r.custoAberto!).minus(r.custoEstoque!);
   const total = dhc.plus(r.terceirizado!).plus(r.fixo!).plus(r.comissao!);
   return {
     total, origens: {
       dhcLiquido: dhc.toFixed(2), terceirizado: d(r.terceirizado!).toFixed(2), fixo: d(r.fixo!).toFixed(2), comissao: d(r.comissao!).toFixed(2),
     },
-    dhcDetalhe: { recebido: d(r.recebidoDhc!).toFixed(2), custoPago: d(r.custoPago!).toFixed(2), custoEmAberto: d(r.custoAberto!).toFixed(2) },
+    dhcDetalhe: { recebido: d(r.recebidoDhc!).toFixed(2), custoPago: d(r.custoPago!).toFixed(2), custoEmAberto: d(r.custoAberto!).toFixed(2), custoEstoque: d(r.custoEstoque!).toFixed(2) },
   };
 }
 

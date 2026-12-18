@@ -635,7 +635,7 @@ export async function lucroPedidos(db: Exec, pedidoIds: string[], lojaId: string
   const rows = await linhas<{
     pedidoId: string; numero: string; cliente: string; vendedor: string; status: string; dataVenda: string; venda: string;
     custoPrevisto: string; prevInstal: string; nOc: number; ocReal: string; nInst: number; instReal: string; outros: string;
-    taxas: string; acrescimo: string; comissaoLanc: string; nComissao: number; comissaoOrc: string; margemPrevista: string;
+    taxas: string; acrescimo: string; comissaoLanc: string; nComissao: number; comissaoOrc: string; margemPrevista: string; estoque: string;
   }>(db, sql`
     WITH ped AS (
       SELECT p.id, p.numero_pedido, p.valor_total_final, p.status_operacional, p.data_compra, p.orcamento_id,
@@ -647,6 +647,9 @@ export async function lucroPedidos(db: Exec, pedidoIds: string[], lojaId: string
         JOIN orcamento_itens_compostos i ON i.orcamento_id = ped.orcamento_id
         JOIN orcamento_componentes oc ON oc.item_composto_id = i.id JOIN produtos pr ON pr.id = oc.produto_id
        WHERE pr.categoria_id = ${CATEGORIA_INSTALACAO} GROUP BY ped.id),
+    est AS (
+      SELECT o.pedido_id, SUM(it.custo_total) AS v FROM ordem_compra_itens it JOIN ordens_compra o ON o.id = it.ordem_id
+       WHERE o.pedido_id = ANY(${ids}) AND o.status <> 'CANCELADA' AND it.estoque GROUP BY o.pedido_id),
     lanc AS (
       SELECT l.pedido_id,
              COUNT(*) FILTER (WHERE l.ordem_compra_id IS NOT NULL AND l.status <> 'CANCELADO')::int AS n_oc,
@@ -664,11 +667,11 @@ export async function lucroPedidos(db: Exec, pedidoIds: string[], lojaId: string
     SELECT ped.id AS "pedidoId", ped.numero_pedido AS numero, ped.nome_completo AS cliente, ped.vendedor, ped.status_operacional AS status,
            to_char((ped.data_compra AT TIME ZONE ${FUSO})::date, 'YYYY-MM-DD') AS "dataVenda",
            ped.valor_total_final::text AS venda, ped.custo_total_previsto::text AS "custoPrevisto", COALESCE(inst.v, 0)::text AS "prevInstal",
-           COALESCE(lanc.n_oc, 0) AS "nOc", COALESCE(lanc.oc_real, 0)::text AS "ocReal",
+           COALESCE(est.v, 0)::text AS estoque, COALESCE(lanc.n_oc, 0) AS "nOc", COALESCE(lanc.oc_real, 0)::text AS "ocReal",
            COALESCE(lanc.n_inst, 0) AS "nInst", COALESCE(lanc.inst_real, 0)::text AS "instReal", COALESCE(lanc.outros, 0)::text AS outros,
            COALESCE(lanc.taxas, 0)::text AS taxas, COALESCE(lanc.acrescimo, 0)::text AS acrescimo, COALESCE(lanc.comissao, 0)::text AS "comissaoLanc", COALESCE(lanc.n_com, 0) AS "nComissao",
            ped.comissao_valor::text AS "comissaoOrc", ped.margem_prevista_pct::text AS "margemPrevista"
-      FROM ped LEFT JOIN inst ON inst.id = ped.id LEFT JOIN lanc ON lanc.pedido_id = ped.id
+      FROM ped LEFT JOIN inst ON inst.id = ped.id LEFT JOIN lanc ON lanc.pedido_id = ped.id LEFT JOIN est ON est.pedido_id = ped.id
      ORDER BY ped.data_compra, ped.numero_pedido`);
   const aliquota = d((await parametro(db as Banco, lojaId, 'ALIQUOTA_IMPOSTO_VENDA_PCT')) ?? 0);
   const amarelo = d((await parametro(db as Banco, lojaId, 'SEMAFORO_AMARELO_MIN_PCT')) ?? 35);
@@ -677,7 +680,8 @@ export async function lucroPedidos(db: Exec, pedidoIds: string[], lojaId: string
     const venda = d(r.venda).plus(d(r.acrescimo));
     const prev = d(r.custoPrevisto);
     const prevInst = d(r.prevInstal);
-    const compras = r.nOc > 0 ? d(r.ocReal) : prev.minus(prevInst);
+    // Insumos com estoque: o custo do pedido segue pelo custo unitário (linhas `estoque` das ordens), fora do a pagar da ordem.
+    const compras = r.nOc > 0 ? d(r.ocReal).plus(d(r.estoque)) : d(r.estoque).gt(0) ? d(r.estoque) : prev.minus(prevInst);
     const instal = r.nInst > 0 ? d(r.instReal) : prevInst;
     const estimado = r.nOc === 0 || (r.nInst === 0 && prevInst.gt(0));
     const custoReal = compras.plus(instal).plus(d(r.outros));
