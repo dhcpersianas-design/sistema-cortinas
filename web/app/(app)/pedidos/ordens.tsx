@@ -8,6 +8,8 @@ import { api } from '@/lib/cliente';
 import { moeda, qtd } from '../orcamentos/formato';
 import { dataBR } from './formato';
 
+type LinhaBaixa = { produtoId: string; nome: string; unidade: string; local: string; pendente: string; saldo: string; saldoApos: string; falta: boolean };
+
 export type Ordem = {
   id: string; numero: string; pedidoId: string; pedidoNumero: string; clienteNome: string;
   fornecedorId: string | null; fornecedorNome: string | null; fornecedorCategoria: string | null; fornecedorWhatsapp: string | null;
@@ -42,6 +44,25 @@ export function CartaoOrdem({ ordem, mostrarPedido, onMudou, onErro }: {
   const [custo, setCusto] = useState('');
   const [ocupado, setOcupado] = useState(false);
   useEffect(() => { if (aberto && ordem.status === 'ABERTA') fornecedores().then(setLista); }, [aberto, ordem.status]);
+
+  // Estoque de insumos: ao enviar a ordem de COSTURA, mostra o que sai do estoque e deixa ajustar (com motivo).
+  const [baixa, setBaixa] = useState<{ linhas: LinhaBaixa[]; qtds: Record<string, string>; motivos: Record<string, string> } | null>(null);
+  async function conferirBaixa() {
+    try {
+      const r = await api<{ linhas: LinhaBaixa[] }>(`/api/pedidos/${ordem.pedidoId}/estoque?momento=COSTURA`);
+      const linhas = r.linhas.filter((l) => Number(l.pendente) > 0);
+      if (linhas.length === 0) { await agir({ acao: 'ENVIAR' }, `${ordem.numero} enviada.`); return; }
+      setBaixa({ linhas, qtds: Object.fromEntries(linhas.map((l) => [l.produtoId, l.pendente])), motivos: {} });
+    } catch { await agir({ acao: 'ENVIAR' }, `${ordem.numero} enviada.`); } // sem estoque/sem internet: segue o fluxo de sempre
+  }
+  async function enviarComBaixa() {
+    if (!baixa) return;
+    const baixasEstoque = baixa.linhas.map((l) => ({ produtoId: l.produtoId, quantidade: baixa.qtds[l.produtoId] ?? l.pendente, motivo: baixa.motivos[l.produtoId] || null }));
+    const falta = baixa.linhas.find((l) => Number(baixa.qtds[l.produtoId] ?? l.pendente) !== Number(l.pendente) && (baixa.motivos[l.produtoId] ?? '').trim().length < 3);
+    if (falta) { onErro(`Informe o motivo da mudança na baixa de ${falta.nome}.`); return; }
+    await agir({ acao: 'ENVIAR', baixasEstoque }, `${ordem.numero} enviada e estoque baixado.`);
+    setBaixa(null);
+  }
 
   async function agir(corpo: Record<string, unknown>, ok: string) {
     setOcupado(true);
@@ -106,8 +127,35 @@ export function CartaoOrdem({ ordem, mostrarPedido, onMudou, onErro }: {
             {ordem.tipo === 'COSTURA' && <Button size="sm" variant="outline" onClick={() => whatsapp('FICHA_CORTE')}>WhatsApp: ficha de corte</Button>}
             {ordem.tipo === 'FABRICA' && <Button size="sm" variant="outline" onClick={() => whatsapp('PEDIDO_FABRICA')}>WhatsApp: pedido de fábrica</Button>}
           </div>
+          {baixa && (
+            <div className="space-y-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-3">
+              <p className="text-sm font-medium">Estoque de insumos: isto vai sair do estoque ao enviar</p>
+              {baixa.linhas.map((l) => {
+                const q = baixa.qtds[l.produtoId] ?? l.pendente;
+                const mudou = Number(q) !== Number(l.pendente);
+                const apos = Number(l.saldo) - Number(q);
+                return (
+                  <div key={l.produtoId} className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="min-w-40 flex-1">{l.nome}</span>
+                    <Input className="h-8 w-24" inputMode="decimal" aria-label={`Quantidade a baixar de ${l.nome}`} value={q}
+                      onChange={(e) => setBaixa({ ...baixa, qtds: { ...baixa.qtds, [l.produtoId]: e.target.value.replace(',', '.') } })} />
+                    <span className="text-muted-foreground">{l.unidade} · saldo {Number(l.saldo).toLocaleString('pt-BR')} → {apos.toLocaleString('pt-BR')}</span>
+                    {apos < 0 && <Badge className="border-red-500/50 text-red-700 dark:text-red-400">Fica negativo</Badge>}
+                    {mudou && (
+                      <Input className="h-8 w-full sm:w-64" placeholder="Motivo da mudança (obrigatório)" value={baixa.motivos[l.produtoId] ?? ''}
+                        onChange={(e) => setBaixa({ ...baixa, motivos: { ...baixa.motivos, [l.produtoId]: e.target.value } })} />
+                    )}
+                  </div>
+                );
+              })}
+              <div className="flex gap-2">
+                <Button size="sm" disabled={ocupado} onClick={enviarComBaixa}>Enviar e baixar do estoque</Button>
+                <Button size="sm" variant="ghost" disabled={ocupado} onClick={() => setBaixa(null)}>Voltar</Button>
+              </div>
+            </div>
+          )}
           <div className="flex flex-wrap items-end gap-2 border-t pt-3">
-            {ordem.status === 'ABERTA' && <Button size="sm" disabled={ocupado || !ordem.fornecedorId} onClick={() => agir({ acao: 'ENVIAR' }, `${ordem.numero} enviada.`)}>Marcar como enviada</Button>}
+            {ordem.status === 'ABERTA' && <Button size="sm" disabled={ocupado || !ordem.fornecedorId || !!baixa} onClick={() => (ordem.tipo === 'COSTURA' ? conferirBaixa() : agir({ acao: 'ENVIAR' }, `${ordem.numero} enviada.`))}>Marcar como enviada</Button>}
             {(ordem.status === 'ABERTA' || ordem.status === 'ENVIADA') && (
               <>
                 <Input className="h-8 w-36" placeholder={`Custo real (${moeda(ordem.custoPrevisto)})`} value={custo} onChange={(e) => setCusto(e.target.value)} />

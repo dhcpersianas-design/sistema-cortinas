@@ -174,6 +174,8 @@ export async function rotasPedidos(app: FastifyInstance) {
       previsaoEntrega: dataTxt.nullish(),
       custoReal: dinheiroTxt.nullish(),
       observacoes: textoOpcional(500),
+      /** Estoque de insumos: ajuste da baixa que a ordem de costura faz ao ser enviada (motivo se a quantidade mudar). */
+      baixasEstoque: z.array(z.object({ produtoId: z.uuid(), quantidade: dinheiroTxt, motivo: z.string().trim().max(300).nullish() })).max(50).optional(),
     }).safeParse(req.body);
     if (!corpo.success) return res.code(400).send({ erro: mensagemErro(corpo.error) });
     const c = corpo.data;
@@ -186,6 +188,7 @@ export async function rotasPedidos(app: FastifyInstance) {
         ...('previsaoEntrega' in corpoBruto ? { previsaoEntrega: c.previsaoEntrega ?? null } : {}),
         ...('custoReal' in corpoBruto ? { custoReal: c.custoReal ?? null } : {}),
         ...('observacoes' in corpoBruto ? { observacoes: c.observacoes } : {}),
+        ...(c.baixasEstoque ? { baixasEstoque: c.baixasEstoque } : {}),
       });
       return { ordens: await listarOrdens(app.db, req.usuario!.lojaId, { pedidoId: r.pedidoId }) };
     } catch (e) { return falhar(res, e); }

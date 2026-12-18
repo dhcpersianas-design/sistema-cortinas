@@ -14,6 +14,7 @@ import {
   receberDoCliente, sincronizarComissao, sincronizarPagarInstalacao, sincronizarPagarOrdem, situacaoCliente, somarDias,
 } from '../financeiro/servico.js';
 import { proximoNumero } from '../empresas/numeracao.js';
+import { baixarPedido, ErroEstoque, produtosComEstoque, type AjusteBaixa } from '../estoque/servico.js';
 
 /**
  * Pedido, compras, produção e instalação (especificação v1.1, seção 9 etapas 3 a 6, e 12.4).
@@ -471,7 +472,10 @@ export async function gerarCompras(tx: Exec, pedidoId: string, lojaId: string, a
       return `OC-${hoje.slice(0, 4)}-${n!.n.padStart(4, '0')}`;
     });
     const totais = itens.map((i) => dinheiro(d(i.quantidade).mul(d(i.custoUnitario))));
-    const total = totais.reduce((s, x) => s.plus(x), d(0));
+    // Estoque de insumos: a linha fica na ordem (a costureira sabe o que levar), mas fora do valor a pagar: o caixa sai na compra do pacote.
+    const comEstoque = await produtosComEstoque(tx, lojaId, itens.map((i) => i.produtoId).filter((x): x is string => !!x));
+    const noEstoque = itens.map((i) => !!i.produtoId && comEstoque.has(i.produtoId));
+    const total = totais.reduce((s, x, k) => (noEstoque[k] ? s : s.plus(x)), d(0));
     // Prazo do fornecedor em dias úteis [suposição: o cadastro não diz se são corridos ou úteis].
     const previsao = f?.prazo != null ? somarDiasUteis(hoje, f.prazo) : null;
     const [oc] = await linhas<{ id: string }>(tx, sql`
@@ -479,9 +483,9 @@ export async function gerarCompras(tx: Exec, pedidoId: string, lojaId: string, a
       VALUES (${lojaId}, ${numero}, ${pedidoId}, ${aditivoId}, ${forn || null}, ${tipo}, ${total.toFixed(2)}, ${previsao}::date)
       RETURNING id`);
     const valores = itens.map((i, k) => sql`(${oc!.id}, ${i.itemId}, ${i.ambiente}, ${i.produtoId}, ${i.sku}, ${i.descricao},
-      ${i.unidade}::unidade_medida_enum, ${d(i.quantidade).toFixed(4)}, ${d(i.custoUnitario).toFixed(4)}, ${totais[k]!.toFixed(2)}, ${k + 1})`);
+      ${i.unidade}::unidade_medida_enum, ${d(i.quantidade).toFixed(4)}, ${d(i.custoUnitario).toFixed(4)}, ${totais[k]!.toFixed(2)}, ${k + 1}, ${noEstoque[k]!})`);
     await tx.execute(sql`INSERT INTO ordem_compra_itens (ordem_id, item_composto_id, ambiente, produto_id, sku, descricao, unidade,
-      quantidade, custo_unitario, custo_total, ordem) VALUES ${sql.join(valores, sql`, `)}`);
+      quantidade, custo_unitario, custo_total, ordem, estoque) VALUES ${sql.join(valores, sql`, `)}`);
     await sincronizarPagarOrdem(tx, oc!.id); // previsão do custo em Contas a pagar
     criadas.push(numero);
   }
@@ -504,7 +508,9 @@ export async function recalcularStatus(tx: Exec, pedidoId: string, usuarioId: st
     SELECT COUNT(*) FILTER (WHERE status <> 'CANCELADA')::int AS total,
            COUNT(*) FILTER (WHERE status IN ('ENVIADA', 'RECEBIDA'))::int AS enviadas,
            COUNT(*) FILTER (WHERE status = 'RECEBIDA')::int AS recebidas,
-           COALESCE(SUM(COALESCE(custo_real, custo_previsto)) FILTER (WHERE status = 'RECEBIDA'), 0)::text AS "custoReal"
+           (COALESCE(SUM(COALESCE(custo_real, custo_previsto)) FILTER (WHERE status = 'RECEBIDA'), 0)
+             + COALESCE((SELECT SUM(it.custo_total) FROM ordem_compra_itens it JOIN ordens_compra o2 ON o2.id = it.ordem_id
+                          WHERE o2.pedido_id = ${pedidoId} AND o2.status = 'RECEBIDA' AND it.estoque), 0))::text AS "custoReal"
       FROM ordens_compra WHERE pedido_id = ${pedidoId}`);
   const pronto = p.agendado ? 'INSTALACAO_AGENDADA' : 'PRONTO_ESTOQUE';
   const alvo = r!.total === r!.recebidas ? pronto : r!.total === r!.enviadas ? 'EM_PRODUCAO' : 'EM_COMPRA';
@@ -515,12 +521,24 @@ export async function recalcularStatus(tx: Exec, pedidoId: string, usuarioId: st
 export type AcaoOrdem = {
   acao: 'ENVIAR' | 'RECEBER' | 'CANCELAR' | 'REABRIR' | 'EDITAR';
   fornecedorId?: string | null; previsaoEntrega?: string | null; custoReal?: string | null; observacoes?: string | null;
+  /** Estoque de insumos: troca a quantidade da baixa automática da ordem de costura (motivo obrigatório se mudar). */
+  baixasEstoque?: AjusteBaixa[];
 };
+
+/** Ordem de costura enviada/recebida: baixa do estoque os insumos do pedido cujo momento da baixa é a costura (a prévia mostra o que sai). */
+async function baixarEstoqueDaOrdem(tx: Exec, u: UsuarioSessao, o: { pedidoId: string; numero: string }, ajustes?: AjusteBaixa[]) {
+  try {
+    await baixarPedido(tx, u, o.pedidoId, 'COSTURA', ajustes ?? []);
+  } catch (x) {
+    if (x instanceof ErroEstoque) throw new ErroPedido(x.message, x.status);
+    throw x;
+  }
+}
 
 export async function atualizarOrdem(db: Banco, u: UsuarioSessao, ordemId: string, e: AcaoOrdem) {
   return db.transaction(async (tx) => {
-    const [o] = await linhas<{ id: string; numero: string; status: string; pedidoId: string; fornecedorId: string | null; lojaId: string; pedidoStatus: string }>(tx, sql`
-      SELECT o.id, o.numero, o.status, o.pedido_id AS "pedidoId", o.fornecedor_id AS "fornecedorId", o.loja_id AS "lojaId",
+    const [o] = await linhas<{ id: string; numero: string; status: string; tipo: string; pedidoId: string; fornecedorId: string | null; lojaId: string; pedidoStatus: string }>(tx, sql`
+      SELECT o.id, o.numero, o.status, o.tipo, o.pedido_id AS "pedidoId", o.fornecedor_id AS "fornecedorId", o.loja_id AS "lojaId",
              p.status_operacional AS "pedidoStatus"
         FROM ordens_compra o JOIN pedidos p ON p.id = o.pedido_id WHERE o.id = ${ordemId} FOR UPDATE OF o`);
     if (!o || o.lojaId !== u.lojaId) throw new ErroPedido('Ordem de compra não encontrada.', 404);
@@ -549,11 +567,13 @@ export async function atualizarOrdem(db: Banco, u: UsuarioSessao, ordemId: strin
       if (!o.fornecedorId) throw new ErroPedido('Escolha o fornecedor antes de enviar.', 409);
       para = 'ENVIADA';
       await tx.execute(sql`UPDATE ordens_compra SET status = 'ENVIADA', enviada_em = NOW() WHERE id = ${o.id}`);
+      if (o.tipo === 'COSTURA') await baixarEstoqueDaOrdem(tx, u, o, e.baixasEstoque);
     } else if (e.acao === 'RECEBER') {
       if (!['ABERTA', 'ENVIADA'].includes(o.status)) throw new ErroPedido('Esta ordem não está aguardando entrega.', 409);
       para = 'RECEBIDA';
       await tx.execute(sql`UPDATE ordens_compra SET status = 'RECEBIDA', recebida_em = NOW(), enviada_em = COALESCE(enviada_em, NOW()),
         custo_real = COALESCE(${e.custoReal ?? null}::numeric, custo_previsto) WHERE id = ${o.id}`);
+      if (o.tipo === 'COSTURA') await baixarEstoqueDaOrdem(tx, u, o, e.baixasEstoque); // idempotente: só baixa o que ainda não saiu
     } else if (e.acao === 'CANCELAR') {
       if (!['ABERTA', 'ENVIADA'].includes(o.status)) throw new ErroPedido('Esta ordem não pode ser cancelada.', 409);
       para = 'CANCELADA';
@@ -625,6 +645,16 @@ export async function desmarcarInstalacao(db: Banco, u: UsuarioSessao, pedidoId:
  * Marca a instalação como realizada SÓ com a data (API da Gabrielly, Gabriel 17/12/2026): não conclui o pedido, não cria pós-venda e não mexe
  * em recebimento nem contas a pagar. A conclusão continua pelo aceite assinado na tela.
  */
+/** Instalação realizada: baixa os insumos que ficam com o Gabriel (garra, terminal) e cujo momento da baixa é a instalação. */
+async function baixarEstoqueDaInstalacao(tx: Exec, u: UsuarioSessao, pedidoId: string) {
+  try {
+    await baixarPedido(tx, u, pedidoId, 'INSTALACAO');
+  } catch (x) {
+    if (x instanceof ErroEstoque) throw new ErroPedido(x.message, x.status);
+    throw x;
+  }
+}
+
 export async function marcarInstalacaoRealizada(db: Banco, u: UsuarioSessao, pedidoId: string, e: { data: string; observacoes?: string | null }) {
   await db.transaction(async (tx) => {
     const p = await pedidoDoUsuario(tx, u, pedidoId, true);
@@ -636,6 +666,7 @@ export async function marcarInstalacaoRealizada(db: Banco, u: UsuarioSessao, ped
       obs_instalacao = CASE WHEN ${e.observacoes ?? null}::text IS NULL THEN obs_instalacao ELSE ${e.observacoes ?? null} END, atualizado_em = NOW() WHERE id = ${p.id}`);
     const [a, m, dia] = e.data.split('-');
     await registrarEvento(tx, p.id, u.id, 'INSTALACAO_REALIZADA', `Instalação marcada como realizada em ${dia}/${m}/${a} pela API (sem aceite assinado; o pedido segue aberto).`, { data: e.data });
+    await baixarEstoqueDaInstalacao(tx, u, p.id);
   });
 }
 
@@ -686,6 +717,7 @@ export async function registrarAceite(db: Banco, u: UsuarioSessao, pedidoId: str
     await registrarEvento(tx, p.id, u.id, 'ACEITE',
       `Cliente assinou o aceite (${e.nomeRecebedor})${ressalvas ? ' com ressalvas' : ''}${e.offline ? ', feito sem internet' : ''}.`, {}, e.offline ?? false);
     await mudarStatus(tx, p, 'INSTALADO_CONCLUIDO', u.id);
+    await baixarEstoqueDaInstalacao(tx, u, p.id);
 
     await sincronizarPagarInstalacao(tx, p.id, u.id);
     // Pós-venda: ligar para o cliente alguns dias depois (spec: +7 dias).
@@ -724,6 +756,8 @@ export async function cancelarPedido(db: Banco, u: UsuarioSessao, pedidoId: stri
     await mudarStatus(tx, p, 'CANCELADO', u.id, `Motivo: ${motivo}.`);
     if (ocs.length) await registrarEvento(tx, p.id, u.id, 'ORDEM_COMPRA', `Ordens abertas canceladas: ${ocs.map((o) => o.numero).join(', ')}.`);
     if (enviadas.length) await registrarEvento(tx, p.id, null, 'AVISO', `Ordens já enviadas ou recebidas (resolver com o fornecedor): ${enviadas.map((o) => o.numero).join(', ')}.`);
+    const [baixas] = await linhas<{ n: number }>(tx, sql`SELECT COUNT(*)::int AS n FROM estoque_movimentos WHERE pedido_id = ${p.id} AND tipo = 'BAIXA' AND estornado_em IS NULL`);
+    if (baixas!.n > 0) await registrarEvento(tx, p.id, null, 'AVISO', 'Este pedido já baixou insumos do estoque. Se o material voltou, estorne a baixa em Estoque.');
     const pago = await cancelarFinanceiroPedido(tx, p.id);
     if (pago.gt(0)) {
       await registrarEvento(tx, p.id, null, 'AVISO', `O cliente já tinha pago R$ ${pago.toFixed(2)}. Se for devolver, lance em Financeiro > A pagar.`);

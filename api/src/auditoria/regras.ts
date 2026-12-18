@@ -155,6 +155,11 @@ export const REGRAS: Record<string, Regra> = {
   'PUT /api/empresa/muse-foto': { tipo: 'EMPRESA', acao: 'Foto do botão da Muse alterada' },
   'DELETE /api/empresa/muse-foto': { tipo: 'EMPRESA', acao: 'Foto do botão da Muse removida' },
   'POST /api/empresas': { tipo: 'EMPRESA', acao: 'Empresa criada' },
+  // Estoque de insumos (0.0.135). O log permanente de cada movimento está em estoque_movimentos; aqui entra o registro geral.
+  'PUT /api/estoque/itens/:produtoId': { tipo: 'CATALOGO', acao: 'Estoque: item configurado', corpo: ['embalagem', 'fatorEmbalagem', 'local', 'minimo', 'baixaEm', 'ativo'] },
+  'POST /api/estoque/entradas': { tipo: 'FINANCEIRO', acao: 'Estoque: compra de pacote/rolo', corpo: ['produtoId', 'data', 'embalagens', 'quantidade', 'custoTotal', 'pago'] },
+  'POST /api/estoque/ajustes': { tipo: 'CATALOGO', acao: 'Estoque: ajuste/inventário', corpo: ['produtoId', 'contagem', 'diferenca', 'motivo'] },
+  'POST /api/estoque/movimentos/:id/estornar': { tipo: 'CATALOGO', acao: 'Estoque: movimento estornado', corpo: ['motivo'] },
   'PUT /api/config-pdf': { tipo: 'EMPRESA', acao: 'Layout do PDF alterado' },
   'POST /api/servicos-terceirizados': { tipo: 'FINANCEIRO', acao: 'Serviço terceirizado criado', corpo: ['dataServico', 'horaInicio', 'duracaoHoras', 'responsavelId', 'confirmarConflito'] },
   'PUT /api/servicos-terceirizados/:id': { tipo: 'FINANCEIRO', acao: 'Serviço terceirizado editado', corpo: ['dataServico', 'horaInicio', 'duracaoHoras', 'responsavelId', 'confirmarConflito'] },

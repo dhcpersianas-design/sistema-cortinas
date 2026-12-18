@@ -97,7 +97,7 @@ async function dre(db: Banco, lojaId: string, f: Filtros): Promise<Relatorio> {
     const rows = await linhas<{ id: string; cat: number | null; v: string }>(db, sql`
       SELECT it.ordem_id AS id, pr.categoria_id AS cat, SUM(it.custo_total)::text AS v
         FROM ordem_compra_itens it LEFT JOIN produtos pr ON pr.id = it.produto_id
-       WHERE it.ordem_id = ANY(${ids}) GROUP BY 1, 2`);
+       WHERE it.ordem_id = ANY(${ids}) AND NOT it.estoque GROUP BY 1, 2`);
     for (const x of rows) {
       const conta = CONTA_CMV_DA_CATEGORIA[x.cat ?? 0] ?? '3.03';
       const m = compOc.get(x.id) ?? {};

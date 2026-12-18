@@ -68,7 +68,7 @@ describe('ACEITE: Meta do mês', () => {
     // A: 500 - 200 aberto = 300 | B: 960 (cartão líquido da taxa) - 300 = 660 | C: 600 (custo de 100 ficou em fevereiro) | = 1560
     expect(r.origens).toEqual({ dhcLiquido: '1560.00', terceirizado: '150.00', fixo: '200.00', comissao: '80.00' });
     expect(r.realizado).toBe('1990.00');
-    expect(r.dhcDetalhe).toEqual({ recebido: '2060.00', custoPago: '300.00', custoEmAberto: '200.00' });
+    expect(r.dhcDetalhe).toEqual({ recebido: '2060.00', custoPago: '300.00', custoEmAberto: '200.00', custoEstoque: '0.00' });
     expect(r.meta).toBe('4000.00');
     expect(r.percentual).toBe('49.8');
     expect(r.faltam).toBe('2010.00');

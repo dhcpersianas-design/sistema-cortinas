@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { classeSelect, classeTextarea, Mensagens } from '@/components/cadastro/campos';
+import { AvisoEstoque } from '@/components/aviso-estoque';
 import {
   abrirOrcamento, calcularLocal, carregarCatalogo, type CatalogoCarregado, descartarNovo, carregarModelosCortina, carregarModelosPersiana, carregarRegraCartao, chamar, ErroApi, excluirOrcamento, gravarOrcamento,
   type Exclusao, type Item, type ModeloCortina, type ModeloPersiana, type Orcamento, type ProdutoCatalogo,
@@ -293,6 +294,7 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-4 lg:col-start-1">
       <Mensagens erro={erro ?? doc.erroSync} ok={ok} avisos={avisos} />
+      {!naoGravado && !doc.provisorio && <AvisoEstoque url={`/api/orcamentos/${doc.id}/estoque`} chave={doc.atualizadoEm} />}
       {naoGravado && (
         <p className="rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground">
           Orçamento novo, ainda não salvo. Ele só entra na lista de orçamentos quando você incluir o primeiro item.

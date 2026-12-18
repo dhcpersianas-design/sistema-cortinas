@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { classeSelect, classeTextarea, Mensagens } from '@/components/cadastro/campos';
 import { api } from '@/lib/cliente';
+import { AvisoEstoque } from '@/components/aviso-estoque';
 import { FORMAS, metros, moeda } from '../orcamentos/formato';
 import { NotasImportadas } from './notas-importadas';
 import { CartaoOrdem, type Ordem } from './ordens';
@@ -197,6 +198,7 @@ function DetalhePedido({ id, admin, onVoltar }: { id: string; admin: boolean; on
       )}
 
       <Mensagens erro={erro} ok={ok} avisos={avisos} />
+      {p.status !== 'CANCELADO' && p.status !== 'INSTALADO_CONCLUIDO' && <AvisoEstoque url={`/api/pedidos/${id}/estoque`} chave={p.status} />}
 
       {/* Fase 3 do visual novo (Ver. 0.0.70): abas no lugar da página longa. Cada aba mostra os mesmos blocos de antes. */}
       <div role="tablist" aria-label="Seções do pedido" className="-mx-1 flex gap-1 overflow-x-auto border-b px-1">
