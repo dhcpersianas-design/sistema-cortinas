@@ -6,6 +6,7 @@ import { agendarLimpezaAuditoria } from './auditoria/servico.js';
 import { agendarAlertasVencimento } from './financeiro/alertas.js';
 import { agendarLembretesAgenda } from './push/servico.js';
 import { agendarFilaLogistica } from './logistica/servico.js';
+import { agendarRobo } from './whatsapp/robo/robo.js';
 import { semearLogoOriginal } from './empresas/identidade.js';
 
 const config = lerConfig();
@@ -31,3 +32,5 @@ agendarAlertasVencimento({ db: app.db, log: { info: (m) => app.log.info(m), erro
 // Lembretes da Agenda no celular (véspera às 18h e 1 hora antes), a cada minuto (Gabriel, 16/12/2026).
 agendarLembretesAgenda({ db: app.db, log: { info: (m) => app.log.info(m), error: (m) => app.log.error(m) } });
 agendarFilaLogistica({ db: app.db, log: { info: (m) => app.log.info(m), error: (m) => app.log.error(m) } });
+// Robô de atendimento do WhatsApp (Claude): só liga com WHATSAPP_TOKEN e ANTHROPIC_API_KEY; começa com a pausa geral LIGADA e no modo TESTE.
+if (config.whatsapp) agendarRobo({ db: app.db, cfg: config.whatsapp, log: { info: (m) => app.log.info(m), error: (m) => app.log.error(m) } });

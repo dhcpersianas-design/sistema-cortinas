@@ -214,5 +214,6 @@
  *   0.0.134 Meta do mês (ganho líquido) no Financeiro e na tela inicial, com ritmo, falta por dia útil e API; migração 0092 (manual v3.30).
  *   0.0.135 Estoque de insumos (deslizante, entretela, garra, terminal): saldo, compra do pacote/rolo, baixa automática por momento, inventário, aviso de saldo e API em leitura; migração 0093 (manual v3.31).
  *   0.0.136 Atendimento IA (WhatsApp), base: webhook seguro da Meta (assinatura), recebe e envia, conversas, pausa geral e por conversa, teto de gasto da IA e log; só Presidente; migração 0094 (manual v3.32).
+ *   0.0.137 Atendimento IA (WhatsApp), robô: Claude atende em modo Teste com o manual da Gabrielly (v1), filtro de saída, ficha, cliente e rascunho vazio, passa ao Gabriel, horário e teto; sem migração (manual v3.33).
  */
-export const VERSAO_SISTEMA = '0.0.136';
+export const VERSAO_SISTEMA = '0.0.137';

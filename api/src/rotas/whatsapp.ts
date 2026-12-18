@@ -2,6 +2,8 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
 import { exigir } from '../auth/plugin.js';
 import { mensagemErro } from '../cadastros/campos.js';
+import { carregarManual } from '../whatsapp/robo/manual.js';
+import { usuarioDoRobo } from '../whatsapp/robo/ferramentas.js';
 import { assinaturaValida, verifyTokenValido } from '../whatsapp/meta.js';
 import {
   enviarTexto, ErroWa, lerConfigPainel, lerConversa, lerMidia, listarConversas, listarLog, marcarComoLida, MODOS, pausarConversa, pausarGeral,
@@ -68,8 +70,9 @@ export async function rotasWhatsapp(app: FastifyInstance) {
     const l = loja(req);
     return {
       config: await lerConfigPainel(app.db, l), uso: await resumoUso(app.db, l),
+      manual: { versaoEmVigor: carregarManual().versao },
       // só se existem; os valores nunca saem do servidor
-      servidor: { token: !!c?.token, appSecret: !!c?.appSecret, verifyToken: !!c?.verifyToken, phoneNumberId: !!c?.phoneNumberId, lojaConfigurada: c?.lojaId === l, caminhoWebhook: '/api/whatsapp/webhook' },
+      servidor: { chaveIa: !!c?.anthropicKey, usuarioRobo: !!c && !!(await usuarioDoRobo({ db: app.db, cfg: c, lojaId: l })), token: !!c?.token, appSecret: !!c?.appSecret, verifyToken: !!c?.verifyToken, phoneNumberId: !!c?.phoneNumberId, lojaConfigurada: c?.lojaId === l, caminhoWebhook: '/api/whatsapp/webhook' },
     };
   });
 

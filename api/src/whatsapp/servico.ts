@@ -420,7 +420,7 @@ export const CAMPOS_TEXTO_MAX = 4096;
  */
 export async function enviarTexto(
   db: Banco, cfg: ConfigWhatsapp,
-  a: { lojaId: string; conversaId: string; texto: string; origem: 'HUMANO' | 'ROBO'; usuarioId?: string | null },
+  a: { lojaId: string; conversaId: string; texto: string; origem: 'HUMANO' | 'ROBO' | 'SISTEMA'; usuarioId?: string | null },
 ): Promise<MensagemWa> {
   const texto = a.texto.trim();
   if (!texto) throw new ErroWa('Escreva a mensagem.');
@@ -431,7 +431,7 @@ export async function enviarTexto(
            (ultima_msg_cliente_em IS NOT NULL AND ultima_msg_cliente_em > NOW() - make_interval(hours => ${JANELA_HORAS})) AS janela
       FROM wa_conversas WHERE id = ${a.conversaId} AND loja_id = ${a.lojaId}`);
   if (!c) throw new ErroWa('Conversa não encontrada.', 404);
-  if (a.origem === 'ROBO') {
+  if (a.origem !== 'HUMANO') {
     const p = await roboPodeResponder(db, a.lojaId, a.conversaId);
     if (!p.pode) throw new ErroWa(`O robô não pode responder agora: ${p.motivo}`, 409);
   }
