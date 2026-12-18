@@ -7,6 +7,8 @@ export const ETIQUETAS = {
   FINANCEIRO: { nome: 'FINANCEIRO', cor: '#15803d', canais: ['financeiro', 'geral'] },
   /** Avisos da Agenda (ex.: reunião cancelada por duplicidade) vão por conversa direta do Sistema com o responsável. */
   AGENDA: { nome: 'AGENDA', cor: '#7c3aed', canais: [] },
+  /** Atendimento WhatsApp com IA (0.0.136): alertas de teto de gasto, pausa e conversa passada para o Gabriel. Só no #Geral. */
+  ATENDIMENTO_IA: { nome: 'ATENDIMENTO IA', cor: '#0e7490', canais: ['geral'] },
 } as const satisfies Record<string, { nome: string; cor: string; canais: readonly string[] }>;
 
 export type SetorEtiqueta = keyof typeof ETIQUETAS;

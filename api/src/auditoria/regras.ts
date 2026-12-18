@@ -155,6 +155,13 @@ export const REGRAS: Record<string, Regra> = {
   'PUT /api/empresa/muse-foto': { tipo: 'EMPRESA', acao: 'Foto do botão da Muse alterada' },
   'DELETE /api/empresa/muse-foto': { tipo: 'EMPRESA', acao: 'Foto do botão da Muse removida' },
   'POST /api/empresas': { tipo: 'EMPRESA', acao: 'Empresa criada' },
+  // Atendimento WhatsApp com IA (0.0.136): controles do Presidente. O conteúdo das mensagens nunca vai ao log (igual ao chat); o histórico fica em wa_acoes_robo.
+  'PUT /api/whatsapp/config': { tipo: 'SISTEMA', acao: 'WhatsApp IA: controles alterados', corpo: ['modo', 'horaInicio', 'horaFim', 'tetoMensalBrl', 'cambioUsdBrl', 'modeloIa', 'precoEntradaUsd', 'precoSaidaUsd', 'precoCacheUsd'] },
+  'POST /api/whatsapp/pausar': { tipo: 'SISTEMA', acao: 'WhatsApp IA: pausa geral ligada' },
+  'POST /api/whatsapp/retomar': { tipo: 'SISTEMA', acao: 'WhatsApp IA: pausa geral desligada' },
+  'POST /api/whatsapp/conversas/:id/pausar': { tipo: 'SISTEMA', acao: 'WhatsApp IA: conversa pausada' },
+  'POST /api/whatsapp/conversas/:id/retomar': { tipo: 'SISTEMA', acao: 'WhatsApp IA: conversa liberada para o robô' },
+  'POST /api/whatsapp/conversas/:id/mensagens': { tipo: 'SISTEMA', acao: 'WhatsApp IA: mensagem enviada ao cliente' },
   // Estoque de insumos (0.0.135). O log permanente de cada movimento está em estoque_movimentos; aqui entra o registro geral.
   'PUT /api/estoque/itens/:produtoId': { tipo: 'CATALOGO', acao: 'Estoque: item configurado', corpo: ['embalagem', 'fatorEmbalagem', 'local', 'minimo', 'baixaEm', 'ativo'] },
   'POST /api/estoque/entradas': { tipo: 'FINANCEIRO', acao: 'Estoque: compra de pacote/rolo', corpo: ['produtoId', 'data', 'embalagens', 'quantidade', 'custoTotal', 'pago'] },

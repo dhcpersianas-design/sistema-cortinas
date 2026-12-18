@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import pg from 'pg';
 import type { FastifyInstance } from 'fastify';
 import { criarApp } from '../src/app.js';
+import type { ConfigWhatsapp } from '../src/config.js';
 import { migrar } from '../src/db/migrar.js';
 import { OPCOES_FUSO } from '../src/db/conexao.js';
 import { ARQUIVO_EXEMPLO } from '../src/scripts/carregar-exemplo.js';
@@ -56,7 +57,7 @@ export async function criarUsuario(pool: pg.Pool, u: { email: string; perfil: 'A
   return rows[0]!.id;
 }
 
-export async function appTeste(limiteLoginPorMinuto = 1000, extra: { pastaBackups?: string; backupsManter?: number; trocaEmpresaAtiva?: boolean } = {}): Promise<FastifyInstance> {
+export async function appTeste(limiteLoginPorMinuto = 1000, extra: { pastaBackups?: string; backupsManter?: number; trocaEmpresaAtiva?: boolean; whatsapp?: ConfigWhatsapp } = {}): Promise<FastifyInstance> {
   // Os testes antigos de isolamento criam e trocam de empresa: ligam a troca. separacao-logins.test.ts roda com ela desligada (produção).
   return criarApp({ databaseUrl: URL_TESTE, porta: 0, sessaoDias: 30, cookieSeguro: false, limiteLoginPorMinuto, trocaEmpresaAtiva: true, ...extra }, { log: false });
 }

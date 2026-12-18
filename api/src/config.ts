@@ -37,6 +37,23 @@ export interface Config {
   recuperacaoChave?: string;
   /** API /api/v1 (Gabrielly): exige HTTPS (X-Forwarded-Proto). Padrão true; só desligue em teste local (API_EXIGIR_HTTPS=false). */
   apiExigirHttps?: boolean;
+  /** WhatsApp oficial (Meta Cloud API). Sem os 4 segredos o webhook responde 503 e nada é enviado. Valores só nas variáveis do Easypanel. */
+  whatsapp?: ConfigWhatsapp;
+}
+
+export interface ConfigWhatsapp {
+  /** Token permanente do usuário do sistema da Meta (WHATSAPP_TOKEN). Nunca vai para tela, log nem banco. */
+  token?: string;
+  /** App Secret do app da Meta: valida a assinatura X-Hub-Signature-256 do webhook (WHATSAPP_APP_SECRET). */
+  appSecret?: string;
+  /** Texto combinado com a Meta ao cadastrar o webhook (WHATSAPP_VERIFY_TOKEN). */
+  verifyToken?: string;
+  /** Id do número na Meta. O webhook só aceita eventos deste número (WHATSAPP_PHONE_NUMBER_ID). */
+  phoneNumberId?: string;
+  /** Empresa dona do número (WHATSAPP_LOJA_ID). Padrão: a empresa original (DHC). A Vizare nunca recebe. */
+  lojaId: string;
+  /** Versão da Graph API (WHATSAPP_API_VERSION). */
+  versaoApi: string;
 }
 
 export interface ConfigIntegracao {
@@ -69,6 +86,14 @@ export function lerConfig(env: NodeJS.ProcessEnv = process.env): Config {
     trocaEmpresaAtiva: env.TROCA_EMPRESA_ATIVA === 'true',
     recuperacaoChave: env.RECUPERACAO_CHAVE?.trim() || undefined,
     apiExigirHttps: env.API_EXIGIR_HTTPS !== 'false',
+    whatsapp: {
+      token: env.WHATSAPP_TOKEN?.trim() || undefined,
+      appSecret: env.WHATSAPP_APP_SECRET?.trim() || undefined,
+      verifyToken: env.WHATSAPP_VERIFY_TOKEN?.trim() || undefined,
+      phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID?.trim() || undefined,
+      lojaId: env.WHATSAPP_LOJA_ID?.trim() || '00000000-0000-0000-0000-000000000001',
+      versaoApi: env.WHATSAPP_API_VERSION?.trim() || 'v23.0',
+    },
     integracao: {
       tokenAgenteHash: env.INTEGRACAO_TOKEN_AGENTE_HASH?.trim().toLowerCase() || undefined,
       tokenControleHash: env.INTEGRACAO_TOKEN_CONTROLE_HASH?.trim().toLowerCase() || undefined,

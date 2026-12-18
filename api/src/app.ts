@@ -42,6 +42,7 @@ import { rotasConfigPdf } from './rotas/config-pdf.js';
 import { pluginApiExterna } from './api-externa/plugin.js';
 import { rotasApiV1 } from './rotas/api-v1.js';
 import { rotasEstoque } from './rotas/estoque.js';
+import { rotasWhatsapp } from './rotas/whatsapp.js';
 import { rotasApiTokens } from './rotas/api-tokens.js';
 import { rotasEmpresas } from './rotas/empresas.js';
 import { rotasAppIcone } from './rotas/app-icone.js';
@@ -121,5 +122,6 @@ export async function criarApp(config: Config, opcoes: { log?: boolean } = {}): 
   await app.register(rotasApiV1);
   await app.register(rotasApiTokens);
   await app.register(rotasEstoque);
+  await app.register(rotasWhatsapp);
   return app;
 }
