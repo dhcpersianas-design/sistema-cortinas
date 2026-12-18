@@ -55,6 +55,19 @@ export async function enviarTextoMeta(c: ConfigWhatsapp, para: string, texto: st
   return wamid;
 }
 
+/** Marca a mensagem do cliente como lida e mostra "digitando..." (melhor esforço: falha aqui nunca derruba o atendimento). */
+export async function mostrarDigitandoMeta(c: ConfigWhatsapp, wamidEntrada: string): Promise<void> {
+  if (!c.token || !c.phoneNumberId || !wamidEntrada) return;
+  try {
+    await fetchImpl(`${base(c)}/${c.phoneNumberId}/messages`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${c.token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', status: 'read', message_id: wamidEntrada, typing_indicator: { type: 'text' } }),
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch { /* só estética */ }
+}
+
 const MAX_MIDIA = 8 * 1024 * 1024;
 /** Baixa a mídia recebida (2 passos: id -> url -> bytes, ambos com o token). null se passar de 8 MB. */
 export async function baixarMidiaMeta(c: ConfigWhatsapp, midiaId: string): Promise<{ dados: Buffer; tipo: string } | null> {

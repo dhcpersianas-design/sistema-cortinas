@@ -49,6 +49,8 @@ Internet ──HTTPS──> Traefik (Easypanel) ──> serviço "sistema" (port
 | `WHATSAPP_PHONE_NUMBER_ID` | não | (desligado) | Id do número na Meta; o webhook só aceita eventos deste número |
 | `WHATSAPP_LOJA_ID` | não | empresa original (DHC) | Empresa dona do número. Outra empresa nunca recebe |
 | `WHATSAPP_API_VERSION` | não | `v23.0` | Versão da Graph API |
+| `ANTHROPIC_API_KEY` | não | (robô desligado) | Chave da API do Claude, **exclusiva do robô** (crie no Console da Anthropic com limite mensal próprio). Só no Easypanel |
+| `WHATSAPP_USUARIO_ID` | não | (robô não grava no ERP) | Id do usuário **Atendente - Nível 1** do robô, da mesma empresa. Nunca o Presidente nem o token da Gabrielly |
 | `SENHA_EXCLUSAO_PEDIDO` | não | `1234` | Senha que o ADMIN digita para excluir orçamento que virou pedido. A padrão é fraca: troque se quiser |
 | `ORCAMENTOS_EXCLUIR_APOS_MESES` | não | `6` | Orçamento sem pedido e sem atualização há esse tempo é excluído sozinho (`0` desliga) |
 

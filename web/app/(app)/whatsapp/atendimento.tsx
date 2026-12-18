@@ -13,8 +13,8 @@ type Config = {
   modeloIa: string; precoEntradaUsd: string; precoSaidaUsd: string; precoCacheUsd: string;
 };
 type Uso = { mes: string; iaBrl: string; metaBrl: string; tetoBrl: string; percentual: number; alertaEm80: boolean; tetoEstourado: boolean; chamadasIa: number; conversasNoMes: number; custoPorConversaBrl: string | null };
-type Servidor = { token: boolean; appSecret: boolean; verifyToken: boolean; phoneNumberId: boolean; lojaConfigurada: boolean; caminhoWebhook: string };
-type Painel = { config: Config; uso: Uso; servidor: Servidor };
+type Servidor = { chaveIa: boolean; usuarioRobo: boolean; token: boolean; appSecret: boolean; verifyToken: boolean; phoneNumberId: boolean; lojaConfigurada: boolean; caminhoWebhook: string };
+type Painel = { config: Config; uso: Uso; servidor: Servidor; manual?: { versaoEmVigor: string } };
 type Conversa = {
   id: string; telefone: string; nomePerfil: string | null; cliente: string | null; status: string; pausadaAte: string | null; pausaMotivo: string | null; naoLidas: number;
   ultimaMsgEm: string | null; janelaAberta: boolean; previa: string | null; previaDirecao: string | null; semResposta: boolean;
@@ -34,13 +34,18 @@ const ACAO: Record<string, string> = {
   MSG_RECEBIDA: 'Mensagem recebida', MSG_ENVIADA: 'Mensagem enviada', ENVIO_FALHOU: 'Envio falhou', PAUSA_GERAL: 'Pausa geral ligada', PAUSA_GERAL_DESLIGADA: 'Pausa geral desligada',
   PAUSA_CONVERSA: 'Conversa pausada', PAUSA_CONVERSA_DESLIGADA: 'Conversa liberada', CONFIG_ALTERADA: 'Controles alterados', TETO_80: 'Aviso: 80% do teto', TETO_100: 'Teto atingido, robô pausado',
   META_COBRANCA: 'Cobrança da Meta',
+  FICHA: 'Robô registrou dados do cliente', FERRAMENTA_registrar_ficha: 'Robô guardou a ficha', FERRAMENTA_criar_cliente_e_rascunho: 'Robô criou cliente e rascunho',
+  FERRAMENTA_chamar_gabriel: 'Robô chamou o Gabriel', FERRAMENTA_encerrar_conversa: 'Robô encerrou a conversa', CLIENTE_CRIADO: 'Cliente criado pelo robô',
+  RASCUNHO_CRIADO: 'Rascunho de orçamento criado', RASCUNHO_ATUALIZADO: 'Rascunho atualizado', RASCUNHO_FALHOU: 'Rascunho não gravado', CHAMOU_GABRIEL: 'Passou para o Gabriel',
+  FILTRO_BLOQUEOU: 'Filtro de saída bloqueou a resposta', GATILHO_DIRETO: 'Gatilho direto (pessoa, desconto ou fechamento)', FORA_HORARIO: 'Confirmou recebimento fora do horário',
+  MEDIDA_ESTRANHA: 'Medida estranha', SUGESTAO_CRIADA: 'Sugestão criada (modo sombra)', CONVERSA_ENCERRADA: 'Conversa encerrada', ROBO_ERRO: 'Falha do robô',
 };
 const ENTREGA: Record<string, string> = { RECEBIDA: '', ENVIANDO: 'enviando…', ENVIADA: 'enviada', ENTREGUE: 'entregue', LIDA: 'lida', FALHOU: 'FALHOU' };
 const reais = (v: string | number) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const fone = (t: string) => { const d = t.replace(/^55/, ''); return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : `+${t}`; };
 const erroDe = (e: unknown) => (e instanceof TypeError ? 'Sem internet.' : (e as Error).message);
 
-/** Atendimento IA (WhatsApp): conversas, controles (pausa, teto, horário) e log. Só o Presidente. O robô entra na próxima etapa. */
+/** Atendimento IA (WhatsApp): conversas, controles (pausa, teto, horário) e log. Só o Presidente. O robô (Claude) responde só no modo Teste; Sombra e Automático chegam nas próximas etapas. */
 export function AtendimentoIa() {
   const [aba, setAba] = useState<'conversas' | 'controles' | 'log'>('conversas');
   const [painel, setPainel] = useState<Painel | null>(null);
@@ -235,7 +240,7 @@ function Controles({ painel, onSalvo, onErro }: { painel: Painel; onSalvo: (m: s
           <label className="flex flex-col gap-1 text-xs"><span>Preço saída (US$ por milhão)</span><Input inputMode="decimal" value={f.precoSaidaUsd} onChange={set('precoSaidaUsd')} /></label>
           <label className="flex flex-col gap-1 text-xs"><span>Preço cache lido (US$ por milhão)</span><Input inputMode="decimal" value={f.precoCacheUsd} onChange={set('precoCacheUsd')} /></label>
         </div>
-        <p className="mt-2 text-xs text-muted-foreground">Fora do horário normal o robô só confirma o recebimento e continua de manhã (etapa do robô).</p>
+        <p className="mt-2 text-xs text-muted-foreground">Fora do horário normal o robô só confirma o recebimento, uma vez, e continua de manhã.</p>
         <Button className="mt-3" onClick={salvar}>Salvar controles</Button>
       </Painel>
       <Painel titulo="Conexão com a Meta (no servidor)">
@@ -243,6 +248,12 @@ function Controles({ painel, onSalvo, onErro }: { painel: Painel; onSalvo: (m: s
           {item('WHATSAPP_TOKEN', s.token)}{item('WHATSAPP_APP_SECRET', s.appSecret)}{item('WHATSAPP_VERIFY_TOKEN', s.verifyToken)}{item('WHATSAPP_PHONE_NUMBER_ID', s.phoneNumberId)}
           {item('Esta empresa é a dona do número (WHATSAPP_LOJA_ID)', s.lojaConfigurada)}
         </ul>
+        <h4 className="mt-3 text-sm font-medium">Robô (Claude)</h4>
+        <ul className="space-y-1 text-sm">
+          {item('ANTHROPIC_API_KEY (chave do Claude)', s.chaveIa)}
+          {item('WHATSAPP_USUARIO_ID (usuário Atendente - Nível 1 do robô)', s.usuarioRobo)}
+        </ul>
+        <p className="mt-2 text-xs text-muted-foreground">Manual em vigor: <strong>{painel.manual?.versaoEmVigor ?? '-'}</strong>. Sem a chave do Claude o robô fica desligado (a conversa só é recebida e gravada). Sem o usuário, o robô atende mas não cria cliente nem rascunho: chama o Gabriel.</p>
         <p className="mt-2 text-xs text-muted-foreground">Os valores ficam só nas variáveis do Easypanel; nunca aparecem aqui. No painel da Meta, cadastre o webhook como <code>https://SEU-DOMÍNIO{s.caminhoWebhook}</code> com o campo <strong>messages</strong>.</p>
       </Painel>
     </div>

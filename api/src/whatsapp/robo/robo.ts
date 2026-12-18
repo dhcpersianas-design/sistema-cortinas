@@ -1,0 +1,333 @@
+import { sql } from 'drizzle-orm';
+import type { Banco } from '../../db/conexao.js';
+import type { ConfigWhatsapp } from '../../config.js';
+import { publicarAvisoSistema } from '../../chat/avisos-sistema.js';
+import { mostrarDigitandoMeta } from '../meta.js';
+import {
+  enviarTexto, lerConfigPainel, registrarAcao, registrarUsoIA, resumoUso, roboPodeResponder, verificarTeto, type ConfigPainel,
+} from '../servico.js';
+import { chamarClaude, type BlocoEntrada, type MensagemClaude } from './claude.js';
+import { executarFerramenta, FERRAMENTAS, lerFicha, contarFotos, ROTULO_MOTIVO, type ContextoFerramentas, type MotivoHandoff } from './ferramentas.js';
+import { filtrarSaida, gatilhoDireto } from './filtro.js';
+import { carregarManual } from './manual.js';
+
+/**
+ * Robô de atendimento do WhatsApp (PR 2 de 4, Gabriel, 18/12/2026).
+ *  - Só responde no modo TESTE (envia) e SOMBRA (só guarda a sugestão). AUTOMÁTICO fica para o PR 4: aqui não responde.
+ *  - Só com pausa geral desligada e a conversa liberada (roboPodeResponder). Teto de gasto conferido a cada chamada.
+ *  - Junta mensagens picadas (espera de silêncio), uma conversa por vez, no máximo RODADAS_MAX rodadas de ferramenta por resposta.
+ *  - Toda resposta passa pelo filtro de saída (filtro.ts) antes de ir à Meta; se reprovar, não envia e chama o Gabriel.
+ *  - Fora do horário: uma única confirmação de recebimento, sem IA.
+ */
+export const ESPERA_SILENCIO_SEG = 8;
+export const RODADAS_MAX = 6;
+export const CHAMADAS_POR_HORA = 20;
+export const CHAMADAS_POR_DIA = 80;
+const HISTORICO = 40;
+const MAX_FOTOS_NA_CHAMADA = 3;
+const MAX_BYTES_FOTO = 4 * 1024 * 1024;
+
+export const TEXTO_FORA_HORARIO = 'Oi! Aqui é a assistente virtual da DHC Persianas e Cortinas. Recebi sua mensagem. Agora estamos fora do horário de atendimento, mas amanhã de manhã eu continuo por aqui. Se quiser adiantar, me conta seu nome e seu bairro e manda uma foto do local.';
+export const TEXTO_CHAMANDO_GABRIEL = 'Entendi! Vou chamar o Gabriel para continuar com você por aqui. Ele responde assim que puder.';
+export const TEXTO_ENCERRAMENTO = 'Tudo bem, obrigada pelo contato! Se precisar, é só chamar por aqui.';
+
+export interface DepsRobo {
+  db: Banco; cfg: ConfigWhatsapp;
+  dormir?: (ms: number) => Promise<void>;
+  /** Hora atual (testes). */
+  agora?: () => Date;
+  esperaSeg?: number;
+}
+export type ResultadoRobo = 'RESPONDIDO' | 'SUGESTAO' | 'FORA_HORARIO' | 'HANDOFF' | 'ENCERRADA' | 'ERRO' | 'NADA';
+
+const emProcesso = new Set<string>();
+const dormirPadrao = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+async function linhas<T>(db: Banco, q: ReturnType<typeof sql>): Promise<T[]> {
+  return (await db.execute(q)).rows as T[];
+}
+
+/** Hora cheia (0 a 23) em Curitiba. */
+export function horaEmCuritiba(d: Date): number {
+  return Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', hour12: false }).format(d)) % 24;
+}
+const dataHoraBr = (d: Date) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }).format(d);
+
+// ───────────────────────── ciclo ─────────────────────────
+
+/** Conversas com mensagem do cliente ainda sem resposta (humana ou do robô) e já em silêncio. O resto (pausa, modo, horário) é conferido em processarConversa. */
+export async function conversasPendentes(db: Banco, lojaId: string, esperaSeg = ESPERA_SILENCIO_SEG): Promise<string[]> {
+  const r = await linhas<{ id: string }>(db, sql`
+    SELECT c.id FROM wa_conversas c
+     WHERE c.loja_id = ${lojaId} AND (c.status = 'ROBO' OR (c.status = 'PAUSADA' AND c.pausada_ate IS NOT NULL AND c.pausada_ate <= NOW()))
+       AND EXISTS (SELECT 1 FROM wa_mensagens m WHERE m.conversa_id = c.id AND m.direcao = 'ENTRADA'
+             AND m.criado_em > COALESCE((SELECT MAX(criado_em) FROM wa_mensagens s WHERE s.conversa_id = c.id AND s.direcao = 'SAIDA' AND s.origem IN ('ROBO', 'HUMANO')), 'epoch'::timestamptz))
+       AND (SELECT MAX(criado_em) FROM wa_mensagens m WHERE m.conversa_id = c.id AND m.direcao = 'ENTRADA') < NOW() - make_interval(secs => ${esperaSeg})
+     ORDER BY c.ultima_msg_em LIMIT 20`);
+  return r.map((x) => x.id);
+}
+
+export async function tickRobo(deps: DepsRobo): Promise<ResultadoRobo[]> {
+  const ids = await conversasPendentes(deps.db, deps.cfg.lojaId, deps.esperaSeg);
+  return Promise.all(ids.map((id) => processarConversa(deps, id)));
+}
+
+export function agendarRobo(deps: DepsRobo & { log: { info: (m: string) => void; error: (m: string) => void } }, cadaMs = 3000): () => void {
+  if (!deps.cfg.anthropicKey || !deps.cfg.token) { deps.log.info('Robô do WhatsApp desligado (faltam WHATSAPP_TOKEN ou ANTHROPIC_API_KEY).'); return () => {}; }
+  let rodando = false;
+  const t = setInterval(() => {
+    if (rodando) return;
+    rodando = true;
+    tickRobo(deps).catch((e) => deps.log.error(`Robô do WhatsApp: ${e instanceof Error ? e.message : 'erro'}`)).finally(() => { rodando = false; });
+  }, cadaMs);
+  t.unref();
+  deps.log.info('Robô do WhatsApp ligado (vigia as conversas a cada 3 s).');
+  return () => clearInterval(t);
+}
+
+// ───────────────────────── uma conversa ─────────────────────────
+
+type Pendente = { id: string; tipo: string; texto: string | null; wamid: string | null; midiaStatus: string | null; criadoEm: Date };
+
+export async function processarConversa(deps: DepsRobo, conversaId: string): Promise<ResultadoRobo> {
+  if (emProcesso.has(conversaId)) return 'NADA';
+  emProcesso.add(conversaId);
+  try { return await processar(deps, conversaId); } finally { emProcesso.delete(conversaId); }
+}
+
+async function processar(deps: DepsRobo, conversaId: string): Promise<ResultadoRobo> {
+  const { db, cfg } = deps;
+  const lojaId = cfg.lojaId;
+  const dormir = deps.dormir ?? dormirPadrao;
+  const agora = deps.agora ?? (() => new Date());
+  if (!cfg.anthropicKey || !cfg.token) return 'NADA';
+
+  const painel = await lerConfigPainel(db, lojaId);
+  if (painel.modo === 'AUTOMATICO') return 'NADA'; // liberado só no PR 4
+  if (!(await roboPodeResponder(db, lojaId, conversaId)).pode) return 'NADA';
+
+  const [conv] = await linhas<{ telefone: string; clienteId: string | null; nomePerfil: string | null; janela: boolean }>(db, sql`
+    SELECT telefone, cliente_id AS "clienteId", nome_perfil AS "nomePerfil",
+           (ultima_msg_cliente_em IS NOT NULL AND ultima_msg_cliente_em > NOW() - interval '24 hours') AS janela
+      FROM wa_conversas WHERE id = ${conversaId} AND loja_id = ${lojaId}`);
+  if (!conv || !conv.janela) return 'NADA';
+
+  const pendentes = await linhas<Pendente>(db, sql`
+    SELECT id, tipo, texto, wamid, midia_status AS "midiaStatus", criado_em AS "criadoEm" FROM wa_mensagens
+     WHERE conversa_id = ${conversaId} AND direcao = 'ENTRADA'
+       AND criado_em > COALESCE((SELECT MAX(criado_em) FROM wa_mensagens s WHERE s.conversa_id = ${conversaId} AND s.direcao = 'SAIDA' AND s.origem IN ('ROBO', 'HUMANO')), 'epoch'::timestamptz)
+     ORDER BY criado_em, id`);
+  if (!pendentes.length) return 'NADA';
+  const ultima = pendentes[pendentes.length - 1]!;
+  const idadeMs = Date.now() - new Date(ultima.criadoEm).getTime();
+  if (idadeMs < (deps.esperaSeg ?? ESPERA_SILENCIO_SEG) * 1000) return 'NADA';
+  // Foto ainda baixando: espera um pouco para o robô enxergar (no máximo 45 s).
+  if (pendentes.some((p) => p.midiaStatus === 'PENDENTE' && Date.now() - new Date(p.criadoEm).getTime() < 45_000)) return 'NADA';
+
+  // Falha técnica recente: espera 60 s; 3 em 10 min chama o Gabriel.
+  const [err] = await linhas<{ n: number; recente: boolean }>(db, sql`SELECT COUNT(*)::int AS n, COALESCE(bool_or(criado_em > NOW() - interval '60 seconds'), false) AS recente
+    FROM wa_acoes_robo WHERE conversa_id = ${conversaId} AND tipo = 'ROBO_ERRO' AND criado_em > NOW() - interval '10 minutes'`);
+  if (err!.n >= 3) { await aplicarHandoff(deps, conversaId, conv, { motivo: 'FALHA_TECNICA', resumo: 'O robô falhou 3 vezes seguidas nesta conversa. Assumir.' }); return 'HANDOFF'; }
+  if (err!.recente) return 'NADA';
+
+  const ctxBase = { db, cfg, lojaId, conversaId, telefone: conv.telefone, nomePerfil: conv.nomePerfil };
+
+  // Horário: fora dele só confirma o recebimento, uma vez, e sem gastar IA.
+  const hora = horaEmCuritiba(agora());
+  if (hora < painel.horaInicio || hora >= painel.horaFim) {
+    const [ja] = await linhas<{ n: number }>(db, sql`SELECT COUNT(*)::int AS n FROM wa_acoes_robo WHERE conversa_id = ${conversaId} AND tipo = 'FORA_HORARIO' AND criado_em > NOW() - interval '12 hours'`);
+    if (ja!.n > 0) return 'NADA';
+    await enviarFixa(deps, conversaId, conv.clienteId, TEXTO_FORA_HORARIO, 'SISTEMA', ultima.wamid);
+    await registrarAcao(db, { lojaId, conversaId, clienteId: conv.clienteId, tipo: 'FORA_HORARIO' });
+    return 'FORA_HORARIO';
+  }
+
+  // Atalhos sem IA: pediu uma pessoa, desconto ou fechamento (Manual, seção 8).
+  const gatilho = gatilhoDireto(pendentes.map((p) => p.texto ?? '').join(' \n '));
+  if (gatilho) {
+    await registrarAcao(db, { lojaId, conversaId, clienteId: conv.clienteId, tipo: 'GATILHO_DIRETO', detalhe: { gatilho } });
+    const motivo: MotivoHandoff = gatilho === 'PEDIDO_HUMANO' ? 'PEDIDO_HUMANO' : gatilho === 'DESCONTO' ? 'DESCONTO' : 'FECHAMENTO';
+    if (painel.modo === 'TESTE') await enviarFixa(deps, conversaId, conv.clienteId, TEXTO_CHAMANDO_GABRIEL, 'ROBO', ultima.wamid);
+    await aplicarHandoff(deps, conversaId, conv, { motivo, resumo: `Gatilho automático (${ROTULO_MOTIVO[motivo]}). Ler a conversa.` });
+    return 'HANDOFF';
+  }
+
+  // Limites de segurança por conversa (evita laço e gasto).
+  const [lim] = await linhas<{ hora: number; dia: number }>(db, sql`SELECT
+      COUNT(*) FILTER (WHERE criado_em > NOW() - interval '1 hour')::int AS hora, COUNT(*) FILTER (WHERE criado_em > NOW() - interval '24 hours')::int AS dia
+    FROM wa_uso WHERE conversa_id = ${conversaId} AND tipo = 'IA'`);
+  if (lim!.hora >= CHAMADAS_POR_HORA || lim!.dia >= CHAMADAS_POR_DIA) {
+    await aplicarHandoff(deps, conversaId, conv, { motivo: 'LIMITE_DE_CHAMADAS', resumo: 'A conversa passou do limite de chamadas da IA. Assumir.' });
+    return 'HANDOFF';
+  }
+  if ((await resumoUso(db, lojaId)).tetoEstourado) { await verificarTeto(db, lojaId); return 'NADA'; }
+
+  const manual = carregarManual();
+  const ctx: ContextoFerramentas = { ...ctxBase, clienteId: conv.clienteId, handoff: null, encerrar: null };
+  const inicio = new Date();
+  void mostrarDigitandoMeta(cfg, ultima.wamid ?? '');
+
+  try {
+    const { mensagens, ficha } = await montarMensagens(deps, conversaId, pendentes);
+    const sistemaContexto = contextoDinamico(painel, conv, ficha, await contarFotos(db, conversaId), agora());
+    let texto = '';
+    let fechou = false;
+    for (let rodada = 0; rodada < RODADAS_MAX; rodada++) {
+      const resp = await chamarClaude(cfg.anthropicKey, { modelo: painel.modeloIa, sistema: manual.texto, contexto: sistemaContexto, ferramentas: FERRAMENTAS, mensagens }, dormir);
+      const u = resp.usage;
+      const uso = await registrarUsoIA(db, {
+        lojaId, conversaId, modelo: painel.modeloIa,
+        tokensEntrada: (u.input_tokens ?? 0) + Math.round((u.cache_creation_input_tokens ?? 0) * 1.25), tokensSaida: u.output_tokens ?? 0, tokensCache: u.cache_read_input_tokens ?? 0,
+      });
+      if (uso.resumo.tetoEstourado) return 'NADA'; // verificarTeto já ligou a pausa geral e avisou o Gabriel
+      const usos = resp.content.filter((b): b is Extract<typeof b, { type: 'tool_use' }> => b.type === 'tool_use');
+      texto = resp.content.filter((b): b is Extract<typeof b, { type: 'text' }> => b.type === 'text').map((b) => b.text).join('\n').trim();
+      if (!usos.length || resp.stop_reason !== 'tool_use') { fechou = true; break; }
+      mensagens.push({ role: 'assistant', content: resp.content as BlocoEntrada[] });
+      const resultados: BlocoEntrada[] = [];
+      for (const t of usos) {
+        const r = await executarFerramenta(ctx, t.name, t.input ?? {}, manual.versao);
+        await registrarAcao(db, { lojaId, conversaId, clienteId: ctx.clienteId, tipo: `FERRAMENTA_${t.name}`.slice(0, 40), detalhe: { ok: !r.erro } });
+        resultados.push({ type: 'tool_result', tool_use_id: t.id, content: r.texto, ...(r.erro ? { is_error: true } : {}) });
+      }
+      mensagens.push({ role: 'user', content: resultados });
+    }
+    if (!fechou && !texto) { ctx.handoff ??= { motivo: 'FALHA_TECNICA', resumo: 'O robô não conseguiu fechar uma resposta.' }; }
+    await db.execute(sql`UPDATE wa_conversas SET manual_versao = ${manual.versao} WHERE id = ${conversaId}`);
+
+    if (ctx.encerrar && !texto) texto = TEXTO_ENCERRAMENTO;
+    if (ctx.handoff && !texto) texto = TEXTO_CHAMANDO_GABRIEL;
+
+    // Envio (ou sugestão): blocos curtos, filtro de saída em cada um.
+    let resultado: ResultadoRobo = 'NADA';
+    if (texto) {
+      const blocos = dividirEmBlocos(texto);
+      const filtrados = blocos.map((b) => filtrarSaida(b));
+      const reprovado = filtrados.find((f) => !f.ok);
+      if (reprovado) {
+        await registrarAcao(db, { lojaId, conversaId, clienteId: ctx.clienteId, tipo: 'FILTRO_BLOQUEOU', detalhe: { motivos: [...new Set(filtrados.flatMap((f) => f.motivos))] } });
+        ctx.handoff = { motivo: 'FILTRO_DE_SAIDA', resumo: `A resposta do robô foi bloqueada (${[...new Set(filtrados.flatMap((f) => f.motivos))].join(', ')}). Responder ao cliente.` };
+      } else if (painel.modo === 'SOMBRA') {
+        await db.execute(sql`INSERT INTO wa_sugestoes (loja_id, conversa_id, texto) VALUES (${lojaId}, ${conversaId}, ${filtrados.map((f) => f.texto).join('\n\n')})`);
+        await db.execute(sql`UPDATE wa_conversas SET status = 'AGUARDANDO_APROVACAO' WHERE id = ${conversaId} AND status IN ('ROBO', 'PAUSADA')`);
+        await registrarAcao(db, { lojaId, conversaId, clienteId: ctx.clienteId, tipo: 'SUGESTAO_CRIADA' });
+        resultado = 'SUGESTAO';
+      } else {
+        let primeira: string | null = null;
+        for (const f of filtrados) {
+          await dormir(Math.min(9000, Math.max(1200, Math.round((f.texto.length / 3.5) * 1000))));
+          void mostrarDigitandoMeta(cfg, ultima.wamid ?? '');
+          const m = await enviarTexto(db, cfg, { lojaId, conversaId, texto: f.texto, origem: 'ROBO' });
+          primeira ??= m.id;
+        }
+        if (primeira) await db.execute(sql`UPDATE wa_uso SET mensagem_id = ${primeira} WHERE conversa_id = ${conversaId} AND tipo = 'IA' AND mensagem_id IS NULL AND criado_em >= ${inicio.toISOString()}::timestamptz`);
+        resultado = 'RESPONDIDO';
+      }
+    }
+
+    if (ctx.encerrar) {
+      await db.execute(sql`UPDATE wa_conversas SET status = 'ENCERRADA', pausa_motivo = ${ctx.encerrar.motivo.slice(0, 300)} WHERE id = ${conversaId}`);
+      await registrarAcao(db, { lojaId, conversaId, clienteId: ctx.clienteId, tipo: 'CONVERSA_ENCERRADA', detalhe: { motivo: ctx.encerrar.motivo } });
+      return 'ENCERRADA';
+    }
+    if (ctx.handoff) { await aplicarHandoff(deps, conversaId, { ...conv, clienteId: ctx.clienteId }, ctx.handoff); return 'HANDOFF'; }
+    return resultado;
+  } catch (e) {
+    const motivo = e instanceof Error ? e.message.slice(0, 200) : 'erro';
+    await registrarAcao(db, { lojaId, conversaId, clienteId: ctx.clienteId, tipo: 'ROBO_ERRO', detalhe: { motivo } });
+    return 'ERRO';
+  }
+}
+
+// ───────────────────────── peças ─────────────────────────
+
+async function enviarFixa(deps: DepsRobo, conversaId: string, _clienteId: string | null, texto: string, origem: 'ROBO' | 'SISTEMA', wamid: string | null) {
+  const f = filtrarSaida(texto);
+  if (!f.ok) throw new Error('Texto fixo reprovado pelo filtro de saída.');
+  void mostrarDigitandoMeta(deps.cfg, wamid ?? '');
+  await enviarTexto(deps.db, deps.cfg, { lojaId: deps.cfg.lojaId, conversaId, texto: f.texto, origem });
+}
+
+/** Passa para o Gabriel: pausa a conversa (aguardando), registra e avisa no chat do Sistema. Depois disso o robô fica quieto até ser liberado. */
+export async function aplicarHandoff(
+  deps: DepsRobo, conversaId: string, conv: { clienteId: string | null; nomePerfil: string | null; telefone: string }, h: { motivo: MotivoHandoff; resumo: string },
+): Promise<void> {
+  const { db, cfg } = deps;
+  await db.execute(sql`UPDATE wa_conversas SET status = 'AGUARDANDO_GABRIEL', pausa_motivo = ${ROTULO_MOTIVO[h.motivo]}, pausada_ate = NULL WHERE id = ${conversaId} AND loja_id = ${cfg.lojaId}`);
+  await registrarAcao(db, { lojaId: cfg.lojaId, conversaId, clienteId: conv.clienteId, tipo: 'CHAMOU_GABRIEL', detalhe: { motivo: h.motivo, resumo: h.resumo.slice(0, 600) } });
+  const quem = conv.nomePerfil ? `${conv.nomePerfil} (${conv.telefone})` : conv.telefone;
+  try {
+    await publicarAvisoSistema(db, { lojaId: cfg.lojaId, setor: 'ATENDIMENTO_IA', texto: `Atendimento WhatsApp precisa de você: ${quem}. Motivo: ${ROTULO_MOTIVO[h.motivo]}. ${h.resumo}`.slice(0, 1500) });
+  } catch { /* o aviso nunca derruba o fluxo; o log já guardou o fato */ }
+}
+
+export function dividirEmBlocos(texto: string): string[] {
+  const b = texto.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean);
+  if (b.length <= 3) return b;
+  return [b[0]!, b[1]!, b.slice(2).join('\n')];
+}
+
+function contextoDinamico(p: ConfigPainel, conv: { nomePerfil: string | null; clienteId: string | null }, ficha: Record<string, unknown>, fotos: number, agora: Date): string {
+  return [
+    '# Contexto técnico desta conversa (não faz parte do manual; nunca mencione ao cliente)',
+    `- Agora: ${dataHoraBr(agora)} em Curitiba. Atendimento normal das ${p.horaInicio}h às ${p.horaFim}h.`,
+    '- O telefone do cliente já está registrado: não peça.',
+    `- Nome no perfil do WhatsApp: ${conv.nomePerfil ?? 'não informado'} (pode não ser o nome real; pergunte como prefere ser chamado).`,
+    `- Cadastro no ERP para este telefone: ${conv.clienteId ? 'SIM' : 'não'}. NUNCA diga isso ao cliente (Manual, seção 9). Se for SIM e a pessoa falar de pedido, entrega ou pagamento em andamento, chame o Gabriel.`,
+    `- Fotos recebidas nesta conversa: ${fotos}.`,
+    `- Ficha já registrada: ${JSON.stringify(ficha)}`,
+    '- Registre cada dado novo com registrar_ficha. Quando a ficha tiver o mínimo, use criar_cliente_e_rascunho. Para passar ao Gabriel use chamar_gabriel; para parar, encerrar_conversa.',
+    '- Seu texto final vai direto ao cliente no WhatsApp: sem markdown (sem asteriscos, sem listas numeradas), no máximo 3 blocos curtos separados por linha em branco, sem citar ferramentas, ficha ou rascunho.',
+    '- Nunca informe preço, valor, desconto, percentual ou parcela calculada. Pagamento: só a frase do manual (crédito em até 4x sem juros, Pix, débito, dinheiro).',
+  ].join('\n');
+}
+
+const FOTOS_OK = /^image\/(jpeg|png|webp|gif)$/;
+
+function descrever(m: { direcao: string; origem: string; tipo: string; texto: string | null; midiaTipo: string | null }): string {
+  if (m.direcao === 'SAIDA') return m.origem === 'HUMANO' ? `[Gabriel respondeu pelo sistema] ${m.texto ?? ''}` : (m.texto ?? '');
+  switch (m.tipo) {
+    case 'text': return m.texto ?? '';
+    case 'image': return `[foto enviada]${m.texto ? ` ${m.texto}` : ''}`;
+    case 'audio': return '[áudio enviado, não transcrito: peça com gentileza para escrever]';
+    case 'document': return `[arquivo enviado${m.midiaTipo ? ` (${m.midiaTipo})` : ''}]${m.texto ? ` ${m.texto}` : ''}`;
+    case 'video': return '[vídeo enviado, não visualizado]';
+    case 'sticker': return '[figurinha]';
+    case 'location': return `[localização enviada] ${m.texto ?? ''}`;
+    case 'reaction': return `[reagiu com ${m.texto ?? 'emoji'}]`;
+    default: return m.texto ?? '[mensagem de tipo não suportado]';
+  }
+}
+
+async function montarMensagens(deps: DepsRobo, conversaId: string, pendentes: Pendente[]): Promise<{ mensagens: MensagemClaude[]; ficha: Record<string, unknown> }> {
+  const { db, cfg } = deps;
+  const hist = (await linhas<{ id: string; direcao: string; origem: string; tipo: string; texto: string | null; midiaTipo: string | null }>(db, sql`
+    SELECT id, direcao, origem, tipo, texto, midia_tipo AS "midiaTipo" FROM wa_mensagens WHERE conversa_id = ${conversaId} ORDER BY criado_em DESC, id DESC LIMIT ${HISTORICO}`)).reverse();
+  const idsPendentes = new Set(pendentes.map((p) => p.id));
+  const fotosIds = hist.filter((m) => idsPendentes.has(m.id) && m.tipo === 'image').slice(-MAX_FOTOS_NA_CHAMADA).map((m) => m.id);
+  const fotos = new Map<string, { tipo: string; b64: string }>();
+  for (const id of fotosIds) {
+    const [f] = await linhas<{ dados: Buffer; tipo: string }>(db, sql`SELECT midia_dados AS dados, midia_tipo AS tipo FROM wa_mensagens WHERE id = ${id} AND loja_id = ${cfg.lojaId} AND midia_dados IS NOT NULL`);
+    if (f && FOTOS_OK.test(f.tipo) && f.dados.length <= MAX_BYTES_FOTO) fotos.set(id, { tipo: f.tipo, b64: f.dados.toString('base64') });
+  }
+  const out: MensagemClaude[] = [];
+  const empurrar = (role: 'user' | 'assistant', blocos: BlocoEntrada[]) => {
+    const ult = out[out.length - 1];
+    if (ult && ult.role === role) (ult.content as BlocoEntrada[]).push(...blocos);
+    else out.push({ role, content: blocos });
+  };
+  for (const m of hist) {
+    const role = m.direcao === 'ENTRADA' ? 'user' : 'assistant';
+    const t = descrever(m).trim();
+    const blocos: BlocoEntrada[] = [];
+    const foto = fotos.get(m.id);
+    if (foto) blocos.push({ type: 'image', source: { type: 'base64', media_type: foto.tipo, data: foto.b64 } });
+    if (t) blocos.push({ type: 'text', text: t });
+    if (blocos.length) empurrar(role, blocos);
+  }
+  while (out.length && out[0]!.role === 'assistant') out.shift();
+  if (out.length && out[out.length - 1]!.role === 'assistant') {
+    out.push({ role: 'user', content: [{ type: 'text', text: '[sistema: a mensagem do cliente acima chegou fora do horário e só recebeu a confirmação de recebimento. Continue o atendimento agora.]' }] });
+  }
+  return { mensagens: out, ficha: await lerFicha(db, cfg.lojaId, conversaId) };
+}

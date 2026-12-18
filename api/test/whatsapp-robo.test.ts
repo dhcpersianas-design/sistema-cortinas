@@ -1,0 +1,409 @@
+import { createHmac, randomUUID } from 'node:crypto';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import type pg from 'pg';
+import type { FastifyInstance } from 'fastify';
+import { appTeste, bancoLimpo, criarUsuario, entrar, LOJA } from './ajuda.js';
+import type { ConfigWhatsapp } from '../src/config.js';
+import { usarFetch } from '../src/whatsapp/meta.js';
+import { usarFetchClaude, type RespostaClaude } from '../src/whatsapp/robo/claude.js';
+import { filtrarSaida, gatilhoDireto, medidaEstranha, tirarTravessao } from '../src/whatsapp/robo/filtro.js';
+import { carregarManual } from '../src/whatsapp/robo/manual.js';
+import { conversasPendentes, dividirEmBlocos, horaEmCuritiba, processarConversa, TEXTO_FORA_HORARIO, type DepsRobo } from '../src/whatsapp/robo/robo.js';
+import { usuarioDoRobo } from '../src/whatsapp/robo/ferramentas.js';
+
+/**
+ * Robô do WhatsApp (PR 2): manual versionado, filtro de saída, gatilhos, ferramentas (ficha, cliente, rascunho, Gabriel), horário, modos,
+ * teto, erro, custo por conversa. Meta e Claude SIMULADOS: nenhuma chamada real, nenhum custo.
+ */
+const SEGREDO = 'segredo-de-teste-do-app';
+const NUMERO = '100200300400500';
+const CHAVE_IA = 'sk-ant-CHAVE-SECRETA-DE-TESTE';
+const MEIO_DIA = () => new Date('2026-12-18T15:00:00Z'); // 12h em Curitiba
+const NOITE = () => new Date('2026-12-18T02:00:00Z'); // 23h em Curitiba
+
+let pool: pg.Pool;
+let app: FastifyInstance;
+let admin: string, atendenteId: string, adminId: string;
+let cfg: ConfigWhatsapp;
+let deps: DepsRobo;
+let seq = 0;
+
+const assinar = (c: string) => `sha256=${createHmac('sha256', SEGREDO).update(c).digest('hex')}`;
+const chamar = (cookie: string, method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) => app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
+const q = async (sql: string, p: unknown[] = []) => (await pool.query(sql, p)).rows;
+const n = async (sql: string, p: unknown[] = []) => Number((await q(sql, p))[0].n);
+
+async function receber(telefone: string, msgs: { body?: string; tipo?: string }[]) {
+  const mensagens = msgs.map((m) => ({
+    id: `wamid.IN${++seq}${randomUUID()}`, from: telefone, timestamp: String(Math.floor(Date.now() / 1000)), type: m.tipo ?? 'text',
+    ...(m.tipo === 'audio' ? { audio: { id: 'a1', mime_type: 'audio/ogg' } } : { text: { body: m.body ?? '' } }),
+  }));
+  const corpo = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: 'w', changes: [{ field: 'messages', value: {
+    messaging_product: 'whatsapp', metadata: { phone_number_id: NUMERO }, contacts: [{ wa_id: telefone, profile: { name: 'Maria Teste' } }], messages: mensagens } }] }] });
+  const r = await app.inject({ method: 'POST', url: '/api/whatsapp/webhook', headers: { 'content-type': 'application/json', 'x-hub-signature-256': assinar(corpo) }, payload: corpo });
+  expect(r.statusCode).toBe(200);
+  return String((await q('SELECT id FROM wa_conversas WHERE loja_id = $1 AND telefone = $2', [LOJA, telefone]))[0].id);
+}
+let telefoneN = 0;
+const novoTelefone = () => `55419887${String(70000 + ++telefoneN)}`;
+
+// ── simuladores ──
+type Passo = (corpo: { system: { text: string }[]; messages: { role: string; content: unknown }[]; model: string }) => RespostaClaude | Response;
+let roteiro: Passo[] = [];
+let pedidosClaude: { corpo: { system: { text: string; cache_control?: unknown }[]; messages: { role: string; content: unknown }[]; model: string; tools: { name: string }[] }; chave: string | null }[] = [];
+let enviosMeta: string[] = [];
+const uso = (entrada = 3000, saida = 150, cache = 0) => ({ input_tokens: entrada, output_tokens: saida, cache_read_input_tokens: cache, cache_creation_input_tokens: 0 });
+const falar = (t: string, u = uso()): Passo => () => ({ content: [{ type: 'text', text: t }], stop_reason: 'end_turn', usage: u });
+const ferr = (nome: string, input: object, texto?: string, u = uso()): Passo => () => ({
+  content: [...(texto ? [{ type: 'text' as const, text: texto }] : []), { type: 'tool_use', id: `tu_${randomUUID()}`, name: nome, input: input as Record<string, unknown> }], stop_reason: 'tool_use', usage: u,
+});
+
+beforeAll(async () => {
+  pool = await bancoLimpo();
+  adminId = await criarUsuario(pool, { email: 'admin@loja.com', perfil: 'ADMIN' });
+  atendenteId = await criarUsuario(pool, { email: 'robo@loja.com', perfil: 'ATENDENTE' });
+  cfg = { token: 'TOKEN-META', appSecret: SEGREDO, verifyToken: 'v', phoneNumberId: NUMERO, lojaId: LOJA, versaoApi: 'v23.0', anthropicKey: CHAVE_IA, usuarioRoboId: atendenteId };
+  app = await appTeste(1000, { whatsapp: cfg });
+  admin = await entrar(app, 'admin@loja.com');
+  deps = { db: app.db, cfg, dormir: async () => {}, agora: MEIO_DIA, esperaSeg: 0 };
+  usarFetch((async (url: string | URL | Request, init?: RequestInit) => {
+    const corpo = JSON.parse(String(init?.body ?? '{}'));
+    if (corpo.type === 'text') enviosMeta.push(corpo.text.body);
+    return new Response(JSON.stringify({ messages: [{ id: `wamid.OUT${randomUUID()}` }] }), { status: 200 });
+  }) as typeof fetch);
+  usarFetchClaude((async (_url: string | URL | Request, init?: RequestInit) => {
+    const h = init?.headers as Record<string, string>;
+    pedidosClaude.push({ corpo: JSON.parse(String(init?.body)), chave: h['x-api-key'] ?? null });
+    const passo = roteiro.shift();
+    if (!passo) throw new Error('Claude chamado além do roteiro do teste');
+    const r = passo(pedidosClaude[pedidosClaude.length - 1]!.corpo);
+    return r instanceof Response ? r : new Response(JSON.stringify(r), { status: 200 });
+  }) as typeof fetch);
+  // A empresa nasce com a pausa geral ligada: liga o robô no modo TESTE.
+  expect((await chamar(admin, 'POST', '/api/whatsapp/retomar')).statusCode).toBe(200);
+});
+afterEach(() => { roteiro = []; pedidosClaude = []; enviosMeta = []; });
+afterAll(async () => { usarFetch(null); usarFetchClaude(null); await app.close(); await pool.end(); });
+
+async function religar(modo: 'TESTE' | 'SOMBRA' | 'AUTOMATICO' = 'TESTE') {
+  await pool.query("UPDATE wa_config SET pausa_geral = FALSE, pausa_motivo = NULL, teto_estourado_mes = NULL, alerta80_mes = NULL, modo = $1, teto_mensal_brl = 150 WHERE loja_id = $2", [modo, LOJA]);
+}
+
+describe('manual versionado', () => {
+  it('carrega o v1, só as seções 1 a 9, sem travessão e com a regra de pagamento do Gabriel', () => {
+    const m = carregarManual();
+    expect(m.versao).toBe('v1');
+    expect(m.texto.startsWith('## 1. Quem você é')).toBe(true);
+    expect(m.texto).toContain('## 9. Horário');
+    expect(m.texto).not.toContain('Roteiros de teste');
+    expect(m.texto).toContain('crédito em até 4x sem juros');
+    expect(m.texto).not.toMatch(/12x com acr/);
+    expect(m.texto).not.toMatch(/[\u2013\u2014]/);
+  });
+});
+
+describe('filtro de saída', () => {
+  it('troca travessão por vírgula e deixa passar texto normal', () => {
+    expect(tirarTravessao('Oi — tudo bem?')).toBe('Oi, tudo bem?');
+    const f = filtrarSaida('Claro! A proposta fica a cargo do Gabriel – ele chama por aqui.');
+    expect(f.ok).toBe(true);
+    expect(f.texto).not.toMatch(/[\u2013\u2014]/);
+  });
+  it.each([
+    ['Fica R$ 1.200,00 no total', 'PRECO'], ['sai por 800 reais', 'PRECO'], ['tem 10% de desconto', 'PERCENTUAL'], ['em 6x de 200', 'PARCELA_CALCULADA'], ['parcelamos em 12x', 'PARCELA_CALCULADA'],
+    ['a visita é grátis', 'GRATIS'], ['orçamento sem compromisso', 'GRATIS'], ['é gratuito', 'GRATIS'], ['o custo de fábrica', 'CUSTO_INTERNO'], ['nosso fornecedor entrega', 'CUSTO_INTERNO'],
+    ['somos da Vizare', 'OUTRA_EMPRESA'], ['sou uma pessoa de verdade', 'FINGE_HUMANO'], ['não sou robô', 'FINGE_HUMANO'], ['confirmado para terça às 14h', 'DATA_CONFIRMADA'],
+    ['a visita está confirmada', 'DATA_CONFIRMADA'], ['me manda seu CPF', 'PEDE_DADO_SENSIVEL'], ['como modelo de linguagem não posso', 'LINGUAGEM_DE_ROBO'], ['', 'VAZIA'], ['a'.repeat(901), 'LONGA_DEMAIS'],
+  ])('bloqueia "%s" (%s)', (texto, motivo) => {
+    const f = filtrarSaida(texto);
+    expect(f.ok).toBe(false);
+    expect(f.motivos).toContain(motivo);
+  });
+  it('deixa passar o que o manual permite', () => {
+    for (const t of ['Aceitamos Pix, dinheiro, débito ou crédito em até 4x sem juros.', 'A entrega é em até 12 dias úteis depois da confirmação das medidas.', 'A proposta vale por 15 dias.', 'O Gabriel confirma o horário com você.', 'Tem desconto à vista no Pix, está na proposta.']) {
+      expect(filtrarSaida(t), t).toMatchObject({ ok: true });
+    }
+  });
+  it('gatilhos diretos: pessoa, desconto e fechamento; "é robô?" e preço não', () => {
+    expect(gatilhoDireto('quero falar com o Gabriel')).toBe('PEDIDO_HUMANO');
+    expect(gatilhoDireto('tem desconto?')).toBe('DESCONTO');
+    expect(gatilhoDireto('pode fechar, manda o pix')).toBe('FECHAMENTO');
+    expect(gatilhoDireto('você é um robô?')).toBeNull();
+    expect(gatilhoDireto('quanto custa a cortina?')).toBeNull();
+  });
+  it('medida estranha por faixa', () => {
+    expect(medidaEstranha('CORTINA', 30, 2.5)).toEqual(['largura']);
+    expect(medidaEstranha('PERSIANA', 6, 2)).toEqual(['largura']);
+    expect(medidaEstranha('CORTINA', 3, 2.6)).toEqual([]);
+    expect(dividirEmBlocos('a\n\nb\n\nc\n\nd')).toEqual(['a', 'b', 'c\nd']);
+    expect(horaEmCuritiba(NOITE())).toBe(23);
+  });
+});
+
+describe('robô: conversa de ponta a ponta (modo Teste)', () => {
+  it('coleta, cria cliente e rascunho VAZIO, responde em blocos, registra custo e usa o manual com cache', async () => {
+    await religar();
+    const fone = novoTelefone();
+    const conv = await receber(fone, [{ body: 'Oi, quero uma cortina para a sala' }, { body: 'Sou a Maria Souza, moro no Batel. A janela tem 2,5 de largura e 2,6 de altura' }]);
+    roteiro = [
+      ferr('registrar_ficha', { nome: 'Maria Souza', bairro: 'Batel', cidade: 'Curitiba', produto: 'CORTINA', ambiente: 'sala', medidas_texto: '2,5 de largura por 2,6 de altura', largura_m: 2.5, altura_m: 2.6 }),
+      ferr('criar_cliente_e_rascunho', {}),
+      falar('Perfeito, Maria! Anotei tudo.\n\nO Gabriel vai preparar a proposta e chama você por aqui.', uso(4000, 200, 8000)),
+    ];
+    expect(await processarConversa(deps, conv)).toBe('RESPONDIDO');
+    // 2 blocos enviados, na ordem
+    expect(enviosMeta).toEqual(['Perfeito, Maria! Anotei tudo.', 'O Gabriel vai preparar a proposta e chama você por aqui.']);
+    // cliente criado em nome do Atendente, com o telefone da conversa, e vinculado à conversa
+    const [cli] = await q("SELECT id, nome_completo, telefone_whatsapp, bairro, criado_por_id, vendedor_responsavel_id FROM clientes WHERE nome_completo = 'Maria Souza'");
+    expect(cli.telefone_whatsapp).toBe(`+${fone.slice(0, 2)}${fone.slice(2)}`);
+    expect(cli.criado_por_id).toBe(atendenteId);
+    expect(cli.bairro).toBe('Batel');
+    expect((await q('SELECT cliente_id, manual_versao FROM wa_conversas WHERE id = $1', [conv]))[0]).toMatchObject({ cliente_id: cli.id, manual_versao: 'v1' });
+    // rascunho vazio, sem preço, com a ficha nas observações internas, e auditoria
+    const [orc] = await q("SELECT id, status, titulo, observacoes_internas, valor_total_venda, vendedor_id FROM orcamentos WHERE cliente_id = $1", [cli.id]);
+    expect(orc.status).toBe('RASCUNHO');
+    expect(orc.titulo).toBe('WhatsApp: cortina sala');
+    expect(orc.observacoes_internas).toContain('Medidas (como o cliente informou): 2,5 de largura por 2,6 de altura');
+    expect(orc.vendedor_id).toBe(atendenteId);
+    expect(await n('SELECT COUNT(*) AS n FROM orcamento_itens_compostos WHERE orcamento_id = $1', [orc.id])).toBe(0);
+    expect(await n("SELECT COUNT(*) AS n FROM orcamento_auditoria WHERE orcamento_id = $1 AND acao = 'CRIADO_ROBO_WHATSAPP'", [orc.id])).toBe(1);
+    // log ligado ao cliente
+    expect(await n("SELECT COUNT(*) AS n FROM wa_acoes_robo WHERE conversa_id = $1 AND cliente_id = $2 AND tipo IN ('FICHA','RASCUNHO_CRIADO','CLIENTE_CRIADO')", [conv, cli.id])).toBe(3);
+    // custo: 3 chamadas, cada uma com custo > 0, ligadas à 1ª mensagem enviada; cache lido cobrado a preço de cache
+    const usos = await q("SELECT custo_brl, mensagem_id, tokens_cache FROM wa_uso WHERE conversa_id = $1 AND tipo = 'IA' ORDER BY criado_em", [conv]);
+    expect(usos).toHaveLength(3);
+    expect(usos.every((u) => Number(u.custo_brl) > 0 && u.mensagem_id)).toBe(true);
+    expect(Number(usos[2].custo_brl)).toBeCloseTo(((4000 * 2 + 200 * 10 + 8000 * 0.1) / 1e6) * 5.5, 4);
+    // o pedido ao Claude: modelo da config, chave só no cabeçalho, manual no prompt com cache, ferramentas certas, nada de preço/custo
+    const p0 = pedidosClaude[0]!;
+    expect(p0.chave).toBe(CHAVE_IA);
+    expect(JSON.stringify(p0.corpo)).not.toContain(CHAVE_IA);
+    expect(p0.corpo.model).toBe('claude-sonnet-5-5');
+    expect(p0.corpo.system[0]!.text).toContain('assistente virtual de atendimento da DHC');
+    expect(p0.corpo.system[0]!.cache_control).toEqual({ type: 'ephemeral' });
+    expect(p0.corpo.tools.map((t) => t.name).sort()).toEqual(['chamar_gabriel', 'criar_cliente_e_rascunho', 'encerrar_conversa', 'registrar_ficha']);
+    // mensagens picadas viram UMA chamada com as duas falas juntas
+    expect(JSON.stringify(p0.corpo.messages)).toContain('quero uma cortina para a sala');
+    expect(JSON.stringify(p0.corpo.messages)).toContain('Batel');
+    // segunda rodada: não responde de novo enquanto não houver mensagem nova
+    expect(await processarConversa(deps, conv)).toBe('NADA');
+    expect(await conversasPendentes(app.db, LOJA, 0)).not.toContain(conv);
+    // o log nunca guarda o texto das mensagens nem a chave
+    expect(JSON.stringify(await q('SELECT detalhe FROM wa_acoes_robo'))).not.toContain(CHAVE_IA);
+  });
+
+  it('atualiza o MESMO rascunho quando o cliente corrige um dado (vale a correção mais recente)', async () => {
+    const fone = novoTelefone();
+    let conv = await receber(fone, [{ body: 'Oi, persiana para o quarto, sou o Paulo Lima do Centro, vão de 1,2 por 1,5' }]);
+    roteiro = [
+      ferr('registrar_ficha', { nome: 'Paulo Lima', bairro: 'Centro', produto: 'PERSIANA', ambiente: 'quarto', medidas_texto: '1,2 por 1,5' }),
+      ferr('criar_cliente_e_rascunho', {}),
+      falar('Anotado, Paulo!'),
+    ];
+    expect(await processarConversa(deps, conv)).toBe('RESPONDIDO');
+    conv = await receber(fone, [{ body: 'Corrigindo: é no Água Verde' }]);
+    roteiro = [ferr('registrar_ficha', { bairro: 'Água Verde' }), ferr('criar_cliente_e_rascunho', {}), falar('Corrigido!')];
+    expect(await processarConversa(deps, conv)).toBe('RESPONDIDO');
+    const [cli] = await q("SELECT id FROM clientes WHERE nome_completo = 'Paulo Lima'");
+    expect(await n('SELECT COUNT(*) AS n FROM orcamentos WHERE cliente_id = $1', [cli.id])).toBe(1);
+    expect((await q('SELECT observacoes_internas FROM orcamentos WHERE cliente_id = $1', [cli.id]))[0].observacoes_internas).toContain('Bairro: Água Verde');
+    expect(await n("SELECT COUNT(*) AS n FROM wa_acoes_robo WHERE conversa_id = $1 AND tipo = 'RASCUNHO_ATUALIZADO'", [conv])).toBe(1);
+  });
+
+  it('faltando dados, não cria nada e diz o que falta', async () => {
+    const fone = novoTelefone();
+    const conv = await receber(fone, [{ body: 'Oi, quero orçamento' }]);
+    let resultadoTool = '';
+    roteiro = [
+      ferr('criar_cliente_e_rascunho', {}),
+      (c) => { resultadoTool = JSON.stringify(c.messages[c.messages.length - 1]); return { content: [{ type: 'text', text: 'Qual o seu nome?' }], stop_reason: 'end_turn', usage: uso() }; },
+    ];
+    expect(await processarConversa(deps, conv)).toBe('RESPONDIDO');
+    expect(resultadoTool).toContain('FALTAM_DADOS');
+    expect(resultadoTool).toContain('nome');
+    expect(await n('SELECT COUNT(*) AS n FROM clientes WHERE telefone_whatsapp = $1', [`+${fone}`.replace('+55', '+55')])).toBe(0);
+  });
+
+  it('áudio: o Claude recebe o aviso para pedir que escreva (sem transcrição)', async () => {
+    const conv = await receber(novoTelefone(), [{ tipo: 'audio' }]);
+    roteiro = [falar('Recebi seu áudio, mas consigo registrar melhor por escrito. Pode me escrever?')];
+    await processarConversa(deps, conv);
+    expect(JSON.stringify(pedidosClaude[0]!.corpo.messages)).toContain('áudio enviado, não transcrito');
+    expect(enviosMeta).toHaveLength(1);
+  });
+});
+
+describe('robô: travas', () => {
+  it('resposta com preço é BLOQUEADA: nada vai ao cliente, a conversa passa ao Gabriel e o chat do Sistema avisa', async () => {
+    const conv = await receber(novoTelefone(), [{ body: 'quanto custa uma cortina de 2m?' }]);
+    roteiro = [falar('Uma cortina assim sai por R$ 900,00.')];
+    expect(await processarConversa(deps, conv)).toBe('HANDOFF');
+    expect(enviosMeta).toEqual([]);
+    expect((await q('SELECT status FROM wa_conversas WHERE id = $1', [conv]))[0].status).toBe('AGUARDANDO_GABRIEL');
+    const [a] = await q("SELECT detalhe FROM wa_acoes_robo WHERE conversa_id = $1 AND tipo = 'FILTRO_BLOQUEOU'", [conv]);
+    expect(a.detalhe.motivos).toEqual(['PRECO']);
+    expect(JSON.stringify(a.detalhe)).not.toContain('900');
+    expect(await n("SELECT COUNT(*) AS n FROM chat_mensagens WHERE etiqueta = 'ATENDIMENTO_IA' AND texto LIKE '%bloqueada pelo filtro%'")).toBeGreaterThan(0);
+    // depois do handoff o robô fica quieto, mesmo com mensagem nova
+    await pool.query("UPDATE wa_mensagens SET criado_em = criado_em - interval '1 minute' WHERE conversa_id = $1", [conv]);
+    await receber(fone(conv), [{ body: 'alô?' }]).catch(() => null);
+    expect(await processarConversa(deps, conv)).toBe('NADA');
+  });
+
+  it('pedido de desconto: atalho SEM IA, frase fixa e passa ao Gabriel', async () => {
+    const conv = await receber(novoTelefone(), [{ body: 'tem desconto se eu fechar hoje?' }]);
+    expect(await processarConversa(deps, conv)).toBe('HANDOFF');
+    expect(pedidosClaude).toHaveLength(0);
+    expect(enviosMeta).toHaveLength(1);
+    expect(enviosMeta[0]).toContain('chamar o Gabriel');
+    expect((await q('SELECT status FROM wa_conversas WHERE id = $1', [conv]))[0].status).toBe('AGUARDANDO_GABRIEL');
+    expect((await q("SELECT detalhe FROM wa_acoes_robo WHERE conversa_id = $1 AND tipo = 'GATILHO_DIRETO'", [conv]))[0].detalhe.gatilho).toBe('DESCONTO');
+  });
+
+  it('chamar_gabriel pelo Claude: envia a frase final e só depois pausa (aguardando Gabriel), com motivo e resumo no log', async () => {
+    const conv = await receber(novoTelefone(), [{ body: 'o produto que instalaram quebrou' }]);
+    roteiro = [
+      ferr('chamar_gabriel', { motivo: 'RECLAMACAO', resumo: 'Cliente diz que o produto quebrou. Falta foto.' }),
+      falar('Sinto muito pelo transtorno. O Gabriel já continua por aqui.'),
+    ];
+    expect(await processarConversa(deps, conv)).toBe('HANDOFF');
+    expect(enviosMeta).toEqual(['Sinto muito pelo transtorno. O Gabriel já continua por aqui.']);
+    expect((await q('SELECT status, pausa_motivo FROM wa_conversas WHERE id = $1', [conv]))[0]).toMatchObject({ status: 'AGUARDANDO_GABRIEL', pausa_motivo: 'reclamação ou garantia' });
+    expect((await q("SELECT detalhe FROM wa_acoes_robo WHERE conversa_id = $1 AND tipo = 'CHAMOU_GABRIEL'", [conv]))[0].detalhe).toMatchObject({ motivo: 'RECLAMACAO' });
+  });
+
+  it('medida estranha: na 1ª pede confirmação, na 2ª chama o Gabriel; o número estranho nunca entra na ficha', async () => {
+    const conv = await receber(novoTelefone(), [{ body: 'a janela tem 30 metros de largura' }]);
+    let aviso = '';
+    roteiro = [
+      ferr('registrar_ficha', { produto: 'CORTINA', medidas_texto: '30 metros de largura', largura_m: 30 }),
+      (c) => { aviso = JSON.stringify(c.messages[c.messages.length - 1]); return { content: [{ type: 'text', text: 'Só para confirmar, são 30 metros mesmo?' }], stop_reason: 'end_turn', usage: uso() }; },
+    ];
+    expect(await processarConversa(deps, conv)).toBe('RESPONDIDO');
+    expect(aviso).toContain('MEDIDA_ESTRANHA');
+    expect(aviso).not.toContain('"largura_m":30');
+    await pool.query("UPDATE wa_mensagens SET criado_em = criado_em - interval '1 minute' WHERE conversa_id = $1", [conv]);
+    const tel = (await q('SELECT telefone FROM wa_conversas WHERE id = $1', [conv]))[0].telefone;
+    await receber(tel, [{ body: 'sim, 30 metros' }]);
+    roteiro = [ferr('registrar_ficha', { largura_m: 30 }), falar('Entendi, o Gabriel vai conferir com você.')];
+    expect(await processarConversa(deps, conv)).toBe('HANDOFF');
+    expect((await q("SELECT detalhe FROM wa_acoes_robo WHERE conversa_id = $1 AND tipo = 'CHAMOU_GABRIEL'", [conv]))[0].detalhe.motivo).toBe('MEDIDA_ESTRANHA');
+    expect(JSON.stringify(await q("SELECT detalhe FROM wa_acoes_robo WHERE conversa_id = $1 AND tipo = 'FICHA'", [conv]))).not.toContain('largura_m');
+  });
+
+  it('pedir para parar encerra a conversa', async () => {
+    const conv = await receber(novoTelefone(), [{ body: 'não quero mais, pode parar' }]);
+    roteiro = [ferr('encerrar_conversa', { motivo: 'Cliente pediu para parar' }), falar('Tudo bem, obrigada pelo contato!')];
+    expect(await processarConversa(deps, conv)).toBe('ENCERRADA');
+    expect((await q('SELECT status FROM wa_conversas WHERE id = $1', [conv]))[0].status).toBe('ENCERRADA');
+    expect(enviosMeta).toHaveLength(1);
+  });
+
+  it('usuário do robô que não é Atendente (ex.: Presidente) é recusado: nada é gravado no ERP', async () => {
+    const conv = await receber(novoTelefone(), [{ body: 'sou o Zé Teste do Centro, persiana de sala, 1x1' }]);
+    expect(await usuarioDoRobo({ db: app.db, cfg: { ...cfg, usuarioRoboId: adminId }, lojaId: LOJA })).toBeNull();
+    expect(await usuarioDoRobo({ db: app.db, cfg: { ...cfg, usuarioRoboId: undefined }, lojaId: LOJA })).toBeNull();
+    expect(await usuarioDoRobo({ db: app.db, cfg, lojaId: LOJA })).not.toBeNull();
+    let r = '';
+    roteiro = [
+      ferr('registrar_ficha', { nome: 'Zé Teste', bairro: 'Centro', produto: 'PERSIANA', ambiente: 'sala', medidas_texto: '1x1' }),
+      ferr('criar_cliente_e_rascunho', {}),
+      (c) => { r = JSON.stringify(c.messages[c.messages.length - 1]); return { content: [{ type: 'text', text: 'Anotei!' }], stop_reason: 'end_turn', usage: uso() }; },
+    ];
+    await processarConversa({ ...deps, cfg: { ...cfg, usuarioRoboId: adminId } }, conv);
+    expect(r).toContain('ERP_INDISPONIVEL');
+    expect(await n("SELECT COUNT(*) AS n FROM clientes WHERE nome_completo = 'Zé Teste'")).toBe(0);
+  });
+
+  it('empresa separada: conversas de outra empresa não entram no ciclo do robô', async () => {
+    const outra = (await chamar(admin, 'POST', '/api/empresas', { nome: 'Empresa B' })).json().id as string;
+    expect(await conversasPendentes(app.db, outra, 0)).toEqual([]);
+  });
+});
+
+describe('robô: horário, pausa, modos, teto e erro', () => {
+  it('fora do horário: UMA confirmação de recebimento sem IA; de manhã continua o atendimento', async () => {
+    const conv = await receber(novoTelefone(), [{ body: 'Oi, quero uma persiana' }]);
+    expect(await processarConversa({ ...deps, agora: NOITE }, conv)).toBe('FORA_HORARIO');
+    expect(enviosMeta).toEqual([TEXTO_FORA_HORARIO]);
+    expect(pedidosClaude).toHaveLength(0);
+    expect((await q("SELECT origem FROM wa_mensagens WHERE conversa_id = $1 AND direcao = 'SAIDA'", [conv]))[0].origem).toBe('SISTEMA');
+    expect(await processarConversa({ ...deps, agora: NOITE }, conv)).toBe('NADA'); // não repete
+    expect(await conversasPendentes(app.db, LOJA, 0)).toContain(conv); // continua pendente para a manhã
+    roteiro = [falar('Bom dia! Que tipo de persiana você procura?')];
+    expect(await processarConversa({ ...deps, agora: MEIO_DIA }, conv)).toBe('RESPONDIDO');
+    const ultimo = pedidosClaude[0]!.corpo.messages;
+    expect(ultimo[ultimo.length - 1]!.role).toBe('user'); // nunca termina com mensagem do assistente
+    expect(enviosMeta).toEqual([TEXTO_FORA_HORARIO, 'Bom dia! Que tipo de persiana você procura?']);
+  });
+
+  it('pausa geral e pausa da conversa: o robô não chama a IA nem envia', async () => {
+    const conv = await receber(novoTelefone(), [{ body: 'Oi' }]);
+    await pool.query('UPDATE wa_config SET pausa_geral = TRUE WHERE loja_id = $1', [LOJA]);
+    expect(await processarConversa(deps, conv)).toBe('NADA');
+    await religar();
+    await pool.query("UPDATE wa_conversas SET status = 'PAUSADA', pausada_ate = NOW() + interval '1 hour' WHERE id = $1", [conv]);
+    expect(await processarConversa(deps, conv)).toBe('NADA');
+    expect(pedidosClaude).toHaveLength(0);
+    expect(enviosMeta).toHaveLength(0);
+  });
+
+  it('modo Sombra só sugere (nada vai ao cliente); modo Automático ainda não responde', async () => {
+    await religar('SOMBRA');
+    const conv = await receber(novoTelefone(), [{ body: 'Oi, quero cortina' }]);
+    roteiro = [falar('Oi! Para qual ambiente seria a cortina?')];
+    expect(await processarConversa(deps, conv)).toBe('SUGESTAO');
+    expect(enviosMeta).toHaveLength(0);
+    expect((await q('SELECT texto, status FROM wa_sugestoes WHERE conversa_id = $1', [conv]))[0]).toMatchObject({ texto: 'Oi! Para qual ambiente seria a cortina?', status: 'PENDENTE' });
+    expect((await q('SELECT status FROM wa_conversas WHERE id = $1', [conv]))[0].status).toBe('AGUARDANDO_APROVACAO');
+    await religar('AUTOMATICO');
+    const conv2 = await receber(novoTelefone(), [{ body: 'Oi' }]);
+    expect(await processarConversa(deps, conv2)).toBe('NADA');
+    expect(pedidosClaude).toHaveLength(1);
+    await religar('TESTE');
+  });
+
+  it('teto de gasto: a chamada que estoura liga a pausa geral, avisa e NADA é enviado', async () => {
+    await pool.query("UPDATE wa_config SET teto_mensal_brl = (SELECT COALESCE(SUM(custo_brl), 0) + 0.05 FROM wa_uso WHERE loja_id = $1 AND tipo = 'IA' AND mes = to_char(NOW() AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM')) WHERE loja_id = $1", [LOJA]);
+    const conv = await receber(novoTelefone(), [{ body: 'Oi, tudo bem?' }]);
+    roteiro = [falar('Oi! Tudo bem, sim.', uso(50_000, 2000))];
+    expect(await processarConversa(deps, conv)).toBe('NADA');
+    expect(enviosMeta).toHaveLength(0);
+    expect((await q('SELECT pausa_geral, pausa_motivo FROM wa_config WHERE loja_id = $1', [LOJA]))[0]).toMatchObject({ pausa_geral: true, pausa_motivo: 'Teto de gasto da IA atingido' });
+    expect(await n("SELECT COUNT(*) AS n FROM wa_acoes_robo WHERE tipo = 'TETO_100'")).toBeGreaterThan(0);
+    // pausado: a próxima não chama a IA
+    expect(await processarConversa(deps, conv)).toBe('NADA');
+    expect(pedidosClaude).toHaveLength(1);
+    await pool.query('UPDATE wa_config SET teto_mensal_brl = 100000 WHERE loja_id = $1', [LOJA]);
+    await religar();
+  });
+
+  it('erro da API do Claude: registra a falha, não envia nada e não repete na hora', async () => {
+    const conv = await receber(novoTelefone(), [{ body: 'Oi' }]);
+    roteiro = [() => new Response(JSON.stringify({ error: { type: 'overloaded_error', message: 'segredo interno' } }), { status: 500 })];
+    expect(await processarConversa(deps, conv)).toBe('ERRO');
+    expect(enviosMeta).toHaveLength(0);
+    const [e] = await q("SELECT detalhe FROM wa_acoes_robo WHERE conversa_id = $1 AND tipo = 'ROBO_ERRO'", [conv]);
+    expect(e.detalhe.motivo).toContain('HTTP 500');
+    expect(JSON.stringify(e.detalhe)).not.toContain('segredo interno');
+    expect(await processarConversa(deps, conv)).toBe('NADA'); // espera 60 s
+    // 3 falhas em 10 min: passa ao Gabriel
+    await pool.query("UPDATE wa_acoes_robo SET criado_em = NOW() - interval '5 minutes' WHERE conversa_id = $1 AND tipo = 'ROBO_ERRO'", [conv]);
+    await pool.query("INSERT INTO wa_acoes_robo (loja_id, conversa_id, tipo) SELECT $1, $2, 'ROBO_ERRO' FROM generate_series(1, 2)", [LOJA, conv]);
+    await pool.query("UPDATE wa_acoes_robo SET criado_em = NOW() - interval '4 minutes' WHERE conversa_id = $1 AND tipo = 'ROBO_ERRO'", [conv]);
+    expect(await processarConversa(deps, conv)).toBe('HANDOFF');
+    expect((await q('SELECT status FROM wa_conversas WHERE id = $1', [conv]))[0].status).toBe('AGUARDANDO_GABRIEL');
+  });
+});
+
+describe('painel', () => {
+  it('mostra se a chave do Claude e o usuário do robô estão configurados (sem valores) e a versão do manual', async () => {
+    const r = await chamar(admin, 'GET', '/api/whatsapp/painel');
+    const j = r.json();
+    expect(j.servidor).toMatchObject({ chaveIa: true, usuarioRobo: true });
+    expect(j.manual).toEqual({ versaoEmVigor: 'v1' });
+    expect(r.body).not.toContain(CHAVE_IA);
+  });
+});
+
+const fone = (_c: string) => '5541988770001';

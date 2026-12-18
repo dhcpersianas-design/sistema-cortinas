@@ -1,4 +1,4 @@
-# Atendimento WhatsApp com IA (base, Ver. 0.0.136)
+# Atendimento WhatsApp com IA (base 0.0.136, robô 0.0.137)
 
 API oficial da Meta (WhatsApp Cloud API), sem n8n, sem WhatsApp Web. Esta etapa (PR 1 de 4) recebe, guarda e envia mensagens e traz o painel
 (pausa geral e por conversa, teto de gasto, log). O robô (Claude) entra no PR 2. Plano completo: projeto, `whatsapp-ia/plano-atendimento-whatsapp-ia.md`.
@@ -18,3 +18,14 @@ API oficial da Meta (WhatsApp Cloud API), sem n8n, sem WhatsApp Web. Esta etapa 
 
 ## Reversão
 `api/db/reversoes/0094_whatsapp_ia_reverter.sql` (apaga conversas, mensagens e uso; faça backup antes).
+
+## Robô (PR 2, Ver. 0.0.137, sem migração)
+- Cérebro: API do Claude (`ANTHROPIC_API_KEY`), modelo da tela Controles (padrão `claude-sonnet-5-5`). Sem a chave o robô fica desligado.
+- Manual da Gabrielly em `api/assets/whatsapp/manual-robo-vN.md`; vale o maior N. Seções 1 a 9 viram o prompt (com cache); a 10 (roteiros) fica fora. Mudar o manual = arquivo novo; a conversa registra a versão.
+- Modos: **Teste** responde; **Sombra** só grava a sugestão (`wa_sugestoes`, tela no PR 3); **Automático** ainda não responde (PR 4).
+- Ciclo: a cada 3 s pega conversas com mensagem do cliente sem resposta e 8 s de silêncio, junta as mensagens picadas, uma conversa por vez. Máx. 6 rodadas de ferramenta, 20 chamadas/hora e 80/dia por conversa.
+- Ferramentas: `registrar_ficha` (log), `criar_cliente_e_rascunho` (serviço da tela, usuário Atendente `WHATSAPP_USUARIO_ID`, rascunho VAZIO com a ficha nas observações internas), `chamar_gabriel`, `encerrar_conversa`. Não há ferramenta de preço, proposta, PDF, link de pagamento, financeiro, custo ou agenda.
+- Travas em código (`robo/filtro.ts`): travessão vira vírgula; preço, percentual, parcela calculada, "grátis", custo, outra empresa, fingir humano, data confirmada e pedido de dado sensível BLOQUEIAM o envio e passam ao Gabriel. Atalhos sem IA para pedido de pessoa, desconto e fechamento. Medida fora da faixa: pede confirmação; persistindo, chama o Gabriel.
+- Fora do horário (padrão 22h às 7h): uma confirmação de recebimento (origem SISTEMA, sem IA); de manhã continua.
+- Custo: cada chamada grava tokens e R$ em `wa_uso`, ligada à primeira mensagem enviada; teto de 80%/100% conferido a cada chamada.
+- Chamado ao Gabriel: conversa vira "Aguardando Gabriel", registro `CHAMOU_GABRIEL` e aviso no #Geral do chat do Sistema.
