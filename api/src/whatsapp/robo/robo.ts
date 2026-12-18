@@ -278,7 +278,7 @@ function contextoDinamico(p: ConfigPainel, conv: { nomePerfil: string | null; cl
     `- Ficha já registrada: ${JSON.stringify(ficha)}`,
     '- Registre cada dado novo com registrar_ficha. Quando a ficha tiver o mínimo, use criar_cliente_e_rascunho. Para passar ao Gabriel use chamar_gabriel; para parar, encerrar_conversa.',
     '- Seu texto final vai direto ao cliente no WhatsApp: sem markdown (sem asteriscos, sem listas numeradas), no máximo 3 blocos curtos separados por linha em branco, sem citar ferramentas, ficha ou rascunho.',
-    '- Nunca informe preço, valor, desconto, percentual ou parcela calculada. Pagamento: só a frase do manual (crédito em até 4x sem juros, Pix, débito, dinheiro).',
+    '- Nunca informe preço, valor, desconto, percentual ou parcela calculada. Pagamento: só a frase do manual (Pix, dinheiro, débito, crédito em até 4x sem juros ou em até 12x com acréscimo).',
   ].join('\n');
 }
 
