@@ -213,7 +213,7 @@ describe('pedidos e Financeiro: só leitura', () => {
 
   it('financeiro: resumo, a receber e vencimentos sem dado bancário; sem rota de escrita', async () => {
     const { rows: [pl] } = await pool.query('SELECT id FROM plano_contas ORDER BY id LIMIT 1');
-    const hoje = new Date().toISOString().slice(0, 10);
+    const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date()); // dia de São Paulo, como o servidor (UTC dava 1 dia a mais depois das 21h)
     await pool.query(`INSERT INTO lancamentos_financeiros (loja_id, tipo, origem, descricao, pedido_id, plano_conta_id, valor_bruto, valor_liquido, data_competencia, data_vencimento, status)
       VALUES ('00000000-0000-0000-0000-000000000001', 'RECEITA', 'SALDO', 'Saldo do pedido', $1, $2, 500, 500, $3, $3, 'PREVISTO')`, [pedidoId, pl.id, hoje]);
     const r = await g('GET', '/api/v1/financeiro/resumo');
