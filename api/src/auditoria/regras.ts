@@ -28,7 +28,7 @@ export interface Regra {
   snapshot?: TipoSnapshot;
 }
 
-export type TipoSnapshot = 'servico' | 'reuniao' | 'medicao' | 'orcamento' | 'cliente' | 'postagem' | 'pedido';
+export type TipoSnapshot = 'servico' | 'reuniao' | 'medicao' | 'orcamento' | 'cliente' | 'postagem' | 'pedido' | 'modelo';
 
 const PRECO_PRODUTO = ['precoVendaUnitario', 'custoUnitario', 'motivo', 'disponibilidade'] as const;
 
@@ -208,6 +208,10 @@ export const REGRAS: Record<string, Regra> = {
   'POST /api/v1/visitas/:id/cancelar': { tipo: 'AGENDA', acao: 'Visita (medição) cancelada (API)', snapshot: 'medicao' },
   'POST /api/v1/clientes': { tipo: 'CLIENTE', acao: 'Cliente criado (API)', snapshot: 'cliente' },
   'PATCH /api/v1/clientes/:id': { tipo: 'CLIENTE', acao: 'Cliente editado (API)', snapshot: 'cliente' },
+  // Item (0.0.156): código, limites e folga do robô nos modelos prontos (nunca preço/produto). A tela
+  // "Modelos do robô" liga/desliga liberado_robo (admin, sessão normal).
+  'PATCH /api/v1/modelos-robo/:tipo/:id': { tipo: 'CATALOGO', acao: 'Dados do robô no modelo pronto editados (API)', snapshot: 'modelo' },
+  'PATCH /api/modelos-robo/:tipo/:id/liberar': { tipo: 'CATALOGO', acao: (c) => ({ acao: `Modelo pronto ${c.liberar ? 'liberado para' : 'retirado do'} robô` }), snapshot: 'modelo' },
   // Tokens da API (só o Presidente): nunca grava o token.
   'POST /api/api-tokens': { tipo: 'EQUIPE', acao: 'Token da API gerado', corpo: ['usuarioId', 'nome'] },
   'POST /api/api-tokens/:id/revogar': { tipo: 'EQUIPE', acao: 'Token da API revogado' },

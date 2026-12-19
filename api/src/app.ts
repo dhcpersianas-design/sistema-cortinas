@@ -20,6 +20,7 @@ import { rotasRecuperarSenha } from './rotas/recuperar-senha.js';
 import { rotasCatalogo } from './rotas/catalogo.js';
 import { rotasModelosCortina } from './rotas/modelos-cortina.js';
 import { rotasModelosPersiana } from './rotas/modelos-persiana.js';
+import { rotasModelosRoboTela } from './rotas/modelos-robo.js';
 import { rotasCalculo } from './rotas/calculo.js';
 import { rotasClientes } from './rotas/clientes.js';
 import { rotasFornecedores } from './rotas/fornecedores.js';
@@ -89,6 +90,7 @@ export async function criarApp(config: Config, opcoes: { log?: boolean } = {}): 
   await app.register(rotasCatalogo);
   await app.register(rotasModelosCortina);
   await app.register(rotasModelosPersiana);
+  await app.register(rotasModelosRoboTela);
   await app.register(rotasCalculo);
   await app.register(rotasClientes);
   await app.register(rotasFornecedores);

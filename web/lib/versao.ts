@@ -245,5 +245,10 @@
  *   0.0.153 Tela inicial mais limpa: saem do Início a Agenda de hoje, os Orçamentos quentes e o Financeiro (limite do MEI, meta, vence hoje, vencido); seguem completos nos menus próprios. Pedidos para acompanhar fica. Manual v3.44.
  *   0.0.154 Robô do WhatsApp, "vou pensar": validade da proposta só com proposta enviada (sem proposta o sistema tira a frase), "vou pensar" sempre pelo site (Instagram, sem repetir a página). Manual do robô v7. Sem migração. Manual v3.45.
  *   0.0.155 Instagram nos links do robô: ativa só com o endereço do perfil conferido (sem prévia obrigatória, botão Conferir endereço); sem prévia da Meta, o cartão usa a foto do Site ou a logo da empresa; em conversa de teste a foto vem do Site de teste, nunca do oficial. Nunca link pelado. Sem migração. Manual v3.46.
+ *   0.0.156 Modelos do robô (fase 1 do orçamento automático pelo WhatsApp): código, limites de venda e (na cortina) folga sobre o vão nos modelos
+ *            prontos de cortina/persiana; API da Gabrielly completa (GET/PATCH /api/v1/modelos-robo), tela "Modelos do robô" do Presidente liga/desliga
+ *            a chave liberado_robo (só com o modelo completo). Persiana "motorizável" deixa manual/motorizado como escolha do item. Regra de medida nova
+ *            (sistema todo): persiana fora do vão +20 cm largura/altura (Caixa Box +12/+18), dentro do vão -1/-1 cm, área faturável a 2 casas; cortina
+ *            continua só com a medida do cliente, sem folga. Migração 0097. Manual v3.47.
  */
-export const VERSAO_SISTEMA = '0.0.155';
+export const VERSAO_SISTEMA = '0.0.156';

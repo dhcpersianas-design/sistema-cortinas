@@ -250,8 +250,25 @@ PUT /api/v1/links-site/CAIXA_BOX
 ```
 Auditoria "Gabrielly (API)" com antes/depois (chave, URLs e ativo por ambiente). Erros: `404 NAO_ENCONTRADO` (chave que não existe), `400 VALIDACAO`.
 
+## Modelos do robô (`modelos.criar`) — 0.0.156
+Primeiro passo do robô do WhatsApp montar orçamento sozinho (ainda não liga nada automático). Completa, num modelo de cortina/persiana **já cadastrado na tela**, os campos que faltam para ele poder entrar no automático: código curto, limites de largura/altura de venda e, só na cortina, a folga sobre o vão (persiana usa `areaMaxM2` e `motorizavel` em vez disso). **Nunca cria nem duplica modelo, nunca muda produto, preço, acessório ou acionamento cadastrado na tela.** Toda edição aqui **desliga de novo** a chave que libera o modelo para o robô; só o Presidente liga, pela tela "Modelos do robô", e só com o modelo completo.
+
+| Rota | O que faz |
+|---|---|
+| `GET /modelos-robo` | Lista os modelos ativos e aprovados (cortina e persiana) com os campos do robô e `completo` (tudo preenchido ou não). |
+| `PATCH /modelos-robo/CORTINA/:id` ou `/PERSIANA/:id` | `{ "codigoRobo"?, "larguraMinM"?, "larguraMaxM"?, "alturaMinM"?, "alturaMaxM"?, "folgaLarguraM"?, "folgaAlturaM"? }` (cortina) ou `{ ..., "areaMaxM2"?, "motorizavel"? }` (persiana). Números em metros/m² (aceita vírgula), `codigoRobo` até 20 caracteres (letras, números, hífen), único na empresa nas duas tabelas. |
+
+Exemplo:
+```
+PATCH /api/v1/modelos-robo/PERSIANA/<id>
+{ "codigoRobo": "ROLO-TS1", "larguraMaxM": "2,80", "alturaMaxM": "2,60", "areaMaxM2": "6", "motorizavel": true }
+-> { "sucesso": true, "modelo": { "id": "...", "tipo": "PERSIANA", "codigoRobo": "ROLO-TS1", "liberadoRobo": false, "motorizavel": true, ..., "completo": true } }
+```
+Motorizável: com `motorizavel: true`, o item do orçamento (`POST .../itens`) pode escolher `"acionamento": "MOTORIZADO"` mesmo num modelo cadastrado como manual na tela; sem isso, o item precisa ser do mesmo acionamento do modelo, como sempre foi.
+Erros: `400 VALIDACAO` (número fora da faixa, mínimo ≥ máximo, código repetido), `404 NAO_ENCONTRADO`. Auditoria "Dados do robô no modelo pronto editados (API)" com antes/depois. Reversão do banco: `api/db/reversoes/0097_modelos_robo_reverter.sql`.
+
 ## Fora do escopo (de propósito)
-Exclusão definitiva, ativar link do site ou mudar o estado do recurso (só o Presidente, no painel), catálogo/preço/markup/modelo, envio de WhatsApp ou proposta, status e desconto do orçamento, escrita financeira, anexos do chat.
+Exclusão definitiva, ativar link do site ou mudar o estado do recurso (só o Presidente, no painel), catálogo/preço/markup (e o modelo em si: produto, acessório, acionamento — só os campos do robô em "Modelos do robô" são escritos por aqui), envio de WhatsApp ou proposta, status e desconto do orçamento, escrita financeira, anexos do chat, ligar a chave "liberado para o robô" (só o Presidente, na tela).
 
 ## Se algo não funcionar
 - `403 HTTPS_OBRIGATORIO` logo após a implantação: chame `GET /ping` pelo endereço público. Se a cadeia de proxies não repassar `X-Forwarded-Proto`, ajuste o proxy ou, em emergência, defina `API_EXIGIR_HTTPS=false` no Easypanel (volta a aceitar http; use só até corrigir).

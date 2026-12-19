@@ -3,6 +3,7 @@ import {
   calcularCortina,
   calcularDeslizantesWave,
   calcularGarrasTrilho,
+  calcularAreaPersianaM2,
   calcularPersiana,
   calcularTecidoML,
   criarCatalogo,
@@ -52,10 +53,24 @@ describe('Persiana: mínimos de fábrica', () => {
     expect(qtd(r, 'PER-001')).toBe('2.4');
   });
 
-  it('mantém 4 casas na área (1,234 x 1,567)', () => {
+  it('área faturável com 2 casas (1,234 x 1,567), regra do Gabriel 19/12/2026', () => {
     const r = calcularPersiana(persiana({ medida: { tipo: 'PRODUCAO', largura: '1.234', altura: '1.567' } }), catalogoSeed);
-    // 1.234 * 1.567 = 1.933678 -> 1.9337
-    expect(r.componentes[0]!.quantidade.toFixed(4)).toBe('1.9337');
+    // 1.234 * 1.567 = 1.933678 -> 1.93 (2 casas)
+    expect(r.componentes[0]!.quantidade.toFixed(4)).toBe('1.9300');
+  });
+
+  it('área a 2 casas: até ,xx50 mantém, de ,xx51 sobe (Gabriel, 19/12/2026)', () => {
+    const limiar = calcularAreaPersianaM2({ larguraReal: d('1.00'), alturaReal: d('1.325'), larguraMin: d(0), alturaMin: d(0), areaMin: d(0) });
+    expect(limiar.areaFaturavel.toFixed(2)).toBe('1.32');
+    const acima = calcularAreaPersianaM2({ larguraReal: d('1.00'), alturaReal: d('1.3251'), larguraMin: d(0), alturaMin: d(0), areaMin: d(0) });
+    expect(acima.areaFaturavel.toFixed(2)).toBe('1.33');
+  });
+
+  it('exemplo do robô: vão 1,00x1,00 fora do vão vira 1,12x1,18 = 1,32 m²', () => {
+    const m = medidaProducao({ tipo: 'VAO_BRUTO', modo: 'FORA_VAO', largura: '1.00', altura: '1.00' });
+    expect([m.largura.toFixed(2), m.altura.toFixed(2)]).toEqual(['1.20', '1.20']);
+    const r = calcularPersiana(persiana({ medida: { tipo: 'VAO_BRUTO', modo: 'FORA_VAO', largura: '1.00', altura: '1.00' } }), catalogoSeed);
+    expect(r.componentes[0]!.quantidade.toFixed(2)).toBe('1.50'); // área calculada 1,44 m² < mínima 1,50 m² do PER-001: prevalece o mínimo
   });
 
   it('manual usa INS-001 (rolo), sem motor nem controle', () => {
@@ -71,9 +86,19 @@ describe('Persiana: medida de produção a partir do vão bruto', () => {
     expect(m.altura.toFixed(2)).toBe('1.59');
   });
 
-  it('FORA_VAO soma 0,20 na largura e 0,25 na altura', () => {
+  it('FORA_VAO soma 0,20 na largura e 0,20 na altura (Gabriel, 19/12/2026)', () => {
     const m = medidaProducao({ tipo: 'VAO_BRUTO', modo: 'FORA_VAO', largura: '1.20', altura: '1.30' });
-    expect([m.largura.toFixed(2), m.altura.toFixed(2)]).toEqual(['1.40', '1.55']);
+    expect([m.largura.toFixed(2), m.altura.toFixed(2)]).toEqual(['1.40', '1.50']);
+  });
+
+  it('FORA_VAO na linha Caixa Box soma 0,12 na largura e 0,18 na altura', () => {
+    const catalogoComCaixaBox = criarCatalogo([
+      ...PRODUTOS_SEED,
+      { sku: 'PER-900', nome: 'Rolo Caixa Box Quadrada BK', unidade: 'M2', custoUnitario: '200.00', precoVendaUnitario: '450.00', metadata: { larg_min: 0, alt_min: 1.0, area_min: 1.0 } },
+    ]);
+    const r = calcularPersiana(persiana({ sku: 'PER-900', medida: { tipo: 'VAO_BRUTO', modo: 'FORA_VAO', largura: '1.00', altura: '1.00' } }), catalogoComCaixaBox);
+    expect(r.especificacaoTecnica.larguraProducao).toBe('1.12');
+    expect(r.especificacaoTecnica.alturaProducao).toBe('1.18');
   });
 
   it('TETO soma 0,20 na largura e mantém a altura', () => {
@@ -377,7 +402,8 @@ describe('Precisão e validação', () => {
     // 1,15 x 1,30 em float = 1.4949999999999999 ; em decimal = 1,495 -> mínimo 1,50
     const r = calcularPersiana(persiana({ medida: { tipo: 'PRODUCAO', largura: '1.15', altura: '1.30' } }), catalogoSeed);
     expect(r.componentes[0]!.quantidade.toFixed(4)).toBe('1.5000');
+    // Com a área faturável a 2 casas (regra do Gabriel, 19/12/2026): 1,15 x 1,33 = 1,5295 -> 1,53.
     const r2 = calcularPersiana(persiana({ medida: { tipo: 'PRODUCAO', largura: '1.15', altura: '1.33' } }), catalogoSeed);
-    expect(r2.componentes[0]!.quantidade.toFixed(4)).toBe('1.5295');
+    expect(r2.componentes[0]!.quantidade.toFixed(4)).toBe('1.5300');
   });
 });
