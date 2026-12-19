@@ -75,7 +75,7 @@ export function gatilhoDireto(textoCliente: string): 'PEDIDO_HUMANO' | 'DESCONTO
  * PERSIANA cobre também o painel, que legitimamente passa de 4 m (vão grande, porta de sacada): até 6 m não é estranho
  * (correção do Gabriel, 19/12/2026; antes um painel de 5 m virava chamada ao Gabriel). */
 export const FAIXAS_MEDIDA = {
-  CORTINA: { largura: [0.4, 8], altura: [0.5, 4] },
+  CORTINA: { largura: [0.4, 6], altura: [0.5, 4] }, // largura acima de 6 m só pede confirmação, nunca chama o Gabriel (19/12/2026)
   PERSIANA: { largura: [0.3, 6], altura: [0.3, 4] },
 } as const;
 

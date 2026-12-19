@@ -231,5 +231,9 @@
  *   0.0.146 Resetar conversa (teste) completo: além das mensagens, apaga a ficha coletada, motivo de chamada, contagem de
  *            medida estranha, vínculo com o cliente e o rascunho do robô (e o cliente, se o próprio robô o cadastrou e
  *            nada mais depende dele); o robô recomeça como com cliente novo. Só modo Teste; sem migração.
+ *   0.0.147 Robô do WhatsApp (manual v4): limite de chamadas por conversa sobe para 120/hora e 400/dia (e o Resetar zera o
+ *            contador, mantendo o gasto); rascunho grava sempre, inclusive para cliente antigo de outro vendedor, sem duplicar;
+ *            mensagens e fechamento curtos; sem prazo em horas (retorna o quanto antes); foto só do que importa para cortina e
+ *            persiana; largura acima de 6 m só pede confirmação e o atendimento segue (nunca chama o Gabriel por largura; altura impossível segue chamando). Demais regras do manual iguais; sem migração.
  */
-export const VERSAO_SISTEMA = '0.0.146';
+export const VERSAO_SISTEMA = '0.0.147';

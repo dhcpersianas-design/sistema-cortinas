@@ -22,8 +22,10 @@ import { carregarManual } from './manual.js';
  */
 export const ESPERA_SILENCIO_SEG = 8;
 export const RODADAS_MAX = 6;
-export const CHAMADAS_POR_HORA = 20;
-export const CHAMADAS_POR_DIA = 80;
+// Trava contra laço e abuso, não contra cliente normal: um atendimento real (fotos, ficha, rascunho) gasta várias chamadas por resposta
+// (até RODADAS_MAX). O gasto total fica protegido pelo teto mensal em R$ (verificarTeto). Gabriel, 19/12/2026: o limite antigo (20/80) cortou cliente no meio.
+export const CHAMADAS_POR_HORA = 120;
+export const CHAMADAS_POR_DIA = 400;
 const HISTORICO = 40;
 const MAX_FOTOS_NA_CHAMADA = 3;
 const MAX_BYTES_FOTO = 4 * 1024 * 1024;

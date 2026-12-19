@@ -180,6 +180,8 @@ export async function resetarConversaTeste(db: Banco, lojaId: string, conversaId
   return db.transaction(async (tx) => {
     const apagadas = await linhas<{ id: string }>(tx, sql`DELETE FROM wa_mensagens WHERE conversa_id = ${conversaId} AND loja_id = ${lojaId} RETURNING id`);
     await tx.execute(sql`DELETE FROM wa_sugestoes WHERE conversa_id = ${conversaId}`);
+    // Zera o contador de chamadas da conversa (limite por hora/dia), mas mantém o gasto no mês: o registro só perde o vínculo com a conversa.
+    await tx.execute(sql`UPDATE wa_uso SET conversa_id = NULL WHERE conversa_id = ${conversaId} AND loja_id = ${lojaId}`);
     await tx.execute(sql`DELETE FROM wa_acoes_robo WHERE conversa_id = ${conversaId} AND loja_id = ${lojaId}`);
     await tx.execute(sql`UPDATE wa_conversas SET status = 'ROBO', pausa_motivo = NULL, pausada_ate = NULL, nao_lidas = 0, cliente_id = NULL,
       ultima_msg_cliente_em = NULL, ultima_msg_em = NULL, manual_versao = NULL WHERE id = ${conversaId} AND loja_id = ${lojaId}`);
