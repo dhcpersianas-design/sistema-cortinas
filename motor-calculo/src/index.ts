@@ -50,6 +50,8 @@ export {
   tuboRecomendado,
   SKUS_PERSIANA_PADRAO,
   FOLGAS_PADRAO,
+  FOLGA_FORA_CAIXA_BOX,
+  ehCaixaBox,
   type EntradaPersiana,
   type Medida,
   type ModoInstalacao,

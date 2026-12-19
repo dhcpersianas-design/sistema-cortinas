@@ -179,6 +179,15 @@ const FOTOS: Record<TipoSnapshot, string> = {
       'telefoneSecundario', telefone_secundario, 'email', email, 'cep', cep, 'logradouro', logradouro, 'numero', numero, 'complemento', complemento,
       'bairro', bairro, 'cidade', cidade, 'uf', uf, 'tipoImovel', tipo_imovel, 'origemLead', origem_lead, 'responsavelId', vendedor_responsavel_id) AS dados
     FROM clientes WHERE id = $1`,
+  // Campos do robô do modelo pronto (código, limites, folga/motorizável, liberado_robo); id é UUID global, então a
+  // UNION busca em qualquer uma das duas tabelas sem precisar saber o tipo de antemão.
+  modelo: `SELECT 'Modelo ' || nome AS alvo, jsonb_build_object('tabela', 'CORTINA', 'codigoRobo', codigo_robo, 'liberadoRobo', liberado_robo,
+      'larguraMinM', larg_min_robo_m, 'larguraMaxM', larg_max_robo_m, 'alturaMinM', alt_min_robo_m, 'alturaMaxM', alt_max_robo_m,
+      'folgaLarguraM', folga_largura_m, 'folgaAlturaM', folga_altura_m) AS dados FROM modelos_cortina WHERE id = $1
+    UNION ALL
+    SELECT 'Modelo ' || nome AS alvo, jsonb_build_object('tabela', 'PERSIANA', 'codigoRobo', codigo_robo, 'liberadoRobo', liberado_robo,
+      'larguraMinM', larg_min_robo_m, 'larguraMaxM', larg_max_robo_m, 'alturaMinM', alt_min_robo_m, 'alturaMaxM', alt_max_robo_m,
+      'areaMaxM2', area_max_robo_m2, 'motorizavel', motorizavel) AS dados FROM modelos_persiana WHERE id = $1`,
 };
 
 /** Estado do registro (API v1) para o antes/depois da auditoria. */

@@ -153,9 +153,9 @@ export function contextoItens(db: Banco, lojaId: string, catalogo: Catalogo, pro
       const { rows } = await db.execute(sql`SELECT id, nome, sku, acionamento, modelo_acionamento AS "modeloAcionamento", lado_comando AS "ladoComando",
           sentido_enrolamento AS "sentidoEnrolamento", altura_comando_m AS "alturaComandoM", cor_componentes AS "corComponentes", cor,
           modo_medida AS "modoMedida", possui_bando AS "possuiBando", sku_bando AS "skuBando", possui_guia_lateral AS "possuiGuiaLateral",
-          adicionais, extras, controle_sku AS "controleSku", ativo
+          adicionais, extras, controle_sku AS "controleSku", ativo, motorizavel
         FROM modelos_persiana WHERE id = ${id} AND loja_id = ${lojaId} AND ativo AND aprovacao = 'APROVADO'`);
-      return (rows[0] as ModeloPersiana | undefined) ?? null;
+      return (rows[0] as (ModeloPersiana & { motorizavel?: boolean }) | undefined) ?? null;
     },
   };
 }
@@ -284,10 +284,18 @@ function entradaPersiana(ctx: ContextoItens, p: PedidoItem, m: ModeloPersiana | 
   const comando = alturaComando(dp.altura_comando);
   let base: Record<string, unknown>;
   if (m) {
-    const e = entradaDoModeloPersiana(m, { largura, altura, numPecas: dp.dividir_pecas, cor: null }) as unknown as Record<string, unknown>;
-    if (p.acionamento && p.acionamento !== m.acionamento) {
+    // Regra do Gabriel (19/12/2026): modelo "motorizável" deixa manual/motorizado como escolha do item;
+    // os demais continuam travados no acionamento cadastrado no modelo (comportamento de sempre).
+    const motorizavel = (m as { motorizavel?: boolean }).motorizavel === true;
+    if (p.acionamento && p.acionamento !== m.acionamento && !motorizavel) {
       throw new ErroIntegracao(`O modelo "${m.nome}" é ${m.acionamento === 'MOTORIZADO' ? 'motorizado' : 'manual'}. Escolha outro modelo para acionamento ${p.acionamento === 'MOTORIZADO' ? 'motorizado' : 'manual'}.`);
     }
+    // Edição sem mandar acionamento de novo: mantém o que já estava escolhido no mesmo modelo (não volta ao padrão dele).
+    const mesmoModeloAntigo = (antiga?.['modelo'] as { id?: string } | undefined)?.id === m.id;
+    const acionamentoEscolhido = p.acionamento ?? (mesmoModeloAntigo ? (antiga?.['acionamento'] as 'MANUAL' | 'MOTORIZADO' | undefined) : undefined);
+    const e = entradaDoModeloPersiana(m, {
+      largura, altura, numPecas: dp.dividir_pecas, cor: null, ...(motorizavel && acionamentoEscolhido ? { acionamento: acionamentoEscolhido } : {}),
+    }) as unknown as Record<string, unknown>;
     base = e;
   } else {
     const sku = p.modelo_id?.toUpperCase();

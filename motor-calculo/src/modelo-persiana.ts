@@ -80,9 +80,14 @@ export interface ModeloPersiana {
  */
 export function entradaDoModeloPersiana(
   m: ModeloPersiana,
-  v: { largura: string; altura: string; numPecas?: number; semRecomendados?: string[]; qtdControles?: number; cor?: string | null },
+  v: {
+    largura: string; altura: string; numPecas?: number; semRecomendados?: string[]; qtdControles?: number; cor?: string | null;
+    /** Só quando o modelo é motorizável (m.motorizavel): manual/motorizado passa a ser escolha do item, não do modelo. */
+    acionamento?: 'MANUAL' | 'MOTORIZADO';
+  },
 ): EntradaPersiana & { cores?: Record<string, string> } {
-  const motor = m.acionamento === 'MOTORIZADO';
+  const acionamento = v.acionamento ?? m.acionamento;
+  const motor = acionamento === 'MOTORIZADO';
   const tirar = new Set(v.semRecomendados ?? []);
   const extras = m.extras.filter((x) => !(x.recomendado && tirar.has(x.sku)));
   const cor = (v.cor ?? m.cor ?? '').trim();
@@ -91,7 +96,7 @@ export function entradaDoModeloPersiana(
     medida: m.modoMedida === 'PRODUCAO'
       ? { tipo: 'PRODUCAO', largura: v.largura, altura: v.altura }
       : { tipo: 'VAO_BRUTO', modo: m.modoMedida, largura: v.largura, altura: v.altura },
-    acionamento: m.acionamento,
+    acionamento,
     ladoComando: m.ladoComando,
     sentidoEnrolamento: m.sentidoEnrolamento,
     possuiBando: m.possuiBando,

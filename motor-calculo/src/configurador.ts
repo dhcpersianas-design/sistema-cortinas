@@ -13,7 +13,7 @@ import { alertasCores, nomeCorDoItem, skusComEscolhaDeCor } from './cores.js';
 import { Decimal, d, dinheiro, ErroEntrada, ZERO, type Numerico } from './decimal.js';
 import { componente, margemPct } from './comum.js';
 import { calcularCortina, SKUS_CORTINA_PADRAO, type EntradaCortina } from './cortina.js';
-import { calcularPersiana, medidaProducao, SKUS_PERSIANA_PADRAO, type EntradaPersiana } from './persiana.js';
+import { calcularPersiana, medidaProducao, ehCaixaBox, SKUS_PERSIANA_PADRAO, type EntradaPersiana } from './persiana.js';
 import { adicionaisAplicados, bandoIncluso, rotuloBando } from './linha-persiana.js';
 import { semaforoMargem, LIMITES_SEMAFORO_PADRAO, type CorSemaforo, type LimitesSemaforo } from './precificacao.js';
 import type { Alerta, Catalogo, ComponenteCalculado, Produto, ResultadoCalculo } from './tipos.js';
@@ -255,7 +255,7 @@ export function calcularItem(itemOriginal: EntradaItem, ajustesOriginais: Ajuste
     alturaProducao = d(item.entrada.alturaPronta);
   } else if (item.tipo === 'PERSIANA') {
     motor = pre.motor ?? calcularPersiana(item.entrada, catalogo);
-    const m = medidaProducao(item.entrada.medida);
+    const m = medidaProducao(item.entrada.medida, { caixaBox: ehCaixaBox(catalogo.obter(item.entrada.sku)) });
     larguraProducao = m.largura;
     alturaProducao = m.altura;
     if (m.vaoBruto) { larguraBruta = d(m.vaoBruto.largura); alturaBruta = d(m.vaoBruto.altura); }
@@ -335,8 +335,8 @@ export function descricaoComercial(item: EntradaItem, catalogo: Catalogo, ajuste
     }).join(' + ');
   }
   const e = item.entrada;
-  const m = medidaProducao(e.medida);
   const p = catalogo.obter(e.sku);
+  const m = medidaProducao(e.medida, { caixaBox: ehCaixaBox(p) });
   const doCliente = adicionaisAplicados(p, e.adicionais, { larguraPeca: m.largura.div(e.numPecas ?? 1), motorizado: e.acionamento === 'MOTORIZADO', modelo: e.modeloAcionamento })
     .map((a) => a.descricao).filter((x): x is string => !!x);
   const extras = [...doCliente, e.acionamento === 'MOTORIZADO' ? 'motorizada' : null, e.possuiBando && !bandoIncluso(p) ? `c/ ${rotuloBando(p).toLowerCase()}` : null].filter(Boolean).join(', ');

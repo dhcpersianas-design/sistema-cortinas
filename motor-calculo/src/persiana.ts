@@ -38,11 +38,21 @@ export interface FolgasInstalacao {
   teto: { largura: Numerico; altura: Numerico };
 }
 
+// Regra do Gabriel (19/12/2026), tela e robô: dentro do vão -1 cm e -1 cm (todas as linhas);
+// fora do vão +20 cm na largura e +20 cm na altura, exceto Caixa Box (ver FOLGA_FORA_CAIXA_BOX).
 export const FOLGAS_PADRAO: FolgasInstalacao = {
   dentroVao: { largura: '-0.01', altura: '-0.01' },
-  foraVao: { largura: '0.20', altura: '0.25' },
+  foraVao: { largura: '0.20', altura: '0.20' },
   teto: { largura: '0.20', altura: '0' },
 };
+
+/** Caixa Box fora do vão: +12 cm na largura e +18 cm na altura (6 cm embaixo e 12 cm em cima). Gabriel, 19/12/2026. */
+export const FOLGA_FORA_CAIXA_BOX = { largura: '0.12', altura: '0.18' } as const;
+
+/** Linha Caixa Box (pelo nome ou categoria, como a garantia em configurador.ts). */
+export function ehCaixaBox(p: Pick<Produto, 'nome'> & { categoria?: string | null } | undefined): boolean {
+  return !!p && /caixa\s*box/i.test(`${p.nome} ${p.categoria ?? ''}`);
+}
 
 export type Medida =
   | { tipo: 'PRODUCAO'; largura: Numerico; altura: Numerico }
@@ -110,13 +120,14 @@ function menor(v: Numerico | Numerico[]): Decimal {
 }
 
 /** Converte vão bruto em medida de produção (seção 2.1 [B] / 4.2). */
-export function medidaProducao(m: Medida): { largura: Decimal; altura: Decimal; log: string; vaoBruto?: { largura: string; altura: string; modo: ModoInstalacao } } {
+export function medidaProducao(m: Medida, opcoes: { caixaBox?: boolean } = {}): { largura: Decimal; altura: Decimal; log: string; vaoBruto?: { largura: string; altura: string; modo: ModoInstalacao } } {
   if (m.tipo === 'PRODUCAO') {
     const largura = positivo('largura', m.largura);
     const altura = positivo('altura', m.altura);
     return { largura, altura, log: `Medida de produção informada ${f2(largura)} x ${f2(altura)}` };
   }
-  const folgas = { ...FOLGAS_PADRAO, ...m.folgas };
+  const padrao: FolgasInstalacao = opcoes.caixaBox ? { ...FOLGAS_PADRAO, foraVao: FOLGA_FORA_CAIXA_BOX } : FOLGAS_PADRAO;
+  const folgas = { ...padrao, ...m.folgas };
   const f = m.modo === 'DENTRO_VAO' ? folgas.dentroVao : m.modo === 'FORA_VAO' ? folgas.foraVao : folgas.teto;
   // Em DENTRO_VAO usa-se a menor das medidas; nos demais também (cobre o pior caso). [SUPOSIÇÃO S5]
   const lb = menor(m.largura);
@@ -143,7 +154,8 @@ export function calcularAreaPersianaM2(p: {
   const lFat = Decimal.max(p.larguraReal, p.larguraMin);
   const hFat = Decimal.max(p.alturaReal, p.alturaMin);
   const areaCalc = lFat.mul(hFat);
-  const areaFat = Decimal.max(areaCalc, p.areaMin).toDecimalPlaces(4, Decimal.ROUND_HALF_UP);
+  // Área a 2 casas (Gabriel, 19/12/2026): até ,xx50 mantém, de ,xx51 sobe (1,3250 -> 1,32; 1,3251 -> 1,33).
+  const areaFat = Decimal.max(areaCalc, p.areaMin).toDecimalPlaces(2, Decimal.ROUND_HALF_DOWN);
   return {
     areaFaturavel: areaFat,
     log: `L_fat(${f2(lFat)}) * H_fat(${f2(hFat)}) = ${areaCalc.toFixed(4)} -> mín ${f2(p.areaMin)} => ${f2(areaFat)} M2`,
@@ -163,7 +175,7 @@ export function calcularPersiana(e: EntradaPersiana, catalogo: Catalogo): Result
   if (!Number.isInteger(numPecas) || numPecas < 1) throw new ErroEntrada('numPecas deve ser inteiro ≥ 1');
   if (e.acionamento !== 'MANUAL' && e.acionamento !== 'MOTORIZADO') throw new ErroEntrada('acionamento inválido');
 
-  const med = medidaProducao(e.medida);
+  const med = medidaProducao(e.medida, { caixaBox: ehCaixaBox(catalogo.obter(e.sku)) });
   const larguraTotal = med.largura;
   // Cada peça é faturada isoladamente (mínimos de fábrica valem por peça). [SUPOSIÇÃO S6]
   const L = larguraTotal.div(numPecas).toDecimalPlaces(3, Decimal.ROUND_DOWN);
