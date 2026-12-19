@@ -2,9 +2,10 @@ import { sql } from 'drizzle-orm';
 import type { Banco } from '../../db/conexao.js';
 import type { Exec } from '../../financeiro/servico.js';
 import { hojeLoja } from '../../pedidos/dias-uteis.js';
+import type { ConfigWhatsapp } from '../../config.js';
 import { ErroWa, lerConfigPainel, registrarAcao } from '../servico.js';
 import { nomeDaChave, TODAS_CHAVES, type ChaveLink } from './chaves.js';
-import { conferirEregistrar, type AmbienteLink, type ResultadoConferencia } from './conferir.js';
+import { conferirEregistrar, conferirInstagram, type AmbienteLink, type ResultadoConferencia } from './conferir.js';
 import {
   conferenciaVazia, erroAtivacao, erroEstadoAtivo, MOMENTOS, type ConferenciaLink, type EnvioRegistrado, type EstadoLinks, type LinkSite, type Momento,
 } from './montar.js';
@@ -142,7 +143,11 @@ export async function salvarLink(db: Banco, lojaId: string, usuarioId: string, c
     if (!a.fotosReais && chave !== 'INSTAGRAM') novo.ativoOficial = false;
   }
   if (a.ativoOficial !== undefined && a.ativoOficial !== novo.ativoOficial) {
-    if (a.ativoOficial) { const e = erroAtivacao('OFICIAL', novo); if (e) throw new ErroWa(e, 409); }
+    if (a.ativoOficial) {
+      const e = erroAtivacao('OFICIAL', novo); if (e) throw new ErroWa(e, 409);
+      // Instagram: ativa só com o endereço do perfil da empresa conferido pelo servidor (sem ler a página do Instagram, sem prévia obrigatória).
+      if (chave === 'INSTAGRAM') { const r = conferirInstagram(novo.urlOficial, cfg.instagramEmpresa); if (!r.ok) throw new ErroWa(r.erro ?? 'O endereço não é o perfil da empresa.', 409); }
+    }
     novo.ativoOficial = a.ativoOficial; mudou.push('ativoOficial');
   }
   if (a.ativoTeste !== undefined && a.ativoTeste !== novo.ativoTeste) {
@@ -158,6 +163,9 @@ export async function salvarLink(db: Banco, lojaId: string, usuarioId: string, c
       fotos_reais = ${novo.fotosReais}, atualizado_por = ${usuarioId}, atualizado_em = NOW()
       ${mudou.includes('urlOficial') ? sql`, ${limpo('of')}` : sql``} ${mudou.includes('urlTeste') ? sql`, ${limpo('te')}` : sql``}
     WHERE loja_id = ${lojaId} AND chave = ${chave}`);
+  if (chave === 'INSTAGRAM' && novo.ativoOficial && novo.urlOficial) {
+    await conferirEregistrar(db, { lojaId, chave, dominioOficial: cfg.dominioOficial, dominioTeste: cfg.dominioTeste, instagram: cfg.instagramEmpresa }, 'OFICIAL', novo.urlOficial);
+  }
   // Sem URL no log (a URL é do site, mas o log nunca guarda texto livre): só a chave e o que mudou.
   await registrarAcao(db, { lojaId, tipo: 'LINK_EDITADO', usuarioId, detalhe: { chave, campos: mudou } });
   return (await lerLinks(db, lojaId)).find((l) => l.chave === chave)!;
@@ -223,4 +231,15 @@ export async function relatorioLinks(db: Exec, lojaId: string, f: { ambiente: 'T
     lacunas: porChave.filter((c) => c.lacunas).map((c) => ({ chave: c.chave, nome: nome(c.chave), quantidade: c.lacunas })).sort((a, b) => b.quantidade - a.quantidade || a.nome.localeCompare(b.nome)),
     observacao: 'Conta links enviados, por modelo e momento. Não liga clique a pessoa: a URL não leva dado pessoal. As visitas vindas do robô aparecem no site (parâmetro wa).',
   };
+}
+
+/**
+ * Foto do cartão do Instagram quando o Site não tem imagem de prévia: a logo da empresa, servida por /api/whatsapp/logo-cartao/:lojaId
+ * (público, só a logo). Precisa de WHATSAPP_URL_PUBLICA e de logo cadastrada. Sem isso, null (o cartão não sai, nunca vai link pelado).
+ */
+export async function imagemPadraoLoja(db: Exec, cfg: ConfigWhatsapp, lojaId: string): Promise<string | null> {
+  if (!cfg.urlPublica) return null;
+  const [l] = await linhas<{ tem: boolean; versao: string | null }>(db, sql`SELECT (logo_dados IS NOT NULL) AS tem, extract(epoch FROM logo_atualizado_em)::bigint::text AS versao FROM lojas WHERE id = ${lojaId}`);
+  if (!l?.tem) return null;
+  return `${cfg.urlPublica}/api/whatsapp/logo-cartao/${lojaId}${l.versao ? `?v=${l.versao}` : ''}`;
 }

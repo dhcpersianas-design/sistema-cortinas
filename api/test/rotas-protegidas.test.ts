@@ -10,7 +10,7 @@ import { appTeste, bancoLimpo, criarUsuario, entrar } from './ajuda.js';
 let pool: pg.Pool;
 let app: FastifyInstance;
 let vend: string;
-const PUBLICAS = new Set(['POST /api/auth/login', 'POST /api/auth/logout', 'POST /api/auth/redefinir-senha-presidente', 'GET /api/saude', 'GET /api/app-icone/info', 'GET /api/app-icone/:lojaId/:tam']);
+const PUBLICAS = new Set(['POST /api/auth/login', 'POST /api/auth/logout', 'POST /api/auth/redefinir-senha-presidente', 'GET /api/saude', 'GET /api/app-icone/info', 'GET /api/app-icone/:lojaId/:tam', 'GET /api/whatsapp/logo-cartao/:lojaId']);
 const PUBLICAS_TOKEN = ['/api/propostas/', '/api/documentos/'];
 const SO_ADMIN = [
   'GET /api/usuarios', 'POST /api/usuarios', 'PATCH /api/usuarios/x', 'POST /api/empresas', 'PUT /api/empresa', 'PUT /api/empresa/cor',

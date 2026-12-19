@@ -664,6 +664,17 @@ describe('montarEnvio: "vou pensar" e rede social', () => {
     const semSite = montar(dec('VOU_PENSAR', ['CAIXA_BOX']), { texto: 'vou pensar', cad: cadastro({ SITE: semPagina }) });
     expect(semSite.mensagens.map((m) => m.chaves[0])).toEqual(['CAIXA_BOX']);
   });
+  it('Instagram ativa sem prévia: endereço conferido basta; sem prévia do Site usa a foto da empresa, nunca link pelado', () => {
+    const ig = { of: { ...conf(null), previaOk: null } };
+    expect(erroAtivacao('OFICIAL', { ...link('INSTAGRAM'), ...ig })).toBeNull();
+    const semSite = cadastro({ SITE: semPagina, INSTAGRAM: ig });
+    const sem = montar(dec('PEDIU_REDE', ['INSTAGRAM']), { texto: 'vocês têm instagram?', cad: semSite });
+    expect(sem.mensagens).toEqual([]); // sem foto nenhuma: não sai link solto
+    const com = montarEnvio({ decisao: dec('PEDIU_REDE', ['INSTAGRAM']), ambiente: 'REAL', estado: 'ATIVO', cadastro: semSite, historicoDia: [], textoCliente: 'vocês têm instagram?', imagemPadrao: 'https://sistema.exemplo.com.br/api/whatsapp/logo-cartao/x' });
+    expect(com.mensagens[0]).toMatchObject({ chaves: ['INSTAGRAM'], imagem: 'https://sistema.exemplo.com.br/api/whatsapp/logo-cartao/x', botao: 'Ver Instagram' });
+    const falhou = montarEnvio({ decisao: dec('PEDIU_REDE', ['INSTAGRAM']), ambiente: 'REAL', estado: 'ATIVO', cadastro: cadastro({ INSTAGRAM: { of: { ...conf(null), ok: false } } }), historicoDia: [], textoCliente: 'instagram?', imagemPadrao: 'https://x.com/a.png' });
+    expect(falhou.mensagens).toEqual([]);
+  });
   it('pediu a rede social: só o Instagram, com pergunta; sem o cliente pedir, não sai', () => {
     const r = montar(dec('PEDIU_REDE', ['INSTAGRAM']), { texto: 'vocês têm instagram?' });
     expect(r.mensagens).toHaveLength(1);
@@ -1128,10 +1139,10 @@ describe('rotas do painel (só Presidente, isoladas por loja)', () => {
     expect((await put({ urlOficial: 'https://www.instagram.com/outro/' })).json().erro).toContain('Só o perfil da empresa');
     expect((await put({ urlTeste: IG })).json().erro).toContain('só o endereço oficial');
     expect((await put({ urlOficial: 'https://instagram.com/DHCPersianas' })).json().link.urlOficial).toBe(IG);
-    expect((await put({ ativoOficial: true })).json().erro).toContain('Teste a URL oficial');
+    // ativa direto, só com o endereço do perfil conferido (sem Testar e sem prévia); o servidor registra a conferência
+    expect((await put({ ativoOficial: true })).json().link).toMatchObject({ ativoOficial: true, oficial: { ok: true } });
     const t = await chamar(admin, 'POST', '/api/whatsapp/links/INSTAGRAM/testar');
     expect(t.json()).toMatchObject({ oficial: { ok: true, previaOk: true }, teste: null });
-    expect((await put({ ativoOficial: true })).json().link.ativoOficial).toBe(true);
     // a empresa B não tem Instagram cadastrado
     expect((await chamar(adminB, 'PUT', '/api/whatsapp/links/INSTAGRAM', { urlOficial: IG })).statusCode).toBe(400);
   });

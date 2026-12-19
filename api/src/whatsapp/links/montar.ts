@@ -35,7 +35,8 @@ function oficialPronto(l: LinkSite): { url: string; imagem: string | null } | nu
   const instagram = l.chave === 'INSTAGRAM';
   if (!l.ativoOficial || !l.urlOficial) return null;
   if (!instagram && !l.fotosReais) return null;
-  if (!emCirculacao(l.of, !instagram)) return null;
+  // Instagram: vale o endereço do perfil conferido (sem prévia obrigatória; a Meta pode não gerar). Só sai se a última conferência não falhou.
+  if (instagram ? l.of.foraCirculacao || l.of.ok === false : !emCirculacao(l.of, true)) return null;
   return { url: l.urlOficial, imagem: instagram ? null : l.of.imagem };
 }
 
@@ -75,7 +76,8 @@ export function urlParaConversa(estado: EstadoLinks, ambiente: AmbienteDaConvers
 export function erroAtivacao(ambiente: 'OFICIAL' | 'TESTE', l: LinkSite): string | null {
   if (ambiente === 'OFICIAL') {
     if (!l.urlOficial) return 'Cadastre a URL oficial antes de ativar.';
-    if (l.chave !== 'INSTAGRAM' && !l.fotosReais) return 'Marque que a página oficial tem fotos reais deste modelo antes de ativar.';
+    if (l.chave === 'INSTAGRAM') return null; // só o endereço do perfil conferido (feito pelo servidor ao ativar); sem prévia obrigatória
+    if (!l.fotosReais) return 'Marque que a página oficial tem fotos reais deste modelo antes de ativar.';
     if (!(l.of.ok && l.of.previaOk) || l.of.foraCirculacao) return 'Teste a URL oficial antes de ativar: a página precisa responder bem e ter a prévia completa.';
     return null;
   }
@@ -100,6 +102,8 @@ export interface EnvioRegistrado { momentoId: string; momento: Momento; iniciati
 export interface EntradaMontagem {
   decisao: DecisaoLink; ambiente: AmbienteDaConversa; estado: EstadoLinks;
   cadastro: readonly LinkSite[]; historicoDia: readonly EnvioRegistrado[]; textoCliente: string;
+  /** Foto/logo da empresa (https público) para o cartão do Instagram quando o Site não tem imagem de prévia. */
+  imagemPadrao?: string | null;
 }
 export type BloqueioLink = 'RECURSO_INATIVO' | 'MOMENTO_INVALIDO' | 'PRECO' | 'REDE_NAO_PEDIDA' | 'TETO' | 'LIMITE_ROBO' | 'LIMITE_VOU_PENSAR' | 'REPETIDO' | 'SEM_PAGINA';
 export interface MensagemLink { chaves: ChaveLink[]; url: string; urlCanonica: string; imagem: string; corpo: string; rodape: string; botao: string }
@@ -215,7 +219,8 @@ export function montarEnvio(e: EntradaMontagem): SaidaMontagem {
     if (chave === 'INSTAGRAM') {
       const site = mapa.get('SITE');
       const rs = site ? urlParaConversa(estado, ambiente, site) : null;
-      return rs?.imagem ? { ...r, imagem: rs.imagem } : null;
+      const img = rs?.imagem ?? e.imagemPadrao ?? null;
+      return img ? { ...r, imagem: img } : null; // nunca link pelado: sem foto nenhuma, vira "sem página" e não envia
     }
     return r.imagem ? { ...r, imagem: r.imagem } : null;
   };

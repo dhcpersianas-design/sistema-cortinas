@@ -6,7 +6,7 @@ import { publicarAvisoSistema } from '../../chat/avisos-sistema.js';
 import { enviarCartaoLinkMeta, ErroMeta, mostrarDigitandoMeta } from '../meta.js';
 import { ambienteDaConversaId, ErroWa, JANELA_HORAS, registrarAcao, roboPodeResponder, type AmbienteConversa } from '../servico.js';
 import { nomeDaChave, type ChaveLink } from './chaves.js';
-import { lerConfigLinks, lerHistoricoDia, lerLinks, garantirLinks } from './cadastro.js';
+import { imagemPadraoLoja, lerConfigLinks, lerHistoricoDia, lerLinks, garantirLinks } from './cadastro.js';
 import { montarEnvio, type DecisaoLink, type MensagemLink, type SaidaMontagem } from './montar.js';
 
 /**
@@ -135,6 +135,7 @@ export async function processarDecisaoLinks(
   const conf = await lerConfigLinks(db, lojaId);
   const montagem = montarEnvio({
     decisao: a.decisao, ambiente, estado: conf.estado, cadastro: await lerLinks(db, lojaId), historicoDia: await lerHistoricoDia(db, lojaId, conversaId), textoCliente: a.textoCliente,
+    imagemPadrao: await imagemPadraoLoja(db, cfg, lojaId),
   });
   if (montagem.bloqueio) await registrarAcao(db, { lojaId, conversaId, tipo: 'LINK_BLOQUEADO', detalhe: { motivo: montagem.bloqueio, momento: montagem.momento, ambiente } });
   if (montagem.perguntaReprovada) await registrarAcao(db, { lojaId, conversaId, tipo: 'LINK_PERGUNTA_REPROVADA', detalhe: { momento: montagem.momento } });
