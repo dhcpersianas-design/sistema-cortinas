@@ -34,8 +34,8 @@ const NOME_PERIODO = { MANHA: 'Manhã', TARDE: 'Tarde', DIA_TODO: 'Dia todo' } a
 
 function Janela({ titulo, onFechar, children, larga }: { titulo: string; onFechar: () => void; children: ReactNode; larga?: boolean }) {
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onClick={onFechar}>
-      <div role="dialog" aria-modal="true" aria-label={titulo} onClick={(e) => e.stopPropagation()}
+    <div data-sl="fundo" className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onClick={onFechar}>
+      <div data-sl="folha" role="dialog" aria-modal="true" aria-label={titulo} onClick={(e) => e.stopPropagation()}
         className={cn('max-h-[90vh] w-full space-y-3 overflow-y-auto rounded-t-2xl border bg-card p-4 text-sm shadow-xl sm:rounded-2xl', larga ? 'max-w-2xl' : 'max-w-lg')}>
         <div className="flex items-start gap-2">
           <h3 className="min-w-0 flex-1 text-lg font-semibold leading-tight">{titulo}</h3>

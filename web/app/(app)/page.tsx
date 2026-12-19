@@ -70,7 +70,7 @@ const STATUS_PEDIDO: Record<string, string> = {
 
 function Kpi({ icone: Icone, titulo, valor, detalhe, href, perigo }: { icone: LucideIcon; titulo: string; valor: React.ReactNode; detalhe: string; href: string; perigo?: boolean }) {
   return (
-    <Link href={href} className="block rounded-2xl border bg-card p-4 shadow-[var(--sombra)] transition-transform active:scale-[0.98] sm:p-5">
+    <Link href={href} className="block rounded-2xl border bg-card p-4 shadow-[var(--sombra)] transition-transform sm:p-5">
       <span className="float-right flex size-8 items-center justify-center rounded-[10px] bg-[var(--icone-favorito)] text-[color:var(--marca-1)] dark:text-[color:var(--marca-2)]">
         <Icone className="size-4" aria-hidden />
       </span>

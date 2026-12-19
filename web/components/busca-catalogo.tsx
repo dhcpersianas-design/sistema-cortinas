@@ -62,7 +62,7 @@ export function BuscaCatalogo({ verCusto }: { verCusto: boolean }) {
     <>
       {aberto && (
         <section
-          role="dialog" aria-label="Busca rápida do catálogo"
+          data-sl="folha" role="dialog" aria-label="Busca rápida do catálogo"
           className={cn(
             'fixed z-[60] flex flex-col overflow-hidden border bg-card text-card-foreground shadow-2xl print:hidden',
             'inset-x-0 bottom-0 h-[92dvh] rounded-t-2xl pb-[env(safe-area-inset-bottom)]',
@@ -124,8 +124,8 @@ export function BuscaCatalogo({ verCusto }: { verCusto: boolean }) {
       <button
         type="button" onClick={() => setAberto(!aberto)} aria-expanded={aberto} aria-label={aberto ? 'Fechar busca do catálogo' : 'Abrir busca rápida do catálogo'} title="Busca rápida do catálogo"
         // Logo acima do balão do chat (1 rem de margem + 3,5 rem do balão + 0,75 rem de respiro).
-        style={{ bottom: 'calc(5.25rem + var(--barra-inferior) + var(--barra-extra, 0px) + env(safe-area-inset-bottom))', right: 'calc(1rem + env(safe-area-inset-right))' }}
-        className={cn('fixed z-50 flex size-12 items-center justify-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow-xl transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95 print:hidden', aberto && 'max-md:hidden')}
+        style={{ bottom: 'calc(5rem + var(--barra-inferior) + var(--barra-extra, 0px) + env(safe-area-inset-bottom))', right: 'calc(1rem + env(safe-area-inset-right))' }}
+        className={cn('fixed z-50 flex size-12 items-center justify-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow-xl transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring print:hidden', aberto && 'max-md:hidden')}
       >
         {aberto ? <X className="size-5" aria-hidden /> : <Blinds className="size-5" aria-hidden />}
       </button>

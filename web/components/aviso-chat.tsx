@@ -160,7 +160,7 @@ export function AvisoChat() {
           <button
             type="button" onClick={() => setAberto(!aberto)} aria-expanded={aberto} aria-label={aberto ? 'Fechar chat' : total > 0 ? `Abrir chat, ${total} não lidas` : 'Abrir chat'}
             className={cn(
-              'fixed bottom-[calc(1rem+var(--barra-inferior)+var(--barra-extra,0px)+env(safe-area-inset-bottom))] right-4 z-50 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl transition-transform hover:scale-105 active:scale-95',
+              'fixed bottom-[calc(1rem+var(--barra-inferior)+var(--barra-extra,0px)+env(safe-area-inset-bottom))] right-4 z-50 flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl transition-transform hover:scale-105',
               aberto && 'max-md:hidden', pulsar && 'animate-bounce',
             )}
           >
@@ -180,7 +180,7 @@ export function AvisoChat() {
   return (
     <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-3 top-16 z-50 flex flex-col items-end gap-2 sm:inset-x-auto sm:right-4 sm:w-80">
       {avisos.map((a) => (
-        <div key={a.conversa} className="pointer-events-auto relative w-full overflow-hidden rounded-xl border bg-card text-card-foreground shadow-lg">
+        <div key={a.conversa} data-sl="dir" className="pointer-events-auto relative w-full overflow-hidden rounded-xl border bg-card text-card-foreground shadow-lg">
           <button type="button" onClick={() => abrir(a.conversa)} className="flex w-full items-start gap-3 p-3 pr-10 text-left hover:bg-accent/60" aria-label={`Abrir conversa ${a.nome}`}>
             <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-[color:var(--marca-1)]"><MessagesSquare className="size-5" aria-hidden /></span>
             <span className="min-w-0 flex-1">

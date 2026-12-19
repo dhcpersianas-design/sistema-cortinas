@@ -35,7 +35,7 @@ export function JanelaBalao({ dados, conversa, ouvintes, onConversa, onFechar, o
 
   return (
     <section
-      role="dialog" aria-label="Chat interno"
+      data-sl="folha" role="dialog" aria-label="Chat interno"
       style={vis && tecladoAberto ? { bottom: vis.abaixo, height: Math.min(vis.altura - 8, 560) } : undefined}
       className={cn(
         'fixed z-50 flex flex-col overflow-hidden border bg-card text-card-foreground shadow-2xl',

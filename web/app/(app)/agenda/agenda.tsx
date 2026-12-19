@@ -472,8 +472,8 @@ function Detalhe({ e, offline, dados, presidente, onFechar, onEditar, onMudou }:
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onClick={onFechar}>
-      <div role="dialog" aria-modal="true" aria-label={`${NOME_TIPO[e.tipo]}: ${e.titulo}`} onClick={(ev) => ev.stopPropagation()}
+    <div data-sl="fundo" className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onClick={onFechar}>
+      <div data-sl="folha" role="dialog" aria-modal="true" aria-label={`${NOME_TIPO[e.tipo]}: ${e.titulo}`} onClick={(ev) => ev.stopPropagation()}
         className="max-h-[85vh] w-full max-w-md space-y-3 overflow-y-auto rounded-t-2xl border bg-card p-4 text-sm shadow-xl sm:rounded-2xl">
         <div className="flex items-start gap-2">
           <span className={cn('mt-1.5 h-3 w-3 shrink-0 rounded-full', COR_TIPO[e.tipo].ponto)} />

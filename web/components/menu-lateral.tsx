@@ -97,7 +97,7 @@ export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTot
 
   function alternar(id: string) { setAbertas((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id])); }
 
-  const linha = 'flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors hover:bg-muted active:scale-[0.99] outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  const linha = 'flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors hover:bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
   const conteudo = (
     <div className="flex h-full flex-col gap-3 p-3">
@@ -185,8 +185,8 @@ export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTot
       {/* Celular: gaveta */}
       {gaveta && (
         <div className="fixed inset-0 z-[55] lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <button type="button" aria-label="Fechar menu" className="absolute inset-0 bg-black/50" onClick={() => setGaveta(false)} />
-          <div className="entrar absolute inset-y-0 left-0 w-[85%] max-w-80 bg-card pt-[env(safe-area-inset-top)] shadow-2xl">{conteudo}</div>
+          <button data-sl="fundo" type="button" aria-label="Fechar menu" className="absolute inset-0 bg-black/50" onClick={() => setGaveta(false)} />
+          <div data-sl="esq" className="absolute inset-y-0 left-0 w-[85%] max-w-80 bg-card pt-[env(safe-area-inset-top)] shadow-2xl">{conteudo}</div>
         </div>
       )}
 
