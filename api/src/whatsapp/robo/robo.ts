@@ -7,13 +7,14 @@ import {
   enviarTexto, lerConfigPainel, registrarAcao, registrarUsoIA, resumoUso, roboPodeResponder, verificarTeto, type ConfigPainel,
 } from '../servico.js';
 import { chamarClaude, type BlocoEntrada, type MensagemClaude } from './claude.js';
-import { executarFerramenta, ferramentasDaConversa, lerDecisaoSite, lerFicha, contarFotos, ROTULO_MOTIVO, type ContextoFerramentas, type MotivoHandoff } from './ferramentas.js';
+import { executarFerramenta, ferramentasDaConversa, lerDecisaoSite, lerFicha, contarFotos, ROTULO_MOTIVO, temItemNoRascunho, type ContextoFerramentas, type MotivoHandoff } from './ferramentas.js';
 import { filtrarSaida, gatilhoDireto, tirarValidadeSemProposta } from './filtro.js';
 import { carregarManual } from './manual.js';
 import { aplicarTamanho, montarPedidoReescrita, normalizarEspacos, SISTEMA_REESCRITA, type Reescritor } from './tamanho.js';
 import { contextoLinks, descreverCartao, montarSemEnviar, ocultarUrlsDoCliente, removerUrls, sugestaoComCartoes } from './site.js';
 import { processarDecisaoLinks } from '../links/envio.js';
 import type { DecisaoLink } from '../links/montar.js';
+import { tabelaCodigosRobo } from './proposta.js';
 
 /**
  * Robô de atendimento do WhatsApp (PR 2 de 4, Gabriel, 18/12/2026).
@@ -178,13 +179,16 @@ async function processar(deps: DepsRobo, conversaId: string): Promise<ResultadoR
   try {
     const { mensagens, ficha } = await montarMensagens(deps, conversaId, pendentes);
     const links = await contextoLinks(db, cfg, lojaId, conversaId); // o ambiente vem SÓ do número gravado da conversa
-    const sistemaContexto = contextoDinamico(painel, conv, ficha, await contarFotos(db, conversaId), agora(), links.linha);
-    const ferramentas = ferramentasDaConversa(links.ativo);
+    // Robô monta e envia a proposta sozinho (PR C, 19/12/2026): só com modo ligado e ainda assim só no número de TESTE (fase 1).
+    const catalogoRobo = painel.modoPropostaRobo !== 'DESLIGADO' && links.ambiente === 'TESTE' ? await tabelaCodigosRobo(db, lojaId) : '';
+    const podeEnviarProposta = catalogoRobo ? await temItemNoRascunho(db, conversaId) : false;
+    const sistemaContexto = contextoDinamico(painel, conv, ficha, await contarFotos(db, conversaId), agora(), links.linha, !!catalogoRobo);
+    const ferramentas = ferramentasDaConversa(links.ativo, catalogoRobo, podeEnviarProposta);
     let texto = '';
     let fechou = false;
     let decisaoSite: DecisaoLink | null = null; // mostrar_site é TERMINAL: sem nova chamada ao modelo depois dela
     for (let rodada = 0; rodada < RODADAS_MAX; rodada++) {
-      const resp = await chamarClaude(cfg.anthropicKey, { modelo: painel.modeloIa, sistema: manual.texto, contexto: sistemaContexto, ferramentas, mensagens }, dormir);
+      const resp = await chamarClaude(cfg.anthropicKey, { modelo: painel.modeloIa, sistema: manual.texto, tabela: catalogoRobo || undefined, contexto: sistemaContexto, ferramentas, mensagens }, dormir);
       const u = resp.usage;
       const uso = await registrarUsoIA(db, {
         lojaId, conversaId, modelo: painel.modeloIa,
@@ -367,7 +371,7 @@ export function juntarEmUmaMensagem(texto: string): string {
   return normalizarEspacos(texto);
 }
 
-function contextoDinamico(p: ConfigPainel, conv: { nomePerfil: string | null; clienteId: string | null }, ficha: Record<string, unknown>, fotos: number, agora: Date, linhaLinks: string): string {
+function contextoDinamico(p: ConfigPainel, conv: { nomePerfil: string | null; clienteId: string | null }, ficha: Record<string, unknown>, fotos: number, agora: Date, linhaLinks: string, temCatalogoRobo: boolean): string {
   return [
     '# Contexto técnico desta conversa (não faz parte do manual; nunca mencione ao cliente)',
     `- Agora: ${dataHoraBr(agora)} em Curitiba. Atendimento normal das ${p.horaInicio}h às ${p.horaFim}h.`,
@@ -382,6 +386,9 @@ function contextoDinamico(p: ConfigPainel, conv: { nomePerfil: string | null; cl
     linhaLinks,
     '- Proposta: validade, prazo de proposta e condição comercial só entram na conversa se existir proposta de verdade enviada ao cliente. Sem proposta, nunca cite validade (o sistema também tira essa frase).',
     '- Nunca informe preço, valor, desconto, percentual de preço ou parcela calculada (o percentual de abertura da tela solar e o blackout 70% ou 100% podem, como no manual; ao citar 1%, 3% ou 5%, escreva "tela solar" na mesma mensagem e não fale de dinheiro nela). Pagamento: só a frase do manual (Pix, débito ou crédito em até 4x sem juros, ou até 12x com acréscimo).',
+    temCatalogoRobo
+      ? '- Você pode montar e enviar a proposta sozinho, sem chamar ninguém: para cada ambiente já decidido, use incluir_item_orcamento com um código da tabela de modelos liberados (bloco separado do manual). Nunca invente código fora dela. A ferramenta de enviar só aparece depois que pelo menos um ambiente já foi incluído; antes disso, nem tente. Depois de incluir todos os ambientes, faça UMA confirmação curta citando só os ambientes e modelos (nunca medida final, área ou preço) e pergunte se pode mandar; só com um "sim" claro do cliente, chame confirmar_e_enviar_proposta. Se o pedido fugir dos limites da tabela, for motorizado fora dela, ou o cliente quiser mudar algo depois de já ter confirmado o envio, chame internamente (chamar_gabriel).'
+      : '- Hoje você não monta nem envia a proposta sozinho nesta conversa: ao concluir a coleta, use criar_cliente_e_rascunho e siga o atendimento normalmente; quem envia a proposta é a equipe.',
   ].join('\n');
 }
 

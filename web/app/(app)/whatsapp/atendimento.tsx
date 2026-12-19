@@ -8,6 +8,7 @@ import { CabecalhoPagina, CampoBusca, Numero, Painel, Pilulas, Vazio } from '@/c
 import { api } from '@/lib/cliente';
 import { dataHoraBR } from '../pedidos/formato';
 import { LinksSite, RelatorioLinks } from './links';
+import { PropostasRobo } from './propostas-robo';
 
 type Config = {
   modo: 'TESTE' | 'SOMBRA' | 'AUTOMATICO'; pausaGeral: boolean; pausaMotivo: string | null; horaInicio: number; horaFim: number; tetoMensalBrl: string; cambioUsdBrl: string;
@@ -70,7 +71,7 @@ const erroDe = (e: unknown) => (e instanceof TypeError ? 'Sem internet.' : (e as
 
 /** Atendimento IA (WhatsApp): conversas, controles (pausa, teto, horário) e log. Só o Presidente. O robô (Claude) responde só no modo Teste; Sombra e Automático chegam nas próximas etapas. */
 export function AtendimentoIa() {
-  const [aba, setAba] = useState<'conversas' | 'controles' | 'links' | 'relatorio' | 'log'>('conversas');
+  const [aba, setAba] = useState<'conversas' | 'controles' | 'links' | 'relatorio' | 'propostas' | 'log'>('conversas');
   const [painel, setPainel] = useState<Painel | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
@@ -103,11 +104,12 @@ export function AtendimentoIa() {
       {painel && !(painel.servidor.token && painel.servidor.appSecret && painel.servidor.verifyToken && painel.servidor.phoneNumberId) && (
         <p className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-sm">O WhatsApp ainda não foi configurado no servidor. Veja a aba <strong>Controles</strong> para saber o que falta.</p>
       )}
-      <Pilulas rotulo="Seção" valor={aba} onChange={setAba} opcoes={[['conversas', 'Conversas'], ['controles', 'Controles'], ['links', 'Links do site'], ['relatorio', 'Relatório de links'], ['log', 'Log']]} />
+      <Pilulas rotulo="Seção" valor={aba} onChange={setAba} opcoes={[['conversas', 'Conversas'], ['controles', 'Controles'], ['links', 'Links do site'], ['relatorio', 'Relatório de links'], ['propostas', 'Propostas do robô'], ['log', 'Log']]} />
       {aba === 'conversas' && <Conversas modo={c?.modo} onErro={setErro} />}
       {aba === 'controles' && painel && <Controles painel={painel} onSalvo={(m) => { setErro(null); setOk(m); carregar(); }} onErro={setErro} />}
       {aba === 'links' && <LinksSite onErro={setErro} onOk={(m) => { setErro(null); setOk(m); }} />}
       {aba === 'relatorio' && <RelatorioLinks onErro={setErro} />}
+      {aba === 'propostas' && <PropostasRobo onErro={setErro} />}
       {aba === 'log' && <Log />}
     </div>
   );

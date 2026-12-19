@@ -27,13 +27,17 @@ const URL_API = 'https://api.anthropic.com/v1/messages';
 
 export async function chamarClaude(
   chave: string,
-  p: { modelo: string; sistema: string; contexto?: string; ferramentas: FerramentaClaude[]; mensagens: MensagemClaude[]; maxTokens?: number; semCache?: boolean },
+  p: { modelo: string; sistema: string; tabela?: string; contexto?: string; ferramentas: FerramentaClaude[]; mensagens: MensagemClaude[]; maxTokens?: number; semCache?: boolean },
   dormir: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
 ): Promise<RespostaClaude> {
   const corpo = JSON.stringify({
     model: p.modelo, max_tokens: p.maxTokens ?? 700,
-    // O prompt (manual) vai com cache: nas conversas seguintes ele é lido a preço de cache.
-    system: [p.semCache ? { type: 'text', text: p.sistema } : { type: 'text', text: p.sistema, cache_control: { type: 'ephemeral' } }, ...(p.contexto ? [{ type: 'text', text: p.contexto }] : [])],
+    // O prompt (manual) e a tabela de códigos do robô (quando houver) vão com cache: nas conversas seguintes são lidos a preço de cache.
+    system: [
+      p.semCache ? { type: 'text', text: p.sistema } : { type: 'text', text: p.sistema, cache_control: { type: 'ephemeral' } },
+      ...(p.tabela ? [p.semCache ? { type: 'text', text: p.tabela } : { type: 'text', text: p.tabela, cache_control: { type: 'ephemeral' } }] : []),
+      ...(p.contexto ? [{ type: 'text', text: p.contexto }] : []),
+    ],
     ...(p.ferramentas.length ? { tools: p.ferramentas } : {}), messages: p.mensagens,
   });
   for (let tentativa = 0; ; tentativa++) {

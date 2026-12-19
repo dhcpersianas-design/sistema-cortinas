@@ -53,6 +53,40 @@ export async function buscarModeloRobo(db: Banco, lojaId: string, codigoRobo: st
   return persiana ?? null;
 }
 
+/**
+ * Tabela dos modelos liberados para o robô (Gabriel, 19/12/2026, PR C): vai no prompt como bloco cacheado
+ * à parte (claude.ts), separado do manual, porque muda quando o Presidente libera/retira um modelo. Vazia
+ * (nenhum modelo liberado) significa que o robô ainda não monta orçamento sozinho nesta empresa.
+ */
+export async function tabelaCodigosRobo(db: Banco, lojaId: string): Promise<string> {
+  const linhasTabela = await linhas<{ tipo: TipoModeloRobo; codigoRobo: string; nome: string; largMinM: string | null; largMaxM: string | null; altMinM: string | null; altMaxM: string | null; areaMaxM2: string | null; motorizavel: boolean }>(db, sql`
+    SELECT 'CORTINA'::text AS tipo, codigo_robo AS "codigoRobo", nome, larg_min_robo_m AS "largMinM", larg_max_robo_m AS "largMaxM",
+           alt_min_robo_m AS "altMinM", alt_max_robo_m AS "altMaxM", NULL::numeric AS "areaMaxM2", FALSE AS motorizavel
+      FROM modelos_cortina WHERE loja_id = ${lojaId} AND ativo AND aprovacao = 'APROVADO' AND liberado_robo
+    UNION ALL
+    SELECT 'PERSIANA'::text AS tipo, codigo_robo AS "codigoRobo", nome, larg_min_robo_m AS "largMinM", larg_max_robo_m AS "largMaxM",
+           alt_min_robo_m AS "altMinM", alt_max_robo_m AS "altMaxM", area_max_robo_m2 AS "areaMaxM2", motorizavel
+      FROM modelos_persiana WHERE loja_id = ${lojaId} AND ativo AND aprovacao = 'APROVADO' AND liberado_robo
+    ORDER BY 1, 2`);
+  if (!linhasTabela.length) return '';
+  const limite = (m: typeof linhasTabela[number]) => {
+    const partes: string[] = [];
+    if (m.largMinM != null || m.largMaxM != null) partes.push(`larg. ${m.largMinM ?? '0'}–${m.largMaxM ?? '∞'} m`);
+    if (m.altMinM != null || m.altMaxM != null) partes.push(`alt. ${m.altMinM ?? '0'}–${m.altMaxM ?? '∞'} m`);
+    if (m.areaMaxM2 != null) partes.push(`área até ${m.areaMaxM2} m²`);
+    if (m.motorizavel) partes.push('motorizável');
+    return partes.join(', ') || 'sem limite cadastrado';
+  };
+  const linhasTxt = linhasTabela.map((m) => `| ${m.codigoRobo} | ${m.tipo === 'CORTINA' ? 'Cortina' : 'Persiana'} | ${m.nome} | ${limite(m)} |`);
+  return [
+    '# Modelos prontos liberados para o robô montar sozinho',
+    'Use incluir_item_orcamento SOMENTE com um código desta tabela. Fora dela, ou fora dos limites de largura/altura/área aqui descritos, não monte: continue a coleta normalmente e, se insistir, chame internamente (FORA_DO_MANUAL).',
+    '| Código | Tipo | Modelo | Limites de venda pelo robô |',
+    '| --- | --- | --- | --- |',
+    ...linhasTxt,
+  ].join('\n');
+}
+
 /** Dentro dos limites de VENDA do robô (mais apertados que o máximo do produto no catálogo): fora disso, chama o Gabriel. */
 export function dentroDosLimitesRobo(m: ModeloRoboAchado, larguraM: number, alturaM: number): ResultadoConferencia {
   const n = (v: string | null) => (v == null ? null : Number(v));
@@ -85,7 +119,9 @@ export async function incluirItemRobo(db: Banco, u: UsuarioSessao, doc: Document
   const limite = dentroDosLimitesRobo(modelo, e.larguraM, e.alturaM);
   if (!limite.ok) return limite;
   const { ctx, produtos } = await contexto(db, doc.c.lojaId);
-  const itemId = novoId();
+  const itensAtuais = itensDoDocumento(doc);
+  const existente = itensAtuais.find((i) => i.ambiente.trim().toLowerCase() === e.ambiente.trim().toLowerCase());
+  const itemId = existente?.id ?? novoId();
   const bruto = {
     tipo_item: modelo.tipo.toLowerCase(), ambiente: e.ambiente, modelo_id: modelo.id, largura_m: e.larguraM, altura_m: e.alturaM,
     cor: e.cor, acionamento: e.acionamento?.toLowerCase(),
@@ -98,9 +134,14 @@ export async function incluirItemRobo(db: Banco, u: UsuarioSessao, doc: Document
   };
   try {
     const pedido = validar(argsAdicionar, bruto);
-    const item = await montarItem(ctx, itemId, pedido);
-    await gravarItens(db, u, doc, [...itensDoDocumento(doc), item], produtos, {
-      acao: 'ITEM_INCLUIDO_ROBO', descricao: `${e.ambiente}: item incluído pelo robô (modelo ${modelo.nome}, código ${modelo.codigoRobo}).`, detalhes: { codigoRobo, itemId },
+    const item = await montarItem(ctx, itemId, pedido, existente);
+    const itens = existente ? itensAtuais.map((i) => (i.id === itemId ? item : i)) : [...itensAtuais, item];
+    await gravarItens(db, u, doc, itens, produtos, {
+      acao: existente ? 'ITEM_EDITADO_ROBO' : 'ITEM_INCLUIDO_ROBO',
+      descricao: existente
+        ? `${e.ambiente}: item trocado pelo robô (modelo ${modelo.nome}, código ${modelo.codigoRobo}).`
+        : `${e.ambiente}: item incluído pelo robô (modelo ${modelo.nome}, código ${modelo.codigoRobo}).`,
+      detalhes: { codigoRobo, itemId, editado: !!existente },
     });
     return { ok: true, itemId };
   } catch (err) {
@@ -310,4 +351,41 @@ export function agendarReenvioPropostasRobo(opts: { db: Banco; cfg: ConfigWhatsa
   const t = setInterval(rodar, cadaMs);
   t.unref();
   return () => clearInterval(t);
+}
+
+// ───────────────────────── tela "Propostas do robô" + resumo diário (PR C) ─────────────────────────
+
+export interface PropostaRoboLinha {
+  id: string; estado: EstadoProposta; motivo: string | null; tentativas: number; criadoEm: Date; atualizadoEm: Date;
+  conversaId: string; telefone: string; nomePerfil: string | null;
+  orcamentoId: string; codigo: string; versao: number; clienteNome: string;
+}
+
+/** Lista as propostas do robô mais recentes (para a tela e para a API da Gabrielly, só leitura). */
+export async function listarPropostasRobo(db: Banco, lojaId: string, limite = 100): Promise<PropostaRoboLinha[]> {
+  return linhas<PropostaRoboLinha>(db, sql`
+    SELECT p.id, p.estado, p.motivo, p.tentativas, p.criado_em AS "criadoEm", p.atualizado_em AS "atualizadoEm",
+           p.conversa_id AS "conversaId", c.telefone, c.nome_perfil AS "nomePerfil",
+           p.orcamento_id AS "orcamentoId", o.codigo_sequencial AS codigo, p.versao, cl.nome_completo AS "clienteNome"
+      FROM wa_propostas_robo p
+      JOIN wa_conversas c ON c.id = p.conversa_id
+      JOIN orcamentos o ON o.id = p.orcamento_id
+      JOIN clientes cl ON cl.id = o.cliente_id
+     WHERE p.loja_id = ${lojaId}
+     ORDER BY p.criado_em DESC LIMIT ${limite}`);
+}
+
+export interface ResumoDiaPropostasRobo { dia: string; total: number; enviadas: number; reprovadas: number; retidas: number; erros: number }
+
+/** Resumo diário (últimos `dias`): quantas propostas o robô tentou e como terminaram cada dia. */
+export async function resumoDiarioPropostasRobo(db: Banco, lojaId: string, dias = 14): Promise<ResumoDiaPropostasRobo[]> {
+  return linhas<ResumoDiaPropostasRobo>(db, sql`
+    SELECT to_char(date_trunc('day', criado_em AT TIME ZONE 'America/Sao_Paulo'), 'YYYY-MM-DD') AS dia,
+           COUNT(*)::int AS total,
+           COUNT(*) FILTER (WHERE estado = 'ENVIADA')::int AS enviadas,
+           COUNT(*) FILTER (WHERE estado = 'REPROVADA')::int AS reprovadas,
+           COUNT(*) FILTER (WHERE estado = 'RETIDA')::int AS retidas,
+           COUNT(*) FILTER (WHERE estado = 'ERRO')::int AS erros
+      FROM wa_propostas_robo WHERE loja_id = ${lojaId} AND criado_em > NOW() - make_interval(days => ${dias})
+     GROUP BY 1 ORDER BY 1 DESC`);
 }
