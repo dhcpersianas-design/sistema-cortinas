@@ -6,7 +6,7 @@ import { carregarManual } from '../whatsapp/robo/manual.js';
 import { usuarioDoRobo } from '../whatsapp/robo/ferramentas.js';
 import { assinaturaValida, verifyTokenValido } from '../whatsapp/meta.js';
 import {
-  enviarTexto, ErroWa, lerConfigPainel, lerConversa, lerMidia, listarConversas, listarLog, marcarComoLida, MODOS, pausarConversa, pausarGeral, resetarConversaTeste,
+  enviarTexto, ErroWa, lerConfigPainel, lerConversa, lerMidia, listarConversas, listarLog, marcarComoLida, MODOS, MODOS_PROPOSTA, pausarConversa, pausarGeral, resetarConversaTeste,
   processarWebhook, resumoUso, retomarConversa, retomarGeral, salvarConfigPainel, type PayloadMeta,
 } from '../whatsapp/servico.js';
 
@@ -80,7 +80,7 @@ export async function rotasWhatsapp(app: FastifyInstance) {
     const c = z.object({
       modo: z.enum(MODOS), horaInicio: z.number().int().min(0).max(23), horaFim: z.number().int().min(1).max(24),
       tetoMensalBrl: decimal(1, 100000), cambioUsdBrl: decimal(1, 50), modeloIa: z.string().trim().regex(/^claude-[a-z0-9.-]{2,50}$/, 'Nome de modelo inválido'),
-      precoEntradaUsd: decimal(0, 1000), precoSaidaUsd: decimal(0, 1000), precoCacheUsd: decimal(0, 1000),
+      precoEntradaUsd: decimal(0, 1000), precoSaidaUsd: decimal(0, 1000), precoCacheUsd: decimal(0, 1000), modoPropostaRobo: z.enum(MODOS_PROPOSTA),
     }).partial().safeParse(req.body);
     if (!c.success) return res.code(400).send({ erro: mensagemErro(c.error) });
     try { return { config: await salvarConfigPainel(app.db, loja(req), req.usuario!.id, c.data), uso: await resumoUso(app.db, loja(req)) }; } catch (e) { return falhar(res, e); }

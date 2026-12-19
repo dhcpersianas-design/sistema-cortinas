@@ -250,5 +250,10 @@
  *            a chave liberado_robo (só com o modelo completo). Persiana "motorizável" deixa manual/motorizado como escolha do item. Regra de medida nova
  *            (sistema todo): persiana fora do vão +20 cm largura/altura (Caixa Box +12/+18), dentro do vão -1/-1 cm, área faturável a 2 casas; cortina
  *            continua só com a medida do cliente, sem folga. Migração 0097. Manual v3.47.
+ *   0.0.157 Robô monta o orçamento e envia o PDF sozinho (fase 1 do orçamento automático pelo WhatsApp, PR B — só no número de teste): a partir de um
+ *            modelo liberado, inclui o item (motor calcula, robô nunca escreve preço/medida), confere dados, margem (precisa estar VERDE) e documento,
+ *            congela a versão (congelarParaRobo, sem a permissão orcamentos.enviar) e manda o PDF pela Meta (enviarDocumento). Idempotente por
+ *            orçamento+versão (wa_propostas_robo), nunca envia sem id da Meta, retentativa crescente (1/5/15/60 min) em falha, reprova/retém e avisa o
+ *            Gabriel quando algo não fecha. Controle "Proposta automática" em Controles do Atendimento IA. Migração 0098. Manual v3.48.
  */
-export const VERSAO_SISTEMA = '0.0.156';
+export const VERSAO_SISTEMA = '0.0.157';

@@ -766,6 +766,38 @@ export async function marcarQuente(db: Banco, u: UsuarioSessao, id: string, quen
   });
 }
 
+/**
+ * Travas de envio comuns à tela e ao robô: precisa de item, disponibilidade (fora de linha não vai;
+ * sob consulta só quem tem `precos.editar`) e cor (produto com cores precisa da cor escolhida, cor
+ * fora de linha não vai). Lança ErroOrcamento se alguma travar.
+ */
+async function validarParaEnvio(tx: Exec, c: Cabecalho, u: UsuarioSessao, id: string) {
+  const [n] = await linhas<{ n: number }>(tx, sql`SELECT COUNT(*)::int AS n FROM orcamento_itens_compostos WHERE orcamento_id = ${id}`);
+  if (!n?.n) throw new ErroOrcamento('Inclua ao menos um item antes de enviar.');
+  // Disponibilidade (Gabriel, 27/11/2026): fora de linha não vai ao cliente; sob consulta só o ADMIN envia.
+  const disp = await linhas<{ sku: string; nome: string; disponibilidade: string }>(tx, sql`
+    SELECT DISTINCT p.sku, p.nome, p.disponibilidade FROM orcamento_componentes oc
+      JOIN orcamento_itens_compostos i ON i.id = oc.item_composto_id
+      JOIN produtos p ON p.sku = oc.sku_snapshot AND p.loja_id = ${c.lojaId}
+     WHERE i.orcamento_id = ${id} AND p.disponibilidade IN ('FORA_DE_LINHA', 'SOB_CONSULTA') ORDER BY p.sku`);
+  const fora = disp.filter((s) => s.disponibilidade === 'FORA_DE_LINHA');
+  if (fora.length) throw new ErroOrcamento(`Não dá para enviar: ${fora.map((s) => `${s.nome} (${s.sku})`).join(', ')} está fora de linha. Troque o produto.`, 409);
+  const consulta = disp.filter((s) => s.disponibilidade === 'SOB_CONSULTA');
+  if (consulta.length && !pode(u, 'precos.editar')) {
+    throw new ErroOrcamento(`${consulta.map((s) => `${s.nome} (${s.sku})`).join(', ')} é sob consulta: o administrador precisa confirmar o preço e enviar.`, 409);
+  }
+  // Cores (Gabriel, 01/12/2026): produto com cores precisa da cor escolhida; cor fora de linha não vai ao cliente.
+  // Confere com o cadastro de AGORA (a cor pode ter saído de linha depois que o item foi salvo).
+  const itensCor = await linhas<{ ambiente: string; tipo: string; entrada: Record<string, unknown> }>(tx, sql`
+    SELECT ambiente, tipo_item::text AS tipo, entrada_calculo AS entrada FROM orcamento_itens_compostos WHERE orcamento_id = ${id} AND tipo_item::text IN ('PERSIANA', 'CORTINA') ORDER BY ordem`);
+  if (itensCor.length) {
+    const { catalogo } = await carregarCatalogoDoBanco(tx as unknown as Banco, c.lojaId, { tabelaAntiga: c.tabelaComercial === 1 });
+    const travas = itensCor.flatMap((i) => alertasCores(i.tipo, i.entrada, catalogo)
+      .filter((a) => ALERTAS_COR_BLOQUEIAM.has(a.codigo)).map((a) => `${i.ambiente}: ${a.mensagem}`));
+    if (travas.length) throw new ErroOrcamento(`Não dá para enviar. ${travas.join(' ')}`, 409);
+  }
+}
+
 export async function mudarStatus(db: Banco, u: UsuarioSessao, id: string, status: string, motivoPerda?: string) {
   const c = await lerCabecalho(db, id);
   if (!c || !noEscopo(u, c)) throw new ErroOrcamento('Orçamento não encontrado.', 404);
@@ -776,30 +808,7 @@ export async function mudarStatus(db: Banco, u: UsuarioSessao, id: string, statu
   if (status === 'PERDIDO' && !motivoPerda) throw new ErroOrcamento('Informe o motivo da perda.');
   await db.transaction(async (tx) => {
     if (status === 'ENVIADO') {
-      const [n] = await linhas<{ n: number }>(tx, sql`SELECT COUNT(*)::int AS n FROM orcamento_itens_compostos WHERE orcamento_id = ${id}`);
-      if (!n?.n) throw new ErroOrcamento('Inclua ao menos um item antes de enviar.');
-      // Disponibilidade (Gabriel, 27/11/2026): fora de linha não vai ao cliente; sob consulta só o ADMIN envia.
-      const status = await linhas<{ sku: string; nome: string; disponibilidade: string }>(tx, sql`
-        SELECT DISTINCT p.sku, p.nome, p.disponibilidade FROM orcamento_componentes oc
-          JOIN orcamento_itens_compostos i ON i.id = oc.item_composto_id
-          JOIN produtos p ON p.sku = oc.sku_snapshot AND p.loja_id = ${c.lojaId}
-         WHERE i.orcamento_id = ${id} AND p.disponibilidade IN ('FORA_DE_LINHA', 'SOB_CONSULTA') ORDER BY p.sku`);
-      const fora = status.filter((s) => s.disponibilidade === 'FORA_DE_LINHA');
-      if (fora.length) throw new ErroOrcamento(`Não dá para enviar: ${fora.map((s) => `${s.nome} (${s.sku})`).join(', ')} está fora de linha. Troque o produto.`, 409);
-      const consulta = status.filter((s) => s.disponibilidade === 'SOB_CONSULTA');
-      if (consulta.length && !pode(u, 'precos.editar')) {
-        throw new ErroOrcamento(`${consulta.map((s) => `${s.nome} (${s.sku})`).join(', ')} é sob consulta: o administrador precisa confirmar o preço e enviar.`, 409);
-      }
-      // Cores (Gabriel, 01/12/2026): produto com cores precisa da cor escolhida; cor fora de linha não vai ao cliente.
-      // Confere com o cadastro de AGORA (a cor pode ter saído de linha depois que o item foi salvo).
-      const itensCor = await linhas<{ ambiente: string; tipo: string; entrada: Record<string, unknown> }>(tx, sql`
-        SELECT ambiente, tipo_item::text AS tipo, entrada_calculo AS entrada FROM orcamento_itens_compostos WHERE orcamento_id = ${id} AND tipo_item::text IN ('PERSIANA', 'CORTINA') ORDER BY ordem`);
-      if (itensCor.length) {
-        const { catalogo } = await carregarCatalogoDoBanco(tx as unknown as Banco, c.lojaId, { tabelaAntiga: c.tabelaComercial === 1 });
-        const travas = itensCor.flatMap((i) => alertasCores(i.tipo, i.entrada, catalogo)
-          .filter((a) => ALERTAS_COR_BLOQUEIAM.has(a.codigo)).map((a) => `${i.ambiente}: ${a.mensagem}`));
-        if (travas.length) throw new ErroOrcamento(`Não dá para enviar. ${travas.join(' ')}`, 409);
-      }
+      await validarParaEnvio(tx, c, u, id);
       const lib = situacaoLiberacao(c);
       if (lib.pendente) {
         if (!pode(u, 'margem.liberar_vermelho')) throw new ErroOrcamento('Precisa da senha do administrador para enviar.', 409, { exigeLiberacao: true, motivos: lib.motivos });
@@ -832,4 +841,27 @@ export async function liberar(db: Banco, u: UsuarioSessao, id: string, adminId: 
   const c = await lerCabecalho(db, id);
   if (!c || !noEscopo(u, c)) throw new ErroOrcamento('Orçamento não encontrado.', 404);
   await registrarLiberacao(db, c, adminId, u.id);
+}
+
+/**
+ * Congela a versão e manda ao cliente SEM passar pela tela (robô do WhatsApp, 19/12/2026): não exige
+ * `orcamentos.enviar` (o Atendente do robô nunca tem essa permissão) e NUNCA libera margem amarela/
+ * vermelha nem desconto acima do teto — o robô só envia com o semáforo VERDE e sem liberação pendente;
+ * fora disso, quem chama (a 2ª conferência, "dinheiro") já barrou antes de chegar aqui. Mesmas travas
+ * de disponibilidade e cor da tela. Usa o próprio usuário do robô (Atendente) na auditoria.
+ */
+export async function congelarParaRobo(db: Banco, u: UsuarioSessao, id: string): Promise<void> {
+  const c = await lerCabecalho(db, id);
+  if (!c || !noEscopo(u, c)) throw new ErroOrcamento('Orçamento não encontrado.', 404);
+  if (c.versaoMaisNovaId !== c.id) throw new ErroOrcamento(`Use a versão mais nova (v${c.versaoMaisNova}).`, 409);
+  if (c.status !== 'RASCUNHO' || c.congeladoEm) throw new ErroOrcamento('Esta versão já foi enviada e está congelada.', 409);
+  if ((c.semaforo ?? 'VERDE') !== 'VERDE') throw new ErroOrcamento('Margem fora do verde: o robô não envia sem aprovação do Gabriel.', 409);
+  const lib = situacaoLiberacao(c);
+  if (lib.pendente) throw new ErroOrcamento('Precisa de liberação do administrador: o robô não envia sem aprovação do Gabriel.', 409, { motivos: lib.motivos });
+  await db.transaction(async (tx) => {
+    await validarParaEnvio(tx, c, u, id);
+    await tx.execute(sql`UPDATE orcamentos SET status = 'ENVIADO', enviado_em = NOW(), congelado_em = NOW(),
+      validade_ate = COALESCE(validade_ate, CURRENT_DATE + 15), atualizado_em = date_trunc('milliseconds', clock_timestamp()) WHERE id = ${id}`);
+    await auditar(tx, id, u.id, [{ acao: 'STATUS', descricao: 'Enviado ao cliente pelo robô (versão congelada).', detalhes: { de: c.status, para: 'ENVIADO', robo: true } }]);
+  });
 }

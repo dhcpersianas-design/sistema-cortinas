@@ -12,6 +12,7 @@ import { LinksSite, RelatorioLinks } from './links';
 type Config = {
   modo: 'TESTE' | 'SOMBRA' | 'AUTOMATICO'; pausaGeral: boolean; pausaMotivo: string | null; horaInicio: number; horaFim: number; tetoMensalBrl: string; cambioUsdBrl: string;
   modeloIa: string; precoEntradaUsd: string; precoSaidaUsd: string; precoCacheUsd: string;
+  modoPropostaRobo: 'DESLIGADO' | 'TESTE' | 'SOMBRA' | 'AUTOMATICO';
 };
 type Uso = { mes: string; iaBrl: string; metaBrl: string; tetoBrl: string; percentual: number; alertaEm80: boolean; tetoEstourado: boolean; chamadasIa: number; conversasNoMes: number; custoPorConversaBrl: string | null };
 type Servidor = { chaveIa: boolean; usuarioRobo: boolean; token: boolean; appSecret: boolean; verifyToken: boolean; phoneNumberId: boolean; lojaConfigurada: boolean; caminhoWebhook: string };
@@ -24,6 +25,7 @@ type Msg = { id: string; direcao: 'ENTRADA' | 'SAIDA'; origem: string; tipo: str
 type Acao = { id: string; tipo: string; detalhe: Record<string, unknown>; conversaId: string | null; cliente: string | null; telefone: string | null; usuario: string | null; criadoEm: string };
 
 const MODO: Record<string, string> = { TESTE: 'Teste (número de teste)', SOMBRA: 'Sombra (robô sugere, você aprova)', AUTOMATICO: 'Automático com travas' };
+const MODO_PROPOSTA: Record<string, string> = { DESLIGADO: 'Desligado', TESTE: 'Teste (número de teste)', SOMBRA: 'Sombra (fase 2)', AUTOMATICO: 'Automático (fase 3)' };
 const STATUS: Record<string, { texto: string; cor: string }> = {
   ROBO: { texto: 'Robô', cor: 'border-emerald-500/50 text-emerald-700 dark:text-emerald-400' },
   PAUSADA: { texto: 'Pausada', cor: 'border-amber-500/50 text-amber-700 dark:text-amber-400' },
@@ -59,6 +61,7 @@ const ACAO: Record<string, string> = {
   RASCUNHO_CRIADO: 'Rascunho de orçamento criado', RASCUNHO_ATUALIZADO: 'Rascunho atualizado', RASCUNHO_FALHOU: 'Rascunho não gravado', CHAMOU_GABRIEL: 'Passou para o Gabriel',
   FILTRO_BLOQUEOU: 'Filtro de saída bloqueou a resposta', GATILHO_DIRETO: 'Gatilho direto (pessoa, desconto ou fechamento)', FORA_HORARIO: 'Confirmou recebimento fora do horário',
   TAMANHO_MSG: 'Tamanho da mensagem', MEDIDA_ESTRANHA: 'Medida estranha', SUGESTAO_CRIADA: 'Sugestão criada (modo sombra)', CONVERSA_ENCERRADA: 'Conversa encerrada', CONVERSA_RESETADA: 'Conversa resetada (teste)', ROBO_ERRO: 'Falha do robô',
+  PROPOSTA_ROBO_REPROVADA: 'Proposta do robô reprovada', PROPOSTA_ROBO_RETIDA: 'Proposta do robô retida', PROPOSTA_ROBO_ERRO: 'Proposta do robô: falha no envio',
 };
 const ENTREGA: Record<string, string> = { RECEBIDA: '', ENVIANDO: 'enviando…', ENVIADA: 'enviada', ENTREGUE: 'entregue', LIDA: 'lida', FALHOU: 'FALHOU' };
 const reais = (v: string | number) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -237,7 +240,7 @@ function Detalhe({ id, modo, onVoltar, onErro }: { id: string; modo?: Config['mo
 function Controles({ painel, onSalvo, onErro }: { painel: Painel; onSalvo: (m: string) => void; onErro: (m: string | null) => void }) {
   const { config: c, uso: u, servidor: s } = painel;
   const [f, setF] = useState({ modo: c.modo, horaInicio: String(c.horaInicio), horaFim: String(c.horaFim), tetoMensalBrl: c.tetoMensalBrl, cambioUsdBrl: c.cambioUsdBrl, modeloIa: c.modeloIa,
-    precoEntradaUsd: c.precoEntradaUsd, precoSaidaUsd: c.precoSaidaUsd, precoCacheUsd: c.precoCacheUsd });
+    precoEntradaUsd: c.precoEntradaUsd, precoSaidaUsd: c.precoSaidaUsd, precoCacheUsd: c.precoCacheUsd, modoPropostaRobo: c.modoPropostaRobo });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const salvar = async () => {
     onErro(null);
@@ -275,8 +278,11 @@ function Controles({ painel, onSalvo, onErro }: { painel: Painel; onSalvo: (m: s
           <label className="flex flex-col gap-1 text-xs"><span>Preço entrada (US$ por milhão de tokens)</span><Input inputMode="decimal" value={f.precoEntradaUsd} onChange={set('precoEntradaUsd')} /></label>
           <label className="flex flex-col gap-1 text-xs"><span>Preço saída (US$ por milhão)</span><Input inputMode="decimal" value={f.precoSaidaUsd} onChange={set('precoSaidaUsd')} /></label>
           <label className="flex flex-col gap-1 text-xs"><span>Preço cache lido (US$ por milhão)</span><Input inputMode="decimal" value={f.precoCacheUsd} onChange={set('precoCacheUsd')} /></label>
+          <label className="flex flex-col gap-1 text-xs"><span>Proposta automática do robô</span>
+            <select className={classeSelect} value={f.modoPropostaRobo} onChange={set('modoPropostaRobo')}>{Object.entries(MODO_PROPOSTA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         </div>
         <p className="mt-2 text-xs text-muted-foreground">Fora do horário normal o robô só confirma o recebimento, uma vez, e continua de manhã.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Proposta automática: mesmo ligada, nesta fase o robô só monta e manda o orçamento sozinho numa conversa do número de teste.</p>
         <Button className="mt-3" onClick={salvar}>Salvar controles</Button>
       </Painel>
       <Painel titulo="Conexão com a Meta (no servidor)">

@@ -13,8 +13,8 @@ export const MANUAL_SISTEMA_VERSAO = 'v3.0';
 export const MANUAL_SISTEMA_REFERE_SE = '0.0.79';
 const ARQUIVO = fileURLToPath(new URL('../../assets/manuais/manual-sistema.pdf', import.meta.url));
 /** 0.0.96: documento complementar (só o que mudou desde a 0.0.79, escrito para o Funcionário). O v3.0 acima continua sendo o manual base. */
-export const MANUAL_COMPLEMENTO_VERSAO = 'v3.47';
-export const MANUAL_COMPLEMENTO_REFERE_SE = '0.0.156';
+export const MANUAL_COMPLEMENTO_VERSAO = 'v3.48';
+export const MANUAL_COMPLEMENTO_REFERE_SE = '0.0.157';
 const ARQUIVO_COMPLEMENTO = fileURLToPath(new URL('../../assets/manuais/manual-sistema-complemento.pdf', import.meta.url));
 
 export async function rotasManualSistema(app: FastifyInstance) {
