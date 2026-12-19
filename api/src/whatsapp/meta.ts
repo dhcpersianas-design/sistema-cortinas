@@ -89,6 +89,46 @@ export async function enviarCartaoLinkMeta(c: ConfigWhatsapp, para: string, cart
   return wamid;
 }
 
+/**
+ * Envia um DOCUMENTO (PDF da proposta, robô monta orçamento sozinho, 19/12/2026): sobe o arquivo na Meta
+ * (endpoint de mídia) e manda como mensagem de documento com o nome do arquivo. Só vale dentro da janela
+ * de 24h (quem chama confere antes). Devolve o wamid.
+ */
+export async function enviarDocumentoMeta(c: ConfigWhatsapp, para: string, pdf: Buffer, nomeArquivo: string, legenda?: string): Promise<string> {
+  if (!c.token || !c.phoneNumberId) throw new ErroMeta('WhatsApp não configurado no servidor.', 503);
+  const forma = new FormData();
+  forma.append('messaging_product', 'whatsapp');
+  forma.append('type', 'application/pdf');
+  forma.append('file', new Blob([new Uint8Array(pdf)], { type: 'application/pdf' }), nomeArquivo);
+  let up: Response;
+  try {
+    up = await fetchImpl(`${base(c)}/${c.phoneNumberId}/media`, {
+      method: 'POST', headers: { authorization: `Bearer ${c.token}` }, body: forma, signal: AbortSignal.timeout(30000),
+    });
+  } catch { throw new ErroMeta('Sem resposta da Meta ao subir o PDF (rede ou tempo esgotado).'); }
+  const corpoUp = await up.json().catch(() => null);
+  if (!up.ok) throw erroDaMeta(up.status, corpoUp);
+  const mediaId = (corpoUp as { id?: string } | null)?.id;
+  if (!mediaId) throw new ErroMeta('A Meta não devolveu o id da mídia.');
+  let r: Response;
+  try {
+    r = await fetchImpl(`${base(c)}/${c.phoneNumberId}/messages`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${c.token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp', recipient_type: 'individual', to: para, type: 'document',
+        document: { id: mediaId, filename: nomeArquivo, ...(legenda ? { caption: legenda } : {}) },
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch { throw new ErroMeta('Sem resposta da Meta ao enviar o documento (rede ou tempo esgotado).'); }
+  const corpo = await r.json().catch(() => null);
+  if (!r.ok) throw erroDaMeta(r.status, corpo);
+  const wamid = (corpo as { messages?: { id?: string }[] } | null)?.messages?.[0]?.id;
+  if (!wamid) throw new ErroMeta('A Meta não devolveu o id da mensagem.');
+  return wamid;
+}
+
 /** Marca a mensagem do cliente como lida e mostra "digitando..." (melhor esforço: falha aqui nunca derruba o atendimento). */
 export async function mostrarDigitandoMeta(c: ConfigWhatsapp, wamidEntrada: string): Promise<void> {
   if (!c.token || !c.phoneNumberId || !wamidEntrada) return;

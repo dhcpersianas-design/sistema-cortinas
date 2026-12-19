@@ -7,7 +7,7 @@ import { normalizarTelefone } from '../cadastros/validacao.js';
 import type { UsuarioSessao } from '../auth/sessao.js';
 import { excluirClienteComHistorico, excluirOrcamento, vinculosDoCliente } from '../orcamentos/exclusao.js';
 import { publicarAvisoSistema } from '../chat/avisos-sistema.js';
-import { baixarMidiaMeta, enviarTextoMeta, ErroMeta } from './meta.js';
+import { baixarMidiaMeta, enviarDocumentoMeta, enviarTextoMeta, ErroMeta } from './meta.js';
 
 /**
  * Atendimento WhatsApp com IA, BASE (Gabriel, 18/12/2026, PR 1 de 4): recebe e envia pela API oficial da Meta, guarda tudo por empresa,
@@ -23,6 +23,9 @@ export class ErroWa extends Error {
   constructor(message: string, public status = 400) { super(message); }
 }
 
+/** Fora da janela de 24h: só mensagem modelo (template) aprovado pela Meta resolve (fora desta frente). Quem pega isso retém e avisa, sem marcar erro. */
+export class ErroWaForaDaJanela extends ErroWa {}
+
 async function linhas<T>(db: Exec, q: ReturnType<typeof sql>): Promise<T[]> {
   return (await db.execute(q)).rows as T[];
 }
@@ -36,10 +39,14 @@ const MES_SQL = sql`to_char(NOW() AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM')`;
 
 // ───────────────────────── configuração ─────────────────────────
 
+export const MODOS_PROPOSTA = ['DESLIGADO', 'TESTE', 'SOMBRA', 'AUTOMATICO'] as const;
+
 export interface ConfigPainel {
   modo: (typeof MODOS)[number]; pausaGeral: boolean; pausaMotivo: string | null; pausaEm: string | null;
   horaInicio: number; horaFim: number; tetoMensalBrl: string; cambioUsdBrl: string; modeloIa: string;
   precoEntradaUsd: string; precoSaidaUsd: string; precoCacheUsd: string; manualVersao: string | null;
+  /** Robô monta orçamento e envia PDF sozinho (19/12/2026): fase 1 só roda em conversa de teste, qualquer que seja o modo aqui. */
+  modoPropostaRobo: (typeof MODOS_PROPOSTA)[number];
 }
 
 export async function lerConfigPainel(db: Exec, lojaId: string): Promise<ConfigPainel> {
@@ -51,14 +58,14 @@ export async function lerConfigPainel(db: Exec, lojaId: string): Promise<ConfigP
     SELECT modo, pausa_geral AS "pausaGeral", pausa_motivo AS "pausaMotivo", pausa_em AS "pausaEm", hora_inicio AS "horaInicio", hora_fim AS "horaFim",
            teto_mensal_brl::text AS "tetoMensalBrl", cambio_usd_brl::text AS "cambioUsdBrl", modelo_ia AS "modeloIa",
            preco_entrada_usd::text AS "precoEntradaUsd", preco_saida_usd::text AS "precoSaidaUsd", preco_cache_usd::text AS "precoCacheUsd",
-           manual_versao AS "manualVersao"
+           manual_versao AS "manualVersao", modo_proposta_robo AS "modoPropostaRobo"
       FROM wa_config WHERE loja_id = ${lojaId}`);
   return c!;
 }
 
 export type AlteracaoConfig = Partial<{
   modo: (typeof MODOS)[number]; horaInicio: number; horaFim: number; tetoMensalBrl: string; cambioUsdBrl: string; modeloIa: string;
-  precoEntradaUsd: string; precoSaidaUsd: string; precoCacheUsd: string;
+  precoEntradaUsd: string; precoSaidaUsd: string; precoCacheUsd: string; modoPropostaRobo: (typeof MODOS_PROPOSTA)[number];
 }>;
 
 export async function salvarConfigPainel(db: Banco, lojaId: string, usuarioId: string, a: AlteracaoConfig): Promise<ConfigPainel> {
@@ -71,7 +78,7 @@ export async function salvarConfigPainel(db: Banco, lojaId: string, usuarioId: s
       modo = ${a.modo ?? atual.modo}, hora_inicio = ${inicio}, hora_fim = ${fim}, teto_mensal_brl = ${novoTeto},
       cambio_usd_brl = ${a.cambioUsdBrl ?? atual.cambioUsdBrl}, modelo_ia = ${a.modeloIa ?? atual.modeloIa},
       preco_entrada_usd = ${a.precoEntradaUsd ?? atual.precoEntradaUsd}, preco_saida_usd = ${a.precoSaidaUsd ?? atual.precoSaidaUsd},
-      preco_cache_usd = ${a.precoCacheUsd ?? atual.precoCacheUsd},
+      preco_cache_usd = ${a.precoCacheUsd ?? atual.precoCacheUsd}, modo_proposta_robo = ${a.modoPropostaRobo ?? atual.modoPropostaRobo},
       -- mudou o teto: os avisos do mês são recalculados (80% e 100% valem de novo para o valor novo)
       alerta80_mes = CASE WHEN ${tetoMudou} THEN NULL ELSE alerta80_mes END,
       teto_estourado_mes = CASE WHEN ${tetoMudou} THEN NULL ELSE teto_estourado_mes END,
@@ -539,6 +546,48 @@ export async function enviarTexto(
   await db.execute(sql`UPDATE wa_conversas SET ultima_msg_em = NOW(), nao_lidas = 0 WHERE id = ${a.conversaId}`);
   await registrarAcao(db, { lojaId: a.lojaId, conversaId: a.conversaId, clienteId: c.clienteId, tipo: 'MSG_ENVIADA', usuarioId: a.usuarioId, detalhe: { origem: a.origem } });
   if (a.origem === 'HUMANO') await pausarConversa(db, a.lojaId, a.conversaId, a.usuarioId ?? null, 'O Gabriel respondeu pelo sistema', HORAS_PAUSA_HUMANO);
+  const completa = await lerConversa(db, a.lojaId, a.conversaId);
+  return completa!.mensagens.find((m) => m.id === reg!.id)!;
+}
+
+/** A conversa ainda está na janela de 24h (texto livre e documento valem; fora dela só mensagem modelo). */
+export async function janelaAberta(db: Exec, lojaId: string, conversaId: string): Promise<boolean> {
+  const [c] = await linhas<{ janela: boolean }>(db, sql`
+    SELECT (ultima_msg_cliente_em IS NOT NULL AND ultima_msg_cliente_em > NOW() - make_interval(hours => ${JANELA_HORAS})) AS janela
+      FROM wa_conversas WHERE id = ${conversaId} AND loja_id = ${lojaId}`);
+  return Boolean(c?.janela);
+}
+
+/**
+ * Envia um DOCUMENTO (PDF). `origem` ROBO = robô monta orçamento sozinho (19/12/2026): a trava de CONTEÚDO
+ * é a conferência de 3 passos de quem chama (dados, dinheiro, documento), não este envio. Fora da janela
+ * de 24h lança ErroWaForaDaJanela (retém e avisa, sem marcar FALHOU nem gastar uma tentativa de envio).
+ */
+export async function enviarDocumento(
+  db: Banco, cfg: ConfigWhatsapp,
+  a: { lojaId: string; conversaId: string; origem: 'ROBO' | 'HUMANO'; usuarioId?: string | null; pdf: Buffer; nomeArquivo: string; legenda?: string },
+): Promise<MensagemWa> {
+  if (!cfg.token || !cfg.phoneNumberId) throw new ErroWa('O WhatsApp ainda não foi configurado no servidor (variáveis do Easypanel).', 503);
+  const [c] = await linhas<{ telefone: string; clienteId: string | null }>(db, sql`
+    SELECT telefone, cliente_id AS "clienteId" FROM wa_conversas WHERE id = ${a.conversaId} AND loja_id = ${a.lojaId}`);
+  if (!c) throw new ErroWa('Conversa não encontrada.', 404);
+  if (!(await janelaAberta(db, a.lojaId, a.conversaId))) {
+    throw new ErroWaForaDaJanela('Passaram mais de 24 horas desde a última mensagem do cliente: a Meta só permite mensagem modelo (template) agora.');
+  }
+  const [reg] = await linhas<{ id: string }>(db, sql`
+    INSERT INTO wa_mensagens (loja_id, conversa_id, direcao, origem, tipo, texto, status_entrega, usuario_id)
+    VALUES (${a.lojaId}, ${a.conversaId}, 'SAIDA', ${a.origem}, 'document', ${a.legenda ?? null}, 'ENVIANDO', ${a.usuarioId ?? null}) RETURNING id`);
+  try {
+    const wamid = await enviarDocumentoMeta(cfg, c.telefone, a.pdf, a.nomeArquivo, a.legenda);
+    await db.execute(sql`UPDATE wa_mensagens SET wamid = ${wamid}, status_entrega = CASE WHEN status_entrega = 'ENVIANDO' THEN 'ENVIADA' ELSE status_entrega END WHERE id = ${reg!.id}`);
+  } catch (e) {
+    const msg = e instanceof ErroMeta ? e.message : 'Falha no envio.';
+    await db.execute(sql`UPDATE wa_mensagens SET status_entrega = 'FALHOU', erro = ${msg.slice(0, 300)} WHERE id = ${reg!.id}`);
+    await registrarAcao(db, { lojaId: a.lojaId, conversaId: a.conversaId, clienteId: c.clienteId, tipo: 'ENVIO_FALHOU', usuarioId: a.usuarioId, detalhe: { motivo: msg } });
+    throw new ErroWa(msg, e instanceof ErroMeta ? e.status : 502);
+  }
+  await db.execute(sql`UPDATE wa_conversas SET ultima_msg_em = NOW(), nao_lidas = 0 WHERE id = ${a.conversaId}`);
+  await registrarAcao(db, { lojaId: a.lojaId, conversaId: a.conversaId, clienteId: c.clienteId, tipo: 'MSG_ENVIADA', usuarioId: a.usuarioId, detalhe: { origem: a.origem, tipo: 'document' } });
   const completa = await lerConversa(db, a.lojaId, a.conversaId);
   return completa!.mensagens.find((m) => m.id === reg!.id)!;
 }
