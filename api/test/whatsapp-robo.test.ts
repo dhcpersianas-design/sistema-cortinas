@@ -8,7 +8,7 @@ import { usarFetch } from '../src/whatsapp/meta.js';
 import { usarFetchClaude, type RespostaClaude } from '../src/whatsapp/robo/claude.js';
 import { filtrarSaida, gatilhoDireto, medidaEstranha, tirarTravessao } from '../src/whatsapp/robo/filtro.js';
 import { carregarManual } from '../src/whatsapp/robo/manual.js';
-import { conversasPendentes, dividirEmBlocos, horaEmCuritiba, processarConversa, TEXTO_FORA_HORARIO, type DepsRobo } from '../src/whatsapp/robo/robo.js';
+import { conversasPendentes, horaEmCuritiba, juntarEmUmaMensagem, processarConversa, TEXTO_CHAMANDO_GABRIEL, TEXTO_FORA_HORARIO, type DepsRobo } from '../src/whatsapp/robo/robo.js';
 import { usuarioDoRobo } from '../src/whatsapp/robo/ferramentas.js';
 
 /**
@@ -90,13 +90,17 @@ async function religar(modo: 'TESTE' | 'SOMBRA' | 'AUTOMATICO' = 'TESTE') {
 }
 
 describe('manual versionado', () => {
-  it('carrega o v1, só as seções 1 a 9, sem travessão e com a regra de pagamento do Gabriel', () => {
+  it('carrega o v2: seções 1 a 10 (exemplos de tom entram), roteiros de teste fora, sem travessão, pagamento e prazo do Gabriel', () => {
     const m = carregarManual();
-    expect(m.versao).toBe('v1');
+    expect(m.versao).toBe('v2');
     expect(m.texto.startsWith('## 1. Quem você é')).toBe(true);
-    expect(m.texto).toContain('## 9. Horário');
+    expect(m.texto).toContain('## 9. Quando chamar internamente');
+    expect(m.texto).toContain('## 10. Exemplos de tom');
     expect(m.texto).not.toContain('Roteiros de teste');
-    expect(m.texto).toContain('crédito em até 4x sem juros, ou em até 12x com acréscimo');
+    expect(m.texto).not.toContain('Nome junto do pedido');
+    expect(m.texto).toContain('Projeto grande: planta ou projeto do arquiteto');
+    expect(m.texto).toContain('12 horas úteis');
+    expect(m.texto).toContain('crédito em até 4x sem juros, ou até 12x com acréscimo');
     expect(m.texto).not.toMatch(/[\u2013\u2014]/);
   });
 });
@@ -119,7 +123,7 @@ describe('filtro de saída', () => {
     expect(f.motivos).toContain(motivo);
   });
   it('deixa passar o que o manual permite', () => {
-    for (const t of ['Aceitamos Pix, dinheiro, débito ou crédito em até 4x sem juros.', 'Crédito em até 4x sem juros, ou em até 12x com acréscimo.', 'A entrega é em até 12 dias úteis depois da confirmação das medidas.', 'A proposta vale por 15 dias.', 'O Gabriel confirma o horário com você.', 'Tem desconto à vista no Pix, está na proposta.']) {
+    for (const t of ['Aceitamos Pix, débito ou crédito em até 4x sem juros, ou até 12x com acréscimo.', 'Já deixo sua proposta em preparação e ela chega em até 12 horas úteis, por aqui.', 'Perfeito: cortina de sala, leve, cinza claro, manual, 2,50 x 2,60.', 'Anotei 1,10 x 2,00 e 250 x 260 cm.', TEXTO_CHAMANDO_GABRIEL, TEXTO_FORA_HORARIO, 'Crédito em até 4x sem juros, ou em até 12x com acréscimo.', 'A entrega é em até 12 dias úteis depois da confirmação das medidas.', 'A proposta vale por 15 dias.', 'O Gabriel confirma o horário com você.', 'Tem desconto à vista no Pix, está na proposta.']) {
       expect(filtrarSaida(t), t).toMatchObject({ ok: true });
     }
   });
@@ -134,30 +138,30 @@ describe('filtro de saída', () => {
     expect(medidaEstranha('CORTINA', 30, 2.5)).toEqual(['largura']);
     expect(medidaEstranha('PERSIANA', 6, 2)).toEqual(['largura']);
     expect(medidaEstranha('CORTINA', 3, 2.6)).toEqual([]);
-    expect(dividirEmBlocos('a\n\nb\n\nc\n\nd')).toEqual(['a', 'b', 'c\nd']);
+    expect(juntarEmUmaMensagem('a\n\nb\n\nc\n\nd')).toBe('a\nb\nc\nd');
     expect(horaEmCuritiba(NOITE())).toBe(23);
   });
 });
 
 describe('robô: conversa de ponta a ponta (modo Teste)', () => {
-  it('coleta, cria cliente e rascunho VAZIO, responde em blocos, registra custo e usa o manual com cache', async () => {
+  it('coleta, cria cliente e rascunho VAZIO, responde em UMA mensagem, registra custo e usa o manual com cache', async () => {
     await religar();
     const fone = novoTelefone();
-    const conv = await receber(fone, [{ body: 'Oi, quero uma cortina para a sala' }, { body: 'Sou a Maria Souza, moro no Batel. A janela tem 2,5 de largura e 2,6 de altura' }]);
+    const conv = await receber(fone, [{ body: 'Oi, quero uma cortina para a sala' }, { body: 'Sou a Maria Souza, quero privacidade sem perder a luz. A janela tem 2,5 de largura e 2,6 de altura' }]);
     roteiro = [
-      ferr('registrar_ficha', { nome: 'Maria Souza', bairro: 'Batel', cidade: 'Curitiba', produto: 'CORTINA', ambiente: 'sala', medidas_texto: '2,5 de largura por 2,6 de altura', largura_m: 2.5, altura_m: 2.6 }),
+      ferr('registrar_ficha', { nome: 'Maria Souza', produto: 'CORTINA', ambiente: 'sala', objetivo: 'privacidade sem perder a luz', medidas_texto: '2,5 de largura por 2,6 de altura', largura_m: 2.5, altura_m: 2.6 }),
       ferr('criar_cliente_e_rascunho', {}),
-      falar('Perfeito, Maria! Anotei tudo.\n\nO Gabriel vai preparar a proposta e chama você por aqui.', uso(4000, 200, 8000)),
+      falar('Perfeito, Maria! Cortina de sala, leve, 2,5 x 2,6.\n\nJá deixo sua proposta em preparação e ela chega em até 12 horas úteis, por aqui.', uso(4000, 200, 8000)),
     ];
     expect(await processarConversa(deps, conv)).toBe('RESPONDIDO');
-    // 2 blocos enviados, na ordem
-    expect(enviosMeta).toEqual(['Perfeito, Maria! Anotei tudo.', 'O Gabriel vai preparar a proposta e chama você por aqui.']);
+    // manual v2: UMA mensagem só, mesmo que o Claude separe em parágrafos; sem pedir bairro
+    expect(enviosMeta).toEqual(['Perfeito, Maria! Cortina de sala, leve, 2,5 x 2,6.\nJá deixo sua proposta em preparação e ela chega em até 12 horas úteis, por aqui.']);
     // cliente criado em nome do Atendente, com o telefone da conversa, e vinculado à conversa
     const [cli] = await q("SELECT id, nome_completo, telefone_whatsapp, bairro, criado_por_id, vendedor_responsavel_id FROM clientes WHERE nome_completo = 'Maria Souza'");
     expect(cli.telefone_whatsapp).toBe(`+${fone.slice(0, 2)}${fone.slice(2)}`);
     expect(cli.criado_por_id).toBe(atendenteId);
-    expect(cli.bairro).toBe('Batel');
-    expect((await q('SELECT cliente_id, manual_versao FROM wa_conversas WHERE id = $1', [conv]))[0]).toMatchObject({ cliente_id: cli.id, manual_versao: 'v1' });
+    expect(cli.bairro).toBeNull();
+    expect((await q('SELECT cliente_id, manual_versao FROM wa_conversas WHERE id = $1', [conv]))[0]).toMatchObject({ cliente_id: cli.id, manual_versao: 'v2' });
     // rascunho vazio, sem preço, com a ficha nas observações internas, e auditoria
     const [orc] = await q("SELECT id, status, titulo, observacoes_internas, valor_total_venda, vendedor_id FROM orcamentos WHERE cliente_id = $1", [cli.id]);
     expect(orc.status).toBe('RASCUNHO');
@@ -178,12 +182,13 @@ describe('robô: conversa de ponta a ponta (modo Teste)', () => {
     expect(p0.chave).toBe(CHAVE_IA);
     expect(JSON.stringify(p0.corpo)).not.toContain(CHAVE_IA);
     expect(p0.corpo.model).toBe('claude-sonnet-5-5');
-    expect(p0.corpo.system[0]!.text).toContain('assistente virtual de atendimento da DHC');
+    expect(p0.corpo.system[0]!.text).toContain('Você é a assistente virtual da DHC');
+    expect(p0.corpo.system[0]!.text).toContain('## 10. Exemplos de tom');
     expect(p0.corpo.system[0]!.cache_control).toEqual({ type: 'ephemeral' });
     expect(p0.corpo.tools.map((t) => t.name).sort()).toEqual(['chamar_gabriel', 'criar_cliente_e_rascunho', 'encerrar_conversa', 'registrar_ficha']);
     // mensagens picadas viram UMA chamada com as duas falas juntas
     expect(JSON.stringify(p0.corpo.messages)).toContain('quero uma cortina para a sala');
-    expect(JSON.stringify(p0.corpo.messages)).toContain('Batel');
+    expect(JSON.stringify(p0.corpo.messages)).toContain('privacidade sem perder a luz');
     // segunda rodada: não responde de novo enquanto não houver mensagem nova
     expect(await processarConversa(deps, conv)).toBe('NADA');
     expect(await conversasPendentes(app.db, LOJA, 0)).not.toContain(conv);
@@ -195,7 +200,7 @@ describe('robô: conversa de ponta a ponta (modo Teste)', () => {
     const fone = novoTelefone();
     let conv = await receber(fone, [{ body: 'Oi, persiana para o quarto, sou o Paulo Lima do Centro, vão de 1,2 por 1,5' }]);
     roteiro = [
-      ferr('registrar_ficha', { nome: 'Paulo Lima', bairro: 'Centro', produto: 'PERSIANA', ambiente: 'quarto', medidas_texto: '1,2 por 1,5' }),
+      ferr('registrar_ficha', { nome: 'Paulo Lima', bairro: 'Centro', produto: 'PERSIANA', ambiente: 'quarto', objetivo: 'escurecer para dormir', medidas_texto: '1,2 por 1,5' }),
       ferr('criar_cliente_e_rascunho', {}),
       falar('Anotado, Paulo!'),
     ];
@@ -209,7 +214,7 @@ describe('robô: conversa de ponta a ponta (modo Teste)', () => {
     expect(await n("SELECT COUNT(*) AS n FROM wa_acoes_robo WHERE conversa_id = $1 AND tipo = 'RASCUNHO_ATUALIZADO'", [conv])).toBe(1);
   });
 
-  it('faltando dados, não cria nada e diz o que falta', async () => {
+  it('faltando dados, não cria nada e diz o que falta (bairro e produto não são exigidos; o nome do perfil vale)', async () => {
     const fone = novoTelefone();
     const conv = await receber(fone, [{ body: 'Oi, quero orçamento' }]);
     let resultadoTool = '';
@@ -219,7 +224,11 @@ describe('robô: conversa de ponta a ponta (modo Teste)', () => {
     ];
     expect(await processarConversa(deps, conv)).toBe('RESPONDIDO');
     expect(resultadoTool).toContain('FALTAM_DADOS');
-    expect(resultadoTool).toContain('nome');
+    expect(resultadoTool).toContain('o que quer resolver');
+    expect(resultadoTool).toContain('ambiente');
+    expect(resultadoTool).not.toContain('bairro');
+    expect(resultadoTool).not.toContain('produto');
+    expect(resultadoTool).not.toMatch(/\\"nome\\"/); // o nome já veio no perfil do WhatsApp ("Maria Teste")
     expect(await n('SELECT COUNT(*) AS n FROM clientes WHERE telefone_whatsapp = $1', [`+${fone}`.replace('+55', '+55')])).toBe(0);
   });
 
@@ -254,7 +263,8 @@ describe('robô: travas', () => {
     expect(await processarConversa(deps, conv)).toBe('HANDOFF');
     expect(pedidosClaude).toHaveLength(0);
     expect(enviosMeta).toHaveLength(1);
-    expect(enviosMeta[0]).toContain('chamar o Gabriel');
+    expect(enviosMeta[0]).toBe(TEXTO_CHAMANDO_GABRIEL);
+    expect(enviosMeta[0]).not.toMatch(/gabriel/i);
     expect((await q('SELECT status FROM wa_conversas WHERE id = $1', [conv]))[0].status).toBe('AGUARDANDO_GABRIEL');
     expect((await q("SELECT detalhe FROM wa_acoes_robo WHERE conversa_id = $1 AND tipo = 'GATILHO_DIRETO'", [conv]))[0].detalhe.gatilho).toBe('DESCONTO');
   });
@@ -263,10 +273,10 @@ describe('robô: travas', () => {
     const conv = await receber(novoTelefone(), [{ body: 'o produto que instalaram quebrou' }]);
     roteiro = [
       ferr('chamar_gabriel', { motivo: 'RECLAMACAO', resumo: 'Cliente diz que o produto quebrou. Falta foto.' }),
-      falar('Sinto muito pelo transtorno. O Gabriel já continua por aqui.'),
+      falar('Sinto muito pelo transtorno. Já te retorno por aqui com isso.'),
     ];
     expect(await processarConversa(deps, conv)).toBe('HANDOFF');
-    expect(enviosMeta).toEqual(['Sinto muito pelo transtorno. O Gabriel já continua por aqui.']);
+    expect(enviosMeta).toEqual(['Sinto muito pelo transtorno. Já te retorno por aqui com isso.']);
     expect((await q('SELECT status, pausa_motivo FROM wa_conversas WHERE id = $1', [conv]))[0]).toMatchObject({ status: 'AGUARDANDO_GABRIEL', pausa_motivo: 'reclamação ou garantia' });
     expect((await q("SELECT detalhe FROM wa_acoes_robo WHERE conversa_id = $1 AND tipo = 'CHAMOU_GABRIEL'", [conv]))[0].detalhe).toMatchObject({ motivo: 'RECLAMACAO' });
   });
@@ -284,7 +294,7 @@ describe('robô: travas', () => {
     await pool.query("UPDATE wa_mensagens SET criado_em = criado_em - interval '1 minute' WHERE conversa_id = $1", [conv]);
     const tel = (await q('SELECT telefone FROM wa_conversas WHERE id = $1', [conv]))[0].telefone;
     await receber(tel, [{ body: 'sim, 30 metros' }]);
-    roteiro = [ferr('registrar_ficha', { largura_m: 30 }), falar('Entendi, o Gabriel vai conferir com você.')];
+    roteiro = [ferr('registrar_ficha', { largura_m: 30 }), falar('Entendi, já te retorno por aqui com isso.')];
     expect(await processarConversa(deps, conv)).toBe('HANDOFF');
     expect((await q("SELECT detalhe FROM wa_acoes_robo WHERE conversa_id = $1 AND tipo = 'CHAMOU_GABRIEL'", [conv]))[0].detalhe.motivo).toBe('MEDIDA_ESTRANHA');
     expect(JSON.stringify(await q("SELECT detalhe FROM wa_acoes_robo WHERE conversa_id = $1 AND tipo = 'FICHA'", [conv]))).not.toContain('largura_m');
@@ -400,7 +410,7 @@ describe('painel', () => {
     const r = await chamar(admin, 'GET', '/api/whatsapp/painel');
     const j = r.json();
     expect(j.servidor).toMatchObject({ chaveIa: true, usuarioRobo: true });
-    expect(j.manual).toEqual({ versaoEmVigor: 'v1' });
+    expect(j.manual).toEqual({ versaoEmVigor: 'v2' });
     expect(r.body).not.toContain(CHAVE_IA);
   });
 });

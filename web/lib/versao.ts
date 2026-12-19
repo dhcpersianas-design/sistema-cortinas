@@ -218,5 +218,6 @@
  *   0.0.138 Robô do WhatsApp: manual da Gabrielly volta a citar crédito em até 12x com acréscimo (filtro aceita só essa frase); sem migração (manual v3.34).
  *   0.0.139 Agenda: serviço terceirizado mostra o nome do cliente no lugar de [TERCEIRIZADO] (o tipo fica na cor teal); sem migração (manual v3.35).
  *   0.0.140 Equipe: botão "Copiar ID" em cada integrante (para configurar integrações, ex.: WHATSAPP_USUARIO_ID); sem migração.
+ *   0.0.141 Robô do WhatsApp: manual da Gabrielly v2 (exemplos de tom no prompt, projeto grande, proposta em até 12 horas úteis); uma mensagem por resposta, sem pedir bairro, sem citar nome da equipe, rascunho com nome/objetivo/ambiente/medida ou foto, filtro aceita medida "2,50 x 2,60"; sem migração (manual v3.36).
  */
-export const VERSAO_SISTEMA = '0.0.140';
+export const VERSAO_SISTEMA = '0.0.141';

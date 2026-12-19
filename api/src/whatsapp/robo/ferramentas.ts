@@ -19,6 +19,8 @@ import { medidaEstranha } from './filtro.js';
  *  - criar_cliente_e_rascunho: cliente + orçamento em RASCUNHO e VAZIO (sem item, sem preço), pelo MESMO serviço da tela, em nome do usuário
  *    Atendente - Nível 1 do robô. Nunca o token da Gabrielly, nunca o Presidente;
  *  - chamar_gabriel / encerrar_conversa: efeitos aplicados pelo robô depois de enviar a última frase ao cliente.
+ * Manual v2 (18/12/2026): bairro e endereço não fazem parte da coleta (só se o cliente quiser visita); o rascunho sai com nome,
+ * o que quer resolver, ambiente e medida ou foto (o nome pode vir do perfil do WhatsApp); para o cliente, ninguém da equipe é citado.
  * NÃO existe ferramenta de preço, desconto, proposta, PDF, link de pagamento, financeiro, custo, agenda (escrita) nem outra empresa.
  */
 export const MOTIVOS_HANDOFF = [
@@ -46,8 +48,10 @@ export const FERRAMENTAS: FerramentaClaude[] = [
     input_schema: {
       type: 'object', additionalProperties: false,
       properties: {
-        nome: { type: 'string', description: 'Nome que o cliente informou.' },
-        bairro: { type: 'string' }, cidade: { type: 'string' },
+        nome: { type: 'string', description: 'Nome que o cliente informou, ou o nome do perfil do WhatsApp quando for nome de pessoa.' },
+        bairro: { type: 'string', description: 'Só se o cliente informar ou quiser visita. Nunca pergunte na coleta.' },
+        cidade: { type: 'string' },
+        endereco: { type: 'string', description: 'Só se o cliente aceitou a visita: endereço como ele passou.' },
         produto: { type: 'string', enum: ['CORTINA', 'PERSIANA', 'AMBOS', 'INDEFINIDO'] },
         ambiente: { type: 'string', description: 'Ex.: sala, quarto, sacada.' },
         objetivo: { type: 'string', description: 'O que ele quer resolver: sol, privacidade, escuro, estética...' },
@@ -64,12 +68,12 @@ export const FERRAMENTAS: FerramentaClaude[] = [
   },
   {
     name: 'criar_cliente_e_rascunho',
-    description: 'Cria o cliente (se ainda não existe) e um orçamento em RASCUNHO vazio com a ficha para o Gabriel revisar. Use quando já houver nome, bairro, produto, ambiente e medida aproximada ou foto. Se já criou, atualiza a ficha no rascunho. Não envia nada ao cliente.',
+    description: 'Cria o cliente (se ainda não existe) e um orçamento em RASCUNHO vazio com a ficha para a equipe revisar. Use quando já houver nome, o que a pessoa quer resolver, ambiente e medida aproximada ou foto. O que faltar fica indefinido. Se já criou, atualiza a ficha no rascunho. Não envia nada ao cliente.',
     input_schema: { type: 'object', additionalProperties: false, properties: {} },
   },
   {
     name: 'chamar_gabriel',
-    description: 'Passa a conversa para o Gabriel e pausa o robô. Depois de chamar, escreva ao cliente uma frase curta dizendo que ele já continua por ali.',
+    description: 'Chama internamente (passa a conversa para a equipe) e pausa o robô. Depois de chamar, escreva ao cliente uma frase natural, como "Já te retorno por aqui com isso.", sem citar nome de ninguém.',
     input_schema: {
       type: 'object', additionalProperties: false, required: ['motivo', 'resumo'],
       properties: {
@@ -89,7 +93,7 @@ export const FERRAMENTAS: FerramentaClaude[] = [
 
 const txt = z.string().trim().max(300).nullish();
 export const esquemaFicha = z.object({
-  nome: txt, bairro: txt, cidade: txt,
+  nome: txt, bairro: txt, cidade: txt, endereco: txt,
   produto: z.enum(['CORTINA', 'PERSIANA', 'AMBOS', 'INDEFINIDO']).nullish(), ambiente: txt, objetivo: txt, medidas_texto: txt,
   largura_m: z.number().positive().max(1000).nullish(), altura_m: z.number().positive().max(1000).nullish(),
   modelo_tecido_cor: txt, acionamento: z.enum(['MANUAL', 'MOTORIZADO', 'INDEFINIDO']).nullish(),
@@ -111,9 +115,8 @@ export async function contarFotos(db: Banco, conversaId: string): Promise<number
 
 async function faltando(c: ContextoFerramentas, f: Ficha): Promise<string[]> {
   const falta: string[] = [];
-  if (!f.nome) falta.push('nome');
-  if (!f.bairro) falta.push('bairro');
-  if (!f.produto || f.produto === 'INDEFINIDO') falta.push('produto (cortina ou persiana)');
+  if (!f.nome && !c.nomePerfil) falta.push('nome');
+  if (!f.objetivo) falta.push('o que quer resolver');
   if (!f.ambiente) falta.push('ambiente');
   if (!f.medidas_texto && (await contarFotos(c.db, c.conversaId)) === 0) falta.push('medida aproximada ou foto');
   return falta;
@@ -135,8 +138,8 @@ async function registrarFicha(c: ContextoFerramentas, entrada: unknown) {
     const { rows } = await c.db.execute(sql`SELECT COUNT(*)::int AS n FROM wa_acoes_robo WHERE conversa_id = ${c.conversaId} AND tipo = 'MEDIDA_ESTRANHA'`);
     if (Number((rows[0] as { n: number }).n) >= 2) {
       c.handoff = { motivo: 'MEDIDA_ESTRANHA', resumo: 'O cliente manteve uma medida fora do normal (' + estranhas.join(', ') + '). Confirmar com ele.' };
-      aviso = 'MEDIDA_ESTRANHA_PERSISTIU: o Gabriel já foi chamado. Avise o cliente em uma frase que ele continua por ali.';
-    } else aviso = 'MEDIDA_ESTRANHA: confirme com delicadeza se a medida está certa. Se o cliente mantiver, registre de novo; aí o Gabriel é chamado.';
+      aviso = 'MEDIDA_ESTRANHA_PERSISTIU: a equipe já foi chamada. Diga ao cliente, em uma frase natural e sem citar nome, que retorna por ali.';
+    } else aviso = 'MEDIDA_ESTRANHA: confirme com delicadeza se a medida está certa. Se o cliente mantiver, registre de novo; aí a equipe é chamada.';
   }
   const diff: Ficha = {};
   for (const [k, v] of Object.entries(novos)) if ((atual as Record<string, unknown>)[k] !== v) (diff as Record<string, unknown>)[k] = v;
@@ -164,7 +167,7 @@ function textoInterno(f: Ficha, fotos: number, manual: string): string {
   const l = (r: string, v: unknown) => `${r}: ${v === undefined || v === null || v === '' ? 'indefinido' : v}`;
   return [
     `Atendimento WhatsApp pelo robô (manual ${manual}). Rascunho vazio para o Gabriel revisar: nada foi enviado ao cliente, nenhum preço foi dito.`,
-    l('Produto', f.produto), l('Ambiente', f.ambiente), l('Objetivo', f.objetivo), l('Bairro', f.bairro), l('Cidade', f.cidade),
+    l('Produto', f.produto), l('Ambiente', f.ambiente), l('Objetivo', f.objetivo), l('Bairro', f.bairro), l('Cidade', f.cidade), l('Endereço (só se quis visita)', f.endereco),
     l('Medidas (como o cliente informou)', f.medidas_texto), l('Fotos na conversa', fotos),
     l('Modelo/tecido/cor desejado', f.modelo_tecido_cor), l('Acionamento', f.acionamento),
     ...(f.acionamento === 'MOTORIZADO' ? [l('Ponto elétrico perto da janela', f.ponto_eletrico), ...(f.ponto_eletrico === 'NAO' ? ['ATENÇÃO: motorizada sem ponto elétrico.'] : [])] : []),
@@ -174,7 +177,7 @@ function textoInterno(f: Ficha, fotos: number, manual: string): string {
 
 async function criarClienteERascunho(c: ContextoFerramentas, manual: string) {
   const u = await usuarioDoRobo(c);
-  if (!u) return { ok: false, codigo: 'ERP_INDISPONIVEL', instrucao: 'Não consigo gravar no sistema agora. Siga o atendimento e, ao concluir a coleta, chame o Gabriel.' };
+  if (!u) return { ok: false, codigo: 'ERP_INDISPONIVEL', instrucao: 'Não consigo gravar no sistema agora. Siga o atendimento e, ao concluir a coleta, chame internamente.' };
   const ficha = await lerFicha(c.db, c.lojaId, c.conversaId);
   const falta = await faltando(c, ficha);
   if (falta.length) return { ok: false, codigo: 'FALTAM_DADOS', falta };
@@ -184,15 +187,16 @@ async function criarClienteERascunho(c: ContextoFerramentas, manual: string) {
   let criado = false;
   if (!clienteId) {
     const corpo = corpoCriar.safeParse({
-      nomeCompleto: String(ficha.nome), telefoneWhatsapp: `+${c.telefone}`, bairro: String(ficha.bairro), cidade: ficha.cidade ? String(ficha.cidade) : undefined,
+      nomeCompleto: String(ficha.nome ?? c.nomePerfil), telefoneWhatsapp: `+${c.telefone}`,
+      bairro: ficha.bairro ? String(ficha.bairro) : undefined, cidade: ficha.cidade ? String(ficha.cidade) : undefined,
       origemLead: 'WhatsApp (robô)', observacoes: 'Cadastro criado pelo robô de atendimento do WhatsApp. Conferir os dados.',
     });
-    if (!corpo.success) return { ok: false, codigo: 'DADOS_INVALIDOS', instrucao: 'O nome ou o telefone não passaram na validação do cadastro. Peça o nome completo de novo ou chame o Gabriel.' };
+    if (!corpo.success) return { ok: false, codigo: 'DADOS_INVALIDOS', instrucao: 'O nome ou o telefone não passaram na validação do cadastro. Pergunte uma vez como a pessoa se chama ou chame internamente.' };
     const r = await criarCliente(c.db, u, corpo.data);
     if (r.status >= 400) {
       // 409 = telefone já cadastrado em outro vendedor. Não revela nada ao cliente: o Gabriel assume.
       c.handoff = { motivo: 'CLIENTE_ANTIGO', resumo: 'Telefone já tem cadastro no sistema com outro responsável. Conferir antes de seguir.' };
-      return { ok: false, codigo: 'CADASTRO_EXISTENTE', instrucao: 'Chame o Gabriel; não diga ao cliente que ele já é cadastrado.' };
+      return { ok: false, codigo: 'CADASTRO_EXISTENTE', instrucao: 'A equipe já foi chamada; não diga ao cliente que ele já é cadastrado nem cite nome de ninguém.' };
     }
     clienteId = String(((r.corpo.cliente as { id: string }) ?? { id: '' }).id);
     criado = true;
@@ -205,7 +209,8 @@ async function criarClienteERascunho(c: ContextoFerramentas, manual: string) {
   const obs = textoInterno(ficha, fotos, manual);
   const { rows: prev } = await c.db.execute(sql`SELECT detalhe->>'orcamentoId' AS id FROM wa_acoes_robo WHERE conversa_id = ${c.conversaId} AND tipo = 'RASCUNHO_CRIADO' ORDER BY criado_em DESC LIMIT 1`);
   const idAnterior = (prev[0] as { id: string } | undefined)?.id;
-  const titulo = `WhatsApp: ${ficha.produto === 'AMBOS' ? 'cortina e persiana' : String(ficha.produto).toLowerCase()} ${String(ficha.ambiente)}`.slice(0, 120);
+  const produto = ficha.produto === 'AMBOS' ? 'cortina e persiana' : ficha.produto && ficha.produto !== 'INDEFINIDO' ? String(ficha.produto).toLowerCase() : 'cortina ou persiana';
+  const titulo = `WhatsApp: ${produto} ${String(ficha.ambiente)}`.slice(0, 120);
   try {
     if (idAnterior) {
       const doc = await lerNoEscopo(c.db, u, idAnterior);
@@ -222,7 +227,7 @@ async function criarClienteERascunho(c: ContextoFerramentas, manual: string) {
     return { ok: true, cliente_criado: criado, rascunho: 'criado' };
   } catch (e) {
     await registrarAcao(c.db, { lojaId: c.lojaId, conversaId: c.conversaId, clienteId, tipo: 'RASCUNHO_FALHOU', usuarioId: u.id, detalhe: { motivo: e instanceof Error ? e.message.slice(0, 200) : 'erro' } });
-    return { ok: false, codigo: 'RASCUNHO_NAO_GRAVADO', instrucao: 'Não consegui gravar o rascunho. Siga o atendimento e chame o Gabriel ao concluir a coleta.' };
+    return { ok: false, codigo: 'RASCUNHO_NAO_GRAVADO', instrucao: 'Não consegui gravar o rascunho. Siga o atendimento e chame internamente ao concluir a coleta.' };
   }
 }
 
@@ -237,7 +242,7 @@ export async function executarFerramenta(c: ContextoFerramentas, nome: string, e
     else if (nome === 'chamar_gabriel') {
       const m = z.object({ motivo: z.enum(MOTIVOS_HANDOFF), resumo: z.string().trim().min(1).max(600) }).safeParse(entrada);
       if (!m.success) r = { ok: false, erro: 'Informe o motivo e um resumo de duas linhas.' };
-      else { c.handoff = { motivo: m.data.motivo, resumo: m.data.resumo }; r = { ok: true, instrucao: 'Gabriel chamado. Escreva uma frase curta ao cliente dizendo que ele já continua por ali.' }; }
+      else { c.handoff = { motivo: m.data.motivo, resumo: m.data.resumo }; r = { ok: true, instrucao: 'Equipe chamada. Escreva ao cliente uma frase natural, como "Já te retorno por aqui com isso.", sem citar nome de ninguém.' }; }
     } else if (nome === 'encerrar_conversa') {
       const m = z.object({ motivo: z.string().trim().min(1).max(200) }).safeParse(entrada);
       c.encerrar = { motivo: m.success ? m.data.motivo : 'Cliente pediu para parar' };

@@ -18,6 +18,7 @@ import { carregarManual } from './manual.js';
  *  - Junta mensagens picadas (espera de silêncio), uma conversa por vez, no máximo RODADAS_MAX rodadas de ferramenta por resposta.
  *  - Toda resposta passa pelo filtro de saída (filtro.ts) antes de ir à Meta; se reprovar, não envia e chama o Gabriel.
  *  - Fora do horário: uma única confirmação de recebimento, sem IA.
+ *  - Manual v2 (18/12/2026): UMA mensagem por resposta (nada de blocos picados), sem citar nome da equipe e sem pedir bairro.
  */
 export const ESPERA_SILENCIO_SEG = 8;
 export const RODADAS_MAX = 6;
@@ -27,8 +28,9 @@ const HISTORICO = 40;
 const MAX_FOTOS_NA_CHAMADA = 3;
 const MAX_BYTES_FOTO = 4 * 1024 * 1024;
 
-export const TEXTO_FORA_HORARIO = 'Oi! Aqui é a assistente virtual da DHC Persianas e Cortinas. Recebi sua mensagem. Agora estamos fora do horário de atendimento, mas amanhã de manhã eu continuo por aqui. Se quiser adiantar, me conta seu nome e seu bairro e manda uma foto do local.';
-export const TEXTO_CHAMANDO_GABRIEL = 'Entendi! Vou chamar o Gabriel para continuar com você por aqui. Ele responde assim que puder.';
+export const TEXTO_FORA_HORARIO = 'Oi! Aqui é a assistente virtual da DHC Persianas e Cortinas. Recebi sua mensagem e continuo com você pela manhã, por aqui. Se quiser adiantar, pode mandar seu nome e uma foto da janela.';
+/** Manual v2, seção 9: frase natural, sem citar nome de ninguém da equipe. */
+export const TEXTO_CHAMANDO_GABRIEL = 'Já te retorno por aqui com isso.';
 export const TEXTO_ENCERRAMENTO = 'Tudo bem, obrigada pelo contato! Se precisar, é só chamar por aqui.';
 
 export interface DepsRobo {
@@ -198,10 +200,10 @@ async function processar(deps: DepsRobo, conversaId: string): Promise<ResultadoR
     if (ctx.encerrar && !texto) texto = TEXTO_ENCERRAMENTO;
     if (ctx.handoff && !texto) texto = TEXTO_CHAMANDO_GABRIEL;
 
-    // Envio (ou sugestão): blocos curtos, filtro de saída em cada um.
+    // Envio (ou sugestão): UMA mensagem só (manual v2, seção 2), com filtro de saída.
     let resultado: ResultadoRobo = 'NADA';
     if (texto) {
-      const blocos = dividirEmBlocos(texto);
+      const blocos = [juntarEmUmaMensagem(texto)];
       const filtrados = blocos.map((b) => filtrarSaida(b));
       const reprovado = filtrados.find((f) => !f.ok);
       if (reprovado) {
@@ -261,10 +263,9 @@ export async function aplicarHandoff(
   } catch { /* o aviso nunca derruba o fluxo; o log já guardou o fato */ }
 }
 
-export function dividirEmBlocos(texto: string): string[] {
-  const b = texto.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean);
-  if (b.length <= 3) return b;
-  return [b[0]!, b[1]!, b.slice(2).join('\n')];
+/** Manual v2: nunca duas ou três mensagens seguidas. Parágrafos que o Claude separar viram uma mensagem só (linhas em branco somem). */
+export function juntarEmUmaMensagem(texto: string): string {
+  return texto.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).join('\n');
 }
 
 function contextoDinamico(p: ConfigPainel, conv: { nomePerfil: string | null; clienteId: string | null }, ficha: Record<string, unknown>, fotos: number, agora: Date): string {
@@ -272,25 +273,25 @@ function contextoDinamico(p: ConfigPainel, conv: { nomePerfil: string | null; cl
     '# Contexto técnico desta conversa (não faz parte do manual; nunca mencione ao cliente)',
     `- Agora: ${dataHoraBr(agora)} em Curitiba. Atendimento normal das ${p.horaInicio}h às ${p.horaFim}h.`,
     '- O telefone do cliente já está registrado: não peça.',
-    `- Nome no perfil do WhatsApp: ${conv.nomePerfil ?? 'não informado'} (pode não ser o nome real; pergunte como prefere ser chamado).`,
-    `- Cadastro no ERP para este telefone: ${conv.clienteId ? 'SIM' : 'não'}. NUNCA diga isso ao cliente (Manual, seção 9). Se for SIM e a pessoa falar de pedido, entrega ou pagamento em andamento, chame o Gabriel.`,
+    `- Nome no perfil do WhatsApp: ${conv.nomePerfil ?? 'não informado'}. Se parecer nome de pessoa, ele já veio no contato: use o primeiro nome e não pergunte (Manual, seção 4). Só pergunte, uma vez, se estiver vazio ou claramente não for nome de pessoa.`,
+    `- Cadastro no ERP para este telefone: ${conv.clienteId ? 'SIM' : 'não'}. NUNCA diga isso ao cliente. Se for SIM e a pessoa falar de pedido, entrega ou pagamento em andamento, chame internamente.`,
     `- Fotos recebidas nesta conversa: ${fotos}.`,
     `- Ficha já registrada: ${JSON.stringify(ficha)}`,
-    '- Registre cada dado novo com registrar_ficha. Quando a ficha tiver o mínimo, use criar_cliente_e_rascunho. Para passar ao Gabriel use chamar_gabriel; para parar, encerrar_conversa.',
-    '- Seu texto final vai direto ao cliente no WhatsApp: sem markdown (sem asteriscos, sem listas numeradas), no máximo 3 blocos curtos separados por linha em branco, sem citar ferramentas, ficha ou rascunho.',
-    '- Nunca informe preço, valor, desconto, percentual ou parcela calculada. Pagamento: só a frase do manual (Pix, dinheiro, débito, crédito em até 4x sem juros ou em até 12x com acréscimo).',
+    '- Registre cada dado novo com registrar_ficha. Quando a ficha tiver o mínimo (nome, o que quer resolver, ambiente e medida ou foto), use criar_cliente_e_rascunho. "Chamar internamente" = ferramenta chamar_gabriel; para parar, encerrar_conversa.',
+    '- Seu texto final vai direto ao cliente no WhatsApp como UMA mensagem curta: sem markdown (sem asteriscos, sem listas numeradas), sem citar ferramentas, ficha, rascunho nem nome de ninguém da equipe.',
+    '- Nunca informe preço, valor, desconto, percentual ou parcela calculada. Pagamento: só a frase do manual (Pix, débito ou crédito em até 4x sem juros, ou até 12x com acréscimo).',
   ].join('\n');
 }
 
 const FOTOS_OK = /^image\/(jpeg|png|webp|gif)$/;
 
 function descrever(m: { direcao: string; origem: string; tipo: string; texto: string | null; midiaTipo: string | null }): string {
-  if (m.direcao === 'SAIDA') return m.origem === 'HUMANO' ? `[Gabriel respondeu pelo sistema] ${m.texto ?? ''}` : (m.texto ?? '');
+  if (m.direcao === 'SAIDA') return m.origem === 'HUMANO' ? `[a equipe da DHC respondeu pelo sistema] ${m.texto ?? ''}` : (m.texto ?? '');
   switch (m.tipo) {
     case 'text': return m.texto ?? '';
     case 'image': return `[foto enviada]${m.texto ? ` ${m.texto}` : ''}`;
     case 'audio': return '[áudio enviado, não transcrito: peça com gentileza para escrever]';
-    case 'document': return `[arquivo enviado${m.midiaTipo ? ` (${m.midiaTipo})` : ''}]${m.texto ? ` ${m.texto}` : ''}`;
+    case 'document': return `[arquivo enviado${m.midiaTipo ? ` (${m.midiaTipo})` : ''}, conteúdo não aberto pelo robô: registre e siga]${m.texto ? ` ${m.texto}` : ''}`;
     case 'video': return '[vídeo enviado, não visualizado]';
     case 'sticker': return '[figurinha]';
     case 'location': return `[localização enviada] ${m.texto ?? ''}`;
