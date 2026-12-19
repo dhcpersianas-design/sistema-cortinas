@@ -235,5 +235,8 @@
  *            contador, mantendo o gasto); rascunho grava sempre, inclusive para cliente antigo de outro vendedor, sem duplicar;
  *            mensagens e fechamento curtos; sem prazo em horas (retorna o quanto antes); foto só do que importa para cortina e
  *            persiana; largura acima de 6 m só pede confirmação e o atendimento segue (nunca chama o Gabriel por largura; altura impossível segue chamando). Demais regras do manual iguais; sem migração.
+ *   0.0.148 Robô do WhatsApp (manual v5): tamanho e organização das mensagens. Limite de caracteres por tipo (saudação 200, coleta 280,
+ *            foto 300, explicação 380, fechamento 300, aviso 140; teto 400), uma só reescrita curta quando passa do limite (validada
+ *            e pelas mesmas travas; se falhar vale a original), no máximo dois blocos, e linha "Tamanho da mensagem" no Log do painel. Sem migração.
  */
-export const VERSAO_SISTEMA = '0.0.147';
+export const VERSAO_SISTEMA = '0.0.148';
