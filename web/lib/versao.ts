@@ -240,5 +240,6 @@
  *            e pelas mesmas travas; se falhar vale a original), no máximo dois blocos, e linha "Tamanho da mensagem" no Log do painel. Sem migração.
  *   0.0.149 Botões e animações (só visual): botão Instagram ao lado do Site (mesmo tamanho; endereço do cadastro da empresa); botão do chat
  *            do mesmo tamanho do catálogo; toque padrão em todos os botões; menus, gavetas, janelas e avisos deslizam na entrada e na saída. Sem migração.
+ *   0.0.150 Modo Auditoria e senha provisória removidos por completo (cartão, Equipe, faixa dos modelos, rotas, colunas; migração 0095). Modelos seguem só do administrador. Manual v3.41.
  */
-export const VERSAO_SISTEMA = '0.0.149';
+export const VERSAO_SISTEMA = '0.0.150';

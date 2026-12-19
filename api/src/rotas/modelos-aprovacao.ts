@@ -32,17 +32,14 @@ export function filtroListagem(u: UsuarioSessao, q: { inativos?: string; meus?: 
   return sql`loja_id = ${u.lojaId} AND ativo AND aprovacao = 'APROVADO'`;
 }
 
-/**
- * preHandler de PUT/DELETE (0.0.98): só quem aprova (Presidente, ou Funcionário com o Modo Auditoria ativo, que tem `catalogo.editar`).
- * O Funcionário sem o código recebe 403 com `precisaCodigo` para a tela pedir a senha provisória.
- */
+/** preHandler de PUT/DELETE de modelo: só quem aprova (administrador, `catalogo.editar`). */
 export function exigirDonoOuAprovador(_app: FastifyInstance, _tabela: TabelaModelo) {
   return async (req: FastifyRequest, res: FastifyReply) => {
     const u = req.usuario;
     if (!u) return res.code(401).send({ erro: 'Faça login para continuar.' });
     if (ehAprovador(u)) return;
     if (!pode(u, 'modelos.criar')) return res.code(403).send({ erro: MSG_SEM_ACESSO });
-    return res.code(403).send({ erro: 'Para editar ou excluir modelo é preciso a senha provisória de 6 dígitos do Presidente (Modo Auditoria).', precisaCodigo: true });
+    return res.code(403).send({ erro: MSG_SEM_ACESSO });
   };
 }
 

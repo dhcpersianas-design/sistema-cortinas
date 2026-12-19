@@ -181,7 +181,7 @@ describe('pedido: custo unitário, fora do a pagar da ordem, baixa na costura e 
     const garraDoPedido = num(previa[0].pendente);
     expect(garraDoPedido).toBeGreaterThanOrEqual(12);
     const u = (await pool.query(`SELECT id, nome, email, perfil FROM usuarios WHERE email = 'admin@loja.com'`)).rows[0];
-    await marcarInstalacaoRealizada(app.db as never, { id: u.id, lojaId: LOJA, lojaOrigemId: LOJA, nome: u.nome, email: u.email, perfil: 'ADMIN', podeVerCustos: true, descontoMaxPct: null, lerAvisosFinanceiros: true, deveTrocarSenha: false, modoAuditoria: false }, pedido.pedidoId, { data: '2026-11-28' });
+    await marcarInstalacaoRealizada(app.db as never, { id: u.id, lojaId: LOJA, lojaOrigemId: LOJA, nome: u.nome, email: u.email, perfil: 'ADMIN', podeVerCustos: true, descontoMaxPct: null, lerAvisosFinanceiros: true, deveTrocarSenha: false }, pedido.pedidoId, { data: '2026-11-28' });
     expect(await saldo('FIX-002')).toBe(antesGarra - garraDoPedido);
     expect(await saldo('FIX-001')).toBe(antesTerminal);
     const ev = (await pool.query(`SELECT descricao FROM pedido_eventos WHERE pedido_id = $1 AND acao = 'ESTOQUE' ORDER BY criado_em`, [pedido.pedidoId])).rows;

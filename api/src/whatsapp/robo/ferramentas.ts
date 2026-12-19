@@ -169,7 +169,7 @@ export async function usuarioDoRobo(c: Pick<ContextoFerramentas, 'db' | 'cfg' | 
   if (!u) return null;
   await atualizarPermissoesCargoSeVelho(c.db);
   return { id: u.id, lojaId: u.lojaId, lojaOrigemId: u.lojaId, nome: u.nome, email: u.email, perfil: u.perfil, podeVerCustos: false, descontoMaxPct: u.descontoMaxPct,
-    lerAvisosFinanceiros: false, deveTrocarSenha: false, modoAuditoria: false };
+    lerAvisosFinanceiros: false, deveTrocarSenha: false };
 }
 
 function textoInterno(f: Ficha, fotos: number, manual: string): string {

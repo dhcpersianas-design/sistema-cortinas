@@ -9,8 +9,6 @@ declare module 'fastify' {
   interface FastifyRequest { auditoria?: Estado }
 }
 
-/** Cadastros que o Modo Auditoria não exclui. */
-const PREFIXOS_CADASTRO = ['/api/catalogo/produtos', '/api/clientes/', '/api/usuarios/', '/api/fornecedores', '/api/tabela-instalacao/'];
 const METODOS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 function pegar(req: FastifyRequest): Estado | null {
@@ -23,23 +21,9 @@ function pegar(req: FastifyRequest): Estado | null {
 
 /** Grava no log de auditoria, sozinho, toda ação da lista (REGRAS) que terminou com sucesso. */
 export const pluginAuditoria = fp(async (app: FastifyInstance) => {
-  // 0.0.118 (Gabriel, 16/12/2026): em Modo Auditoria o Funcionário tem tudo do Presidente; a ÚNICA restrição é EXCLUIR produtos e cadastros.
-  app.addHook('preHandler', async (req, res) => {
-    if (req.method !== 'DELETE' || !req.usuario?.modoAuditoria || req.usuario.perfil === 'ADMIN') return;
-    const url = req.routeOptions?.url ?? '';
-    if (PREFIXOS_CADASTRO.some((x) => url.startsWith(x))) {
-      return res.code(403).send({ erro: 'No Modo Auditoria não é possível excluir produtos nem cadastros.' });
-    }
-  });
-
   // Antes da ação: guarda o nome do alvo (some depois de excluir) e o preço/custo anterior.
   app.addHook('preHandler', async (req) => {
-    let e = pegar(req);
-    // 0.0.98: no Modo Auditoria TODA alteração do Funcionário vai para o log, mesmo as rotas fora da lista (REGRAS).
-    if (!e && req.usuario?.modoAuditoria && req.usuario.perfil !== 'ADMIN' && METODOS.has(req.method)) {
-      const url = req.routeOptions?.url ?? req.url.split('?')[0] ?? '';
-      e = { regra: { tipo: 'SISTEMA', acao: `${req.method} ${url}` }, chave: `${req.method} ${url}`, alvo: null, antes: null };
-    }
+    const e = pegar(req);
     if (!e || !req.usuario) return;
     req.auditoria = e;
     try {
@@ -69,9 +53,6 @@ export const pluginAuditoria = fp(async (app: FastifyInstance) => {
       let { tipo } = e.regra;
       let acao: string;
       if (typeof e.regra.acao === 'function') { const r = e.regra.acao(corpo); acao = r.acao; tipo = r.tipo ?? tipo; } else acao = e.regra.acao;
-
-      // 0.0.98: tudo o que o Funcionário faz com o Modo Auditoria ligado fica marcado no log.
-      if (req.usuario.modoAuditoria && req.usuario.perfil !== 'ADMIN') acao += ' (Modo Auditoria)';
 
       let alvo = e.alvo;
       if (!alvo && e.regra.alvo) {
