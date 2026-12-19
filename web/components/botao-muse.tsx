@@ -17,7 +17,7 @@ export function BotaoMuse({ empresa }: { empresa: EmpresaAtual }) {
       title="Abrir a Muse"
       // 1rem (margem) + 3.5rem (balão do chat) + 0.75rem de respiro acima do balão.
       style={{ bottom: 'calc(5.25rem + var(--barra-inferior) + var(--barra-extra, 0px) + env(safe-area-inset-bottom))', right: 'calc(1rem + env(safe-area-inset-right))' }}
-      className="fixed z-40 flex size-12 items-center justify-center overflow-hidden rounded-full border-2 border-card bg-primary text-primary-foreground shadow-xl transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-95 print:hidden"
+      className="fixed z-40 flex size-12 items-center justify-center overflow-hidden rounded-full border-2 border-card bg-primary text-primary-foreground shadow-xl transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring print:hidden"
     >
       {empresa.temMuseFoto ? (
         // eslint-disable-next-line @next/next/no-img-element

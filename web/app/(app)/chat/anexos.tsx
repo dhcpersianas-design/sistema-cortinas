@@ -92,7 +92,7 @@ export function ImagemMsg({ a }: { a: ArquivoMsg }) {
         <img src={`/api/chat/arquivos/${a.id}`} alt={a.nome} loading="lazy" className="max-h-64 w-auto max-w-full rounded-xl object-cover" />
       </button>
       {aberta && (
-        <div role="dialog" aria-label={a.nome} className="fixed inset-0 z-[70] flex flex-col bg-black/90" onClick={() => setAberta(false)}>
+        <div data-sl="fundo" role="dialog" aria-label={a.nome} className="fixed inset-0 z-[70] flex flex-col bg-black/90" onClick={() => setAberta(false)}>
           <div className="flex items-center gap-2 p-3 text-white" onClick={(e) => e.stopPropagation()}>
             <p className="min-w-0 flex-1 truncate text-sm">{a.nome} · {tamanhoLegivel(a.tamanho)}</p>
             <a href={`/api/chat/arquivos/${a.id}?baixar=1`} download={a.nome} className="inline-flex size-10 items-center justify-center rounded-full hover:bg-white/15" aria-label="Baixar"><Download className="size-5" aria-hidden /></a>

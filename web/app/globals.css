@@ -215,3 +215,61 @@ select, input, textarea { accent-color: var(--primary); }
 }
 /* Links dentro de tabelas (SKU): área de toque maior sem mudar a altura da linha. */
 @media (pointer: coarse) { td a.underline { display: inline-block; padding-block: 0.8rem; margin-block: -0.8rem; } }
+
+/* ---------- Animações padrão (Ver. 0.0.149): um padrão só, em todo o sistema ---------- */
+/* Botões: ao tocar, reduz de leve e volta (150 ms), só transform; desabilitado ou carregando não anima. */
+@layer base {
+  button:not(:disabled):not([aria-busy='true']):not([aria-disabled='true']),
+  [role='button']:not([aria-disabled='true']),
+  a.inline-flex {
+    transition-property: color, background-color, border-color, box-shadow, opacity, scale, translate;
+    transition-duration: 150ms;
+    transition-timing-function: ease-out;
+  }
+  button:not(:disabled):not([aria-busy='true']):not([aria-disabled='true']):active,
+  [role='button']:not([aria-disabled='true']):active,
+  a.inline-flex:active { scale: 0.96; }
+  button[aria-busy='true'] { pointer-events: none; cursor: progress; }
+}
+@keyframes sl-gira { to { rotate: 360deg; } }
+.sl-gira { animation: sl-gira 0.8s linear infinite; }
+
+/* Entrada e saída por deslizamento (220 ms, desaceleração suave; só transform e opacidade). */
+@media (prefers-reduced-motion: no-preference) {
+  :root { --sl-tempo: 220ms; --sl-curva: cubic-bezier(0.22, 0.8, 0.3, 1); }
+  @keyframes sl-fade-in { from { opacity: 0; } }
+  @keyframes sl-fade-out { to { opacity: 0; } }
+  @keyframes sl-modal-in { from { opacity: 0; transform: translateY(14px); } }
+  @keyframes sl-modal-out { to { opacity: 0; transform: translateY(14px); } }
+  @keyframes sl-folha-in { from { transform: translateY(100%); } }
+  @keyframes sl-folha-out { to { transform: translateY(100%); } }
+  @keyframes sl-esq-in { from { transform: translateX(-100%); } }
+  @keyframes sl-esq-out { to { transform: translateX(-100%); } }
+  @keyframes sl-dir-in { from { opacity: 0; transform: translateX(24px); } }
+  @keyframes sl-dir-out { to { opacity: 0; transform: translateX(24px); } }
+  @keyframes sl-menu-in { from { opacity: 0; transform: translateY(-6px); } }
+  @keyframes sl-menu-out { to { opacity: 0; transform: translateY(-6px); } }
+
+  [data-sl='fundo'] { animation: sl-fade-in var(--sl-tempo) var(--sl-curva); }
+  [data-sl='modal'] { animation: sl-modal-in var(--sl-tempo) var(--sl-curva); }
+  [data-sl='esq'] { animation: sl-esq-in var(--sl-tempo) var(--sl-curva); }
+  [data-sl='dir'] { animation: sl-dir-in var(--sl-tempo) var(--sl-curva); }
+  [data-sl='menu'] { animation: sl-menu-in 160ms var(--sl-curva); }
+  /* Folha: sobe de baixo no celular; no computador sobe só um pouco, como o modal. */
+  [data-sl='folha'] { animation: sl-modal-in var(--sl-tempo) var(--sl-curva); }
+  @media (max-width: 639px) { [data-sl='folha'] { animation-name: sl-folha-in; } }
+
+  /* Saída: cópia inerte que sai pelo mesmo lado e se apaga; nunca recebe toque. */
+  .sl-saindo, .sl-saindo * { pointer-events: none !important; }
+  .sl-saindo[data-sl='fundo'], .sl-saindo [data-sl='fundo'] { animation: sl-fade-out var(--sl-tempo) ease-in forwards; }
+  .sl-saindo[data-sl='modal'], .sl-saindo [data-sl='modal'] { animation: sl-modal-out var(--sl-tempo) ease-in forwards; }
+  .sl-saindo[data-sl='esq'], .sl-saindo [data-sl='esq'] { animation: sl-esq-out var(--sl-tempo) ease-in forwards; }
+  .sl-saindo[data-sl='dir'], .sl-saindo [data-sl='dir'] { animation: sl-dir-out var(--sl-tempo) ease-in forwards; }
+  .sl-saindo[data-sl='menu'], .sl-saindo [data-sl='menu'] { animation: sl-menu-out 160ms ease-in forwards; }
+  .sl-saindo[data-sl='folha'], .sl-saindo [data-sl='folha'] { animation: sl-modal-out var(--sl-tempo) ease-in forwards; }
+  @media (max-width: 639px) { .sl-saindo[data-sl='folha'], .sl-saindo [data-sl='folha'] { animation-name: sl-folha-out; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sl-saindo { display: none !important; }
+  .sl-gira { animation: none; }
+}

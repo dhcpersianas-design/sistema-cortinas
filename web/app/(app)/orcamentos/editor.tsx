@@ -858,9 +858,9 @@ function ConfirmarExclusao({ codigo, pedidoNumero, exigeSenha, aoCancelar, aoExc
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   return (
-    <div className="fixed inset-0 z-[55] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="excluir-titulo"
+    <div data-sl="fundo" className="fixed inset-0 z-[55] flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="excluir-titulo"
       onKeyDown={(e) => { if (e.key === 'Escape') aoCancelar(); }}>
-      <form className="flex w-full max-w-md flex-col gap-3 rounded-lg border bg-card p-4 shadow-lg"
+      <form data-sl="modal" className="flex w-full max-w-md flex-col gap-3 rounded-lg border bg-card p-4 shadow-lg"
         onSubmit={async (e) => {
           e.preventDefault();
           if (ocupado || (exigeSenha && !senha)) return;

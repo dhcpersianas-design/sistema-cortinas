@@ -165,8 +165,8 @@ function MenuProduto({ titulo, opcoes, atual, vazio, abrirEm, buscaInicial, onEs
   );
 
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex bg-black/50 sm:items-center sm:justify-center sm:p-4" onClick={onFechar}>
-      <div role="dialog" aria-modal="true" aria-label={titulo} onClick={(ev) => ev.stopPropagation()}
+    <div data-sl="fundo" className="fixed inset-0 z-[60] flex bg-black/50 sm:items-center sm:justify-center sm:p-4" onClick={onFechar}>
+      <div data-sl="folha" role="dialog" aria-modal="true" aria-label={titulo} onClick={(ev) => ev.stopPropagation()}
         className="flex h-full w-full flex-col bg-card pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-card-foreground sm:h-[80vh] sm:max-w-lg sm:rounded-xl sm:border sm:pt-0 sm:pb-0 sm:shadow-marca">
         <div className="flex items-center gap-2 border-b px-2 py-2">
           <button type="button" onClick={voltar} className="flex min-h-11 items-center gap-1 rounded-lg px-2 text-base font-medium hover:bg-muted sm:text-sm">
