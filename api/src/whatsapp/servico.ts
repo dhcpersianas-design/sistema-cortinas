@@ -4,6 +4,8 @@ import type { Banco } from '../db/conexao.js';
 import type { ConfigWhatsapp } from '../config.js';
 import type { Exec } from '../financeiro/servico.js';
 import { normalizarTelefone } from '../cadastros/validacao.js';
+import type { UsuarioSessao } from '../auth/sessao.js';
+import { excluirClienteComHistorico, excluirOrcamento, vinculosDoCliente } from '../orcamentos/exclusao.js';
 import { publicarAvisoSistema } from '../chat/avisos-sistema.js';
 import { baixarMidiaMeta, enviarTextoMeta, ErroMeta } from './meta.js';
 
@@ -136,20 +138,54 @@ export async function retomarConversa(db: Banco, lojaId: string, conversaId: str
 }
 
 /**
- * Zera uma conversa para testar de novo: apaga as mensagens e as sugestões dela e volta o status para ROBO, como se o
- * número nunca tivesse falado. Só no modo TESTE (número de teste). Mantém o log (com uma linha do reset) e o gasto de IA/Meta.
+ * Zera uma conversa para testar de novo, como se o número fosse um cliente novo chegando agora (Gabriel, 19/12/2026).
+ * Só no modo TESTE. Apaga: mensagens, sugestões, ficha coletada, contagem de medida estranha, motivo de chamada,
+ * vínculo com o cliente e o rascunho do robô (e o cliente, se foi o próprio robô que o criou e nada mais depende dele).
+ * Fica: uma linha "CONVERSA_RESETADA" no log (sem vínculo com a conversa) e o gasto de IA/Meta.
  */
-export async function resetarConversaTeste(db: Banco, lojaId: string, conversaId: string, usuarioId: string): Promise<void> {
+export async function resetarConversaTeste(db: Banco, lojaId: string, conversaId: string, u: UsuarioSessao): Promise<{ mensagensApagadas: number; rascunhosApagados: number; clienteApagado: boolean; clienteMantido: boolean }> {
   const cfg = await lerConfigPainel(db, lojaId);
   if (cfg.modo !== 'TESTE') throw new ErroWa('Só dá para resetar a conversa no modo Teste (número de teste).', 409);
-  await db.transaction(async (tx) => {
-    const [c] = await linhas<{ clienteId: string | null }>(tx, sql`SELECT cliente_id AS "clienteId" FROM wa_conversas WHERE id = ${conversaId} AND loja_id = ${lojaId} FOR UPDATE`);
-    if (!c) throw new ErroWa('Conversa não encontrada.', 404);
+  const [c] = await linhas<{ clienteId: string | null }>(db, sql`SELECT cliente_id AS "clienteId" FROM wa_conversas WHERE id = ${conversaId} AND loja_id = ${lojaId}`);
+  if (!c) throw new ErroWa('Conversa não encontrada.', 404);
+
+  // 1) Rascunho e cliente criados pelo robô nesta conversa.
+  const rascunhos = (await linhas<{ id: string }>(db, sql`SELECT DISTINCT detalhe->>'orcamentoId' AS id FROM wa_acoes_robo WHERE conversa_id = ${conversaId} AND tipo = 'RASCUNHO_CRIADO' AND detalhe ? 'orcamentoId'`)).map((r) => r.id).filter(Boolean);
+  const criados = new Set((await linhas<{ id: string }>(db, sql`SELECT DISTINCT cliente_id AS id FROM wa_acoes_robo WHERE conversa_id = ${conversaId} AND tipo = 'CLIENTE_CRIADO' AND cliente_id IS NOT NULL`)).map((r) => r.id));
+  const gruposRobo = rascunhos.length
+    ? (await linhas<{ g: string }>(db, sql`SELECT DISTINCT grupo_id AS g FROM orcamentos WHERE loja_id = ${lojaId} AND id IN (${sql.join(rascunhos.map((x) => sql`${x}::uuid`), sql`, `)})`)).map((r) => r.g)
+    : [];
+
+  let clienteApagado = false;
+  let clienteMantido = false;
+  let rascunhosApagados = 0;
+  if (c.clienteId && criados.has(c.clienteId)) {
+    // Cliente que o robô cadastrou: some junto, desde que só tenha o rascunho do robô (nada de pedido, medição, reunião, financeiro).
+    const v = await vinculosDoCliente(db, c.clienteId);
+    const grupos = (await linhas<{ g: string }>(db, sql`SELECT DISTINCT grupo_id AS g FROM orcamentos WHERE cliente_id = ${c.clienteId}`)).map((r) => r.g);
+    const outros = grupos.filter((g) => !gruposRobo.includes(g)).length;
+    if (!outros && !v.pedidos && !v.medicoes && !v.reunioes && !v.financeiro_aberto && !v.financeiro_pago && !v.combustivel) {
+      rascunhosApagados = grupos.length;
+      await excluirClienteComHistorico(db, u, c.clienteId);
+      clienteApagado = true;
+    } else clienteMantido = true;
+  }
+  if (!clienteApagado) {
+    for (const id of rascunhos) {
+      try { await excluirOrcamento(db, u, id, undefined, ''); rascunhosApagados += 1; } catch { /* já sumiu, tem itens ou virou outra coisa: fica */ }
+    }
+  }
+
+  // 2) Memória do robô e da conversa.
+  return db.transaction(async (tx) => {
     const apagadas = await linhas<{ id: string }>(tx, sql`DELETE FROM wa_mensagens WHERE conversa_id = ${conversaId} AND loja_id = ${lojaId} RETURNING id`);
     await tx.execute(sql`DELETE FROM wa_sugestoes WHERE conversa_id = ${conversaId}`);
-    await tx.execute(sql`UPDATE wa_conversas SET status = 'ROBO', pausa_motivo = NULL, pausada_ate = NULL, nao_lidas = 0,
+    await tx.execute(sql`DELETE FROM wa_acoes_robo WHERE conversa_id = ${conversaId} AND loja_id = ${lojaId}`);
+    await tx.execute(sql`UPDATE wa_conversas SET status = 'ROBO', pausa_motivo = NULL, pausada_ate = NULL, nao_lidas = 0, cliente_id = NULL,
       ultima_msg_cliente_em = NULL, ultima_msg_em = NULL, manual_versao = NULL WHERE id = ${conversaId} AND loja_id = ${lojaId}`);
-    await registrarAcao(tx, { lojaId, conversaId, clienteId: c.clienteId, tipo: 'CONVERSA_RESETADA', usuarioId, detalhe: { mensagensApagadas: apagadas.length } });
+    const r = { mensagensApagadas: apagadas.length, rascunhosApagados, clienteApagado, clienteMantido };
+    await registrarAcao(tx, { lojaId, tipo: 'CONVERSA_RESETADA', usuarioId: u.id, detalhe: { conversaId, ...r } });
+    return r;
   });
 }
 

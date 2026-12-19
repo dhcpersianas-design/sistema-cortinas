@@ -228,5 +228,8 @@
  *            Atendimento IA no celular; sem migração.
  *   0.0.145 Atendimento IA: botão "Resetar conversa (teste)" na conversa, só no modo Teste (apaga as mensagens da
  *            conversa para recomeçar o teste do robô; o log e o gasto ficam); sem migração.
+ *   0.0.146 Resetar conversa (teste) completo: além das mensagens, apaga a ficha coletada, motivo de chamada, contagem de
+ *            medida estranha, vínculo com o cliente e o rascunho do robô (e o cliente, se o próprio robô o cadastrou e
+ *            nada mais depende dele); o robô recomeça como com cliente novo. Só modo Teste; sem migração.
  */
-export const VERSAO_SISTEMA = '0.0.145';
+export const VERSAO_SISTEMA = '0.0.146';

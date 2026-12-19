@@ -125,7 +125,7 @@ export async function rotasWhatsapp(app: FastifyInstance) {
   /** Zera a conversa para testar de novo (só modo Teste). Apaga mensagens e sugestões dela; o log fica. */
   app.post<{ Params: { id: string } }>('/api/whatsapp/conversas/:id/resetar', adm, async (req, res) => {
     if (!idValido(req.params.id)) return res.code(404).send({ erro: 'Conversa não encontrada.' });
-    try { await resetarConversaTeste(app.db, loja(req), req.params.id, req.usuario!.id); } catch (e) { return falhar(res, e); }
+    try { await resetarConversaTeste(app.db, loja(req), req.params.id, req.usuario!); } catch (e) { return falhar(res, e); }
     return (await lerConversa(app.db, loja(req), req.params.id))!;
   });
 
