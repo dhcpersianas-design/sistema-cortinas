@@ -333,6 +333,8 @@ export async function listarConversas(db: Exec, lojaId: string, f: { status?: st
 export type MensagemWa = {
   id: string; direcao: 'ENTRADA' | 'SAIDA'; origem: string; tipo: string; texto: string | null; midiaTipo: string | null; midiaStatus: string | null; temMidia: boolean;
   statusEntrega: string; erro: string | null; usuario: string | null; criadoEm: string;
+  /** Cartão do link do site (0.0.151): endereço enviado e a chave do modelo. Nulos nas demais mensagens. */
+  linkUrl?: string | null; linkChave?: string | null;
 };
 
 export async function lerConversa(db: Exec, lojaId: string, id: string) {
@@ -341,7 +343,8 @@ export async function lerConversa(db: Exec, lojaId: string, id: string) {
   const mensagens = await linhas<MensagemWa>(db, sql`
     SELECT * FROM (
       SELECT m.id, m.direcao, m.origem, m.tipo, m.texto, m.midia_tipo AS "midiaTipo", m.midia_status AS "midiaStatus", (m.midia_dados IS NOT NULL) AS "temMidia",
-             m.status_entrega AS "statusEntrega", m.erro, u.nome AS usuario, m.criado_em AS "criadoEm"
+             m.status_entrega AS "statusEntrega", m.erro, u.nome AS usuario, m.criado_em AS "criadoEm",
+             m.link_url AS "linkUrl", m.link_chave AS "linkChave"
         FROM wa_mensagens m LEFT JOIN usuarios u ON u.id = m.usuario_id
        WHERE m.conversa_id = ${id} AND m.loja_id = ${lojaId} ORDER BY m.criado_em DESC, m.id LIMIT 300) t
     ORDER BY t."criadoEm", t.id`);

@@ -29,6 +29,7 @@ import { registrarFinanceiro2 } from './api-v1-financeiro2.js';
 import { registrarAvisos } from './api-v1-avisos.js';
 import { registrarSocial } from './api-v1-social.js';
 import { registrarPedidos2 } from './api-v1-pedidos2.js';
+import { registrarLinksSite } from './api-v1-links-site.js';
 import { registrarEstoque } from './api-v1-estoque.js';
 import { MANUAL_COMPLEMENTO_REFERE_SE } from './manual-sistema.js';
 import { lerDocumentoApi } from './api-v1-docs.js';
@@ -364,6 +365,7 @@ export async function rotasApiV1(app: FastifyInstance) {
     registrarSocial({ app, r, ErroApi, ler, u, criando });
     registrarPedidos2({ app, r, ErroApi, ler, u, criando });
     registrarEstoque({ app, r, ErroApi, ler, u, criando });
+    registrarLinksSite({ app, r, ErroApi, ler, u, criando });
 
     // ================================================================ clientes (só leitura)
     const cli = { preHandler: exigir('clientes.ver') };

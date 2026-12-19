@@ -12,6 +12,8 @@ import { condicoesDoDocumento, exigirRascunho, itensDoDocumento, lerNoEscopo } f
 import { acharClientePorTelefone, registrarAcao } from '../servico.js';
 import type { FerramentaClaude } from './claude.js';
 import { medidaEstranha } from './filtro.js';
+import { MODELOS } from '../links/chaves.js';
+import { MOMENTOS, type DecisaoLink } from '../links/montar.js';
 
 /**
  * Ferramentas do robô (Gabriel, 18/12/2026). Só o que o Manual permite:
@@ -88,6 +90,54 @@ export const FERRAMENTAS: FerramentaClaude[] = [
     input_schema: { type: 'object', additionalProperties: false, required: ['motivo'], properties: { motivo: { type: 'string' } } },
   },
 ];
+
+/**
+ * mostrar_site (Gabriel, 19/12/2026): a IA só decide, em estrutura, que cabe mostrar o site (motivo, chaves de modelo e frase curta).
+ * Quem busca o endereço, valida, monta o cartão e envia é o código (links/envio.ts). É TERMINAL: não há nova chamada ao modelo depois dela.
+ * Só é oferecida quando o recurso vale para o ambiente da conversa (recursoAtivoPara). O Instagram não é chave aqui: o código o acrescenta.
+ */
+export const CHAVES_MOSTRAR_SITE = [...MODELOS.map((m) => m.chave), 'PORTFOLIO', 'CORTINAS', 'PERSIANAS', 'SITE'] as const;
+
+export const FERRAMENTA_MOSTRAR_SITE: FerramentaClaude = {
+  name: 'mostrar_site',
+  description: 'Mostra ao cliente o site da DHC (cartão com foto e botão) quando ele pede fotos, tem dúvida entre modelos, hesita depois da sua indicação, diz que vai pensar ou pede o Instagram. Você nunca escreve endereço: o sistema coloca. Esta chamada fecha a sua resposta, então não escreva texto final junto. Cada frase: até 180 caracteres, sem endereço, sem pergunta, sem citar o ambiente do cliente e sem dizer que é parecido.',
+  input_schema: {
+    type: 'object', additionalProperties: false, required: ['motivo', 'itens', 'resposta_sem_link'],
+    properties: {
+      motivo: { type: 'string', enum: [...MOMENTOS], description: 'PEDIU_FOTO: o cliente pediu fotos ou o site. DUVIDA: dúvida entre modelos. HESITOU: hesitou depois da sua indicação. VOU_PENSAR: "vou pensar" ou encerramento sem fechamento. PEDIU_REDE: pediu o Instagram.' },
+      itens: {
+        type: 'array', maxItems: 6,
+        description: 'Os modelos, na ordem em que o cliente os citou. Até 3 modelos saem um link de cada; mais de 3 vira um link geral. Sem modelo, deixe vazio. No VOU_PENSAR, só o modelo definido.',
+        items: {
+          type: 'object', additionalProperties: false, required: ['chave'],
+          properties: {
+            chave: { type: 'string', enum: [...CHAVES_MOSTRAR_SITE] },
+            frase: { type: 'string', description: 'Frase curta que acompanha o link, por exemplo "Olha ela instalada:". Sem endereço, sem pergunta, sem nomear o ambiente.' },
+          },
+        },
+      },
+      pergunta: { type: 'string', description: 'A próxima pergunta da coleta, uma só. Não pergunte nada novo sobre o site. Deixe fora se não falta dado.' },
+      resposta_sem_link: { type: 'string', description: 'O que você diria ao cliente se o sistema não puder enviar o link agora: uma ou duas frases, sem endereço, sem preço, já seguindo a coleta.' },
+    },
+  },
+};
+
+const esquemaDecisaoSite = z.object({
+  motivo: z.enum(MOMENTOS as unknown as [string, ...string[]]),
+  itens: z.array(z.object({ chave: z.string().max(40), frase: z.string().max(600).nullish() })).max(6).default([]),
+  pergunta: z.string().max(600).nullish(),
+  resposta_sem_link: z.string().trim().min(1).max(600),
+});
+
+/** Valida a entrada da ferramenta. Chave fora da lista é descartada pelo montarEnvio; entrada torta devolve null. */
+export function lerDecisaoSite(entrada: unknown): DecisaoLink | null {
+  const p = esquemaDecisaoSite.safeParse(entrada);
+  if (!p.success) return null;
+  return { motivo: p.data.motivo as DecisaoLink['motivo'], itens: p.data.itens, pergunta: p.data.pergunta ?? null, resposta_sem_link: p.data.resposta_sem_link };
+}
+
+/** Ferramentas oferecidas à conversa: mostrar_site só quando o recurso vale para o ambiente dela. */
+export const ferramentasDaConversa = (recursoAtivo: boolean): FerramentaClaude[] => (recursoAtivo ? [...FERRAMENTAS, FERRAMENTA_MOSTRAR_SITE] : FERRAMENTAS);
 
 // ───────────────────────── ficha ─────────────────────────
 

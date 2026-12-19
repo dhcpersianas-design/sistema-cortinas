@@ -224,8 +224,34 @@ Mesmas regras da tela. A Gabrielly (Funcionária) tem acesso total ao Social, in
 
 Auditoria "Gabrielly (API)" com antes/depois do criativo (título, rede, layout, modelo, status, data, hora, legenda, link).
 
+## Links do site no robô do WhatsApp (`social.ver` para ler, `social.editar` para gravar) — 0.0.151
+O robô do WhatsApp (Atendimento IA) manda ao cliente a página do site de cada modelo, num cartão com foto e botão. A lista de **22 chaves é fixa** (Site, Portfólio, Cortinas, Persianas, Instagram e os 17 modelos) e existe por empresa. **Sem DELETE.**
+
+**O que a API pode e o que não pode:** só cadastra e troca a **URL** (oficial e de teste). **Trocar a URL sempre deixa aquele ambiente inativo** (e apaga a última conferência dele). A API **não ativa** link, **não marca** "a página tem fotos reais" e **não muda** o estado do recurso (Desligado, Teste, Ativo): isso é só do Presidente, no painel Atendimento IA > Links do site, depois de testar. Enviar a mesma URL que já está cadastrada não muda nada (continua ativo).
+
+| Rota | O que faz |
+|---|---|
+| `GET /links-site` | `estado` do recurso, `dominioOficial`, `dominioTeste` e as 22 chaves. Cada uma: `chave`, `nome`, `tipo` (`GERAL` ou `MODELO`), `categoria` (`CORTINA`, `PERSIANA`, `ESPECIAL` ou `null`), `urlOficial`, `urlTeste`, `ativoOficial`, `ativoTeste`, `fotosReais`, `conferenciaOficial` e `conferenciaTeste` (`conferidoEm`, `respondeu`, `previaCompleta`, `erro`, `foraDeCirculacao`, `falhasSeguidas`), `atualizadoPor`, `atualizadoEm`. |
+| `PUT /links-site/:chave` | `{ "urlOficial"?: "https://...", "urlTeste"?: "https://..." }` (`null` limpa). Só esses dois campos; qualquer outro dá `400`. Devolve `{ "link": {...} }`. |
+| `GET /links-site/lacunas?desde=&ate=&ambiente=` | Modelos que clientes pediram e **não tinham página ativa**, o mais pedido primeiro: `lacunas: [{ chave, nome, quantidade }]`. Padrão: últimos 30 dias e ambiente `REAL` (clientes de verdade); `ambiente=TESTE` mostra só as conversas de teste. Datas `AAAA-MM-DD`. |
+
+Regras de validação (as mesmas do painel, erro `400 VALIDACAO` com a mensagem clara):
+- só `https`, sem usuário, senha, porta nem `?` (o sistema acrescenta o rastreio `?wa=` sozinho); âncora `#secao` é aceita;
+- `urlOficial`: só o domínio oficial da empresa (na DHC, `dhcpersianas.com.br`); sem encurtador e sem endereço de rascunho;
+- `urlTeste`: só o domínio de rascunho (`rascunho.dhcpersianas.com.br`) ou o oficial;
+- `INSTAGRAM`: só `urlOficial`, e só o perfil cadastrado da empresa (`https://www.instagram.com/dhcpersianas/`); link de rede social em outro campo é recusado;
+- sem telefone nem código longo no endereço.
+
+Exemplo:
+```
+PUT /api/v1/links-site/CAIXA_BOX
+{ "urlOficial": "https://dhcpersianas.com.br/persianas/caixa-box", "urlTeste": "https://rascunho.dhcpersianas.com.br/persianas/caixa-box" }
+-> { "sucesso": true, "link": { "chave": "CAIXA_BOX", "nome": "Caixa Box", "ativoOficial": false, "ativoTeste": false, "fotosReais": false, ... } }
+```
+Auditoria "Gabrielly (API)" com antes/depois (chave, URLs e ativo por ambiente). Erros: `404 NAO_ENCONTRADO` (chave que não existe), `400 VALIDACAO`.
+
 ## Fora do escopo (de propósito)
-Exclusão definitiva, catálogo/preço/markup/modelo, envio de WhatsApp ou proposta, status e desconto do orçamento, escrita financeira, anexos do chat.
+Exclusão definitiva, ativar link do site ou mudar o estado do recurso (só o Presidente, no painel), catálogo/preço/markup/modelo, envio de WhatsApp ou proposta, status e desconto do orçamento, escrita financeira, anexos do chat.
 
 ## Se algo não funcionar
 - `403 HTTPS_OBRIGATORIO` logo após a implantação: chame `GET /ping` pelo endereço público. Se a cadeia de proxies não repassar `X-Forwarded-Proto`, ajuste o proxy ou, em emergência, defina `API_EXIGIR_HTTPS=false` no Easypanel (volta a aceitar http; use só até corrigir).
