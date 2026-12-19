@@ -25,13 +25,13 @@ import { medidaEstranha } from './filtro.js';
  */
 export const MOTIVOS_HANDOFF = [
   'PRECO', 'DESCONTO', 'FECHAMENTO', 'RECLAMACAO', 'PEDIDO_HUMANO', 'MEDIDA_ESTRANHA', 'OBRA_GRANDE', 'MOTORIZACAO', 'FORA_DO_MANUAL',
-  'MAL_ENTENDIDO', 'CLIENTE_ANTIGO', 'FOTO_CONFUSA', 'AUDIO', 'FILTRO_DE_SAIDA', 'LIMITE_DE_CHAMADAS', 'FALHA_TECNICA', 'OUTRO',
+  'MAL_ENTENDIDO', 'CLIENTE_ANTIGO', 'FOTO_CONFUSA', 'FOTOS_NOSSAS', 'AUDIO', 'FILTRO_DE_SAIDA', 'LIMITE_DE_CHAMADAS', 'FALHA_TECNICA', 'OUTRO',
 ] as const;
 export type MotivoHandoff = (typeof MOTIVOS_HANDOFF)[number];
 export const ROTULO_MOTIVO: Record<MotivoHandoff, string> = {
   PRECO: 'pediu preço', DESCONTO: 'pediu desconto', FECHAMENTO: 'quer fechar', RECLAMACAO: 'reclamação ou garantia', PEDIDO_HUMANO: 'pediu para falar com uma pessoa',
   MEDIDA_ESTRANHA: 'medida estranha', OBRA_GRANDE: 'obra grande ou projeto', MOTORIZACAO: 'dúvida de motorização', FORA_DO_MANUAL: 'assunto fora do manual',
-  MAL_ENTENDIDO: 'três mal-entendidos seguidos', CLIENTE_ANTIGO: 'cliente com pedido em andamento', FOTO_CONFUSA: 'foto que o robô não entendeu', AUDIO: 'áudio',
+  MAL_ENTENDIDO: 'três mal-entendidos seguidos', CLIENTE_ANTIGO: 'cliente com pedido em andamento', FOTO_CONFUSA: 'foto que o robô não entendeu', FOTOS_NOSSAS: 'pediu fotos ou referências da DHC', AUDIO: 'áudio',
   FILTRO_DE_SAIDA: 'resposta do robô bloqueada pelo filtro', LIMITE_DE_CHAMADAS: 'limite de chamadas da conversa', FALHA_TECNICA: 'falha técnica repetida', OUTRO: 'outro motivo',
 };
 
