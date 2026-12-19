@@ -279,7 +279,7 @@ function contextoDinamico(p: ConfigPainel, conv: { nomePerfil: string | null; cl
     `- Ficha já registrada: ${JSON.stringify(ficha)}`,
     '- Registre cada dado novo com registrar_ficha. Quando a ficha tiver o mínimo (nome, o que quer resolver, ambiente e medida ou foto), use criar_cliente_e_rascunho. "Chamar internamente" = ferramenta chamar_gabriel; para parar, encerrar_conversa.',
     '- Seu texto final vai direto ao cliente no WhatsApp como UMA mensagem curta: sem markdown (sem asteriscos, sem listas numeradas), sem citar ferramentas, ficha, rascunho nem nome de ninguém da equipe.',
-    '- Nunca informe preço, valor, desconto, percentual de preço ou parcela calculada (o percentual de abertura da tela solar e o blackout 70% ou 100% podem, como no manual). Pagamento: só a frase do manual (Pix, débito ou crédito em até 4x sem juros, ou até 12x com acréscimo).',
+    '- Nunca informe preço, valor, desconto, percentual de preço ou parcela calculada (o percentual de abertura da tela solar e o blackout 70% ou 100% podem, como no manual; ao citar 1%, 3% ou 5%, escreva "tela solar" na mesma mensagem e não fale de dinheiro nela). Pagamento: só a frase do manual (Pix, débito ou crédito em até 4x sem juros, ou até 12x com acréscimo).',
   ].join('\n');
 }
 

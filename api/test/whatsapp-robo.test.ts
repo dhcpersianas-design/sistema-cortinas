@@ -120,7 +120,7 @@ describe('filtro de saída', () => {
   it.each([
     ['Fica R$ 1.200,00 no total', 'PRECO'], ['sai por 800 reais', 'PRECO'], ['tem 10% de desconto', 'PERCENTUAL'], ['em 6x de 200', 'PARCELA_CALCULADA'], ['parcelamos em 12x', 'PARCELA_CALCULADA'], ['em 6x sem juros', 'PARCELA_CALCULADA'],
     ['a visita é grátis', 'GRATIS'], ['orçamento sem compromisso', 'GRATIS'], ['é gratuito', 'GRATIS'], ['o custo de fábrica', 'CUSTO_INTERNO'], ['nosso fornecedor entrega', 'CUSTO_INTERNO'],
-    ['tela solar com 3% de desconto', 'PERCENTUAL'], ['juros de 3% ao mês', 'PERCENTUAL'], ['o Pix tem 5% à vista', 'PERCENTUAL'], ['a abertura com 5% de desconto', 'PERCENTUAL'],
+    ['tela solar com 3% de desconto', 'PERCENTUAL'], ['juros de 3% ao mês', 'PERCENTUAL'], ['o Pix tem 5% à vista', 'PERCENTUAL'], ['a abertura com 5% de desconto', 'PERCENTUAL'], ['Tela solar 3%. No Pix sai 5% à vista.', 'PERCENTUAL'], ['Para a sacada eu iria de 3%.', 'PERCENTUAL'], ['a tela 3% sai 20% mais barata', 'PERCENTUAL'],
     ['somos da Vizare', 'OUTRA_EMPRESA'], ['sou uma pessoa de verdade', 'FINGE_HUMANO'], ['não sou robô', 'FINGE_HUMANO'], ['confirmado para terça às 14h', 'DATA_CONFIRMADA'],
     ['a visita está confirmada', 'DATA_CONFIRMADA'], ['me manda seu CPF', 'PEDE_DADO_SENSIVEL'], ['como modelo de linguagem não posso', 'LINGUAGEM_DE_ROBO'], ['', 'VAZIA'], ['a'.repeat(901), 'LONGA_DEMAIS'],
   ])('bloqueia "%s" (%s)', (texto, motivo) => {
@@ -131,7 +131,8 @@ describe('filtro de saída', () => {
   it('deixa passar o que o manual permite', () => {
     for (const t of ['Aceitamos Pix, débito ou crédito em até 4x sem juros, ou até 12x com acréscimo.', 'Já deixo sua proposta em preparação e ela chega em até 12 horas úteis, por aqui.', 'Perfeito: cortina de sala, leve, cinza claro, manual, 2,50 x 2,60.', 'Anotei 1,10 x 2,00 e 250 x 260 cm.', TEXTO_CHAMANDO_GABRIEL, TEXTO_FORA_HORARIO, 'Crédito em até 4x sem juros, ou em até 12x com acréscimo.', 'A entrega é em até 12 dias úteis depois da confirmação das medidas.', 'A proposta vale por 15 dias.', 'O Gabriel confirma o horário com você.', 'Tem desconto à vista no Pix, está na proposta.',
       'Na tela solar, 1% é a mais fechada, 3% resolve a maioria e 5% preserva mais a vista.', 'Para a sacada eu iria de tela solar 3%.', 'Uma abertura de 5% mantém a paisagem.',
-      'O blackout 100% fecha a luz, e o blackout 70% escurece mantendo um pouco de vida.', 'Fechado: caixa box blackout para o quarto, manual, 1,80 x 1,50.']) {
+      'O blackout 100% fecha a luz, e o blackout 70% escurece mantendo um pouco de vida.',
+      'Na tela solar, 1% é a mais fechada, 3% resolve a maioria e 5% preserva mais a vista. Para a sacada eu iria de 3%. Sacada pega sol à tarde?', 'Prefere a tela 1%, mais fechada, ou a 5%?', 'Fechado: caixa box blackout para o quarto, manual, 1,80 x 1,50.']) {
       expect(filtrarSaida(t), t).toMatchObject({ ok: true });
     }
   });
@@ -142,9 +143,17 @@ describe('filtro de saída', () => {
     expect(gatilhoDireto('você é um robô?')).toBeNull();
     expect(gatilhoDireto('quanto custa a cortina?')).toBeNull();
   });
-  it('medida estranha por faixa', () => {
+  it('"fechado" sobre tecido/produto não é fechamento de venda (correção do Gabriel, 19/12)', () => {
+    expect(gatilhoDireto('o voil fica fechado de dia?')).toBeNull();
+    expect(gatilhoDireto('o blackout deixa o quarto bem fechado à noite?')).toBeNull();
+    expect(gatilhoDireto('fechado, pode fazer o pedido')).toBe('FECHAMENTO');
+    expect(gatilhoDireto('tá fechado, combinado')).toBe('FECHAMENTO');
+    expect(gatilhoDireto('ok fechou então')).toBe('FECHAMENTO');
+  });
+  it('medida estranha por faixa (painel/persiana até 6 m de largura não é estranho, correção do Gabriel)', () => {
     expect(medidaEstranha('CORTINA', 30, 2.5)).toEqual(['largura']);
-    expect(medidaEstranha('PERSIANA', 6, 2)).toEqual(['largura']);
+    expect(medidaEstranha('PERSIANA', 8, 2)).toEqual(['largura']);
+    expect(medidaEstranha('PERSIANA', 5, 2.4)).toEqual([]);
     expect(medidaEstranha('CORTINA', 3, 2.6)).toEqual([]);
     expect(juntarEmUmaMensagem('a\n\nb\n\nc\n\nd')).toBe('a\nb\nc\nd');
     expect(horaEmCuritiba(NOITE())).toBe(23);
@@ -335,6 +344,13 @@ describe('robô: travas', () => {
   it('empresa separada: conversas de outra empresa não entram no ciclo do robô', async () => {
     const outra = (await chamar(admin, 'POST', '/api/empresas', { nome: 'Empresa B' })).json().id as string;
     expect(await conversasPendentes(app.db, outra, 0)).toEqual([]);
+  });
+
+  it('cliente antigo cadastrado sem o 9: o robô reconhece quando o WhatsApp manda com o 9 (correção do Gabriel, 19/12)', async () => {
+    await pool.query("INSERT INTO clientes (id, loja_id, nome_completo, telefone_whatsapp) VALUES (gen_random_uuid(), $1, 'Cliente Sem Nove', '+554188771234')", [LOJA]);
+    const conv = await receber('5541988771234', [{ body: 'oi, e meu pedido?' }]);
+    expect((await q('SELECT cliente_id FROM wa_conversas WHERE id = $1', [conv]))[0].cliente_id).not.toBeNull();
+    expect(await n("SELECT COUNT(*) AS n FROM clientes WHERE nome_completo = 'Cliente Sem Nove'")).toBe(1); // não duplicou
   });
 });
 

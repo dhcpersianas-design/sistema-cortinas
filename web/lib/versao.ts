@@ -220,5 +220,11 @@
  *   0.0.140 Equipe: botão "Copiar ID" em cada integrante (para configurar integrações, ex.: WHATSAPP_USUARIO_ID); sem migração.
  *   0.0.141 Robô do WhatsApp: manual da Gabrielly v2 (exemplos de tom no prompt, projeto grande, proposta em até 12 horas úteis); uma mensagem por resposta, sem pedir bairro, sem citar nome da equipe, rascunho com nome/objetivo/ambiente/medida ou foto, filtro aceita medida "2,50 x 2,60"; sem migração (manual v3.36).
  *   0.0.142 Robô do WhatsApp: manual da Gabrielly v3 (conhecimento de produto, indicação pelo incômodo, objeções); filtro libera só o % da tela solar (1/3/5%) e do blackout (70/100%); motivo "pediu fotos da DHC"; sem migração (manual v3.37).
+ *   0.0.143 Robô do WhatsApp: correção do filtro da tela solar (o % volta a passar quando a mensagem fala de tela solar e repete o número em outra frase; mensagem que fala de dinheiro não libera nenhum %); sem migração.
+ *   0.0.144 Robô do WhatsApp: "fechado" sobre tecido não chama mais o Gabriel (precisa falar de negócio);
+ *            cliente antigo cadastrado sem o 9 é reconhecido quando o WhatsApp manda com o 9 (não duplica);
+ *            painel/persiana até 6 m de largura deixa de ser medida estranha; painel mostra o motivo da
+ *            chamada (lista, conversa e log); botões flutuantes (catálogo, chat, site) somem na tela do
+ *            Atendimento IA no celular; sem migração.
  */
-export const VERSAO_SISTEMA = '0.0.142';
+export const VERSAO_SISTEMA = '0.0.144';

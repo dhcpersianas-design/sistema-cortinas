@@ -29,18 +29,19 @@ export function tirarTravessao(t: string): string {
 }
 
 /**
- * Manual v3 (19/12/2026): o robô pode explicar a abertura da tela solar (1%, 3%, 5%) e o blackout 70% ou 100%.
- * Só esses percentuais passam, e só nesse contexto (blackout colado ao número; 1/3/5% na mesma frase que "tela solar" ou "abertura").
- * Qualquer outro % (desconto, juros, acréscimo) continua bloqueando.
+ * Manual v3 (19/12/2026, decisão do Gabriel): o robô pode explicar a abertura da tela solar (1%, 3%, 5%) e o blackout 70% ou 100%.
+ * Só esses percentuais passam: blackout colado ao número; 1/3/5% quando a MENSAGEM fala de "tela solar", "tela" ou "abertura"
+ * (o robô costuma voltar ao número na frase seguinte: "Para a sacada eu iria de 3%"). Se a mensagem falar de dinheiro
+ * (desconto, juros, acréscimo, Pix, parcela, preço, valor, barato, R$), nenhum percentual passa.
  */
+const FALA_DE_TELA = /\btela\b|\babertura\b/i;
+const FALA_DE_DINHEIRO = /desconto|juros|acr[eé]scimo|\bpix\b|parcel|pre[cç]o|\bvalor|barat|\bcaro\b|R\$|\boff\b|promo[cç]/i;
 function semPercentuaisDoProduto(t: string): string {
-  return t
+  if (FALA_DE_DINHEIRO.test(t)) return t;
+  const r = t
     .replace(/\bblackout\s*(?:de\s*)?(?:70|100)\s*%/gi, 'blackout')
-    .replace(/(?<![\d.,])(?:70|100)\s*%\s*(?:de\s+)?blackout\b/gi, 'blackout')
-    .split(/(?<=[.!?\n])/)
-    .map((frase) => (/\btela\s+solar\b|\babertura\b/i.test(frase) && !/desconto|juros|acr[eé]scimo|pix|parcel/i.test(frase)
-      ? frase.replace(/(?<![\d.,])[135]\s*%/g, 'N') : frase))
-    .join('');
+    .replace(/(?<![\d.,])(?:70|100)\s*%\s*(?:de\s+)?blackout\b/gi, 'blackout');
+  return FALA_DE_TELA.test(r) ? r.replace(/(?<![\d.,])[135]\s*%/g, 'N') : r;
 }
 
 export function filtrarSaida(texto: string): { ok: boolean; texto: string; motivos: MotivoFiltro[] } {
@@ -55,19 +56,27 @@ export function filtrarSaida(texto: string): { ok: boolean; texto: string; motiv
 /** Atalhos que NÃO passam pela IA: o cliente pede uma pessoa, desconto ou fechamento (Manual, seção 8). */
 const PEDIDO_HUMANO = /\b(?:falar|conversar|chama|chamar|passa|passar)\b[^.!?\n]{0,25}\b(?:gabriel|humano|pessoa|atendente|dono|respons[aá]vel|algu[eé]m)\b/i;
 const DESCONTO = /\b(?:desconto|abatimento|abater|melhorar\s+o\s+valor|melhor\s+pre[cç]o|faz\s+por|fazer\s+por)\b/i;
-const FECHAMENTO = /\b(?:quero\s+fechar|vamos\s+fechar|pode\s+fechar|fechado|fechou|aprovei|aprovado|quero\s+comprar|manda\s+o\s+pix|chave\s+pix|link\s+de\s+pagamento)\b/i;
+const FECHAMENTO_FORTE = /\b(?:quero\s+fechar|vamos\s+fechar|pode\s+fechar|aprovei|aprovado|quero\s+comprar|manda\s+o\s+pix|chave\s+pix|link\s+de\s+pagamento)\b/i;
+// "fechado"/"fechou" sozinho também fecha venda ("tá fechado", "fechou comigo"), MAS o mesmo texto descreve tecido/produto
+// ("o voil fica fechado de dia?", Manual v3, exemplo de produto). Correção do Gabriel (19/12): nessas perguntas de produto,
+// o atalho não dispara; a IA responde normalmente.
+const FECHADO_SOZINHO = /\bfech(?:ado|ou)\b/i;
+const CONTEXTO_DE_PRODUTO = /\bfica\b|\bdeixa\b|\bde\s+dia\b|\bde\s+noite\b|\b[àa]\s+noite\b|\btela\s+solar\b|\bblackout\b|\bvoil\b|\bcortina\b|\bpersiana\b|\btecido\b|\?\s*$/i;
 
 export function gatilhoDireto(textoCliente: string): 'PEDIDO_HUMANO' | 'DESCONTO' | 'FECHAMENTO' | null {
   if (PEDIDO_HUMANO.test(textoCliente)) return 'PEDIDO_HUMANO';
   if (DESCONTO.test(textoCliente)) return 'DESCONTO';
-  if (FECHAMENTO.test(textoCliente)) return 'FECHAMENTO';
+  if (FECHAMENTO_FORTE.test(textoCliente)) return 'FECHAMENTO';
+  if (FECHADO_SOZINHO.test(textoCliente) && !CONTEXTO_DE_PRODUTO.test(textoCliente)) return 'FECHAMENTO';
   return null;
 }
 
-/** Faixas de medida plausíveis (m). Fora delas a medida é "estranha": o robô confirma e, persistindo, chama o Gabriel. */
+/** Faixas de medida plausíveis (m). Fora delas a medida é "estranha": o robô confirma e, persistindo, chama o Gabriel.
+ * PERSIANA cobre também o painel, que legitimamente passa de 4 m (vão grande, porta de sacada): até 6 m não é estranho
+ * (correção do Gabriel, 19/12/2026; antes um painel de 5 m virava chamada ao Gabriel). */
 export const FAIXAS_MEDIDA = {
   CORTINA: { largura: [0.4, 8], altura: [0.5, 4] },
-  PERSIANA: { largura: [0.3, 4], altura: [0.3, 4] },
+  PERSIANA: { largura: [0.3, 6], altura: [0.3, 4] },
 } as const;
 
 export function medidaEstranha(produto: string, largura?: number | null, altura?: number | null): string[] {
