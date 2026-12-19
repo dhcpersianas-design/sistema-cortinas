@@ -1,12 +1,16 @@
+'use client';
 import { Globe } from 'lucide-react';
+import { usePathname } from 'next/navigation';
 
 /**
  * Botão redondo fixo no canto inferior esquerdo que abre o site da empresa em uso, em nova aba.
  * Fica abaixo das janelas (z-40) e some na impressão. O aviso verde ocupa o canto direito.
  */
 export function BotaoSite({ site }: { site: string | null }) {
+  // No Atendimento IA (WhatsApp), este botão cobria a primeira mensagem no celular (correção do Gabriel, 19/12/2026).
+  const naTelaCheia = usePathname().startsWith('/whatsapp');
   // O site é da empresa em uso (cadastro da empresa); sem site cadastrado, o botão não aparece.
-  if (!site) return null;
+  if (!site || naTelaCheia) return null;
   const href = /^https?:\/\//i.test(site) ? site : `https://${site}`;
   return (
     <a

@@ -30,6 +30,17 @@ const STATUS: Record<string, { texto: string; cor: string }> = {
   AGUARDANDO_APROVACAO: { texto: 'Aguardando aprovação', cor: 'border-sky-500/50 text-sky-700 dark:text-sky-400' },
   ENCERRADA: { texto: 'Encerrada', cor: 'text-muted-foreground' },
 };
+const ROTULO_MOTIVO: Record<string, string> = {
+  PRECO: 'pediu preço', DESCONTO: 'pediu desconto', FECHAMENTO: 'quer fechar', RECLAMACAO: 'reclamação ou garantia', PEDIDO_HUMANO: 'pediu para falar com uma pessoa',
+  MEDIDA_ESTRANHA: 'medida estranha', OBRA_GRANDE: 'obra grande ou projeto', MOTORIZACAO: 'dúvida de motorização', FORA_DO_MANUAL: 'assunto fora do manual',
+  MAL_ENTENDIDO: 'três mal-entendidos seguidos', CLIENTE_ANTIGO: 'cliente com pedido em andamento', FOTO_CONFUSA: 'foto que o robô não entendeu', FOTOS_NOSSAS: 'pediu fotos ou referências da DHC',
+  AUDIO: 'áudio', FILTRO_DE_SAIDA: 'resposta do robô bloqueada pelo filtro', LIMITE_DE_CHAMADAS: 'limite de chamadas da conversa', FALHA_TECNICA: 'falha técnica repetida', OUTRO: 'outro motivo',
+};
+function motivoDe(a: Acao): string | null {
+  const codigo = (a.detalhe?.motivo ?? a.detalhe?.gatilho) as string | undefined;
+  return codigo ? (ROTULO_MOTIVO[codigo] ?? codigo) : null;
+}
+
 const ACAO: Record<string, string> = {
   MSG_RECEBIDA: 'Mensagem recebida', MSG_ENVIADA: 'Mensagem enviada', ENVIO_FALHOU: 'Envio falhou', PAUSA_GERAL: 'Pausa geral ligada', PAUSA_GERAL_DESLIGADA: 'Pausa geral desligada',
   PAUSA_CONVERSA: 'Conversa pausada', PAUSA_CONVERSA_DESLIGADA: 'Conversa liberada', CONFIG_ALTERADA: 'Controles alterados', TETO_80: 'Aviso: 80% do teto', TETO_100: 'Teto atingido, robô pausado',
@@ -122,6 +133,7 @@ function Conversas({ onErro }: { onErro: (m: string | null) => void }) {
               {!c.janelaAberta && <Badge className="text-muted-foreground">Fora da janela de 24h</Badge>}
               <span className="ml-auto text-xs text-muted-foreground">{dataHoraBR(c.ultimaMsgEm)}</span>
             </div>
+            {c.status === 'AGUARDANDO_GABRIEL' && c.pausaMotivo && <p className="mt-1 text-xs font-medium text-red-700 dark:text-red-400">Motivo: {c.pausaMotivo}</p>}
             <p className="mt-1 truncate text-muted-foreground">{c.previaDirecao === 'SAIDA' ? 'Você/robô: ' : ''}{c.previa ?? ''}</p>
           </button>
         );
@@ -134,6 +146,7 @@ function Detalhe({ id, onVoltar, onErro }: { id: string; onVoltar: () => void; o
   const [d, setD] = useState<{ conversa: Conversa; mensagens: Msg[]; acoes: Acao[] } | null>(null);
   const [texto, setTexto] = useState('');
   const [enviando, setEnviando] = useState(false);
+
 
   const carregar = useCallback(async () => {
     try { setD(await api(`/api/whatsapp/conversas/${id}`)); } catch (e) { onErro(erroDe(e)); }
@@ -167,6 +180,7 @@ function Detalhe({ id, onVoltar, onErro }: { id: string; onVoltar: () => void; o
         </span>
       </div>
       {c.status === 'PAUSADA' && <p className="text-xs text-muted-foreground">{c.pausaMotivo ?? 'Pausada'}{c.pausadaAte ? ` até ${dataHoraBR(c.pausadaAte)}` : ' (até você liberar)'}. Respondendo daqui, a conversa pausa por 12 horas.</p>}
+      {c.status === 'AGUARDANDO_GABRIEL' && c.pausaMotivo && <p className="rounded-lg border border-red-300 bg-red-50 p-2 text-xs font-medium text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-400">Motivo da chamada: {c.pausaMotivo}</p>}
       <div className="max-h-[55vh] space-y-2 overflow-y-auto rounded-2xl border bg-muted/30 p-3">
         {d.mensagens.length === 0 && <Vazio>Sem mensagens.</Vazio>}
         {d.mensagens.map((m) => (
@@ -192,7 +206,7 @@ function Detalhe({ id, onVoltar, onErro }: { id: string; onVoltar: () => void; o
         </div>
       ) : <p className="rounded-xl border p-3 text-sm text-muted-foreground">Passaram mais de 24 horas da última mensagem do cliente: a Meta só permite mensagem modelo (template). Esse envio chega numa próxima etapa.</p>}
       <Painel titulo="O que o sistema fez nesta conversa">
-        {d.acoes.length === 0 ? <Vazio>Nada ainda.</Vazio> : <ul className="space-y-1 text-xs">{d.acoes.map((a) => <li key={a.id}><span className="text-muted-foreground">{dataHoraBR(a.criadoEm)}</span> · {ACAO[a.tipo] ?? a.tipo}{a.usuario ? ` (${a.usuario})` : ''}</li>)}</ul>}
+        {d.acoes.length === 0 ? <Vazio>Nada ainda.</Vazio> : <ul className="space-y-1 text-xs">{d.acoes.map((a) => <li key={a.id}><span className="text-muted-foreground">{dataHoraBR(a.criadoEm)}</span> · {ACAO[a.tipo] ?? a.tipo}{motivoDe(a) ? ` (${motivoDe(a)})` : ''}{a.usuario ? ` (${a.usuario})` : ''}</li>)}</ul>}
       </Painel>
     </div>
   );
@@ -271,6 +285,7 @@ function Log() {
       {acoes?.map((a) => (
         <div key={a.id} className="rounded-xl border bg-card p-2 text-sm">
           <span className="text-xs text-muted-foreground">{dataHoraBR(a.criadoEm)}</span> · <strong>{ACAO[a.tipo] ?? a.tipo}</strong>
+          {motivoDe(a) && <span className="text-muted-foreground"> · {motivoDe(a)}</span>}
           {(a.cliente || a.telefone) && <span className="text-muted-foreground"> · {a.cliente ?? fone(a.telefone ?? '')}</span>}
           {a.usuario && <span className="text-muted-foreground"> · {a.usuario}</span>}
         </div>

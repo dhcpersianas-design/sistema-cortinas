@@ -56,19 +56,27 @@ export function filtrarSaida(texto: string): { ok: boolean; texto: string; motiv
 /** Atalhos que NÃO passam pela IA: o cliente pede uma pessoa, desconto ou fechamento (Manual, seção 8). */
 const PEDIDO_HUMANO = /\b(?:falar|conversar|chama|chamar|passa|passar)\b[^.!?\n]{0,25}\b(?:gabriel|humano|pessoa|atendente|dono|respons[aá]vel|algu[eé]m)\b/i;
 const DESCONTO = /\b(?:desconto|abatimento|abater|melhorar\s+o\s+valor|melhor\s+pre[cç]o|faz\s+por|fazer\s+por)\b/i;
-const FECHAMENTO = /\b(?:quero\s+fechar|vamos\s+fechar|pode\s+fechar|fechado|fechou|aprovei|aprovado|quero\s+comprar|manda\s+o\s+pix|chave\s+pix|link\s+de\s+pagamento)\b/i;
+const FECHAMENTO_FORTE = /\b(?:quero\s+fechar|vamos\s+fechar|pode\s+fechar|aprovei|aprovado|quero\s+comprar|manda\s+o\s+pix|chave\s+pix|link\s+de\s+pagamento)\b/i;
+// "fechado"/"fechou" sozinho também fecha venda ("tá fechado", "fechou comigo"), MAS o mesmo texto descreve tecido/produto
+// ("o voil fica fechado de dia?", Manual v3, exemplo de produto). Correção do Gabriel (19/12): nessas perguntas de produto,
+// o atalho não dispara; a IA responde normalmente.
+const FECHADO_SOZINHO = /\bfech(?:ado|ou)\b/i;
+const CONTEXTO_DE_PRODUTO = /\bfica\b|\bdeixa\b|\bde\s+dia\b|\bde\s+noite\b|\b[àa]\s+noite\b|\btela\s+solar\b|\bblackout\b|\bvoil\b|\bcortina\b|\bpersiana\b|\btecido\b|\?\s*$/i;
 
 export function gatilhoDireto(textoCliente: string): 'PEDIDO_HUMANO' | 'DESCONTO' | 'FECHAMENTO' | null {
   if (PEDIDO_HUMANO.test(textoCliente)) return 'PEDIDO_HUMANO';
   if (DESCONTO.test(textoCliente)) return 'DESCONTO';
-  if (FECHAMENTO.test(textoCliente)) return 'FECHAMENTO';
+  if (FECHAMENTO_FORTE.test(textoCliente)) return 'FECHAMENTO';
+  if (FECHADO_SOZINHO.test(textoCliente) && !CONTEXTO_DE_PRODUTO.test(textoCliente)) return 'FECHAMENTO';
   return null;
 }
 
-/** Faixas de medida plausíveis (m). Fora delas a medida é "estranha": o robô confirma e, persistindo, chama o Gabriel. */
+/** Faixas de medida plausíveis (m). Fora delas a medida é "estranha": o robô confirma e, persistindo, chama o Gabriel.
+ * PERSIANA cobre também o painel, que legitimamente passa de 4 m (vão grande, porta de sacada): até 6 m não é estranho
+ * (correção do Gabriel, 19/12/2026; antes um painel de 5 m virava chamada ao Gabriel). */
 export const FAIXAS_MEDIDA = {
   CORTINA: { largura: [0.4, 8], altura: [0.5, 4] },
-  PERSIANA: { largura: [0.3, 4], altura: [0.3, 4] },
+  PERSIANA: { largura: [0.3, 6], altura: [0.3, 4] },
 } as const;
 
 export function medidaEstranha(produto: string, largura?: number | null, altura?: number | null): string[] {

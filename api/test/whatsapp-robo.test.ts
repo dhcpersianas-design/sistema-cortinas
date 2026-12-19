@@ -143,9 +143,17 @@ describe('filtro de saída', () => {
     expect(gatilhoDireto('você é um robô?')).toBeNull();
     expect(gatilhoDireto('quanto custa a cortina?')).toBeNull();
   });
-  it('medida estranha por faixa', () => {
+  it('"fechado" sobre tecido/produto não é fechamento de venda (correção do Gabriel, 19/12)', () => {
+    expect(gatilhoDireto('o voil fica fechado de dia?')).toBeNull();
+    expect(gatilhoDireto('o blackout deixa o quarto bem fechado à noite?')).toBeNull();
+    expect(gatilhoDireto('fechado, pode fazer o pedido')).toBe('FECHAMENTO');
+    expect(gatilhoDireto('tá fechado, combinado')).toBe('FECHAMENTO');
+    expect(gatilhoDireto('ok fechou então')).toBe('FECHAMENTO');
+  });
+  it('medida estranha por faixa (painel/persiana até 6 m de largura não é estranho, correção do Gabriel)', () => {
     expect(medidaEstranha('CORTINA', 30, 2.5)).toEqual(['largura']);
-    expect(medidaEstranha('PERSIANA', 6, 2)).toEqual(['largura']);
+    expect(medidaEstranha('PERSIANA', 8, 2)).toEqual(['largura']);
+    expect(medidaEstranha('PERSIANA', 5, 2.4)).toEqual([]);
     expect(medidaEstranha('CORTINA', 3, 2.6)).toEqual([]);
     expect(juntarEmUmaMensagem('a\n\nb\n\nc\n\nd')).toBe('a\nb\nc\nd');
     expect(horaEmCuritiba(NOITE())).toBe(23);
@@ -336,6 +344,13 @@ describe('robô: travas', () => {
   it('empresa separada: conversas de outra empresa não entram no ciclo do robô', async () => {
     const outra = (await chamar(admin, 'POST', '/api/empresas', { nome: 'Empresa B' })).json().id as string;
     expect(await conversasPendentes(app.db, outra, 0)).toEqual([]);
+  });
+
+  it('cliente antigo cadastrado sem o 9: o robô reconhece quando o WhatsApp manda com o 9 (correção do Gabriel, 19/12)', async () => {
+    await pool.query("INSERT INTO clientes (id, loja_id, nome_completo, telefone_whatsapp) VALUES (gen_random_uuid(), $1, 'Cliente Sem Nove', '+554188771234')", [LOJA]);
+    const conv = await receber('5541988771234', [{ body: 'oi, e meu pedido?' }]);
+    expect((await q('SELECT cliente_id FROM wa_conversas WHERE id = $1', [conv]))[0].cliente_id).not.toBeNull();
+    expect(await n("SELECT COUNT(*) AS n FROM clientes WHERE nome_completo = 'Cliente Sem Nove'")).toBe(1); // não duplicou
   });
 });
 

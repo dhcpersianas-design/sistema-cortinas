@@ -285,7 +285,8 @@ export async function acharClientePorTelefone(db: Exec, lojaId: string, waId: st
   const n = normalizarTelefone(waId);
   if (!n) return null;
   const candidatos = [n];
-  if (n.length === 13 && n[6] !== '9') candidatos.push(`${n.slice(0, 5)}9${n.slice(5)}`); // +55 DD 8 dígitos -> com o 9
+  if (n.length === 13 && n[6] !== '9') candidatos.push(`${n.slice(0, 5)}9${n.slice(5)}`); // cadastro sem o 9, WhatsApp manda sem o 9: tenta com o 9
+  if (n.length === 14 && n[5] === '9') candidatos.push(`${n.slice(0, 5)}${n.slice(6)}`); // WhatsApp manda com o 9, cadastro é antigo sem o 9 (correção do Gabriel, 19/12)
   for (const t of candidatos) {
     const [c] = await linhas<{ id: string }>(db, sql`SELECT id FROM clientes WHERE loja_id = ${lojaId} AND telefone_whatsapp = ${t} LIMIT 1`);
     if (c) return c.id;

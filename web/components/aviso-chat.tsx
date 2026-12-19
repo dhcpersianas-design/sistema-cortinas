@@ -145,7 +145,9 @@ export function AvisoChat() {
   useEffect(() => { try { sessionStorage.setItem('chat-balao', JSON.stringify({ aberto, conversa })); } catch { /* sem memória */ } }, [aberto, conversa]);
 
   const total = (dados ? [...dados.canais, ...dados.pessoas] : []).reduce((s, i) => s + (i.oculta && i.naoLidas === 0 ? 0 : i.naoLidas), 0);
-  const naTelaCheia = caminho.startsWith('/chat');
+  // No celular, o atendimento do WhatsApp (robô) já tem campo de resposta e botões próprios: o balão do chat
+  // interno ficava por cima deles (correção do Gabriel, 19/12/2026).
+  const naTelaCheia = caminho.startsWith('/chat') || caminho.startsWith('/whatsapp');
 
   return (
     <>

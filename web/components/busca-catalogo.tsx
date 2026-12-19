@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { ArrowLeft, Blinds, Check, Copy, Search, X } from 'lucide-react';
 import { api } from '@/lib/cliente';
 import { cn, dinheiro } from '@/lib/utils';
@@ -18,6 +19,9 @@ type Produto = ProdutoLista & { perfil?: string; precoVendaAntiga?: string };
 const comparar = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { numeric: true, sensitivity: 'base' });
 
 export function BuscaCatalogo({ verCusto }: { verCusto: boolean }) {
+  // No Atendimento IA (WhatsApp), o botão flutuante cobria a conversa e o campo de resposta no celular
+  // (correção do Gabriel, 19/12/2026): some nessa tela, como o balão do chat já faz em /chat.
+  const naTelaCheia = usePathname().startsWith('/whatsapp');
   const [aberto, setAberto] = useState(false);
   const [produtos, setProdutos] = useState<Produto[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -53,6 +57,7 @@ export function BuscaCatalogo({ verCusto }: { verCusto: boolean }) {
   }, [produtos, q, categoria]);
   const produto = escolhido ? (produtos ?? []).find((p) => p.id === escolhido) ?? null : null;
 
+  if (naTelaCheia) return null;
   return (
     <>
       {aberto && (
