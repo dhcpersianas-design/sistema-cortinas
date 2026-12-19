@@ -6,7 +6,7 @@ import { carregarManual } from '../whatsapp/robo/manual.js';
 import { usuarioDoRobo } from '../whatsapp/robo/ferramentas.js';
 import { assinaturaValida, verifyTokenValido } from '../whatsapp/meta.js';
 import {
-  enviarTexto, ErroWa, lerConfigPainel, lerConversa, lerMidia, listarConversas, listarLog, marcarComoLida, MODOS, pausarConversa, pausarGeral,
+  enviarTexto, ErroWa, lerConfigPainel, lerConversa, lerMidia, listarConversas, listarLog, marcarComoLida, MODOS, pausarConversa, pausarGeral, resetarConversaTeste,
   processarWebhook, resumoUso, retomarConversa, retomarGeral, salvarConfigPainel, type PayloadMeta,
 } from '../whatsapp/servico.js';
 
@@ -119,6 +119,13 @@ export async function rotasWhatsapp(app: FastifyInstance) {
   app.post<{ Params: { id: string } }>('/api/whatsapp/conversas/:id/retomar', adm, async (req, res) => {
     if (!idValido(req.params.id)) return res.code(404).send({ erro: 'Conversa não encontrada.' });
     try { await retomarConversa(app.db, loja(req), req.params.id, req.usuario!.id); } catch (e) { return falhar(res, e); }
+    return (await lerConversa(app.db, loja(req), req.params.id))!;
+  });
+
+  /** Zera a conversa para testar de novo (só modo Teste). Apaga mensagens e sugestões dela; o log fica. */
+  app.post<{ Params: { id: string } }>('/api/whatsapp/conversas/:id/resetar', adm, async (req, res) => {
+    if (!idValido(req.params.id)) return res.code(404).send({ erro: 'Conversa não encontrada.' });
+    try { await resetarConversaTeste(app.db, loja(req), req.params.id, req.usuario!.id); } catch (e) { return falhar(res, e); }
     return (await lerConversa(app.db, loja(req), req.params.id))!;
   });
 

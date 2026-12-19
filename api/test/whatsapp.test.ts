@@ -271,6 +271,22 @@ describe('envio, janela de 24h e pausas', () => {
     for (const t of ['PAUSA_GERAL', 'PAUSA_GERAL_DESLIGADA', 'PAUSA_CONVERSA', 'PAUSA_CONVERSA_DESLIGADA']) expect(await n('SELECT COUNT(*) n FROM wa_acoes_robo WHERE tipo = $1', [t]), t).toBeGreaterThan(0);
   });
 
+  it('resetar conversa (só modo Teste): apaga mensagens, volta a ROBO, mantém o log', async () => {
+    await pool.query("UPDATE wa_conversas SET status = 'AGUARDANDO_GABRIEL', pausa_motivo = 'x' WHERE id = $1", [conv]);
+    expect((await pool.query('SELECT COUNT(*)::int n FROM wa_mensagens WHERE conversa_id = $1', [conv])).rows[0].n).toBeGreaterThan(0);
+    await chamar(admin, 'PUT', '/api/whatsapp/config', { modo: 'SOMBRA' });
+    expect((await chamar(admin, 'POST', `/api/whatsapp/conversas/${conv}/resetar`)).statusCode).toBe(409);
+    expect((await pool.query('SELECT COUNT(*)::int n FROM wa_mensagens WHERE conversa_id = $1', [conv])).rows[0].n).toBeGreaterThan(0);
+    await chamar(admin, 'PUT', '/api/whatsapp/config', { modo: 'TESTE' });
+    expect((await chamar(func, 'POST', `/api/whatsapp/conversas/${conv}/resetar`)).statusCode).toBe(403);
+    const r = await chamar(admin, 'POST', `/api/whatsapp/conversas/${conv}/resetar`);
+    expect(r.statusCode).toBe(200);
+    expect(r.json().conversa).toMatchObject({ status: 'ROBO', pausaMotivo: null });
+    expect(r.json().mensagens).toHaveLength(0);
+    expect(await n("SELECT COUNT(*) n FROM wa_acoes_robo WHERE tipo = 'CONVERSA_RESETADA'")).toBe(1);
+    await pool.query('UPDATE wa_conversas SET ultima_msg_cliente_em = NOW() WHERE id = $1', [conv]); // devolve a janela aos testes seguintes
+  });
+
   it('envio do ROBÔ é barrado pela pausa geral e conversa pausada (sem chamar a Meta)', async () => {
     const { enviarTexto } = await import('../src/whatsapp/servico.js');
     await expect(enviarTexto(app.db, app.config.whatsapp!, { lojaId: LOJA, conversaId: conv, texto: 'oi', origem: 'ROBO' })).rejects.toMatchObject({ status: 409 });

@@ -135,6 +135,24 @@ export async function retomarConversa(db: Banco, lojaId: string, conversaId: str
   await registrarAcao(db, { lojaId, conversaId, clienteId: r[0].clienteId, tipo: 'PAUSA_CONVERSA_DESLIGADA', usuarioId });
 }
 
+/**
+ * Zera uma conversa para testar de novo: apaga as mensagens e as sugestões dela e volta o status para ROBO, como se o
+ * número nunca tivesse falado. Só no modo TESTE (número de teste). Mantém o log (com uma linha do reset) e o gasto de IA/Meta.
+ */
+export async function resetarConversaTeste(db: Banco, lojaId: string, conversaId: string, usuarioId: string): Promise<void> {
+  const cfg = await lerConfigPainel(db, lojaId);
+  if (cfg.modo !== 'TESTE') throw new ErroWa('Só dá para resetar a conversa no modo Teste (número de teste).', 409);
+  await db.transaction(async (tx) => {
+    const [c] = await linhas<{ clienteId: string | null }>(tx, sql`SELECT cliente_id AS "clienteId" FROM wa_conversas WHERE id = ${conversaId} AND loja_id = ${lojaId} FOR UPDATE`);
+    if (!c) throw new ErroWa('Conversa não encontrada.', 404);
+    const apagadas = await linhas<{ id: string }>(tx, sql`DELETE FROM wa_mensagens WHERE conversa_id = ${conversaId} AND loja_id = ${lojaId} RETURNING id`);
+    await tx.execute(sql`DELETE FROM wa_sugestoes WHERE conversa_id = ${conversaId}`);
+    await tx.execute(sql`UPDATE wa_conversas SET status = 'ROBO', pausa_motivo = NULL, pausada_ate = NULL, nao_lidas = 0,
+      ultima_msg_cliente_em = NULL, ultima_msg_em = NULL, manual_versao = NULL WHERE id = ${conversaId} AND loja_id = ${lojaId}`);
+    await registrarAcao(tx, { lojaId, conversaId, clienteId: c.clienteId, tipo: 'CONVERSA_RESETADA', usuarioId, detalhe: { mensagensApagadas: apagadas.length } });
+  });
+}
+
 /** O robô (PR 2) só responde se este retorno for verdadeiro: pausa geral desligada, conversa em ROBO (ou pausa vencida). */
 export async function roboPodeResponder(db: Exec, lojaId: string, conversaId: string): Promise<{ pode: boolean; motivo?: string }> {
   const cfg = await lerConfigPainel(db, lojaId);
