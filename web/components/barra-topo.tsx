@@ -32,7 +32,7 @@ export function BarraTopo({ nome, perfil, empresa, empresas }: PropsTopo) {
     else router.push('/');
   }
 
-  const botao = 'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium sm:px-3 transition-colors hover:bg-muted active:scale-95';
+  const botao = 'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium sm:px-3 transition-colors hover:bg-muted';
   return (
     <header className="sticky top-0 z-30 border-b bg-card/75 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-1 px-2 sm:gap-2 sm:px-6">
@@ -101,7 +101,7 @@ function MenuUsuario({ nome, perfil }: Props) {
         <span className="hidden max-w-32 truncate text-sm font-medium lg:inline">{nome.split(' ')[0]}</span>
       </button>
       {aberto && (
-        <div role="menu" className="entrar absolute right-0 top-full z-40 mt-2 w-72 rounded-xl border bg-card p-3 text-card-foreground shadow-marca">
+        <div data-sl="menu" role="menu" className="absolute right-0 top-full z-40 mt-2 w-72 rounded-xl border bg-card p-3 text-card-foreground shadow-marca">
           <div className="mb-3 px-1">
             <p className="truncate font-semibold">{nome}</p>
             <p className="text-xs text-muted-foreground">{NOMES_PERFIL[perfil]}</p>
