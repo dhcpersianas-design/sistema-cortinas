@@ -7,6 +7,7 @@ import { agendarAlertasVencimento } from './financeiro/alertas.js';
 import { agendarLembretesAgenda } from './push/servico.js';
 import { agendarFilaLogistica } from './logistica/servico.js';
 import { agendarRobo } from './whatsapp/robo/robo.js';
+import { agendarConferenciaLinks } from './whatsapp/links/conferir.js';
 import { semearLogoOriginal } from './empresas/identidade.js';
 
 const config = lerConfig();
@@ -34,3 +35,5 @@ agendarLembretesAgenda({ db: app.db, log: { info: (m) => app.log.info(m), error:
 agendarFilaLogistica({ db: app.db, log: { info: (m) => app.log.info(m), error: (m) => app.log.error(m) } });
 // Robô de atendimento do WhatsApp (Claude): só liga com WHATSAPP_TOKEN e ANTHROPIC_API_KEY; começa com a pausa geral LIGADA e no modo TESTE.
 if (config.whatsapp) agendarRobo({ db: app.db, cfg: config.whatsapp, log: { info: (m) => app.log.info(m), error: (m) => app.log.error(m) } });
+// Conferência diária dos links do site que o robô envia (página, prévia e imagem), uma vez por dia a partir das 6h; link ruim 2 vezes seguidas sai de circulação e avisa (Gabriel, 19/12/2026).
+agendarConferenciaLinks({ db: app.db, log: { info: (m) => app.log.info(m), error: (m) => app.log.error(m) } });

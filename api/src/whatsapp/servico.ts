@@ -27,6 +27,7 @@ async function linhas<T>(db: Exec, q: ReturnType<typeof sql>): Promise<T[]> {
   return (await db.execute(q)).rows as T[];
 }
 
+export const LOJA_DHC = '00000000-0000-0000-0000-000000000001';
 export const MODOS = ['TESTE', 'SOMBRA', 'AUTOMATICO'] as const;
 export const HORAS_PAUSA_HUMANO = 12;
 export const JANELA_HORAS = 24;
@@ -42,7 +43,10 @@ export interface ConfigPainel {
 }
 
 export async function lerConfigPainel(db: Exec, lojaId: string): Promise<ConfigPainel> {
-  await db.execute(sql`INSERT INTO wa_config (loja_id) VALUES (${lojaId}) ON CONFLICT (loja_id) DO NOTHING`);
+  // Empresa original (DHC): já nasce com os domínios do site cadastrados (links do robô, migração 0096). Outras empresas cadastram os seus.
+  const dhc = lojaId === LOJA_DHC;
+  await db.execute(sql`INSERT INTO wa_config (loja_id, links_dominio_oficial, links_dominio_teste)
+    VALUES (${lojaId}, ${dhc ? 'dhcpersianas.com.br' : null}, ${dhc ? 'rascunho.dhcpersianas.com.br' : null}) ON CONFLICT (loja_id) DO NOTHING`);
   const [c] = await linhas<ConfigPainel>(db, sql`
     SELECT modo, pausa_geral AS "pausaGeral", pausa_motivo AS "pausaMotivo", pausa_em AS "pausaEm", hora_inicio AS "horaInicio", hora_fim AS "horaFim",
            teto_mensal_brl::text AS "tetoMensalBrl", cambio_usd_brl::text AS "cambioUsdBrl", modelo_ia AS "modeloIa",
@@ -75,6 +79,26 @@ export async function salvarConfigPainel(db: Banco, lojaId: string, usuarioId: s
     WHERE loja_id = ${lojaId}`);
   await registrarAcao(db, { lojaId, tipo: 'CONFIG_ALTERADA', usuarioId, detalhe: { ...a } });
   return lerConfigPainel(db, lojaId);
+}
+
+// ───────────────────────── ambiente da conversa ─────────────────────────
+
+export type AmbienteConversa = 'TESTE' | 'REAL';
+
+/**
+ * Ambiente da conversa (Gabriel, 19/12/2026): TESTE só se o número que recebeu a mensagem (wa_conversas.numero_meta_id, gravado pelo webhook)
+ * existe e está em WHATSAPP_NUMEROS_TESTE. Qualquer outra coisa (nulo, vazio, número desconhecido, lista vazia) = REAL.
+ * Nada aqui olha o texto do cliente nem a resposta do modelo.
+ */
+export function ambienteDaConversa(numeroMetaId: string | null | undefined, cfg: Pick<ConfigWhatsapp, 'numerosTeste'>): AmbienteConversa {
+  if (typeof numeroMetaId !== 'string' || !numeroMetaId) return 'REAL';
+  return (cfg.numerosTeste ?? []).includes(numeroMetaId) ? 'TESTE' : 'REAL';
+}
+
+/** Lê o número gravado da conversa (da empresa) e devolve o ambiente. Conversa que não existe = REAL. */
+export async function ambienteDaConversaId(db: Exec, cfg: Pick<ConfigWhatsapp, 'numerosTeste'>, lojaId: string, conversaId: string): Promise<AmbienteConversa> {
+  const [c] = await linhas<{ numero: string | null }>(db, sql`SELECT numero_meta_id AS numero FROM wa_conversas WHERE id = ${conversaId} AND loja_id = ${lojaId}`);
+  return ambienteDaConversa(c?.numero, cfg);
 }
 
 // ───────────────────────── log ─────────────────────────
@@ -180,6 +204,7 @@ export async function resetarConversaTeste(db: Banco, lojaId: string, conversaId
   return db.transaction(async (tx) => {
     const apagadas = await linhas<{ id: string }>(tx, sql`DELETE FROM wa_mensagens WHERE conversa_id = ${conversaId} AND loja_id = ${lojaId} RETURNING id`);
     await tx.execute(sql`DELETE FROM wa_sugestoes WHERE conversa_id = ${conversaId}`);
+    await tx.execute(sql`DELETE FROM wa_links_envios WHERE conversa_id = ${conversaId} AND loja_id = ${lojaId}`); // links enviados: a conversa recomeça limpa (0096)
     // Zera o contador de chamadas da conversa (limite por hora/dia), mas mantém o gasto no mês: o registro só perde o vínculo com a conversa.
     await tx.execute(sql`UPDATE wa_uso SET conversa_id = NULL WHERE conversa_id = ${conversaId} AND loja_id = ${lojaId}`);
     await tx.execute(sql`DELETE FROM wa_acoes_robo WHERE conversa_id = ${conversaId} AND loja_id = ${lojaId}`);
@@ -393,6 +418,7 @@ export async function processarWebhook(db: Banco, cfg: ConfigWhatsapp, p: Payloa
     if (ch.field !== 'messages' || !ch.value) continue;
     const v = ch.value;
     if (!cfg.phoneNumberId || v.metadata?.phone_number_id !== cfg.phoneNumberId) { r.ignoradas += (v.messages?.length ?? 0) + (v.statuses?.length ?? 0); continue; }
+    const numeroMeta = (v.metadata?.phone_number_id ?? '').slice(0, 40) || null;
     const nomes = new Map((v.contacts ?? []).map((c) => [c.wa_id ?? '', c.profile?.name ?? null] as const));
     for (const m of v.messages ?? []) {
       const waId = (m.from ?? '').replace(/\D/g, '');
@@ -402,9 +428,10 @@ export async function processarWebhook(db: Banco, cfg: ConfigWhatsapp, p: Payloa
       const res = await db.transaction(async (tx) => {
         const clienteId = await acharClientePorTelefone(tx, cfg.lojaId, waId);
         const [c] = await linhas<{ id: string; clienteId: string | null }>(tx, sql`
-          INSERT INTO wa_conversas (loja_id, telefone, nome_perfil, cliente_id) VALUES (${cfg.lojaId}, ${waId}, ${nomes.get(waId)?.slice(0, 120) ?? null}, ${clienteId})
+          INSERT INTO wa_conversas (loja_id, telefone, nome_perfil, cliente_id, numero_meta_id) VALUES (${cfg.lojaId}, ${waId}, ${nomes.get(waId)?.slice(0, 120) ?? null}, ${clienteId}, ${numeroMeta})
           ON CONFLICT (loja_id, telefone) DO UPDATE SET nome_perfil = COALESCE(EXCLUDED.nome_perfil, wa_conversas.nome_perfil),
-                 cliente_id = COALESCE(wa_conversas.cliente_id, EXCLUDED.cliente_id)
+                 cliente_id = COALESCE(wa_conversas.cliente_id, EXCLUDED.cliente_id),
+                 numero_meta_id = EXCLUDED.numero_meta_id -- o número que recebeu ESTA mensagem decide o ambiente (teste ou real)
           RETURNING id, cliente_id AS "clienteId"`);
         const [ins] = await linhas<{ id: string }>(tx, sql`
           INSERT INTO wa_mensagens (loja_id, conversa_id, wamid, direcao, origem, tipo, texto, midia_id, midia_tipo, midia_status, status_entrega, momento_meta)

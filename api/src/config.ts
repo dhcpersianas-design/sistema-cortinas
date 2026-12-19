@@ -58,6 +58,12 @@ export interface ConfigWhatsapp {
   anthropicKey?: string;
   /** Usuário do ERP em nome de quem o robô grava (WHATSAPP_USUARIO_ID): cargo Atendente - Nível 1, da mesma empresa. Nunca o token da Gabrielly. */
   usuarioRoboId?: string;
+  /**
+   * Ids de número da Meta (phone_number_id) que são NÚMEROS DE TESTE (WHATSAPP_NUMEROS_TESTE, separados por vírgula). Gabriel, 19/12/2026:
+   * é só por aqui que o sistema sabe se a conversa é de TESTE (pode receber link de rascunho) ou REAL (só link oficial).
+   * Vazio, nulo ou desconhecido = REAL. Nunca decidido pelo modelo de IA nem pelo texto do cliente.
+   */
+  numerosTeste?: string[];
 }
 
 export interface ConfigIntegracao {
@@ -99,6 +105,7 @@ export function lerConfig(env: NodeJS.ProcessEnv = process.env): Config {
       versaoApi: env.WHATSAPP_API_VERSION?.trim() || 'v23.0',
       anthropicKey: env.ANTHROPIC_API_KEY?.trim() || undefined,
       usuarioRoboId: env.WHATSAPP_USUARIO_ID?.trim() || undefined,
+      numerosTeste: (env.WHATSAPP_NUMEROS_TESTE ?? '').split(',').map((x) => x.trim()).filter(Boolean),
     },
     integracao: {
       tokenAgenteHash: env.INTEGRACAO_TOKEN_AGENTE_HASH?.trim().toLowerCase() || undefined,

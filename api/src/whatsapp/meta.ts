@@ -55,6 +55,40 @@ export async function enviarTextoMeta(c: ConfigWhatsapp, para: string, texto: st
   return wamid;
 }
 
+export interface CartaoLink { imagem: string; corpo: string; rodape: string; botao: string; url: string }
+
+/**
+ * Envia um CARTÃO de link (mensagem interativa cta_url, Gabriel, 19/12/2026): imagem da prévia no cabeçalho, frase no corpo, domínio no rodapé e
+ * botão com o link. É assim que a prévia sai SEMPRE carregada (a prévia automática de texto da Meta não é garantida). Só vale dentro da janela de 24h.
+ * Limites da Meta: corpo 1024, rodapé 60, botão 20 (quem chama confere). Devolve o wamid.
+ */
+export async function enviarCartaoLinkMeta(c: ConfigWhatsapp, para: string, cartao: CartaoLink): Promise<string> {
+  if (!c.token || !c.phoneNumberId) throw new ErroMeta('WhatsApp não configurado no servidor.', 503);
+  let r: Response;
+  try {
+    r = await fetchImpl(`${base(c)}/${c.phoneNumberId}/messages`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${c.token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp', recipient_type: 'individual', to: para, type: 'interactive',
+        interactive: {
+          type: 'cta_url',
+          header: { type: 'image', image: { link: cartao.imagem } },
+          body: { text: cartao.corpo },
+          footer: { text: cartao.rodape },
+          action: { name: 'cta_url', parameters: { display_text: cartao.botao, url: cartao.url } },
+        },
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch { throw new ErroMeta('Sem resposta da Meta (rede ou tempo esgotado).'); }
+  const corpo = await r.json().catch(() => null);
+  if (!r.ok) throw erroDaMeta(r.status, corpo);
+  const wamid = (corpo as { messages?: { id?: string }[] } | null)?.messages?.[0]?.id;
+  if (!wamid) throw new ErroMeta('A Meta não devolveu o id da mensagem.');
+  return wamid;
+}
+
 /** Marca a mensagem do cliente como lida e mostra "digitando..." (melhor esforço: falha aqui nunca derruba o atendimento). */
 export async function mostrarDigitandoMeta(c: ConfigWhatsapp, wamidEntrada: string): Promise<void> {
   if (!c.token || !c.phoneNumberId || !wamidEntrada) return;
