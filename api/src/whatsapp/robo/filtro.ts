@@ -28,12 +28,27 @@ export function tirarTravessao(t: string): string {
   return t.replace(/\s*[\u2012\u2013\u2014\u2015]\s*/g, ', ').replace(/,\s*,/g, ',').replace(/ {2,}/g, ' ').trim();
 }
 
+/**
+ * Manual v3 (19/12/2026): o robô pode explicar a abertura da tela solar (1%, 3%, 5%) e o blackout 70% ou 100%.
+ * Só esses percentuais passam, e só nesse contexto (blackout colado ao número; 1/3/5% na mesma frase que "tela solar" ou "abertura").
+ * Qualquer outro % (desconto, juros, acréscimo) continua bloqueando.
+ */
+function semPercentuaisDoProduto(t: string): string {
+  return t
+    .replace(/\bblackout\s*(?:de\s*)?(?:70|100)\s*%/gi, 'blackout')
+    .replace(/(?<![\d.,])(?:70|100)\s*%\s*(?:de\s+)?blackout\b/gi, 'blackout')
+    .split(/(?<=[.!?\n])/)
+    .map((frase) => (/\btela\s+solar\b|\babertura\b/i.test(frase) && !/desconto|juros|acr[eé]scimo|pix|parcel/i.test(frase)
+      ? frase.replace(/(?<![\d.,])[135]\s*%/g, 'N') : frase))
+    .join('');
+}
+
 export function filtrarSaida(texto: string): { ok: boolean; texto: string; motivos: MotivoFiltro[] } {
   const limpo = tirarTravessao(texto);
   const motivos: MotivoFiltro[] = [];
   if (!limpo) motivos.push('VAZIA');
   if (limpo.length > LIMITE_BLOCO) motivos.push('LONGA_DEMAIS');
-  for (const [m, re] of REGRAS) if (re.test(limpo)) motivos.push(m);
+  for (const [m, re] of REGRAS) if (re.test(m === 'PERCENTUAL' ? semPercentuaisDoProduto(limpo) : limpo)) motivos.push(m);
   return { ok: motivos.length === 0, texto: limpo, motivos };
 }
 

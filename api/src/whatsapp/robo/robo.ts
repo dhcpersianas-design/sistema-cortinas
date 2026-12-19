@@ -200,7 +200,7 @@ async function processar(deps: DepsRobo, conversaId: string): Promise<ResultadoR
     if (ctx.encerrar && !texto) texto = TEXTO_ENCERRAMENTO;
     if (ctx.handoff && !texto) texto = TEXTO_CHAMANDO_GABRIEL;
 
-    // Envio (ou sugestão): UMA mensagem só (manual v2, seção 2), com filtro de saída.
+    // Envio (ou sugestão): UMA mensagem só (manual v2 seção 2; v3 "Como você fala"), com filtro de saída.
     let resultado: ResultadoRobo = 'NADA';
     if (texto) {
       const blocos = [juntarEmUmaMensagem(texto)];
@@ -273,13 +273,13 @@ function contextoDinamico(p: ConfigPainel, conv: { nomePerfil: string | null; cl
     '# Contexto técnico desta conversa (não faz parte do manual; nunca mencione ao cliente)',
     `- Agora: ${dataHoraBr(agora)} em Curitiba. Atendimento normal das ${p.horaInicio}h às ${p.horaFim}h.`,
     '- O telefone do cliente já está registrado: não peça.',
-    `- Nome no perfil do WhatsApp: ${conv.nomePerfil ?? 'não informado'}. Se parecer nome de pessoa, ele já veio no contato: use o primeiro nome e não pergunte (Manual, seção 4). Só pergunte, uma vez, se estiver vazio ou claramente não for nome de pessoa.`,
+    `- Nome no perfil do WhatsApp: ${conv.nomePerfil ?? 'não informado'}. Se parecer nome de pessoa, ele já veio no contato: use o primeiro nome e não pergunte (Manual, "Como você fala"). Só pergunte, uma vez, se estiver vazio ou claramente não for nome de pessoa.`,
     `- Cadastro no ERP para este telefone: ${conv.clienteId ? 'SIM' : 'não'}. NUNCA diga isso ao cliente. Se for SIM e a pessoa falar de pedido, entrega ou pagamento em andamento, chame internamente.`,
     `- Fotos recebidas nesta conversa: ${fotos}.`,
     `- Ficha já registrada: ${JSON.stringify(ficha)}`,
     '- Registre cada dado novo com registrar_ficha. Quando a ficha tiver o mínimo (nome, o que quer resolver, ambiente e medida ou foto), use criar_cliente_e_rascunho. "Chamar internamente" = ferramenta chamar_gabriel; para parar, encerrar_conversa.',
     '- Seu texto final vai direto ao cliente no WhatsApp como UMA mensagem curta: sem markdown (sem asteriscos, sem listas numeradas), sem citar ferramentas, ficha, rascunho nem nome de ninguém da equipe.',
-    '- Nunca informe preço, valor, desconto, percentual ou parcela calculada. Pagamento: só a frase do manual (Pix, débito ou crédito em até 4x sem juros, ou até 12x com acréscimo).',
+    '- Nunca informe preço, valor, desconto, percentual de preço ou parcela calculada (o percentual de abertura da tela solar e o blackout 70% ou 100% podem, como no manual). Pagamento: só a frase do manual (Pix, débito ou crédito em até 4x sem juros, ou até 12x com acréscimo).',
   ].join('\n');
 }
 

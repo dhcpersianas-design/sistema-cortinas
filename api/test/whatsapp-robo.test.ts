@@ -90,17 +90,22 @@ async function religar(modo: 'TESTE' | 'SOMBRA' | 'AUTOMATICO' = 'TESTE') {
 }
 
 describe('manual versionado', () => {
-  it('carrega o v2: seções 1 a 10 (exemplos de tom entram), roteiros de teste fora, sem travessão, pagamento e prazo do Gabriel', () => {
+  it('carrega o v3: do "Prompt do robô" até os roteiros (fora), instrução ao dev fora, exemplos de tom dentro, regras do Gabriel', () => {
     const m = carregarManual();
-    expect(m.versao).toBe('v2');
-    expect(m.texto.startsWith('## 1. Quem você é')).toBe(true);
-    expect(m.texto).toContain('## 9. Quando chamar internamente');
-    expect(m.texto).toContain('## 10. Exemplos de tom');
+    expect(m.versao).toBe('v3');
+    expect(m.texto.startsWith('Você é o atendimento da DHC Persianas & Cortinas')).toBe(true);
+    expect(m.texto).not.toContain('Instrução ao dev');
+    expect(m.texto).not.toContain('PR 173');
+    expect(m.texto).toContain('## O que você sabe de produto');
+    expect(m.texto).toContain('## Quando chamar internamente');
+    expect(m.texto).toContain('## Exemplos de tom');
+    expect(m.texto.trimEnd().endsWith('O resto, a DHC faz.')).toBe(true);
     expect(m.texto).not.toContain('Roteiros de teste');
     expect(m.texto).not.toContain('Nome junto do pedido');
-    expect(m.texto).toContain('Projeto grande: planta ou projeto do arquiteto');
+    expect(m.texto).not.toContain('Gabriel');
     expect(m.texto).toContain('12 horas úteis');
-    expect(m.texto).toContain('crédito em até 4x sem juros, ou até 12x com acréscimo');
+    expect(m.texto).toContain('crédito em até 4x sem juros e até 12x com acréscimo');
+    expect(m.texto).toContain('Não pergunte bairro nem endereço na coleta');
     expect(m.texto).not.toMatch(/[\u2013\u2014]/);
   });
 });
@@ -115,6 +120,7 @@ describe('filtro de saída', () => {
   it.each([
     ['Fica R$ 1.200,00 no total', 'PRECO'], ['sai por 800 reais', 'PRECO'], ['tem 10% de desconto', 'PERCENTUAL'], ['em 6x de 200', 'PARCELA_CALCULADA'], ['parcelamos em 12x', 'PARCELA_CALCULADA'], ['em 6x sem juros', 'PARCELA_CALCULADA'],
     ['a visita é grátis', 'GRATIS'], ['orçamento sem compromisso', 'GRATIS'], ['é gratuito', 'GRATIS'], ['o custo de fábrica', 'CUSTO_INTERNO'], ['nosso fornecedor entrega', 'CUSTO_INTERNO'],
+    ['tela solar com 3% de desconto', 'PERCENTUAL'], ['juros de 3% ao mês', 'PERCENTUAL'], ['o Pix tem 5% à vista', 'PERCENTUAL'], ['a abertura com 5% de desconto', 'PERCENTUAL'],
     ['somos da Vizare', 'OUTRA_EMPRESA'], ['sou uma pessoa de verdade', 'FINGE_HUMANO'], ['não sou robô', 'FINGE_HUMANO'], ['confirmado para terça às 14h', 'DATA_CONFIRMADA'],
     ['a visita está confirmada', 'DATA_CONFIRMADA'], ['me manda seu CPF', 'PEDE_DADO_SENSIVEL'], ['como modelo de linguagem não posso', 'LINGUAGEM_DE_ROBO'], ['', 'VAZIA'], ['a'.repeat(901), 'LONGA_DEMAIS'],
   ])('bloqueia "%s" (%s)', (texto, motivo) => {
@@ -123,7 +129,9 @@ describe('filtro de saída', () => {
     expect(f.motivos).toContain(motivo);
   });
   it('deixa passar o que o manual permite', () => {
-    for (const t of ['Aceitamos Pix, débito ou crédito em até 4x sem juros, ou até 12x com acréscimo.', 'Já deixo sua proposta em preparação e ela chega em até 12 horas úteis, por aqui.', 'Perfeito: cortina de sala, leve, cinza claro, manual, 2,50 x 2,60.', 'Anotei 1,10 x 2,00 e 250 x 260 cm.', TEXTO_CHAMANDO_GABRIEL, TEXTO_FORA_HORARIO, 'Crédito em até 4x sem juros, ou em até 12x com acréscimo.', 'A entrega é em até 12 dias úteis depois da confirmação das medidas.', 'A proposta vale por 15 dias.', 'O Gabriel confirma o horário com você.', 'Tem desconto à vista no Pix, está na proposta.']) {
+    for (const t of ['Aceitamos Pix, débito ou crédito em até 4x sem juros, ou até 12x com acréscimo.', 'Já deixo sua proposta em preparação e ela chega em até 12 horas úteis, por aqui.', 'Perfeito: cortina de sala, leve, cinza claro, manual, 2,50 x 2,60.', 'Anotei 1,10 x 2,00 e 250 x 260 cm.', TEXTO_CHAMANDO_GABRIEL, TEXTO_FORA_HORARIO, 'Crédito em até 4x sem juros, ou em até 12x com acréscimo.', 'A entrega é em até 12 dias úteis depois da confirmação das medidas.', 'A proposta vale por 15 dias.', 'O Gabriel confirma o horário com você.', 'Tem desconto à vista no Pix, está na proposta.',
+      'Na tela solar, 1% é a mais fechada, 3% resolve a maioria e 5% preserva mais a vista.', 'Para a sacada eu iria de tela solar 3%.', 'Uma abertura de 5% mantém a paisagem.',
+      'O blackout 100% fecha a luz, e o blackout 70% escurece mantendo um pouco de vida.', 'Fechado: caixa box blackout para o quarto, manual, 1,80 x 1,50.']) {
       expect(filtrarSaida(t), t).toMatchObject({ ok: true });
     }
   });
@@ -161,7 +169,7 @@ describe('robô: conversa de ponta a ponta (modo Teste)', () => {
     expect(cli.telefone_whatsapp).toBe(`+${fone.slice(0, 2)}${fone.slice(2)}`);
     expect(cli.criado_por_id).toBe(atendenteId);
     expect(cli.bairro).toBeNull();
-    expect((await q('SELECT cliente_id, manual_versao FROM wa_conversas WHERE id = $1', [conv]))[0]).toMatchObject({ cliente_id: cli.id, manual_versao: 'v2' });
+    expect((await q('SELECT cliente_id, manual_versao FROM wa_conversas WHERE id = $1', [conv]))[0]).toMatchObject({ cliente_id: cli.id, manual_versao: 'v3' });
     // rascunho vazio, sem preço, com a ficha nas observações internas, e auditoria
     const [orc] = await q("SELECT id, status, titulo, observacoes_internas, valor_total_venda, vendedor_id FROM orcamentos WHERE cliente_id = $1", [cli.id]);
     expect(orc.status).toBe('RASCUNHO');
@@ -182,8 +190,8 @@ describe('robô: conversa de ponta a ponta (modo Teste)', () => {
     expect(p0.chave).toBe(CHAVE_IA);
     expect(JSON.stringify(p0.corpo)).not.toContain(CHAVE_IA);
     expect(p0.corpo.model).toBe('claude-sonnet-5-5');
-    expect(p0.corpo.system[0]!.text).toContain('Você é a assistente virtual da DHC');
-    expect(p0.corpo.system[0]!.text).toContain('## 10. Exemplos de tom');
+    expect(p0.corpo.system[0]!.text).toContain('Você é o atendimento da DHC');
+    expect(p0.corpo.system[0]!.text).toContain('## Exemplos de tom');
     expect(p0.corpo.system[0]!.cache_control).toEqual({ type: 'ephemeral' });
     expect(p0.corpo.tools.map((t) => t.name).sort()).toEqual(['chamar_gabriel', 'criar_cliente_e_rascunho', 'encerrar_conversa', 'registrar_ficha']);
     // mensagens picadas viram UMA chamada com as duas falas juntas
@@ -410,7 +418,7 @@ describe('painel', () => {
     const r = await chamar(admin, 'GET', '/api/whatsapp/painel');
     const j = r.json();
     expect(j.servidor).toMatchObject({ chaveIa: true, usuarioRobo: true });
-    expect(j.manual).toEqual({ versaoEmVigor: 'v2' });
+    expect(j.manual).toEqual({ versaoEmVigor: 'v3' });
     expect(r.body).not.toContain(CHAVE_IA);
   });
 });
