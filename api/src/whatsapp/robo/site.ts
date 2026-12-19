@@ -61,7 +61,8 @@ function resolvivel(estado: EstadoLinks, ambiente: AmbienteConversa, mapa: Map<C
   if (!r) return false;
   if (chave === 'INSTAGRAM') {
     const site = mapa.get('SITE');
-    return !!(imagemPadrao || (site && urlParaConversa(estado, ambiente, site)?.imagem));
+    const rs = site ? urlParaConversa(estado, ambiente, site) : null;
+    return !!(imagemPadrao || (rs?.imagem && (ambiente !== 'TESTE' || rs.ambienteDoLink === 'TESTE')));
   }
   return !!r.imagem;
 }

@@ -54,7 +54,7 @@ export interface ConfigWhatsapp {
   lojaId: string;
   /** Versão da Graph API (WHATSAPP_API_VERSION). */
   versaoApi: string;
-  /** Endereço público https do sistema (WHATSAPP_URL_PUBLICA, ex.: https://sistema.exemplo.com.br). Serve a logo da empresa como foto do cartão do Instagram quando o Site não tem prévia. Opcional. */
+  /** Endereço público https do sistema (PUBLIC_URL, padrão https://sistema.dhcpersianas.com.br, o mesmo das notificações). Serve a logo da empresa como foto do cartão do Instagram quando o Site não tem prévia. */
   urlPublica?: string;
   /** Chave da API do Claude (ANTHROPIC_API_KEY), exclusiva do robô. Sem ela o robô fica desligado (só recebe e grava). Nunca vai para tela, log nem banco. */
   anthropicKey?: string;
@@ -105,7 +105,7 @@ export function lerConfig(env: NodeJS.ProcessEnv = process.env): Config {
       phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID?.trim() || undefined,
       lojaId: env.WHATSAPP_LOJA_ID?.trim() || '00000000-0000-0000-0000-000000000001',
       versaoApi: env.WHATSAPP_API_VERSION?.trim() || 'v23.0',
-      urlPublica: /^https:\/\/[^\s/]+$/.test((env.WHATSAPP_URL_PUBLICA ?? '').trim().replace(/\/+$/, '')) ? env.WHATSAPP_URL_PUBLICA!.trim().replace(/\/+$/, '') : undefined,
+      urlPublica: (env.PUBLIC_URL?.trim() || 'https://sistema.dhcpersianas.com.br').replace(/\/+$/, '').startsWith('https://') ? (env.PUBLIC_URL?.trim() || 'https://sistema.dhcpersianas.com.br').replace(/\/+$/, '') : 'https://sistema.dhcpersianas.com.br',
       anthropicKey: env.ANTHROPIC_API_KEY?.trim() || undefined,
       usuarioRoboId: env.WHATSAPP_USUARIO_ID?.trim() || undefined,
       numerosTeste: (env.WHATSAPP_NUMEROS_TESTE ?? '').split(',').map((x) => x.trim()).filter(Boolean),

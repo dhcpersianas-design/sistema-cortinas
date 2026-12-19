@@ -675,6 +675,13 @@ describe('montarEnvio: "vou pensar" e rede social', () => {
     const falhou = montarEnvio({ decisao: dec('PEDIU_REDE', ['INSTAGRAM']), ambiente: 'REAL', estado: 'ATIVO', cadastro: cadastro({ INSTAGRAM: { of: { ...conf(null), ok: false } } }), historicoDia: [], textoCliente: 'instagram?', imagemPadrao: 'https://x.com/a.png' });
     expect(falhou.mensagens).toEqual([]);
   });
+  it('Instagram em conversa de teste: foto do Site de TESTE; sem ela, a foto padrão, nunca a do oficial', () => {
+    const r = (cad: LinkSite[], pad?: string) => montarEnvio({ decisao: dec('PEDIU_REDE', ['INSTAGRAM']), ambiente: 'TESTE', estado: 'ATIVO', cadastro: cad, historicoDia: [], textoCliente: 'instagram?', imagemPadrao: pad });
+    expect(r(cadastro()).mensagens[0]!.imagem).toBe(`${TE}/img/site.jpg`);
+    const semTeste = cadastro({ SITE: { ativoTeste: false } });
+    expect(r(semTeste).mensagens).toEqual([]);
+    expect(r(semTeste, 'https://x.com/logo.png').mensagens[0]!.imagem).toBe('https://x.com/logo.png');
+  });
   it('pediu a rede social: só o Instagram, com pergunta; sem o cliente pedir, não sai', () => {
     const r = montar(dec('PEDIU_REDE', ['INSTAGRAM']), { texto: 'vocês têm instagram?' });
     expect(r.mensagens).toHaveLength(1);

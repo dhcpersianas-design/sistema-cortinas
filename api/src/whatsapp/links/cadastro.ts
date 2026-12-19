@@ -235,7 +235,7 @@ export async function relatorioLinks(db: Exec, lojaId: string, f: { ambiente: 'T
 
 /**
  * Foto do cartão do Instagram quando o Site não tem imagem de prévia: a logo da empresa, servida por /api/whatsapp/logo-cartao/:lojaId
- * (público, só a logo). Precisa de WHATSAPP_URL_PUBLICA e de logo cadastrada. Sem isso, null (o cartão não sai, nunca vai link pelado).
+ * (público, só a logo). Usa PUBLIC_URL (padrão https://sistema.dhcpersianas.com.br) e precisa da logo cadastrada. Sem isso, null (o cartão não sai, nunca vai link pelado).
  */
 export async function imagemPadraoLoja(db: Exec, cfg: ConfigWhatsapp, lojaId: string): Promise<string | null> {
   if (!cfg.urlPublica) return null;

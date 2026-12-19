@@ -219,7 +219,9 @@ export function montarEnvio(e: EntradaMontagem): SaidaMontagem {
     if (chave === 'INSTAGRAM') {
       const site = mapa.get('SITE');
       const rs = site ? urlParaConversa(estado, ambiente, site) : null;
-      const img = rs?.imagem ?? e.imagemPadrao ?? null;
+      // Conversa de teste: a foto vem do Site de TESTE (nunca do oficial); sem ela, a foto padrão da empresa.
+      const doSite = rs && (ambiente !== 'TESTE' || rs.ambienteDoLink === 'TESTE') ? rs.imagem : null;
+      const img = doSite ?? e.imagemPadrao ?? null;
       return img ? { ...r, imagem: img } : null; // nunca link pelado: sem foto nenhuma, vira "sem página" e não envia
     }
     return r.imagem ? { ...r, imagem: r.imagem } : null;
