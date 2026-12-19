@@ -226,5 +226,7 @@
  *            painel/persiana até 6 m de largura deixa de ser medida estranha; painel mostra o motivo da
  *            chamada (lista, conversa e log); botões flutuantes (catálogo, chat, site) somem na tela do
  *            Atendimento IA no celular; sem migração.
+ *   0.0.145 Atendimento IA: botão "Resetar conversa (teste)" na conversa, só no modo Teste (apaga as mensagens da
+ *            conversa para recomeçar o teste do robô; o log e o gasto ficam); sem migração.
  */
-export const VERSAO_SISTEMA = '0.0.144';
+export const VERSAO_SISTEMA = '0.0.145';

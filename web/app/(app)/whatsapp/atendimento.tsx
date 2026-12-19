@@ -49,7 +49,7 @@ const ACAO: Record<string, string> = {
   FERRAMENTA_chamar_gabriel: 'Robô chamou o Gabriel', FERRAMENTA_encerrar_conversa: 'Robô encerrou a conversa', CLIENTE_CRIADO: 'Cliente criado pelo robô',
   RASCUNHO_CRIADO: 'Rascunho de orçamento criado', RASCUNHO_ATUALIZADO: 'Rascunho atualizado', RASCUNHO_FALHOU: 'Rascunho não gravado', CHAMOU_GABRIEL: 'Passou para o Gabriel',
   FILTRO_BLOQUEOU: 'Filtro de saída bloqueou a resposta', GATILHO_DIRETO: 'Gatilho direto (pessoa, desconto ou fechamento)', FORA_HORARIO: 'Confirmou recebimento fora do horário',
-  MEDIDA_ESTRANHA: 'Medida estranha', SUGESTAO_CRIADA: 'Sugestão criada (modo sombra)', CONVERSA_ENCERRADA: 'Conversa encerrada', ROBO_ERRO: 'Falha do robô',
+  MEDIDA_ESTRANHA: 'Medida estranha', SUGESTAO_CRIADA: 'Sugestão criada (modo sombra)', CONVERSA_ENCERRADA: 'Conversa encerrada', CONVERSA_RESETADA: 'Conversa resetada (teste)', ROBO_ERRO: 'Falha do robô',
 };
 const ENTREGA: Record<string, string> = { RECEBIDA: '', ENVIANDO: 'enviando…', ENVIADA: 'enviada', ENTREGUE: 'entregue', LIDA: 'lida', FALHOU: 'FALHOU' };
 const reais = (v: string | number) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -92,14 +92,14 @@ export function AtendimentoIa() {
         <p className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-sm">O WhatsApp ainda não foi configurado no servidor. Veja a aba <strong>Controles</strong> para saber o que falta.</p>
       )}
       <Pilulas rotulo="Seção" valor={aba} onChange={setAba} opcoes={[['conversas', 'Conversas'], ['controles', 'Controles'], ['log', 'Log']]} />
-      {aba === 'conversas' && <Conversas onErro={setErro} />}
+      {aba === 'conversas' && <Conversas modo={c?.modo} onErro={setErro} />}
       {aba === 'controles' && painel && <Controles painel={painel} onSalvo={(m) => { setErro(null); setOk(m); carregar(); }} onErro={setErro} />}
       {aba === 'log' && <Log />}
     </div>
   );
 }
 
-function Conversas({ onErro }: { onErro: (m: string | null) => void }) {
+function Conversas({ modo, onErro }: { modo?: Config['modo']; onErro: (m: string | null) => void }) {
   const [lista, setLista] = useState<Conversa[] | null>(null);
   const [filtro, setFiltro] = useState<'TODAS' | 'ESPERANDO' | 'PAUSADA'>('TODAS');
   const [busca, setBusca] = useState('');
@@ -110,7 +110,7 @@ function Conversas({ onErro }: { onErro: (m: string | null) => void }) {
   }, [onErro]);
   useEffect(() => { carregar(); const t = setInterval(carregar, 15000); return () => clearInterval(t); }, [carregar]);
 
-  if (aberta) return <Detalhe id={aberta} onVoltar={() => { setAberta(null); carregar(); }} onErro={onErro} />;
+  if (aberta) return <Detalhe id={aberta} modo={modo} onVoltar={() => { setAberta(null); carregar(); }} onErro={onErro} />;
   const q = busca.trim().toLowerCase();
   const itens = (lista ?? []).filter((c) => (filtro === 'ESPERANDO' ? c.semResposta : filtro === 'PAUSADA' ? c.status === 'PAUSADA' : true)
     && (!q || `${c.nomePerfil ?? ''} ${c.cliente ?? ''} ${c.telefone}`.toLowerCase().includes(q)));
@@ -142,7 +142,7 @@ function Conversas({ onErro }: { onErro: (m: string | null) => void }) {
   );
 }
 
-function Detalhe({ id, onVoltar, onErro }: { id: string; onVoltar: () => void; onErro: (m: string | null) => void }) {
+function Detalhe({ id, modo, onVoltar, onErro }: { id: string; modo?: Config['modo']; onVoltar: () => void; onErro: (m: string | null) => void }) {
   const [d, setD] = useState<{ conversa: Conversa; mensagens: Msg[]; acoes: Acao[] } | null>(null);
   const [texto, setTexto] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -156,6 +156,10 @@ function Detalhe({ id, onVoltar, onErro }: { id: string; onVoltar: () => void; o
   const acao = async (caminho: string, corpo?: object) => {
     onErro(null);
     try { setD(await api(`/api/whatsapp/conversas/${id}/${caminho}`, { method: 'POST', corpo: corpo ?? {} })); } catch (e) { onErro(erroDe(e)); }
+  };
+  const resetar = async () => {
+    if (!window.confirm('Resetar esta conversa? Apaga todas as mensagens dela aqui no sistema e o robô recomeça do zero na próxima mensagem. O log e o gasto ficam. Só vale no modo Teste.')) return;
+    await acao('resetar');
   };
   const enviar = async () => {
     if (!texto.trim() || enviando) return;
@@ -177,6 +181,7 @@ function Detalhe({ id, onVoltar, onErro }: { id: string; onVoltar: () => void; o
           {c.status === 'PAUSADA'
             ? <Button size="sm" onClick={() => acao('retomar')}>Liberar para o robô</Button>
             : <Button size="sm" variant="outline" onClick={() => acao('pausar')}>Pausar esta conversa</Button>}
+          {modo === 'TESTE' && <Button size="sm" variant="outline" onClick={resetar}>Resetar conversa (teste)</Button>}
         </span>
       </div>
       {c.status === 'PAUSADA' && <p className="text-xs text-muted-foreground">{c.pausaMotivo ?? 'Pausada'}{c.pausadaAte ? ` até ${dataHoraBR(c.pausadaAte)}` : ' (até você liberar)'}. Respondendo daqui, a conversa pausa por 12 horas.</p>}
