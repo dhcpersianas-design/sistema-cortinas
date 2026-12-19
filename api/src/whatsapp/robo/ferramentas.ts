@@ -9,7 +9,7 @@ import type { UsuarioSessao } from '../../auth/sessao.js';
 import { condicoes as esquemaCondicoes } from '../../orcamentos/esquemas.js';
 import { auditar, salvarDocumento } from '../../orcamentos/servico.js';
 import { condicoesDoDocumento, exigirRascunho, itensDoDocumento, lerNoEscopo } from '../../integracao/servico.js';
-import { registrarAcao } from '../servico.js';
+import { acharClientePorTelefone, registrarAcao } from '../servico.js';
 import type { FerramentaClaude } from './claude.js';
 import { medidaEstranha } from './filtro.js';
 
@@ -193,17 +193,25 @@ async function criarClienteERascunho(c: ContextoFerramentas, manual: string) {
     });
     if (!corpo.success) return { ok: false, codigo: 'DADOS_INVALIDOS', instrucao: 'O nome ou o telefone não passaram na validação do cadastro. Pergunte uma vez como a pessoa se chama ou chame internamente.' };
     const r = await criarCliente(c.db, u, corpo.data);
-    if (r.status >= 400) {
-      // 409 = telefone já cadastrado em outro vendedor. Não revela nada ao cliente: o Gabriel assume.
-      c.handoff = { motivo: 'CLIENTE_ANTIGO', resumo: 'Telefone já tem cadastro no sistema com outro responsável. Conferir antes de seguir.' };
-      return { ok: false, codigo: 'CADASTRO_EXISTENTE', instrucao: 'A equipe já foi chamada; não diga ao cliente que ele já é cadastrado nem cite nome de ninguém.' };
+    if (r.status === 409) {
+      // Telefone já cadastrado (talvez de outro vendedor): usa o cadastro que existe, sem duplicar, e grava o rascunho nele. Nada é dito ao cliente.
+      const existente = await acharClientePorTelefone(c.db, c.lojaId, c.telefone);
+      if (!existente) {
+        c.handoff = { motivo: 'CLIENTE_ANTIGO', resumo: 'Telefone já tem cadastro no sistema com outro responsável. Conferir antes de seguir.' };
+        return { ok: false, codigo: 'CADASTRO_EXISTENTE', instrucao: 'A equipe já foi chamada; não diga ao cliente que ele já é cadastrado nem cite nome de ninguém.' };
+      }
+      clienteId = existente;
+      await registrarAcao(c.db, { lojaId: c.lojaId, conversaId: c.conversaId, clienteId, tipo: 'CLIENTE_EXISTENTE_USADO', usuarioId: u.id });
+    } else if (r.status >= 400) {
+      return { ok: false, codigo: 'DADOS_INVALIDOS', instrucao: 'Não consegui gravar o cadastro agora. Siga o atendimento e chame internamente ao concluir a coleta.' };
+    } else {
+      clienteId = String(((r.corpo.cliente as { id: string }) ?? { id: '' }).id);
+      criado = true;
     }
-    clienteId = String(((r.corpo.cliente as { id: string }) ?? { id: '' }).id);
-    criado = true;
     await c.db.execute(sql`UPDATE wa_conversas SET cliente_id = ${clienteId} WHERE id = ${c.conversaId} AND loja_id = ${c.lojaId}`);
     await c.db.execute(sql`UPDATE wa_acoes_robo SET cliente_id = ${clienteId} WHERE conversa_id = ${c.conversaId} AND cliente_id IS NULL`);
     c.clienteId = clienteId;
-    await registrarAcao(c.db, { lojaId: c.lojaId, conversaId: c.conversaId, clienteId, tipo: 'CLIENTE_CRIADO', usuarioId: u.id });
+    if (criado) await registrarAcao(c.db, { lojaId: c.lojaId, conversaId: c.conversaId, clienteId, tipo: 'CLIENTE_CRIADO', usuarioId: u.id });
   }
 
   const obs = textoInterno(ficha, fotos, manual);
@@ -216,12 +224,12 @@ async function criarClienteERascunho(c: ContextoFerramentas, manual: string) {
       const doc = await lerNoEscopo(c.db, u, idAnterior);
       exigirRascunho(doc);
       const cond = { ...condicoesDoDocumento(u, doc), observacoesInternas: obs };
-      await salvarDocumento(c.db, u, doc.c.id, { clienteId: doc.c.clienteId, titulo: doc.c.titulo, condicoes: esquemaCondicoes.parse(cond), itens: itensDoDocumento(doc), atualizarPrecos: false, offline: false });
+      await salvarDocumento(c.db, u, doc.c.id, { clienteId: doc.c.clienteId, titulo: doc.c.titulo, condicoes: esquemaCondicoes.parse(cond), itens: itensDoDocumento(doc), atualizarPrecos: false, offline: false }, { clienteQualquer: true });
       await registrarAcao(c.db, { lojaId: c.lojaId, conversaId: c.conversaId, clienteId, tipo: 'RASCUNHO_ATUALIZADO', usuarioId: u.id, detalhe: { orcamentoId: idAnterior } });
       return { ok: true, cliente_criado: false, rascunho: 'atualizado' };
     }
     const id = randomUUID();
-    await salvarDocumento(c.db, u, id, { clienteId: clienteId!, titulo, condicoes: esquemaCondicoes.parse({ observacoesInternas: obs }), itens: [], atualizarPrecos: false, offline: false });
+    await salvarDocumento(c.db, u, id, { clienteId: clienteId!, titulo, condicoes: esquemaCondicoes.parse({ observacoesInternas: obs }), itens: [], atualizarPrecos: false, offline: false }, { clienteQualquer: true });
     await auditar(c.db, id, u.id, [{ acao: 'CRIADO_ROBO_WHATSAPP', descricao: 'Rascunho criado pelo robô de atendimento do WhatsApp (vazio, sem preço).', detalhes: { origem: 'WHATSAPP_ROBO' } }]);
     await registrarAcao(c.db, { lojaId: c.lojaId, conversaId: c.conversaId, clienteId, tipo: 'RASCUNHO_CRIADO', usuarioId: u.id, detalhe: { orcamentoId: id } });
     return { ok: true, cliente_criado: criado, rascunho: 'criado' };

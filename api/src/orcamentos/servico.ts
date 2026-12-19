@@ -577,7 +577,11 @@ export type ResultadoSalvar = { id: string; novaVersao: boolean; motivoNovaVersa
  * Item com a mesma entrada e os mesmos ajustes mantém o snapshot; os outros são recalculados
  * com o catálogo vigente. Conflito ou versão congelada -> grava como a próxima versão.
  */
-export async function salvarDocumento(db: Banco, u: UsuarioSessao, id: string, e: DocumentoEntrada): Promise<ResultadoSalvar> {
+/** `clienteQualquer`: só o robô do WhatsApp usa. Grava o rascunho para cliente do mesmo tenant mesmo que o responsável seja outro vendedor (sem duplicar cliente). */
+export async function salvarDocumento(db: Banco, u: UsuarioSessao, id: string, e: DocumentoEntrada, opcoes: { clienteQualquer?: boolean } = {}): Promise<ResultadoSalvar> {
+  const clienteOk = async (tx: Tx, clienteId: string) => (opcoes.clienteQualquer
+    ? Boolean((await linhas<{ id: string }>(tx, sql`SELECT id FROM clientes WHERE id = ${clienteId} AND loja_id = ${u.lojaId}`))[0])
+    : clienteDoEscopo(tx, u, clienteId));
   return db.transaction(async (tx) => {
     if (e.idOperacao) {
       const [ja] = await linhas<{ id: string }>(tx, sql`SELECT id FROM orcamentos WHERE ultima_operacao_id = ${e.idOperacao}`);
@@ -591,7 +595,7 @@ export async function salvarDocumento(db: Banco, u: UsuarioSessao, id: string, e
 
     if (!existe) {
       if (!pode(u, 'orcamentos.proprios')) throw new ErroOrcamento('Seu perfil não cria orçamentos.', 403);
-      if (!(await clienteDoEscopo(tx, u, e.clienteId))) throw new ErroOrcamento('Cliente não encontrado ou de outro vendedor.', 400);
+      if (!(await clienteOk(tx, e.clienteId))) throw new ErroOrcamento('Cliente não encontrado ou de outro vendedor.', 400);
       const validade = (await parametro(tx as unknown as Banco, u.lojaId, 'VALIDADE_ORCAMENTO_DIAS')) ?? '15';
       const prazo = (await parametro(tx as unknown as Banco, u.lojaId, 'PRAZO_ENTREGA_DIAS_UTEIS')) ?? '12';
       await tx.execute(sql`
@@ -620,7 +624,7 @@ export async function salvarDocumento(db: Banco, u: UsuarioSessao, id: string, e
         alvo = await criarVersao(tx, ultimo, u, false);
         avisos.push(motivo);
       }
-      if (e.clienteId !== c.clienteId && !(await clienteDoEscopo(tx, u, e.clienteId))) {
+      if (e.clienteId !== c.clienteId && !(await clienteOk(tx, e.clienteId))) {
         throw new ErroOrcamento('Cliente não encontrado ou de outro vendedor.', 400);
       }
     }
