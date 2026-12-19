@@ -44,6 +44,19 @@ function semPercentuaisDoProduto(t: string): string {
   return FALA_DE_TELA.test(r) ? r.replace(/(?<![\d.,])[135]\s*%/g, 'N') : r;
 }
 
+/**
+ * Validade inventada (Gabriel, 19/12/2026): sem proposta de verdade na conversa o robô não cita validade nem prazo de proposta.
+ * Tira, por frase, o que fala disso; o resto da mensagem (a pergunta de retorno, por exemplo) fica. Só roda quando NÃO há proposta.
+ */
+const VALIDADE_RE = /\b(?:validade|v[aá]lid[ao]s?)\b|\bvale\s+(?:por\s+)?\d+\s*dias\b|\bprazo\s+(?:da|de|para)\s+(?:a\s+)?(?:proposta|or[cç]amento)\b|\b(?:proposta|or[cç]amento)\b[^.!?\n]{0,40}\b(?:vale|vence|expira)\b/i;
+export function tirarValidadeSemProposta(texto: string): { texto: string; tirou: boolean } {
+  let tirou = false;
+  const partes = texto.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ú"“])|\n+/);
+  const mantidas = partes.filter((f) => { const fala = VALIDADE_RE.test(f); if (fala) tirou = true; return !fala; });
+  if (!tirou) return { texto, tirou: false };
+  return { texto: mantidas.join('\n').replace(/[ \t]{2,}/g, ' ').trim(), tirou: true };
+}
+
 export function filtrarSaida(texto: string): { ok: boolean; texto: string; motivos: MotivoFiltro[] } {
   const limpo = tirarTravessao(texto);
   const motivos: MotivoFiltro[] = [];

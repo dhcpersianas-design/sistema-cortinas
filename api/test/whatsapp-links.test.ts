@@ -496,6 +496,9 @@ describe('montarEnvio: modelos, ordem e cartões', () => {
     const tres = montar(dec('DUVIDA', ['ROLO_TELA_SOLAR', 'ROLO_BLACKOUT', 'CAIXA_BOX']), { cad });
     expect(tres.mensagens).toHaveLength(1);
     expect(tres.mensagens[0]!.corpo.startsWith('Estão todas aqui, Rolô Tela Solar, Rolô Blackout e Caixa Box:')).toBe(true);
+    const phMesmaAncora = montar(dec('DUVIDA', ['PH_25', 'PH_50']), { cad: cadastro({ PH_25: { urlOficial: `${OF}/persianas/horizontal#ph` }, PH_50: { urlOficial: `${OF}/persianas/horizontal#ph` } }) });
+    expect(phMesmaAncora.mensagens).toHaveLength(1);
+    expect(phMesmaAncora.mensagens[0]!.corpo.startsWith('As duas estão aqui, PH 25 mm e PH 50 mm:')).toBe(true);
     const ancorasDiferentes = montar(dec('DUVIDA', ['PH_25', 'PH_50']), { cad });
     expect(ancorasDiferentes.mensagens).toHaveLength(2);
     expect(ancorasDiferentes.mensagens.map((m) => m.url)).toEqual([`${OF}/persianas/horizontal?wa=ph-25#25`, `${OF}/persianas/horizontal?wa=ph-50#50`]);
