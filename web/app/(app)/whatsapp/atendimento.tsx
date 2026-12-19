@@ -158,7 +158,7 @@ function Detalhe({ id, modo, onVoltar, onErro }: { id: string; modo?: Config['mo
     try { setD(await api(`/api/whatsapp/conversas/${id}/${caminho}`, { method: 'POST', corpo: corpo ?? {} })); } catch (e) { onErro(erroDe(e)); }
   };
   const resetar = async () => {
-    if (!window.confirm('Resetar esta conversa? Apaga todas as mensagens dela aqui no sistema e o robô recomeça do zero na próxima mensagem. O log e o gasto ficam. Só vale no modo Teste.')) return;
+    if (!window.confirm('Resetar esta conversa? Apaga as mensagens, o que o robô coletou, o motivo da chamada, o vínculo com o cliente e o rascunho dela (e o cliente, se o robô o cadastrou e nada mais depende dele). O robô recomeça como se fosse um cliente novo. O log e o gasto ficam. Só vale no modo Teste.')) return;
     await acao('resetar');
   };
   const enviar = async () => {

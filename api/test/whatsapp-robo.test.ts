@@ -439,4 +439,70 @@ describe('painel', () => {
   });
 });
 
+describe('resetar conversa (teste): cliente novo de verdade', () => {
+  const texto = (c: unknown) => JSON.stringify(c);
+  it('apaga ficha, histórico, motivo, vínculo, rascunho e cliente criado pelo robô; a próxima mensagem chega "limpa" ao Claude', async () => {
+    await religar();
+    const tel = novoTelefone();
+    const conv = await receber(tel, [{ body: 'Oi, me chamo Ana, quero cortina para sala' }, { body: 'Quero privacidade sem perder a claridade, cinza claro, manual, 2,50 x 2,60' }]);
+    roteiro = [
+      ferr('registrar_ficha', { nome: 'Ana', produto: 'CORTINA', ambiente: 'sala', objetivo: 'privacidade sem perder a claridade', medidas_texto: '2,50 x 2,60', largura_m: 2.5, altura_m: 2.6, modelo_tecido_cor: 'cinza claro' }),
+      ferr('criar_cliente_e_rascunho', {}),
+      falar('Oi, Ana! Só para confirmar: cortina para a sala, cinza claro, 2,50 x 2,60. É isso?'),
+    ];
+    expect(await processarConversa(deps, conv)).toBe('RESPONDIDO');
+    await pool.query("UPDATE wa_conversas SET status = 'AGUARDANDO_GABRIEL', pausa_motivo = 'Cliente antigo' WHERE id = $1", [conv]);
+    await pool.query("INSERT INTO wa_acoes_robo (loja_id, conversa_id, tipo, detalhe) VALUES ($1, $2, 'MEDIDA_ESTRANHA', '{}')", [LOJA, conv]);
+    const [cli] = await q("SELECT id FROM clientes WHERE nome_completo = 'Ana'");
+    expect(cli).toBeTruthy();
+    expect(await n('SELECT COUNT(*) AS n FROM orcamentos WHERE cliente_id = $1', [cli.id])).toBe(1);
+
+    const r = await chamar(admin, 'POST', `/api/whatsapp/conversas/${conv}/resetar`);
+    expect(r.statusCode).toBe(200);
+    expect(r.json().conversa).toMatchObject({ status: 'ROBO', pausaMotivo: null });
+    expect(r.json().mensagens).toHaveLength(0);
+    expect(await n('SELECT COUNT(*) AS n FROM wa_mensagens WHERE conversa_id = $1', [conv])).toBe(0);
+    expect(await n('SELECT COUNT(*) AS n FROM wa_acoes_robo WHERE conversa_id = $1', [conv])).toBe(0);
+    expect((await q('SELECT cliente_id FROM wa_conversas WHERE id = $1', [conv]))[0].cliente_id).toBeNull();
+    expect(await n("SELECT COUNT(*) AS n FROM clientes WHERE nome_completo = 'Ana'")).toBe(0);
+    expect(await n('SELECT COUNT(*) AS n FROM orcamentos WHERE cliente_id = $1', [cli.id])).toBe(0);
+    expect(await n("SELECT COUNT(*) AS n FROM wa_acoes_robo WHERE tipo = 'CONVERSA_RESETADA' AND conversa_id IS NULL")).toBeGreaterThan(0);
+
+    // mensagem nova do mesmo número: o Claude não pode ver nada da conversa anterior
+    const conv2 = await receber(tel, [{ body: 'Oi' }]);
+    expect(conv2).toBe(conv);
+    roteiro = [falar('Oi! Tudo bem? Como posso ajudar?')];
+    expect(await processarConversa(deps, conv2)).toBe('RESPONDIDO');
+    const corpo = pedidosClaude[pedidosClaude.length - 1]!.corpo;
+    const contexto = corpo.system[corpo.system.length - 1]!.text; // o bloco dinâmico (o manual é igual para todos)
+    const tudo = texto(corpo.messages) + contexto;
+    for (const lembranca of ['sala', 'privacidade', 'claridade', 'cinza', '2,50', '2,60', 'Ana,', 'Cliente antigo']) expect(tudo, lembranca).not.toContain(lembranca);
+    expect(contexto).toContain('Ficha já registrada: {}');
+    expect(contexto).toContain('Cadastro no ERP para este telefone: não');
+    expect(corpo.messages).toHaveLength(1);
+    expect(texto(corpo.messages)).toBe(texto([{ role: 'user', content: [{ type: 'text', text: 'Oi' }] }]));
+  });
+
+  it('cliente que já existia (não criado pelo robô) é só desvinculado; nada dele é apagado', async () => {
+    await religar();
+    const tel = novoTelefone();
+    const conv = await receber(tel, [{ body: 'Oi' }]);
+    const [cli] = await q("INSERT INTO clientes (loja_id, nome_completo, telefone_whatsapp, vendedor_responsavel_id, criado_por_id) VALUES ($1, 'Cliente Antigo Teste', $2, $3, $3) RETURNING id", [LOJA, `+${tel}`, adminId]);
+    await pool.query('UPDATE wa_conversas SET cliente_id = $1 WHERE id = $2', [cli.id, conv]);
+    const r = await chamar(admin, 'POST', `/api/whatsapp/conversas/${conv}/resetar`);
+    expect(r.statusCode).toBe(200);
+    expect(await n("SELECT COUNT(*) AS n FROM clientes WHERE id = $1", [cli.id])).toBe(1);
+    expect((await q('SELECT cliente_id FROM wa_conversas WHERE id = $1', [conv]))[0].cliente_id).toBeNull();
+  });
+
+  it('fora do modo Teste recusa e não apaga nada', async () => {
+    await religar('SOMBRA');
+    const conv = await receber(novoTelefone(), [{ body: 'Oi' }]);
+    const r = await chamar(admin, 'POST', `/api/whatsapp/conversas/${conv}/resetar`);
+    expect(r.statusCode).toBe(409);
+    expect(await n('SELECT COUNT(*) AS n FROM wa_mensagens WHERE conversa_id = $1', [conv])).toBe(1);
+    await religar();
+  });
+});
+
 const fone = (_c: string) => '5541988770001';
