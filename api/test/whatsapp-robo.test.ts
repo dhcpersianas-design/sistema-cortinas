@@ -120,7 +120,7 @@ describe('filtro de saída', () => {
   it.each([
     ['Fica R$ 1.200,00 no total', 'PRECO'], ['sai por 800 reais', 'PRECO'], ['tem 10% de desconto', 'PERCENTUAL'], ['em 6x de 200', 'PARCELA_CALCULADA'], ['parcelamos em 12x', 'PARCELA_CALCULADA'], ['em 6x sem juros', 'PARCELA_CALCULADA'],
     ['a visita é grátis', 'GRATIS'], ['orçamento sem compromisso', 'GRATIS'], ['é gratuito', 'GRATIS'], ['o custo de fábrica', 'CUSTO_INTERNO'], ['nosso fornecedor entrega', 'CUSTO_INTERNO'],
-    ['tela solar com 3% de desconto', 'PERCENTUAL'], ['juros de 3% ao mês', 'PERCENTUAL'], ['o Pix tem 5% à vista', 'PERCENTUAL'], ['a abertura com 5% de desconto', 'PERCENTUAL'],
+    ['tela solar com 3% de desconto', 'PERCENTUAL'], ['juros de 3% ao mês', 'PERCENTUAL'], ['o Pix tem 5% à vista', 'PERCENTUAL'], ['a abertura com 5% de desconto', 'PERCENTUAL'], ['Tela solar 3%. No Pix sai 5% à vista.', 'PERCENTUAL'], ['Para a sacada eu iria de 3%.', 'PERCENTUAL'], ['a tela 3% sai 20% mais barata', 'PERCENTUAL'],
     ['somos da Vizare', 'OUTRA_EMPRESA'], ['sou uma pessoa de verdade', 'FINGE_HUMANO'], ['não sou robô', 'FINGE_HUMANO'], ['confirmado para terça às 14h', 'DATA_CONFIRMADA'],
     ['a visita está confirmada', 'DATA_CONFIRMADA'], ['me manda seu CPF', 'PEDE_DADO_SENSIVEL'], ['como modelo de linguagem não posso', 'LINGUAGEM_DE_ROBO'], ['', 'VAZIA'], ['a'.repeat(901), 'LONGA_DEMAIS'],
   ])('bloqueia "%s" (%s)', (texto, motivo) => {
@@ -131,7 +131,8 @@ describe('filtro de saída', () => {
   it('deixa passar o que o manual permite', () => {
     for (const t of ['Aceitamos Pix, débito ou crédito em até 4x sem juros, ou até 12x com acréscimo.', 'Já deixo sua proposta em preparação e ela chega em até 12 horas úteis, por aqui.', 'Perfeito: cortina de sala, leve, cinza claro, manual, 2,50 x 2,60.', 'Anotei 1,10 x 2,00 e 250 x 260 cm.', TEXTO_CHAMANDO_GABRIEL, TEXTO_FORA_HORARIO, 'Crédito em até 4x sem juros, ou em até 12x com acréscimo.', 'A entrega é em até 12 dias úteis depois da confirmação das medidas.', 'A proposta vale por 15 dias.', 'O Gabriel confirma o horário com você.', 'Tem desconto à vista no Pix, está na proposta.',
       'Na tela solar, 1% é a mais fechada, 3% resolve a maioria e 5% preserva mais a vista.', 'Para a sacada eu iria de tela solar 3%.', 'Uma abertura de 5% mantém a paisagem.',
-      'O blackout 100% fecha a luz, e o blackout 70% escurece mantendo um pouco de vida.', 'Fechado: caixa box blackout para o quarto, manual, 1,80 x 1,50.']) {
+      'O blackout 100% fecha a luz, e o blackout 70% escurece mantendo um pouco de vida.',
+      'Na tela solar, 1% é a mais fechada, 3% resolve a maioria e 5% preserva mais a vista. Para a sacada eu iria de 3%. Sacada pega sol à tarde?', 'Prefere a tela 1%, mais fechada, ou a 5%?', 'Fechado: caixa box blackout para o quarto, manual, 1,80 x 1,50.']) {
       expect(filtrarSaida(t), t).toMatchObject({ ok: true });
     }
   });

@@ -29,18 +29,19 @@ export function tirarTravessao(t: string): string {
 }
 
 /**
- * Manual v3 (19/12/2026): o robô pode explicar a abertura da tela solar (1%, 3%, 5%) e o blackout 70% ou 100%.
- * Só esses percentuais passam, e só nesse contexto (blackout colado ao número; 1/3/5% na mesma frase que "tela solar" ou "abertura").
- * Qualquer outro % (desconto, juros, acréscimo) continua bloqueando.
+ * Manual v3 (19/12/2026, decisão do Gabriel): o robô pode explicar a abertura da tela solar (1%, 3%, 5%) e o blackout 70% ou 100%.
+ * Só esses percentuais passam: blackout colado ao número; 1/3/5% quando a MENSAGEM fala de "tela solar", "tela" ou "abertura"
+ * (o robô costuma voltar ao número na frase seguinte: "Para a sacada eu iria de 3%"). Se a mensagem falar de dinheiro
+ * (desconto, juros, acréscimo, Pix, parcela, preço, valor, barato, R$), nenhum percentual passa.
  */
+const FALA_DE_TELA = /\btela\b|\babertura\b/i;
+const FALA_DE_DINHEIRO = /desconto|juros|acr[eé]scimo|\bpix\b|parcel|pre[cç]o|\bvalor|barat|\bcaro\b|R\$|\boff\b|promo[cç]/i;
 function semPercentuaisDoProduto(t: string): string {
-  return t
+  if (FALA_DE_DINHEIRO.test(t)) return t;
+  const r = t
     .replace(/\bblackout\s*(?:de\s*)?(?:70|100)\s*%/gi, 'blackout')
-    .replace(/(?<![\d.,])(?:70|100)\s*%\s*(?:de\s+)?blackout\b/gi, 'blackout')
-    .split(/(?<=[.!?\n])/)
-    .map((frase) => (/\btela\s+solar\b|\babertura\b/i.test(frase) && !/desconto|juros|acr[eé]scimo|pix|parcel/i.test(frase)
-      ? frase.replace(/(?<![\d.,])[135]\s*%/g, 'N') : frase))
-    .join('');
+    .replace(/(?<![\d.,])(?:70|100)\s*%\s*(?:de\s+)?blackout\b/gi, 'blackout');
+  return FALA_DE_TELA.test(r) ? r.replace(/(?<![\d.,])[135]\s*%/g, 'N') : r;
 }
 
 export function filtrarSaida(texto: string): { ok: boolean; texto: string; motivos: MotivoFiltro[] } {
