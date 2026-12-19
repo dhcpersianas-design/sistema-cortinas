@@ -7,8 +7,6 @@ export async function api<T = unknown>(caminho: string, opcoes: { method?: strin
     credentials: 'same-origin',
   });
   const dados = await r.json().catch(() => ({}));
-  // 0.0.98: edição de modelo sem Modo Auditoria: a tela pede a senha provisória (e volta ao início se não for liberada em 1 min).
-  if (!r.ok && (dados as { precisaCodigo?: boolean }).precisaCodigo && typeof window !== 'undefined') window.dispatchEvent(new Event('precisa-codigo-auditoria'));
   if (!r.ok) throw Object.assign(new Error((dados as { erro?: string }).erro ?? `Erro ${r.status}`), { status: r.status, dados });
   return dados as T;
 }

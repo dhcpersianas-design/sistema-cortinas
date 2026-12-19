@@ -82,11 +82,8 @@ describe('Master Vendas: modelos aguardam aprovação do administrador', () => {
       // tela de modelos: o Master vê o próprio pendente; o Admin vê tudo para aprovar
       expect((await req(master, 'GET', `${caminho}?meus=1`)).json().modelos.map((m: { id: string }) => m.id)).toEqual([id]);
       expect((await req(admin, 'GET', `${caminho}?inativos=1`)).json().modelos[0].aprovacao).toBe('PENDENTE');
-      // 0.0.98: editar modelo (até o próprio pendente) só com o Modo Auditoria (senha provisória); aprovar nunca
+      // editar modelo é só do administrador (o Funcionário não edita nem o próprio pendente); aprovar nunca
       expect((await req(master, 'PUT', `${caminho}/${id}`, { ...corpo, nome: 'Renomeado' })).statusCode).toBe(403);
-      await pool.query("UPDATE usuarios SET auditoria_ate = NOW() + interval '5 minutes' WHERE email = 'master@loja.com'");
-      expect((await req(master, 'PUT', `${caminho}/${id}`, { ...corpo, nome: 'Renomeado' })).statusCode).toBe(200);
-      await pool.query("UPDATE usuarios SET auditoria_ate = NULL WHERE email = 'master@loja.com'");
       expect((await req(master, 'POST', `${caminho}/${id}/aprovar`)).statusCode).toBe(403);
       expect((await req(master, 'POST', `${caminho}/${id}/aprovar`)).statusCode).toBe(403);
       // item de orçamento com o modelo pendente é recusado pelo servidor
@@ -112,12 +109,9 @@ describe('Master Vendas: modelos aguardam aprovação do administrador', () => {
     expect(r.json().aprovacao).toBe('APROVADO');
   });
 
-  it('Master só exclui o próprio modelo pendente com a senha provisória (Modo Auditoria)', async () => {
+  it('Master não exclui o próprio modelo pendente (só o administrador)', async () => {
     const c = await req(master, 'POST', '/api/catalogo/modelos-cortina', { ...cortina, nome: 'Descartar' });
     expect((await req(master, 'DELETE', `/api/catalogo/modelos-cortina/${c.json().id}`)).statusCode).toBe(403);
-    await pool.query("UPDATE usuarios SET auditoria_ate = NOW() + interval '5 minutes' WHERE email = 'master@loja.com'");
-    expect((await req(master, 'DELETE', `/api/catalogo/modelos-cortina/${c.json().id}`)).statusCode).toBe(200);
-    await pool.query("UPDATE usuarios SET auditoria_ate = NULL WHERE email = 'master@loja.com'");
   });
 });
 

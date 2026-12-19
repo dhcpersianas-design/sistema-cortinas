@@ -33,12 +33,10 @@ export function canaisDoPerfil(perfil: Perfil) {
  * Quem acessa o chat: o cargo e a permissão por usuário "Lê avisos financeiros" (Gabriel, 16/12/2026; ligada pelo Presidente na Equipe).
  * Essa permissão libera SÓ LEITURA do canal #Financeiro (onde caem os avisos financeiros do Sistema); não abre nenhum outro canal e não permite escrever.
  */
-export type AcessoChat = { perfil: Perfil; lerAvisosFinanceiros?: boolean | null; modoAuditoria?: boolean | null };
+export type AcessoChat = { perfil: Perfil; lerAvisosFinanceiros?: boolean | null };
 export const CANAL_LEITURA_FINANCEIRA = 'financeiro';
 /** Canais que a pessoa vê (cargo + permissão de leitura financeira). */
 export function canaisDe(a: AcessoChat) {
-  // 0.0.118 (Gabriel, 16/12/2026): em Modo Auditoria o Funcionário VÊ todos os canais (só leitura; postar segue só pelo cargo).
-  if (a.modoAuditoria && a.perfil === 'MASTER_VENDAS') return [...CANAIS];
   const base = canaisDoPerfil(a.perfil);
   // Atendente - Nível 1 nunca lê avisos do sistema (16/12/2026), mesmo que a chave fique ligada por engano.
   if (a.lerAvisosFinanceiros && a.perfil !== 'ATENDENTE' && !base.some((c) => c.id === CANAL_LEITURA_FINANCEIRA)) {

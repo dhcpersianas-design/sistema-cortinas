@@ -238,5 +238,6 @@
  *   0.0.148 Robô do WhatsApp (manual v5): tamanho e organização das mensagens. Limite de caracteres por tipo (saudação 200, coleta 280,
  *            foto 300, explicação 380, fechamento 300, aviso 140; teto 400), uma só reescrita curta quando passa do limite (validada
  *            e pelas mesmas travas; se falhar vale a original), no máximo dois blocos, e linha "Tamanho da mensagem" no Log do painel. Sem migração.
+ *   0.0.150 Modo Auditoria e senha provisória removidos por completo (cartão, Equipe, faixa dos modelos, rotas, colunas; migração 0095). Modelos seguem só do administrador. Manual v3.41.
  */
-export const VERSAO_SISTEMA = '0.0.148';
+export const VERSAO_SISTEMA = '0.0.150';

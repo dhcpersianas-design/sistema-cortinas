@@ -3,7 +3,6 @@ import { CalendarDays, ClipboardList, Flame, MessagesSquare, TriangleAlert, Wall
 import { apiServidor, empresaAtual, exigirUsuario } from '@/lib/sessao';
 import { DESCRICAO_PERFIL } from '@/lib/perfis';
 import { VERSAO_SISTEMA } from '@/lib/versao';
-import { CodigoProvisorio } from '@/components/codigo-provisorio';
 import { AlertaChat, AvisoSemConexao, NaoLidasChat } from './painel-cliente';
 import { BarraMeta } from './financeiro/barra-meta';
 import { MenuInicial, type ModuloMenu, type PreferenciasMenu } from './menu-inicial';
@@ -166,7 +165,6 @@ export default async function Painel() {
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">{DESCRICAO_PERFIL[u.perfil]}</p>
         <p className="mt-0.5 text-[11px] text-muted-foreground/70">Ver. {VERSAO_SISTEMA}</p>
-        {u.perfil === 'ADMIN' && <CodigoProvisorio />}
       </section>
 
       <div className="mb-5 flex flex-wrap gap-2">

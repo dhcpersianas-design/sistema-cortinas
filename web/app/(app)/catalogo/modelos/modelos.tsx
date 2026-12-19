@@ -16,7 +16,6 @@ import { dinheiro } from '@/lib/utils';
 import { semAcento } from '@/lib/texto';
 import { carregarCatalogo, modeloParaItem, type ModeloCortina, type ProdutoCatalogo } from '@/lib/orcamentos-offline';
 import { calcularItem, nomeBaseTecido, REGRAS_ACESSORIO, type Catalogo, type EntradaItem } from '@sistema/motor-calculo/navegador';
-import { FaixaAuditoria } from '@/components/faixa-auditoria';
 
 /**
  * Modelos prontos de cortina (Gabriel, 28/11/2026). O administrador escolhe os produtos de cada
@@ -164,7 +163,6 @@ export function ModelosCortina({ aprovador = true }: { aprovador?: boolean }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <FaixaAuditoria />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">Modelos de cortina</h1>
