@@ -8,7 +8,7 @@ import {
 } from '../servico.js';
 import { chamarClaude, type BlocoEntrada, type MensagemClaude } from './claude.js';
 import { executarFerramenta, ferramentasDaConversa, lerDecisaoSite, lerFicha, contarFotos, ROTULO_MOTIVO, type ContextoFerramentas, type MotivoHandoff } from './ferramentas.js';
-import { filtrarSaida, gatilhoDireto } from './filtro.js';
+import { filtrarSaida, gatilhoDireto, tirarValidadeSemProposta } from './filtro.js';
 import { carregarManual } from './manual.js';
 import { aplicarTamanho, montarPedidoReescrita, normalizarEspacos, SISTEMA_REESCRITA, type Reescritor } from './tamanho.js';
 import { contextoLinks, descreverCartao, montarSemEnviar, ocultarUrlsDoCliente, removerUrls, sugestaoComCartoes } from './site.js';
@@ -282,6 +282,14 @@ async function processar(deps: DepsRobo, conversaId: string): Promise<ResultadoR
         const nova = r.content.filter((b): b is Extract<typeof b, { type: 'text' }> => b.type === 'text').map((b) => b.text).join('\n').trim().replace(/^["“]|["”]$/g, '').trim();
         return { texto: nova, custoBrl: Number(custo.custoBrl) };
       };
+      // Validade só existe com proposta de verdade (orçamento enviado, não rascunho) para este cliente; sem ela a frase sai antes de tudo.
+      if (!(await temPropostaEnviada(db, lojaId, ctx.clienteId))) {
+        const sv = tirarValidadeSemProposta(texto);
+        if (sv.tirou) {
+          await registrarAcao(db, { lojaId, conversaId, clienteId: ctx.clienteId, tipo: 'FILTRO_VALIDADE', detalhe: { motivo: 'SEM_PROPOSTA', restou: !!sv.texto } });
+          texto = sv.texto;
+        }
+      }
       const tam = await aplicarTamanho(texto, reescrever);
       await registrarAcao(db, { lojaId, conversaId, clienteId: ctx.clienteId, tipo: 'TAMANHO_MSG', detalhe: {
         tipo: tam.tipo, tipoIdentificado: tam.tipoIdentificado, antes: tam.antes, depois: tam.depois, reescreveu: tam.reescreveu, aceita: tam.aceita,
@@ -327,6 +335,13 @@ async function processar(deps: DepsRobo, conversaId: string): Promise<ResultadoR
 
 // ───────────────────────── peças ─────────────────────────
 
+/** Existe proposta de verdade para este cliente (orçamento já enviado, fora do rascunho)? Sem cadastro de cliente: não. */
+export async function temPropostaEnviada(db: Banco, lojaId: string, clienteId: string | null): Promise<boolean> {
+  if (!clienteId) return false;
+  const r = await db.execute(sql`SELECT 1 FROM orcamentos WHERE loja_id = ${lojaId} AND cliente_id = ${clienteId} AND status <> 'RASCUNHO' LIMIT 1`);
+  return r.rows.length > 0;
+}
+
 async function enviarFixa(deps: DepsRobo, conversaId: string, _clienteId: string | null, texto: string, origem: 'ROBO' | 'SISTEMA', wamid: string | null) {
   const f = filtrarSaida(texto);
   if (!f.ok) throw new Error('Texto fixo reprovado pelo filtro de saída.');
@@ -365,6 +380,7 @@ function contextoDinamico(p: ConfigPainel, conv: { nomePerfil: string | null; cl
     '- Abra o texto final com a etiqueta interna do tipo da mensagem, sozinha no começo: [saudacao], [coleta], [foto], [explicacao], [fechamento] ou [aviso]. O sistema tira a etiqueta antes de enviar e usa o tipo para conferir o tamanho (limites no manual, seção Tamanho e formato das mensagens). Sem etiqueta vale coleta.',
     '- Seu texto final vai direto ao cliente no WhatsApp como UMA mensagem curta: sem markdown (sem asteriscos, sem listas numeradas), sem citar ferramentas, ficha, rascunho nem nome de ninguém da equipe.',
     linhaLinks,
+    '- Proposta: validade, prazo de proposta e condição comercial só entram na conversa se existir proposta de verdade enviada ao cliente. Sem proposta, nunca cite validade (o sistema também tira essa frase).',
     '- Nunca informe preço, valor, desconto, percentual de preço ou parcela calculada (o percentual de abertura da tela solar e o blackout 70% ou 100% podem, como no manual; ao citar 1%, 3% ou 5%, escreva "tela solar" na mesma mensagem e não fale de dinheiro nela). Pagamento: só a frase do manual (Pix, débito ou crédito em até 4x sem juros, ou até 12x com acréscimo).',
   ].join('\n');
 }

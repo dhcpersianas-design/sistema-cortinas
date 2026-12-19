@@ -6,7 +6,7 @@ import { appTeste, bancoLimpo, criarUsuario, entrar, LOJA } from './ajuda.js';
 import type { ConfigWhatsapp } from '../src/config.js';
 import { usarFetch } from '../src/whatsapp/meta.js';
 import { usarFetchClaude, type RespostaClaude } from '../src/whatsapp/robo/claude.js';
-import { filtrarSaida, gatilhoDireto, medidaEstranha, tirarTravessao } from '../src/whatsapp/robo/filtro.js';
+import { filtrarSaida, gatilhoDireto, medidaEstranha, tirarTravessao, tirarValidadeSemProposta } from '../src/whatsapp/robo/filtro.js';
 import { carregarManual } from '../src/whatsapp/robo/manual.js';
 import { conversasPendentes, horaEmCuritiba, juntarEmUmaMensagem, processarConversa, TEXTO_CHAMANDO_GABRIEL, TEXTO_FORA_HORARIO, type DepsRobo } from '../src/whatsapp/robo/robo.js';
 import { usuarioDoRobo } from '../src/whatsapp/robo/ferramentas.js';
@@ -90,9 +90,9 @@ async function religar(modo: 'TESTE' | 'SOMBRA' | 'AUTOMATICO' = 'TESTE') {
 }
 
 describe('manual versionado', () => {
-  it('carrega o v6: do "Prompt do robô" até os roteiros (fora), instrução ao dev fora, exemplos de tom dentro, regras do Gabriel', () => {
+  it('carrega o v7: do "Prompt do robô" até os roteiros (fora), instrução ao dev fora, exemplos de tom dentro, regras do Gabriel', () => {
     const m = carregarManual();
-    expect(m.versao).toBe('v6');
+    expect(m.versao).toBe('v7');
     expect(m.texto.startsWith('Você é o atendimento da DHC Persianas & Cortinas')).toBe(true);
     expect(m.texto).not.toContain('Instrução ao dev');
     expect(m.texto).not.toContain('PR 173');
@@ -146,6 +146,16 @@ describe('filtro de saída', () => {
       expect(filtrarSaida(t), t).toMatchObject({ ok: true });
     }
   });
+  it('validade sem proposta: a frase sai, a pergunta de retorno fica (Gabriel, 19/12)', () => {
+    const r = tirarValidadeSemProposta('Claro, João, sem pressa. A proposta vale 15 dias.\nQuer que eu te chame em alguns dias ou prefere me chamar quando decidir?');
+    expect(r.tirou).toBe(true);
+    expect(r.texto).toBe('Claro, João, sem pressa.\nQuer que eu te chame em alguns dias ou prefere me chamar quando decidir?');
+    expect(tirarValidadeSemProposta('A validade da proposta é de 15 dias, ok?').texto).toBe('');
+    expect(tirarValidadeSemProposta('O prazo da proposta é curto.').tirou).toBe(true);
+    const igual = 'Claro, sem pressa. Quer que eu te chame em alguns dias?';
+    expect(tirarValidadeSemProposta(igual)).toEqual({ texto: igual, tirou: false });
+    expect(tirarValidadeSemProposta('Entrega em até 12 dias úteis depois da confirmação das medidas.').tirou).toBe(false);
+  });
   it('gatilhos diretos: pessoa, desconto e fechamento; "é robô?" e preço não', () => {
     expect(gatilhoDireto('quero falar com o Gabriel')).toBe('PEDIDO_HUMANO');
     expect(gatilhoDireto('tem desconto?')).toBe('DESCONTO');
@@ -190,7 +200,7 @@ describe('robô: conversa de ponta a ponta (modo Teste)', () => {
     expect(cli.telefone_whatsapp).toBe(`+${fone.slice(0, 2)}${fone.slice(2)}`);
     expect(cli.criado_por_id).toBe(atendenteId);
     expect(cli.bairro).toBeNull();
-    expect((await q('SELECT cliente_id, manual_versao FROM wa_conversas WHERE id = $1', [conv]))[0]).toMatchObject({ cliente_id: cli.id, manual_versao: 'v6' });
+    expect((await q('SELECT cliente_id, manual_versao FROM wa_conversas WHERE id = $1', [conv]))[0]).toMatchObject({ cliente_id: cli.id, manual_versao: 'v7' });
     // rascunho vazio, sem preço, com a ficha nas observações internas, e auditoria
     const [orc] = await q("SELECT id, status, titulo, observacoes_internas, valor_total_venda, vendedor_id FROM orcamentos WHERE cliente_id = $1", [cli.id]);
     expect(orc.status).toBe('RASCUNHO');
@@ -336,6 +346,26 @@ describe('robô: tamanho e formato das mensagens (manual v5, 19/12)', () => {
     expect(JSON.stringify(a)).not.toContain('tela solar');
   });
 
+  it('"vou pensar" sem proposta: a validade inventada sai e a pergunta de retorno fica; log sem o texto', async () => {
+    await religar();
+    const conv = await receber(novoTelefone(), [{ body: 'vou pensar' }]);
+    roteiro = [falar('[coleta] Claro, sem pressa. A proposta vale 15 dias.\nQuer que eu te chame em alguns dias ou prefere me chamar quando decidir?')];
+    expect(await processarConversa(deps, conv)).toBe('RESPONDIDO');
+    expect(enviosMeta).toEqual(['Claro, sem pressa.\nQuer que eu te chame em alguns dias ou prefere me chamar quando decidir?']);
+    expect(await n("SELECT COUNT(*) AS n FROM wa_acoes_robo WHERE conversa_id = $1 AND tipo = 'FILTRO_VALIDADE'", [conv])).toBe(1);
+    expect(JSON.stringify(await q("SELECT detalhe FROM wa_acoes_robo WHERE tipo = 'FILTRO_VALIDADE'"))).not.toContain('15 dias');
+  });
+  it('"vou pensar" COM proposta enviada ao cliente: a validade continua permitida', async () => {
+    await religar();
+    const conv = await receber(novoTelefone(), [{ body: 'vou pensar' }]);
+    const [{ id: cli }] = await q("INSERT INTO clientes (loja_id, nome_completo, telefone_whatsapp, criado_por_id, vendedor_responsavel_id) VALUES ($1, 'Cliente Proposta Teste', '+5541900000001', $2, $2) RETURNING id", [LOJA, atendenteId]);
+    await q('UPDATE wa_conversas SET cliente_id = $1 WHERE id = $2', [cli, conv]);
+    await q("INSERT INTO orcamentos (loja_id, codigo_sequencial, cliente_id, vendedor_id, status) VALUES ($1, 'ORC-VALTESTE-1', $2, $3, 'ENVIADO')", [LOJA, cli, atendenteId]);
+    roteiro = [falar('[coleta] Claro, sem pressa. A proposta vale 15 dias.\nQuer que eu te chame em alguns dias?')];
+    await processarConversa(deps, conv);
+    expect(enviosMeta[0]).toContain('15 dias');
+    expect(await n("SELECT COUNT(*) AS n FROM wa_acoes_robo WHERE conversa_id = $1 AND tipo = 'FILTRO_VALIDADE'", [conv])).toBe(0);
+  });
   it('acima do limite: UMA reescrita curta (sem o manual, sem histórico), envia a reescrita e soma o custo à conversa', async () => {
     await religar();
     const conv = await receber(novoTelefone(), [{ body: 'Qual a diferença da tela solar 1%, 3% e 5%?' }]);
@@ -599,7 +629,7 @@ describe('painel', () => {
     const r = await chamar(admin, 'GET', '/api/whatsapp/painel');
     const j = r.json();
     expect(j.servidor).toMatchObject({ chaveIa: true, usuarioRobo: true });
-    expect(j.manual).toEqual({ versaoEmVigor: 'v6' });
+    expect(j.manual).toEqual({ versaoEmVigor: 'v7' });
     expect(r.body).not.toContain(CHAVE_IA);
   });
 });
