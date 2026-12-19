@@ -157,6 +157,8 @@ describe('filtro de saída', () => {
   });
   it('medida estranha por faixa (painel/persiana até 6 m de largura não é estranho, correção do Gabriel)', () => {
     expect(medidaEstranha('CORTINA', 30, 2.5)).toEqual(['largura']);
+    expect(medidaEstranha('CORTINA', 7, 2.5)).toEqual(['largura']);
+    expect(medidaEstranha('CORTINA', 6, 2.5)).toEqual([]);
     expect(medidaEstranha('PERSIANA', 8, 2)).toEqual(['largura']);
     expect(medidaEstranha('PERSIANA', 5, 2.4)).toEqual([]);
     expect(medidaEstranha('CORTINA', 3, 2.6)).toEqual([]);
@@ -351,7 +353,7 @@ describe('robô: travas', () => {
     expect((await q("SELECT detalhe FROM wa_acoes_robo WHERE conversa_id = $1 AND tipo = 'CHAMOU_GABRIEL'", [conv]))[0].detalhe).toMatchObject({ motivo: 'RECLAMACAO' });
   });
 
-  it('medida estranha: na 1ª pede confirmação, na 2ª chama o Gabriel; o número estranho nunca entra na ficha', async () => {
+  it('largura acima de 6 m: na 1ª confirma (número fora da ficha); mantendo, entra como veio e o atendimento SEGUE, sem chamar o Gabriel', async () => {
     const conv = await receber(novoTelefone(), [{ body: 'a janela tem 30 metros de largura' }]);
     let aviso = '';
     roteiro = [
@@ -364,10 +366,24 @@ describe('robô: travas', () => {
     await pool.query("UPDATE wa_mensagens SET criado_em = criado_em - interval '1 minute' WHERE conversa_id = $1", [conv]);
     const tel = (await q('SELECT telefone FROM wa_conversas WHERE id = $1', [conv]))[0].telefone;
     await receber(tel, [{ body: 'sim, 30 metros' }]);
-    roteiro = [ferr('registrar_ficha', { largura_m: 30 }), falar('Entendi, já te retorno por aqui com isso.')];
+    roteiro = [ferr('registrar_ficha', { largura_m: 30 }), falar('Anotado! Quer me mandar uma foto da parede?')];
+    expect(await processarConversa(deps, conv)).toBe('RESPONDIDO');
+    expect(await n("SELECT COUNT(*) AS n FROM wa_acoes_robo WHERE conversa_id = $1 AND tipo = 'CHAMOU_GABRIEL'", [conv])).toBe(0);
+    expect(JSON.stringify(await q("SELECT detalhe FROM wa_acoes_robo WHERE conversa_id = $1 AND tipo = 'FICHA'", [conv]))).toContain('largura_m');
+    expect((await q('SELECT status FROM wa_conversas WHERE id = $1', [conv]))[0].status).toBe('ROBO');
+  });
+
+  it('altura impossível persistindo: continua chamando o Gabriel; o número nunca entra na ficha', async () => {
+    const conv = await receber(novoTelefone(), [{ body: 'a janela tem 9 metros de altura' }]);
+    roteiro = [ferr('registrar_ficha', { produto: 'CORTINA', altura_m: 9 }), falar('São 9 metros de altura mesmo?')];
+    expect(await processarConversa(deps, conv)).toBe('RESPONDIDO');
+    await pool.query("UPDATE wa_mensagens SET criado_em = criado_em - interval '1 minute' WHERE conversa_id = $1", [conv]);
+    const tel = (await q('SELECT telefone FROM wa_conversas WHERE id = $1', [conv]))[0].telefone;
+    await receber(tel, [{ body: 'sim, 9 metros' }]);
+    roteiro = [ferr('registrar_ficha', { altura_m: 9 }), falar('Entendi, já te retorno por aqui com isso.')];
     expect(await processarConversa(deps, conv)).toBe('HANDOFF');
     expect((await q("SELECT detalhe FROM wa_acoes_robo WHERE conversa_id = $1 AND tipo = 'CHAMOU_GABRIEL'", [conv]))[0].detalhe.motivo).toBe('MEDIDA_ESTRANHA');
-    expect(JSON.stringify(await q("SELECT detalhe FROM wa_acoes_robo WHERE conversa_id = $1 AND tipo = 'FICHA'", [conv]))).not.toContain('largura_m');
+    expect(JSON.stringify(await q("SELECT detalhe FROM wa_acoes_robo WHERE conversa_id = $1 AND tipo = 'FICHA'", [conv]))).not.toContain('altura_m');
   });
 
   it('pedir para parar encerra a conversa', async () => {

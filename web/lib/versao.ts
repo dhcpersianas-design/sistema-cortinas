@@ -234,6 +234,6 @@
  *   0.0.147 Robô do WhatsApp (manual v4): limite de chamadas por conversa sobe para 120/hora e 400/dia (e o Resetar zera o
  *            contador, mantendo o gasto); rascunho grava sempre, inclusive para cliente antigo de outro vendedor, sem duplicar;
  *            mensagens e fechamento curtos; sem prazo em horas (retorna o quanto antes); foto só do que importa para cortina e
- *            persiana. Demais regras do manual iguais; sem migração.
+ *            persiana; largura acima de 6 m só pede confirmação e o atendimento segue (nunca chama o Gabriel por largura; altura impossível segue chamando). Demais regras do manual iguais; sem migração.
  */
 export const VERSAO_SISTEMA = '0.0.147';

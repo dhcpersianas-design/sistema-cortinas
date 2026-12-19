@@ -133,13 +133,22 @@ async function registrarFicha(c: ContextoFerramentas, entrada: unknown) {
   const estranhas = medidaEstranha(produto, novos.largura_m as number | undefined, novos.altura_m as number | undefined);
   if (estranhas.length) {
     // A medida estranha NÃO entra na ficha como número; o texto do cliente fica. Persistindo (2ª vez), chama o Gabriel.
-    delete novos.largura_m; delete novos.altura_m;
+    const soLargura = estranhas.every((e) => e === 'largura');
     await registrarAcao(c.db, { lojaId: c.lojaId, conversaId: c.conversaId, clienteId: c.clienteId, tipo: 'MEDIDA_ESTRANHA', detalhe: { campos: estranhas } });
     const { rows } = await c.db.execute(sql`SELECT COUNT(*)::int AS n FROM wa_acoes_robo WHERE conversa_id = ${c.conversaId} AND tipo = 'MEDIDA_ESTRANHA'`);
-    if (Number((rows[0] as { n: number }).n) >= 2) {
+    const vezes = Number((rows[0] as { n: number }).n);
+    if (soLargura) {
+      // Largura nunca chama o Gabriel (19/12/2026): 1ª vez o número fica fora da ficha e o robô confirma; se o cliente mantiver, entra como veio e o atendimento segue.
+      if (vezes >= 2) aviso = 'MEDIDA_CONFIRMADA: o cliente manteve a largura; ela foi registrada como veio. Siga o atendimento normalmente, sem chamar ninguém.';
+      else { delete novos.largura_m; delete novos.altura_m; aviso = 'MEDIDA_ESTRANHA: confirme com delicadeza se a largura está certa e siga o atendimento. Se o cliente mantiver, registre de novo; ela entra como veio e você continua normalmente.'; }
+    } else if (vezes >= 2) {
+      delete novos.largura_m; delete novos.altura_m;
       c.handoff = { motivo: 'MEDIDA_ESTRANHA', resumo: 'O cliente manteve uma medida fora do normal (' + estranhas.join(', ') + '). Confirmar com ele.' };
       aviso = 'MEDIDA_ESTRANHA_PERSISTIU: a equipe já foi chamada. Diga ao cliente, em uma frase natural e sem citar nome, que retorna por ali.';
-    } else aviso = 'MEDIDA_ESTRANHA: confirme com delicadeza se a medida está certa. Se o cliente mantiver, registre de novo; aí a equipe é chamada.';
+    } else {
+      delete novos.largura_m; delete novos.altura_m;
+      aviso = 'MEDIDA_ESTRANHA: confirme com delicadeza se a medida está certa. Se o cliente mantiver, registre de novo; aí a equipe é chamada.';
+    }
   }
   const diff: Ficha = {};
   for (const [k, v] of Object.entries(novos)) if ((atual as Record<string, unknown>)[k] !== v) (diff as Record<string, unknown>)[k] = v;
