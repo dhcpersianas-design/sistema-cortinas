@@ -36,7 +36,15 @@ const ROTULO_MOTIVO: Record<string, string> = {
   MAL_ENTENDIDO: 'três mal-entendidos seguidos', CLIENTE_ANTIGO: 'cliente com pedido em andamento', FOTO_CONFUSA: 'foto que o robô não entendeu', FOTOS_NOSSAS: 'pediu fotos ou referências da DHC',
   AUDIO: 'áudio', FILTRO_DE_SAIDA: 'resposta do robô bloqueada pelo filtro', LIMITE_DE_CHAMADAS: 'limite de chamadas da conversa', FALHA_TECNICA: 'falha técnica repetida', OUTRO: 'outro motivo',
 };
+const TIPO_MSG: Record<string, string> = { saudacao: 'saudação', coleta: 'coleta', foto: 'foto', explicacao: 'explicação', fechamento: 'fechamento', aviso: 'aviso' };
 function motivoDe(a: Acao): string | null {
+  if (a.tipo === 'TAMANHO_MSG') {
+    const d = a.detalhe as { tipo?: string; antes?: number; depois?: number; reescreveu?: boolean; aceita?: boolean | null; motivoDescarte?: string | null; acimaDoMaximo?: boolean; custoReescritaBrl?: number };
+    const partes = [`${TIPO_MSG[d.tipo ?? ''] ?? d.tipo}`, d.reescreveu ? `${d.antes} → ${d.depois} caracteres` : `${d.depois} caracteres`];
+    if (d.reescreveu) partes.push(d.aceita ? 'reescrita aceita' : `reescrita descartada${d.motivoDescarte ? ` (${d.motivoDescarte})` : ''}`, `custo R$ ${Number(d.custoReescritaBrl ?? 0).toFixed(4).replace('.', ',')}`);
+    if (d.acimaDoMaximo) partes.push('ACIMA DO MÁXIMO');
+    return partes.join(', ');
+  }
   const codigo = (a.detalhe?.motivo ?? a.detalhe?.gatilho) as string | undefined;
   return codigo ? (ROTULO_MOTIVO[codigo] ?? codigo) : null;
 }
@@ -49,7 +57,7 @@ const ACAO: Record<string, string> = {
   FERRAMENTA_chamar_gabriel: 'Robô chamou o Gabriel', FERRAMENTA_encerrar_conversa: 'Robô encerrou a conversa', CLIENTE_CRIADO: 'Cliente criado pelo robô',
   RASCUNHO_CRIADO: 'Rascunho de orçamento criado', RASCUNHO_ATUALIZADO: 'Rascunho atualizado', RASCUNHO_FALHOU: 'Rascunho não gravado', CHAMOU_GABRIEL: 'Passou para o Gabriel',
   FILTRO_BLOQUEOU: 'Filtro de saída bloqueou a resposta', GATILHO_DIRETO: 'Gatilho direto (pessoa, desconto ou fechamento)', FORA_HORARIO: 'Confirmou recebimento fora do horário',
-  MEDIDA_ESTRANHA: 'Medida estranha', SUGESTAO_CRIADA: 'Sugestão criada (modo sombra)', CONVERSA_ENCERRADA: 'Conversa encerrada', CONVERSA_RESETADA: 'Conversa resetada (teste)', ROBO_ERRO: 'Falha do robô',
+  TAMANHO_MSG: 'Tamanho da mensagem', MEDIDA_ESTRANHA: 'Medida estranha', SUGESTAO_CRIADA: 'Sugestão criada (modo sombra)', CONVERSA_ENCERRADA: 'Conversa encerrada', CONVERSA_RESETADA: 'Conversa resetada (teste)', ROBO_ERRO: 'Falha do robô',
 };
 const ENTREGA: Record<string, string> = { RECEBIDA: '', ENVIANDO: 'enviando…', ENVIADA: 'enviada', ENTREGUE: 'entregue', LIDA: 'lida', FALHOU: 'FALHOU' };
 const reais = (v: string | number) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });

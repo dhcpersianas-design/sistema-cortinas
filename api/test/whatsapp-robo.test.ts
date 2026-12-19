@@ -90,9 +90,9 @@ async function religar(modo: 'TESTE' | 'SOMBRA' | 'AUTOMATICO' = 'TESTE') {
 }
 
 describe('manual versionado', () => {
-  it('carrega o v4: do "Prompt do robô" até os roteiros (fora), instrução ao dev fora, exemplos de tom dentro, regras do Gabriel', () => {
+  it('carrega o v5: do "Prompt do robô" até os roteiros (fora), instrução ao dev fora, exemplos de tom dentro, regras do Gabriel', () => {
     const m = carregarManual();
-    expect(m.versao).toBe('v4');
+    expect(m.versao).toBe('v5');
     expect(m.texto.startsWith('Você é o atendimento da DHC Persianas & Cortinas')).toBe(true);
     expect(m.texto).not.toContain('Instrução ao dev');
     expect(m.texto).not.toContain('PR 173');
@@ -106,7 +106,12 @@ describe('manual versionado', () => {
     expect(m.texto).not.toContain('12 horas');
     expect(m.texto).not.toMatch(/horas úteis/);
     expect(m.texto).toContain('o quanto antes');
-    expect(m.texto).toContain('no máximo 2 ou 3 linhas curtas');
+    expect(m.texto).toContain('## Tamanho e formato das mensagens');
+    expect(m.texto).toContain('Uma ideia e, quando precisar, uma pergunta por mensagem');
+    expect(m.texto).toContain('saudação até 160 caracteres; coleta até 220; foto até 240; explicação de produto pedida pelo cliente até 300; fechamento até 240; aviso curto até 110');
+    expect(m.texto).toContain('Nunca passe de 380 caracteres em explicação');
+    expect(m.texto).toContain('1%: mais sombra e privacidade');
+    expect(m.texto).not.toContain('Entendi, isso acontece muito');
     expect(m.texto).toContain('SÓ o que importa para cortina ou persiana');
     expect(m.texto).toContain('até 12 dias úteis');
     expect(m.texto).toContain('crédito em até 4x sem juros e até 12x com acréscimo');
@@ -162,7 +167,7 @@ describe('filtro de saída', () => {
     expect(medidaEstranha('PERSIANA', 8, 2)).toEqual(['largura']);
     expect(medidaEstranha('PERSIANA', 5, 2.4)).toEqual([]);
     expect(medidaEstranha('CORTINA', 3, 2.6)).toEqual([]);
-    expect(juntarEmUmaMensagem('a\n\nb\n\nc\n\nd')).toBe('a\nb\nc\nd');
+    expect(juntarEmUmaMensagem('a\n\nb\n\nc\n\nd')).toBe('a\nb\nc\n\nd'); // no máximo 2 blocos: resposta e pergunta
     expect(horaEmCuritiba(NOITE())).toBe(23);
   });
 });
@@ -179,13 +184,13 @@ describe('robô: conversa de ponta a ponta (modo Teste)', () => {
     ];
     expect(await processarConversa(deps, conv)).toBe('RESPONDIDO');
     // manual v2: UMA mensagem só, mesmo que o Claude separe em parágrafos; sem pedir bairro
-    expect(enviosMeta).toEqual(['Perfeito, Maria! Cortina de sala, leve, 2,5 x 2,6.\nJá deixo sua proposta em preparação e ela chega em até 12 horas úteis, por aqui.']);
+    expect(enviosMeta).toEqual(['Perfeito, Maria! Cortina de sala, leve, 2,5 x 2,6.\nJá deixo sua proposta em preparação e ela chega em até 12 horas úteis, por aqui.'.replace('\nJá','\n\nJá')]);
     // cliente criado em nome do Atendente, com o telefone da conversa, e vinculado à conversa
     const [cli] = await q("SELECT id, nome_completo, telefone_whatsapp, bairro, criado_por_id, vendedor_responsavel_id FROM clientes WHERE nome_completo = 'Maria Souza'");
     expect(cli.telefone_whatsapp).toBe(`+${fone.slice(0, 2)}${fone.slice(2)}`);
     expect(cli.criado_por_id).toBe(atendenteId);
     expect(cli.bairro).toBeNull();
-    expect((await q('SELECT cliente_id, manual_versao FROM wa_conversas WHERE id = $1', [conv]))[0]).toMatchObject({ cliente_id: cli.id, manual_versao: 'v4' });
+    expect((await q('SELECT cliente_id, manual_versao FROM wa_conversas WHERE id = $1', [conv]))[0]).toMatchObject({ cliente_id: cli.id, manual_versao: 'v5' });
     // rascunho vazio, sem preço, com a ficha nas observações internas, e auditoria
     const [orc] = await q("SELECT id, status, titulo, observacoes_internas, valor_total_venda, vendedor_id FROM orcamentos WHERE cliente_id = $1", [cli.id]);
     expect(orc.status).toBe('RASCUNHO');
@@ -310,6 +315,97 @@ describe('robô: correções do teste do v3 (19/12)', () => {
     await receber((await q('SELECT telefone FROM wa_conversas WHERE id = $1', [conv]))[0].telefone, [{ body: 'Oi de novo' }]);
     roteiro = [falar('Oi! Como posso ajudar?')];
     expect(await processarConversa(deps, conv)).toBe('RESPONDIDO');
+  });
+});
+
+describe('robô: tamanho e formato das mensagens (manual v5, 19/12)', () => {
+  const longo = 'Oi, Gabriel! A diferença está na abertura do tecido da tela solar. Com 1%, ela fica mais fechada: filtra mais o sol e dá mais privacidade, mas você vê menos a paisagem. A de 3% é o meio-termo e resolve a maioria dos casos. A de 5% é a mais aberta e preserva melhor a vista, mas filtra menos. À noite, com a luz acesa dentro, a privacidade cai em todas.\n\nPara qual ambiente você está pensando?';
+  const curto = 'A diferença é a abertura do tecido da tela solar:\n1%: mais sombra e privacidade\n3%: equilíbrio, a mais usada\n5%: mais vista, menos filtro\n\nÉ para qual ambiente?';
+  const acao = async (conv: string) => (await q("SELECT detalhe FROM wa_acoes_robo WHERE conversa_id = $1 AND tipo = 'TAMANHO_MSG' ORDER BY criado_em DESC LIMIT 1", [conv]))[0]?.detalhe;
+
+  it('dentro do limite: uma chamada só, a etiqueta nunca vai ao cliente e o log registra tipo e tamanho', async () => {
+    await religar();
+    const conv = await receber(novoTelefone(), [{ body: 'Qual a diferença da tela solar 1%, 3% e 5%?' }]);
+    roteiro = [falar(`[explicacao] ${curto}`)];
+    expect(await processarConversa(deps, conv)).toBe('RESPONDIDO');
+    expect(pedidosClaude).toHaveLength(1);
+    expect(enviosMeta).toEqual([curto]);
+    expect(enviosMeta[0]).not.toMatch(/\[explicacao\]/);
+    const a = await acao(conv);
+    expect(a).toMatchObject({ tipo: 'explicacao', tipoIdentificado: true, antes: curto.length, depois: curto.length, reescreveu: false, aceita: null, acimaDoMaximo: false });
+    expect(JSON.stringify(a)).not.toContain('tela solar');
+  });
+
+  it('acima do limite: UMA reescrita curta (sem o manual, sem histórico), envia a reescrita e soma o custo à conversa', async () => {
+    await religar();
+    const conv = await receber(novoTelefone(), [{ body: 'Qual a diferença da tela solar 1%, 3% e 5%?' }]);
+    roteiro = [falar(`[explicacao] ${longo}`), falar(curto.replace('tela solar:', 'tela solar:'), uso(600, 120))];
+    expect(await processarConversa(deps, conv)).toBe('RESPONDIDO');
+    expect(pedidosClaude).toHaveLength(2);
+    expect(enviosMeta).toHaveLength(1);
+    expect(enviosMeta[0]).toBe(curto);
+    // a chamada de reescrita não leva o manual nem ferramentas nem o histórico
+    const r = pedidosClaude[1]!.corpo;
+    expect(JSON.stringify(r.system)).not.toContain('Você é o atendimento da DHC');
+    expect(r.tools).toBeUndefined();
+    expect(r.messages).toHaveLength(1);
+    expect(JSON.stringify(r.messages)).toContain('Mensagem original');
+    expect(JSON.stringify(r.messages)).not.toContain('Qual a diferença da tela solar');
+    const a = await acao(conv);
+    expect(a).toMatchObject({ tipo: 'explicacao', reescreveu: true, aceita: true, motivoDescarte: null, acimaDoMaximo: false, antes: longo.length, depois: curto.length });
+    expect(a.custoReescritaBrl).toBeGreaterThan(0);
+    // o custo da reescrita entra em wa_uso da conversa (2 chamadas de IA) e fica ligado à mensagem enviada
+    const usos = await q("SELECT custo_brl, mensagem_id FROM wa_uso WHERE conversa_id = $1 AND tipo = 'IA'", [conv]);
+    expect(usos).toHaveLength(2);
+    expect(usos.every((u) => Number(u.custo_brl) > 0 && u.mensagem_id)).toBe(true);
+    expect(Number(usos[1].custo_brl)).toBeCloseTo(((600 * 2 + 120 * 10) / 1e6) * 5.5, 4);
+  });
+
+  it('reescrita que muda número, e reescrita sem a pergunta: descartadas, o cliente recebe a original, uma mensagem só', async () => {
+    await religar();
+    const tel = novoTelefone();
+    const conv = await receber(tel, [{ body: 'Qual a diferença da tela solar?' }]);
+    roteiro = [falar(`[explicacao] ${longo}`), falar(curto.replace('5%: mais vista', '10%: mais vista'), uso(600, 120))];
+    expect(await processarConversa(deps, conv)).toBe('RESPONDIDO');
+    expect(enviosMeta).toEqual([longo]);
+    expect(await acao(conv)).toMatchObject({ reescreveu: true, aceita: false, motivoDescarte: 'FILTRO_PERCENTUAL', acimaDoMaximo: true }); // o filtro de percentual pega antes da comparação de números
+
+    enviosMeta = [];
+    await receber(tel, [{ body: 'e a de 3?' }]);
+    roteiro = [falar(`[explicacao] ${longo}`), falar('A diferença é a abertura da tela solar: 1% mais sombra, 3% equilíbrio, 5% mais vista.', uso(600, 120))];
+    expect(await processarConversa(deps, conv)).toBe('RESPONDIDO');
+    expect(enviosMeta).toEqual([longo]);
+    expect(await acao(conv)).toMatchObject({ aceita: false, motivoDescarte: 'PERDEU_PERGUNTA' });
+  });
+
+  it('a reescrita passa pelas mesmas travas: com preço ela é descartada e não fura o filtro', async () => {
+    await religar();
+    const conv = await receber(novoTelefone(), [{ body: 'Qual a diferença da tela solar?' }]);
+    roteiro = [falar(`[explicacao] ${longo}`), falar('A tela solar de 3% sai por R$ 500. Qual o ambiente?', uso(600, 120))];
+    expect(await processarConversa(deps, conv)).toBe('RESPONDIDO');
+    expect(enviosMeta).toEqual([longo]);
+    expect(enviosMeta.join(' ')).not.toContain('R$');
+    expect((await acao(conv)).motivoDescarte).toMatch(/^FILTRO_/);
+  });
+
+  it('falha da chamada de reescrita: o cliente não fica sem resposta e o robô não vira erro', async () => {
+    await religar();
+    const conv = await receber(novoTelefone(), [{ body: 'Qual a diferença da tela solar?' }]);
+    roteiro = [falar(`[explicacao] ${longo}`), () => new Response('{}', { status: 500 })];
+    expect(await processarConversa(deps, conv)).toBe('RESPONDIDO');
+    expect(enviosMeta).toEqual([longo]);
+    expect(await acao(conv)).toMatchObject({ reescreveu: true, aceita: false, motivoDescarte: 'FALHOU_OU_VAZIA' });
+    expect(await n("SELECT COUNT(*) AS n FROM wa_acoes_robo WHERE conversa_id = $1 AND tipo = 'ROBO_ERRO'", [conv])).toBe(0);
+  });
+
+  it('sem etiqueta vale coleta normal (280): mensagem de 320 caracteres dispara a reescrita', async () => {
+    await religar();
+    const conv = await receber(novoTelefone(), [{ body: 'Oi' }]);
+    const texto = `Entendi. ${'Tecido leve com forro resolve o sol da tarde sem escurecer a sala. '.repeat(4)}Você tem a medida aproximada?`;
+    roteiro = [falar(texto), falar('Tecido leve com forro resolve o sol da tarde sem escurecer a sala. Você tem a medida aproximada?', uso(600, 120))];
+    expect(await processarConversa(deps, conv)).toBe('RESPONDIDO');
+    expect(await acao(conv)).toMatchObject({ tipo: 'coleta', tipoIdentificado: false, reescreveu: true, aceita: true });
+    expect(enviosMeta[0]!.length).toBeLessThanOrEqual(280);
   });
 });
 
@@ -503,7 +599,7 @@ describe('painel', () => {
     const r = await chamar(admin, 'GET', '/api/whatsapp/painel');
     const j = r.json();
     expect(j.servidor).toMatchObject({ chaveIa: true, usuarioRobo: true });
-    expect(j.manual).toEqual({ versaoEmVigor: 'v4' });
+    expect(j.manual).toEqual({ versaoEmVigor: 'v5' });
     expect(r.body).not.toContain(CHAVE_IA);
   });
 });

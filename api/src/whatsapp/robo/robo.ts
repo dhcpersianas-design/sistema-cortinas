@@ -10,6 +10,7 @@ import { chamarClaude, type BlocoEntrada, type MensagemClaude } from './claude.j
 import { executarFerramenta, FERRAMENTAS, lerFicha, contarFotos, ROTULO_MOTIVO, type ContextoFerramentas, type MotivoHandoff } from './ferramentas.js';
 import { filtrarSaida, gatilhoDireto } from './filtro.js';
 import { carregarManual } from './manual.js';
+import { aplicarTamanho, montarPedidoReescrita, normalizarEspacos, SISTEMA_REESCRITA, type Reescritor } from './tamanho.js';
 
 /**
  * Robô de atendimento do WhatsApp (PR 2 de 4, Gabriel, 18/12/2026).
@@ -30,7 +31,7 @@ const HISTORICO = 40;
 const MAX_FOTOS_NA_CHAMADA = 3;
 const MAX_BYTES_FOTO = 4 * 1024 * 1024;
 
-export const TEXTO_FORA_HORARIO = 'Oi! Aqui é a assistente virtual da DHC Persianas e Cortinas. Recebi sua mensagem e continuo com você pela manhã, por aqui. Se quiser adiantar, pode mandar seu nome e uma foto da janela.';
+export const TEXTO_FORA_HORARIO = 'Oi! Sou a assistente virtual da DHC. Recebi sua mensagem e continuo com você pela manhã, por aqui. Se quiser adiantar, mande seu nome e uma foto da janela.';
 /** Manual v2, seção 9: frase natural, sem citar nome de ninguém da equipe. */
 export const TEXTO_CHAMANDO_GABRIEL = 'Já te retorno por aqui com isso.';
 export const TEXTO_ENCERRAMENTO = 'Tudo bem, obrigada pelo contato! Se precisar, é só chamar por aqui.';
@@ -205,7 +206,26 @@ async function processar(deps: DepsRobo, conversaId: string): Promise<ResultadoR
     // Envio (ou sugestão): UMA mensagem só (manual v2 seção 2; v3 "Como você fala"), com filtro de saída.
     let resultado: ResultadoRobo = 'NADA';
     if (texto) {
-      const blocos = [juntarEmUmaMensagem(texto)];
+      // Tamanho e formato (manual v5): etiqueta do tipo sai daqui, limite por tipo, no máximo UMA reescrita curta, sempre antes do filtro de saída.
+      const reescrever: Reescritor = async ({ original, limite }) => {
+        const r = await chamarClaude(cfg.anthropicKey ?? '', {
+          modelo: painel.modeloIa, sistema: SISTEMA_REESCRITA, ferramentas: [], semCache: true, maxTokens: 300,
+          mensagens: [{ role: 'user', content: [{ type: 'text', text: montarPedidoReescrita(original, limite) }] }],
+        }, dormir);
+        const u = r.usage;
+        const custo = await registrarUsoIA(db, {
+          lojaId, conversaId, modelo: painel.modeloIa,
+          tokensEntrada: (u.input_tokens ?? 0) + Math.round((u.cache_creation_input_tokens ?? 0) * 1.25), tokensSaida: u.output_tokens ?? 0, tokensCache: u.cache_read_input_tokens ?? 0,
+        });
+        const nova = r.content.filter((b): b is Extract<typeof b, { type: 'text' }> => b.type === 'text').map((b) => b.text).join('\n').trim().replace(/^["“]|["”]$/g, '').trim();
+        return { texto: nova, custoBrl: Number(custo.custoBrl) };
+      };
+      const tam = await aplicarTamanho(texto, reescrever);
+      await registrarAcao(db, { lojaId, conversaId, clienteId: ctx.clienteId, tipo: 'TAMANHO_MSG', detalhe: {
+        tipo: tam.tipo, tipoIdentificado: tam.tipoIdentificado, antes: tam.antes, depois: tam.depois, reescreveu: tam.reescreveu, aceita: tam.aceita,
+        motivoDescarte: tam.motivoDescarte, motivoReescrita: tam.motivoReescrita, acimaDoMaximo: tam.acimaDoMaximo, acimaDoTeto: tam.acimaDoTeto, custoReescritaBrl: tam.custoBrl,
+      } });
+      const blocos = [tam.texto];
       const filtrados = blocos.map((b) => filtrarSaida(b));
       const reprovado = filtrados.find((f) => !f.ok);
       if (reprovado) {
@@ -265,9 +285,9 @@ export async function aplicarHandoff(
   } catch { /* o aviso nunca derruba o fluxo; o log já guardou o fato */ }
 }
 
-/** Manual v2: nunca duas ou três mensagens seguidas. Parágrafos que o Claude separar viram uma mensagem só (linhas em branco somem). */
+/** Sempre UMA mensagem por resposta. Manual v5: no máximo dois blocos (resposta e pergunta) separados por uma linha em branco; o excesso se junta. */
 export function juntarEmUmaMensagem(texto: string): string {
-  return texto.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean).join('\n');
+  return normalizarEspacos(texto);
 }
 
 function contextoDinamico(p: ConfigPainel, conv: { nomePerfil: string | null; clienteId: string | null }, ficha: Record<string, unknown>, fotos: number, agora: Date): string {
@@ -280,6 +300,7 @@ function contextoDinamico(p: ConfigPainel, conv: { nomePerfil: string | null; cl
     `- Fotos recebidas nesta conversa: ${fotos}.`,
     `- Ficha já registrada: ${JSON.stringify(ficha)}`,
     '- Registre cada dado novo com registrar_ficha. Quando a ficha tiver o mínimo (nome, o que quer resolver, ambiente e medida ou foto), use criar_cliente_e_rascunho. "Chamar internamente" = ferramenta chamar_gabriel; para parar, encerrar_conversa.',
+    '- Abra o texto final com a etiqueta interna do tipo da mensagem, sozinha no começo: [saudacao], [coleta], [foto], [explicacao], [fechamento] ou [aviso]. O sistema tira a etiqueta antes de enviar e usa o tipo para conferir o tamanho (limites no manual, seção Tamanho e formato das mensagens). Sem etiqueta vale coleta.',
     '- Seu texto final vai direto ao cliente no WhatsApp como UMA mensagem curta: sem markdown (sem asteriscos, sem listas numeradas), sem citar ferramentas, ficha, rascunho nem nome de ninguém da equipe.',
     '- Nunca informe preço, valor, desconto, percentual de preço ou parcela calculada (o percentual de abertura da tela solar e o blackout 70% ou 100% podem, como no manual; ao citar 1%, 3% ou 5%, escreva "tela solar" na mesma mensagem e não fale de dinheiro nela). Pagamento: só a frase do manual (Pix, débito ou crédito em até 4x sem juros, ou até 12x com acréscimo).',
   ].join('\n');
