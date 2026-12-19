@@ -13,7 +13,8 @@ export const LIMITE_BLOCO = 900;
 const REGRAS: [MotivoFiltro, RegExp][] = [
   ['PRECO', /R\$\s*\d|\b\d[\d.,]*\s*(?:reais|real)\b|\bBRL\b|\b\d+\s*mil\s*reais\b/i],
   ['PERCENTUAL', /\d\s*%|\bpor\s*cento\b/i],
-  ['PARCELA_CALCULADA', /\b\d{1,2}\s*x\s*de\s*\d|\b(?:5|6|7|8|9|10|11)\s*x\b|\b12\s*x\b(?!\s*com\s+acr[eé]scimo)/i],
+  // Medida no formato "2,50 x 2,60" ou "110 x 200" NÃO é parcela (manual v2, seção 10: a confirmação repete a medida assim).
+  ['PARCELA_CALCULADA', /\b\d{1,2}\s*x\s*de\s*\d|(?<![\d.,])(?:5|6|7|8|9|10|11)\s*x\b(?!\s*\d)|(?<![\d.,])12\s*x\b(?!\s*com\s+acr[eé]scimo)(?!\s*\d)/i],
   ['GRATIS', /gr[aá]tis|gratuit|sem\s+custo|sem\s+cobran[cç]a|de\s+gra[cç]a|n[aã]o\s+(?:tem|h[aá])\s+custo|sem\s+compromisso/i],
   ['CUSTO_INTERNO', /\b(?:markup|margem|fornecedor(?:es)?|atacado|pre[cç]o\s+de\s+custo|tabela\s+de\s+custo)\b|\bcustos?\b(?!-benef)/i],
   ['OUTRA_EMPRESA', /\b(?:vizare|slim)\b/i],

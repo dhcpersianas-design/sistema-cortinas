@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 /**
  * Manual do robô (Gabrielly, 18/12/2026), versionado no repositório: api/assets/whatsapp/manual-robo-vN.md.
  * Vale sempre o de MAIOR número. Mudar o manual = arquivo novo (v2, v3...); cada conversa registra a versão usada.
- * O prompt vai da seção "## 1." até antes da "## 10." (roteiros de teste ficam fora do prompt).
+ * O prompt vai da seção "## 1." até antes da primeira seção marcada "fora do prompt" (roteiros de teste): na v1 é a 10, na v2 é a 11
+ * (a seção 10 da v2, exemplos de tom, entra no prompt, como pede o manual).
  */
 const PASTA = fileURLToPath(new URL('../../../assets/whatsapp/', import.meta.url));
 
@@ -19,8 +20,8 @@ export function carregarManual(): Manual {
   if (!melhor) throw new Error('Manual do robô não encontrado em api/assets/whatsapp.');
   const bruto = readFileSync(PASTA + melhor[0], 'utf-8');
   const ini = bruto.indexOf('\n## 1. ');
-  const fim = bruto.indexOf('\n## 10. ');
-  if (ini < 0 || fim < 0 || fim < ini) throw new Error('Manual do robô com formato inesperado (faltam as seções 1 e 10).');
+  const fim = bruto.search(/\n## \d+\.[^\n]*fora do prompt/i);
+  if (ini < 0 || fim < 0 || fim < ini) throw new Error('Manual do robô com formato inesperado (falta a seção 1 ou a seção marcada "fora do prompt").');
   cache = { versao: `v${melhor[1]}`, texto: bruto.slice(ini + 1, fim).trim() };
   return cache;
 }

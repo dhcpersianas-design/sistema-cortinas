@@ -21,7 +21,8 @@ API oficial da Meta (WhatsApp Cloud API), sem n8n, sem WhatsApp Web. Esta etapa 
 
 ## Robô (PR 2, Ver. 0.0.137, sem migração)
 - Cérebro: API do Claude (`ANTHROPIC_API_KEY`), modelo da tela Controles (padrão `claude-sonnet-5-5`). Sem a chave o robô fica desligado.
-- Manual da Gabrielly em `api/assets/whatsapp/manual-robo-vN.md`; vale o maior N. Seções 1 a 9 viram o prompt (com cache); a 10 (roteiros) fica fora. Mudar o manual = arquivo novo; a conversa registra a versão.
+- Manual da Gabrielly em `api/assets/whatsapp/manual-robo-vN.md`; vale o maior N (hoje v2, Ver. 0.0.141). O prompt (com cache) vai da seção 1 até antes da primeira seção marcada "fora do prompt" (roteiros de teste: 10 na v1, 11 na v2; os exemplos de tom da seção 10 da v2 entram). Mudar o manual = arquivo novo; a conversa registra a versão.
+- Manual v2 no código: resposta sempre em UMA mensagem (parágrafos são juntados), frases fixas sem nome da equipe ("Já te retorno por aqui com isso."), fora do horário pede só nome e foto, rascunho com nome (ou o do perfil do WhatsApp), o que quer resolver, ambiente e medida ou foto (bairro e produto opcionais; ficha ganhou `endereco`, só para visita).
 - Modos: **Teste** responde; **Sombra** só grava a sugestão (`wa_sugestoes`, tela no PR 3); **Automático** ainda não responde (PR 4).
 - Ciclo: a cada 3 s pega conversas com mensagem do cliente sem resposta e 8 s de silêncio, junta as mensagens picadas, uma conversa por vez. Máx. 6 rodadas de ferramenta, 20 chamadas/hora e 80/dia por conversa.
 - Ferramentas: `registrar_ficha` (log), `criar_cliente_e_rascunho` (serviço da tela, usuário Atendente `WHATSAPP_USUARIO_ID`, rascunho VAZIO com a ficha nas observações internas), `chamar_gabriel`, `encerrar_conversa`. Não há ferramenta de preço, proposta, PDF, link de pagamento, financeiro, custo ou agenda.
