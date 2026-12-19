@@ -7,6 +7,7 @@ import { classeSelect, classeTextarea, Mensagens } from '@/components/cadastro/c
 import { CabecalhoPagina, CampoBusca, Numero, Painel, Pilulas, Vazio } from '@/components/pagina';
 import { api } from '@/lib/cliente';
 import { dataHoraBR } from '../pedidos/formato';
+import { LinksSite, RelatorioLinks } from './links';
 
 type Config = {
   modo: 'TESTE' | 'SOMBRA' | 'AUTOMATICO'; pausaGeral: boolean; pausaMotivo: string | null; horaInicio: number; horaFim: number; tetoMensalBrl: string; cambioUsdBrl: string;
@@ -19,7 +20,7 @@ type Conversa = {
   id: string; telefone: string; nomePerfil: string | null; cliente: string | null; status: string; pausadaAte: string | null; pausaMotivo: string | null; naoLidas: number;
   ultimaMsgEm: string | null; janelaAberta: boolean; previa: string | null; previaDirecao: string | null; semResposta: boolean;
 };
-type Msg = { id: string; direcao: 'ENTRADA' | 'SAIDA'; origem: string; tipo: string; texto: string | null; midiaTipo: string | null; midiaStatus: string | null; temMidia: boolean; statusEntrega: string; erro: string | null; usuario: string | null; criadoEm: string };
+type Msg = { id: string; direcao: 'ENTRADA' | 'SAIDA'; origem: string; tipo: string; texto: string | null; midiaTipo: string | null; midiaStatus: string | null; temMidia: boolean; statusEntrega: string; erro: string | null; usuario: string | null; criadoEm: string; linkUrl?: string | null; linkChave?: string | null };
 type Acao = { id: string; tipo: string; detalhe: Record<string, unknown>; conversaId: string | null; cliente: string | null; telefone: string | null; usuario: string | null; criadoEm: string };
 
 const MODO: Record<string, string> = { TESTE: 'Teste (número de teste)', SOMBRA: 'Sombra (robô sugere, você aprova)', AUTOMATICO: 'Automático com travas' };
@@ -66,7 +67,7 @@ const erroDe = (e: unknown) => (e instanceof TypeError ? 'Sem internet.' : (e as
 
 /** Atendimento IA (WhatsApp): conversas, controles (pausa, teto, horário) e log. Só o Presidente. O robô (Claude) responde só no modo Teste; Sombra e Automático chegam nas próximas etapas. */
 export function AtendimentoIa() {
-  const [aba, setAba] = useState<'conversas' | 'controles' | 'log'>('conversas');
+  const [aba, setAba] = useState<'conversas' | 'controles' | 'links' | 'relatorio' | 'log'>('conversas');
   const [painel, setPainel] = useState<Painel | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
@@ -99,9 +100,11 @@ export function AtendimentoIa() {
       {painel && !(painel.servidor.token && painel.servidor.appSecret && painel.servidor.verifyToken && painel.servidor.phoneNumberId) && (
         <p className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-sm">O WhatsApp ainda não foi configurado no servidor. Veja a aba <strong>Controles</strong> para saber o que falta.</p>
       )}
-      <Pilulas rotulo="Seção" valor={aba} onChange={setAba} opcoes={[['conversas', 'Conversas'], ['controles', 'Controles'], ['log', 'Log']]} />
+      <Pilulas rotulo="Seção" valor={aba} onChange={setAba} opcoes={[['conversas', 'Conversas'], ['controles', 'Controles'], ['links', 'Links do site'], ['relatorio', 'Relatório de links'], ['log', 'Log']]} />
       {aba === 'conversas' && <Conversas modo={c?.modo} onErro={setErro} />}
       {aba === 'controles' && painel && <Controles painel={painel} onSalvo={(m) => { setErro(null); setOk(m); carregar(); }} onErro={setErro} />}
+      {aba === 'links' && <LinksSite onErro={setErro} onOk={(m) => { setErro(null); setOk(m); }} />}
+      {aba === 'relatorio' && <RelatorioLinks onErro={setErro} />}
       {aba === 'log' && <Log />}
     </div>
   );
@@ -204,6 +207,12 @@ function Detalhe({ id, modo, onVoltar, onErro }: { id: string; modo?: Config['mo
               {m.temMidia && !m.midiaTipo?.startsWith('image/') && !m.midiaTipo?.startsWith('audio/') && <a className="mb-1 block underline" href={`/api/whatsapp/mensagens/${m.id}/midia`} target="_blank" rel="noreferrer">Abrir arquivo ({m.tipo})</a>}
               {!m.temMidia && m.tipo !== 'text' && !m.texto && <em className="text-muted-foreground">[{m.tipo}]{m.midiaStatus === 'PENDENTE' ? ' baixando…' : m.midiaStatus === 'FALHOU' ? ' não foi possível baixar' : ''}</em>}
               {m.texto && <p className="whitespace-pre-wrap">{m.texto}</p>}
+              {m.linkUrl && m.linkUrl.startsWith('https://') && (
+                <a href={m.linkUrl} target="_blank" rel="noopener noreferrer" className="mt-2 block rounded-xl border bg-card px-3 py-2 text-xs hover:bg-muted">
+                  <span className="block font-semibold text-primary">{m.linkChave === 'INSTAGRAM' ? 'Ver Instagram' : 'Ver fotos'} ↗</span>
+                  <span className="block break-all text-muted-foreground">{m.linkUrl.replace(/^https:\/\//, '')}</span>
+                </a>
+              )}
               <p className="mt-1 text-[11px] text-muted-foreground">
                 {m.direcao === 'SAIDA' ? (m.origem === 'ROBO' ? 'Robô' : m.usuario ?? 'Você') : 'Cliente'} · {dataHoraBR(m.criadoEm)}
                 {ENTREGA[m.statusEntrega] ? ` · ${ENTREGA[m.statusEntrega]}` : ''}{m.erro ? ` · ${m.erro}` : ''}

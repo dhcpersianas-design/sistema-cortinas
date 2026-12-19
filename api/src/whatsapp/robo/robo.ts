@@ -7,10 +7,13 @@ import {
   enviarTexto, lerConfigPainel, registrarAcao, registrarUsoIA, resumoUso, roboPodeResponder, verificarTeto, type ConfigPainel,
 } from '../servico.js';
 import { chamarClaude, type BlocoEntrada, type MensagemClaude } from './claude.js';
-import { executarFerramenta, FERRAMENTAS, lerFicha, contarFotos, ROTULO_MOTIVO, type ContextoFerramentas, type MotivoHandoff } from './ferramentas.js';
+import { executarFerramenta, ferramentasDaConversa, lerDecisaoSite, lerFicha, contarFotos, ROTULO_MOTIVO, type ContextoFerramentas, type MotivoHandoff } from './ferramentas.js';
 import { filtrarSaida, gatilhoDireto } from './filtro.js';
 import { carregarManual } from './manual.js';
 import { aplicarTamanho, montarPedidoReescrita, normalizarEspacos, SISTEMA_REESCRITA, type Reescritor } from './tamanho.js';
+import { contextoLinks, descreverCartao, montarSemEnviar, ocultarUrlsDoCliente, removerUrls, sugestaoComCartoes } from './site.js';
+import { processarDecisaoLinks } from '../links/envio.js';
+import type { DecisaoLink } from '../links/montar.js';
 
 /**
  * Robô de atendimento do WhatsApp (PR 2 de 4, Gabriel, 18/12/2026).
@@ -174,11 +177,14 @@ async function processar(deps: DepsRobo, conversaId: string): Promise<ResultadoR
 
   try {
     const { mensagens, ficha } = await montarMensagens(deps, conversaId, pendentes);
-    const sistemaContexto = contextoDinamico(painel, conv, ficha, await contarFotos(db, conversaId), agora());
+    const links = await contextoLinks(db, cfg, lojaId, conversaId); // o ambiente vem SÓ do número gravado da conversa
+    const sistemaContexto = contextoDinamico(painel, conv, ficha, await contarFotos(db, conversaId), agora(), links.linha);
+    const ferramentas = ferramentasDaConversa(links.ativo);
     let texto = '';
     let fechou = false;
+    let decisaoSite: DecisaoLink | null = null; // mostrar_site é TERMINAL: sem nova chamada ao modelo depois dela
     for (let rodada = 0; rodada < RODADAS_MAX; rodada++) {
-      const resp = await chamarClaude(cfg.anthropicKey, { modelo: painel.modeloIa, sistema: manual.texto, contexto: sistemaContexto, ferramentas: FERRAMENTAS, mensagens }, dormir);
+      const resp = await chamarClaude(cfg.anthropicKey, { modelo: painel.modeloIa, sistema: manual.texto, contexto: sistemaContexto, ferramentas, mensagens }, dormir);
       const u = resp.usage;
       const uso = await registrarUsoIA(db, {
         lojaId, conversaId, modelo: painel.modeloIa,
@@ -191,21 +197,77 @@ async function processar(deps: DepsRobo, conversaId: string): Promise<ResultadoR
       mensagens.push({ role: 'assistant', content: resp.content as BlocoEntrada[] });
       const resultados: BlocoEntrada[] = [];
       for (const t of usos) {
+        if (t.name === 'mostrar_site' && links.ativo) {
+          const d = lerDecisaoSite(t.input ?? {});
+          await registrarAcao(db, { lojaId, conversaId, clienteId: ctx.clienteId, tipo: 'FERRAMENTA_mostrar_site', detalhe: { ok: !!d } });
+          if (d) { decisaoSite = d; resultados.push({ type: 'tool_result', tool_use_id: t.id, content: JSON.stringify({ ok: true }) }); }
+          else resultados.push({ type: 'tool_result', tool_use_id: t.id, content: JSON.stringify({ ok: false, erro: 'Informe o motivo, os itens e a resposta_sem_link.' }), is_error: true });
+          continue;
+        }
         const r = await executarFerramenta(ctx, t.name, t.input ?? {}, manual.versao);
         await registrarAcao(db, { lojaId, conversaId, clienteId: ctx.clienteId, tipo: `FERRAMENTA_${t.name}`.slice(0, 40), detalhe: { ok: !r.erro } });
         resultados.push({ type: 'tool_result', tool_use_id: t.id, content: r.texto, ...(r.erro ? { is_error: true } : {}) });
       }
+      if (decisaoSite) { fechou = true; break; } // terminal: as outras ferramentas da mesma resposta já rodaram; o link sai pelo código
       mensagens.push({ role: 'user', content: resultados });
     }
     if (!fechou && !texto) { ctx.handoff ??= { motivo: 'FALHA_TECNICA', resumo: 'O robô não conseguiu fechar uma resposta.' }; }
     await db.execute(sql`UPDATE wa_conversas SET manual_versao = ${manual.versao} WHERE id = ${conversaId}`);
 
-    if (ctx.encerrar && !texto) texto = TEXTO_ENCERRAMENTO;
+    // Site como portfólio (Gabriel, 19/12/2026). Chamar a equipe na mesma resposta vence: nenhum link sai.
+    let linksEnviados = false;
+    let sugestaoPronta: string | null = null;
+    if (decisaoSite) {
+      const d: DecisaoLink = decisaoSite;
+      const textoCliente = pendentes.map((p) => p.texto ?? '').join(' \n ');
+      const sombra = painel.modo === 'SOMBRA';
+      const base = { motivo: d.motivo, ambiente: links.ambiente };
+      if (ctx.handoff) {
+        await registrarAcao(db, { lojaId, conversaId, clienteId: ctx.clienteId, tipo: 'LINK_SITE', detalhe: { ...base, chaves: [], bloqueio: 'HANDOFF', resultado: 'NAO_ENVIADO' } });
+      } else if (sombra) {
+        const { montagem } = await montarSemEnviar(db, cfg, { lojaId, conversaId, decisao: d, textoCliente });
+        const chaves = montagem.mensagens.flatMap((m) => m.chaves);
+        await registrarAcao(db, { lojaId, conversaId, clienteId: ctx.clienteId, tipo: 'LINK_SITE', detalhe: { ...base, chaves, lacunas: montagem.lacunas, bloqueio: montagem.bloqueio ?? null, resultado: 'SOMBRA' } });
+        if (montagem.mensagens.length) sugestaoPronta = sugestaoComCartoes(montagem);
+        else texto = montagem.textoSemLink ?? texto;
+      } else {
+        const r = await processarDecisaoLinks(db, cfg, { lojaId, conversaId, decisao: d, textoCliente, wamidEntrada: ultima.wamid, dormir });
+        const chaves = r.montagem.mensagens.flatMap((m) => m.chaves);
+        const enviadas = r.envio?.enviadas ?? 0;
+        const resultadoLink = !r.montagem.mensagens.length ? 'SEM_CARTAO' : r.envio?.falhou ? (enviadas ? 'PARCIAL' : 'FALHOU') : 'ENVIADO';
+        await registrarAcao(db, { lojaId, conversaId, clienteId: ctx.clienteId, tipo: 'LINK_SITE', detalhe: {
+          ...base, chaves, lacunas: r.montagem.lacunas, bloqueio: r.montagem.bloqueio ?? null, resultado: resultadoLink, enviadas,
+        } });
+        linksEnviados = enviadas > 0;
+        const primeiraMsgLink = r.envio?.mensagemIds[0] ?? null;
+        // Sem cartão (limite, repetido, preço, sem página): o texto fixo do código; senão a resposta_sem_link do modelo, pelo mesmo caminho normal.
+        if (linksEnviados) {
+          texto = ''; // a mensagem do cliente foi respondida pelos cartões (pergunta incluída): o texto do modelo não vai junto
+          if (primeiraMsgLink) await db.execute(sql`UPDATE wa_uso SET mensagem_id = ${primeiraMsgLink} WHERE conversa_id = ${conversaId} AND tipo = 'IA' AND mensagem_id IS NULL AND criado_em >= ${inicio.toISOString()}::timestamptz`);
+        } else texto = r.montagem.textoSemLink ?? (r.envio?.falhou ? (d.resposta_sem_link ?? '') : texto);
+      }
+    }
+    if (ctx.encerrar && !texto && !linksEnviados) texto = TEXTO_ENCERRAMENTO;
     if (ctx.handoff && !texto) texto = TEXTO_CHAMANDO_GABRIEL;
 
     // Envio (ou sugestão): UMA mensagem só (manual v2 seção 2; v3 "Como você fala"), com filtro de saída.
-    let resultado: ResultadoRobo = 'NADA';
-    if (texto) {
+    let resultado: ResultadoRobo = linksEnviados ? 'RESPONDIDO' : 'NADA';
+    if (sugestaoPronta) {
+      await db.execute(sql`INSERT INTO wa_sugestoes (loja_id, conversa_id, texto) VALUES (${lojaId}, ${conversaId}, ${sugestaoPronta})`);
+      await db.execute(sql`UPDATE wa_conversas SET status = 'AGUARDANDO_APROVACAO' WHERE id = ${conversaId} AND status IN ('ROBO', 'PAUSADA')`);
+      await registrarAcao(db, { lojaId, conversaId, clienteId: ctx.clienteId, tipo: 'SUGESTAO_CRIADA' });
+      resultado = 'SUGESTAO';
+    }
+    if (!sugestaoPronta && texto) {
+      // Nenhum endereço do modelo chega ao cliente: URL e domínio saem do texto antes do tamanho e do filtro (FILTRO_URL).
+      const semUrl = removerUrls(texto);
+      if (semUrl.quantas) {
+        await registrarAcao(db, { lojaId, conversaId, clienteId: ctx.clienteId, tipo: 'FILTRO_URL', detalhe: { quantas: semUrl.quantas } });
+        texto = semUrl.texto;
+        if (!texto && !ctx.handoff) ctx.handoff = { motivo: 'FILTRO_DE_SAIDA', resumo: 'A resposta do robô era só um endereço e foi bloqueada. Responder ao cliente.' };
+      }
+    }
+    if (!sugestaoPronta && texto) {
       // Tamanho e formato (manual v5): etiqueta do tipo sai daqui, limite por tipo, no máximo UMA reescrita curta, sempre antes do filtro de saída.
       const reescrever: Reescritor = async ({ original, limite }) => {
         const r = await chamarClaude(cfg.anthropicKey ?? '', {
@@ -225,7 +287,7 @@ async function processar(deps: DepsRobo, conversaId: string): Promise<ResultadoR
         tipo: tam.tipo, tipoIdentificado: tam.tipoIdentificado, antes: tam.antes, depois: tam.depois, reescreveu: tam.reescreveu, aceita: tam.aceita,
         motivoDescarte: tam.motivoDescarte, motivoReescrita: tam.motivoReescrita, acimaDoMaximo: tam.acimaDoMaximo, acimaDoTeto: tam.acimaDoTeto, custoReescritaBrl: tam.custoBrl,
       } });
-      const blocos = [tam.texto];
+      const blocos = [removerUrls(tam.texto).texto]; // a reescrita também nunca deixa endereço passar
       const filtrados = blocos.map((b) => filtrarSaida(b));
       const reprovado = filtrados.find((f) => !f.ok);
       if (reprovado) {
@@ -290,7 +352,7 @@ export function juntarEmUmaMensagem(texto: string): string {
   return normalizarEspacos(texto);
 }
 
-function contextoDinamico(p: ConfigPainel, conv: { nomePerfil: string | null; clienteId: string | null }, ficha: Record<string, unknown>, fotos: number, agora: Date): string {
+function contextoDinamico(p: ConfigPainel, conv: { nomePerfil: string | null; clienteId: string | null }, ficha: Record<string, unknown>, fotos: number, agora: Date, linhaLinks: string): string {
   return [
     '# Contexto técnico desta conversa (não faz parte do manual; nunca mencione ao cliente)',
     `- Agora: ${dataHoraBr(agora)} em Curitiba. Atendimento normal das ${p.horaInicio}h às ${p.horaFim}h.`,
@@ -302,31 +364,37 @@ function contextoDinamico(p: ConfigPainel, conv: { nomePerfil: string | null; cl
     '- Registre cada dado novo com registrar_ficha. Quando a ficha tiver o mínimo (nome, o que quer resolver, ambiente e medida ou foto), use criar_cliente_e_rascunho. "Chamar internamente" = ferramenta chamar_gabriel; para parar, encerrar_conversa.',
     '- Abra o texto final com a etiqueta interna do tipo da mensagem, sozinha no começo: [saudacao], [coleta], [foto], [explicacao], [fechamento] ou [aviso]. O sistema tira a etiqueta antes de enviar e usa o tipo para conferir o tamanho (limites no manual, seção Tamanho e formato das mensagens). Sem etiqueta vale coleta.',
     '- Seu texto final vai direto ao cliente no WhatsApp como UMA mensagem curta: sem markdown (sem asteriscos, sem listas numeradas), sem citar ferramentas, ficha, rascunho nem nome de ninguém da equipe.',
+    linhaLinks,
     '- Nunca informe preço, valor, desconto, percentual de preço ou parcela calculada (o percentual de abertura da tela solar e o blackout 70% ou 100% podem, como no manual; ao citar 1%, 3% ou 5%, escreva "tela solar" na mesma mensagem e não fale de dinheiro nela). Pagamento: só a frase do manual (Pix, débito ou crédito em até 4x sem juros, ou até 12x com acréscimo).',
   ].join('\n');
 }
 
 const FOTOS_OK = /^image\/(jpeg|png|webp|gif)$/;
 
-function descrever(m: { direcao: string; origem: string; tipo: string; texto: string | null; midiaTipo: string | null }): string {
-  if (m.direcao === 'SAIDA') return m.origem === 'HUMANO' ? `[a equipe da DHC respondeu pelo sistema] ${m.texto ?? ''}` : (m.texto ?? '');
+function descrever(m: { direcao: string; origem: string; tipo: string; texto: string | null; midiaTipo: string | null; linkChave?: string | null }): string {
+  // Endereço nunca vai ao modelo: o do cliente vira aviso, e o cartão que nós enviamos aparece só pelo nome do modelo.
+  if (m.direcao === 'SAIDA') {
+    if (m.linkChave) return descreverCartao(m.texto, m.linkChave);
+    return m.origem === 'HUMANO' ? `[a equipe da DHC respondeu pelo sistema] ${removerUrls(m.texto ?? '').texto}` : removerUrls(m.texto ?? '').texto;
+  }
+  const tx = ocultarUrlsDoCliente(m.texto ?? '');
   switch (m.tipo) {
-    case 'text': return m.texto ?? '';
-    case 'image': return `[foto enviada]${m.texto ? ` ${m.texto}` : ''}`;
+    case 'text': return tx;
+    case 'image': return `[foto enviada]${tx ? ` ${tx}` : ''}`;
     case 'audio': return '[áudio enviado, não transcrito: peça com gentileza para escrever]';
-    case 'document': return `[arquivo enviado${m.midiaTipo ? ` (${m.midiaTipo})` : ''}, conteúdo não aberto pelo robô: registre e siga]${m.texto ? ` ${m.texto}` : ''}`;
+    case 'document': return `[arquivo enviado${m.midiaTipo ? ` (${m.midiaTipo})` : ''}, conteúdo não aberto pelo robô: registre e siga]${tx ? ` ${tx}` : ''}`;
     case 'video': return '[vídeo enviado, não visualizado]';
     case 'sticker': return '[figurinha]';
-    case 'location': return `[localização enviada] ${m.texto ?? ''}`;
+    case 'location': return `[localização enviada] ${tx}`;
     case 'reaction': return `[reagiu com ${m.texto ?? 'emoji'}]`;
-    default: return m.texto ?? '[mensagem de tipo não suportado]';
+    default: return m.texto ? tx : '[mensagem de tipo não suportado]';
   }
 }
 
 async function montarMensagens(deps: DepsRobo, conversaId: string, pendentes: Pendente[]): Promise<{ mensagens: MensagemClaude[]; ficha: Record<string, unknown> }> {
   const { db, cfg } = deps;
-  const hist = (await linhas<{ id: string; direcao: string; origem: string; tipo: string; texto: string | null; midiaTipo: string | null }>(db, sql`
-    SELECT id, direcao, origem, tipo, texto, midia_tipo AS "midiaTipo" FROM wa_mensagens WHERE conversa_id = ${conversaId} ORDER BY criado_em DESC, id DESC LIMIT ${HISTORICO}`)).reverse();
+  const hist = (await linhas<{ id: string; direcao: string; origem: string; tipo: string; texto: string | null; midiaTipo: string | null; linkChave: string | null }>(db, sql`
+    SELECT id, direcao, origem, tipo, texto, midia_tipo AS "midiaTipo", link_chave AS "linkChave" FROM wa_mensagens WHERE conversa_id = ${conversaId} ORDER BY criado_em DESC, id DESC LIMIT ${HISTORICO}`)).reverse();
   const idsPendentes = new Set(pendentes.map((p) => p.id));
   const fotosIds = hist.filter((m) => idsPendentes.has(m.id) && m.tipo === 'image').slice(-MAX_FOTOS_NA_CHAMADA).map((m) => m.id);
   const fotos = new Map<string, { tipo: string; b64: string }>();

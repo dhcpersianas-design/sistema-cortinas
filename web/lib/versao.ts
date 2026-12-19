@@ -241,5 +241,6 @@
  *   0.0.149 Botões e animações (só visual): botão Instagram ao lado do Site (mesmo tamanho; endereço do cadastro da empresa); botão do chat
  *            do mesmo tamanho do catálogo; toque padrão em todos os botões; menus, gavetas, janelas e avisos deslizam na entrada e na saída. Sem migração.
  *   0.0.150 Modo Auditoria e senha provisória removidos por completo (cartão, Equipe, faixa dos modelos, rotas, colunas; migração 0095). Modelos seguem só do administrador. Manual v3.41.
+ *   0.0.151 Atendimento IA: o robô do WhatsApp manda o site como portfólio (cartão com foto e botão, uma página por modelo). Abas Links do site e Relatório de links (só Presidente), estados Desligado/Teste/Ativo, conferência diária, cliente real nunca recebe rascunho; API da Gabrielly (links-site). Migração 0096. Manual v3.42.
  */
-export const VERSAO_SISTEMA = '0.0.150';
+export const VERSAO_SISTEMA = '0.0.151';

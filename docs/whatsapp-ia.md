@@ -7,6 +7,7 @@ API oficial da Meta (WhatsApp Cloud API), sem n8n, sem WhatsApp Web. Esta etapa 
 1. No Easypanel, na API, crie as variáveis `WHATSAPP_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID` (ver docs/deploy-easypanel.md). Comece com o **número de teste** da Meta.
 2. No app da Meta (produto WhatsApp > Configuração), cadastre o webhook: URL `https://SEU-DOMINIO/api/whatsapp/webhook`, token de verificação igual a `WHATSAPP_VERIFY_TOKEN`, assine o campo **messages**.
 3. Em Administração > Atendimento IA > Controles, confira os 5 itens verdes.
+4. Links do site no robô (0.0.151): `WHATSAPP_NUMEROS_TESTE` = ids dos números **de teste** (vírgula). O webhook grava em cada conversa o número que recebeu a mensagem (`wa_conversas.numero_meta_id`); só conversa cujo número está nessa lista é TESTE e pode receber link de rascunho. Sem a variável, ou com número fora da lista, a conversa é REAL e só recebe link oficial. Ao colocar o número real em `WHATSAPP_PHONE_NUMBER_ID`, tire-o da lista.
 
 ## Regras
 - Webhook público, mas só grava com assinatura `X-Hub-Signature-256` válida (HMAC-SHA256 do corpo cru com o App Secret). Sem ela: 401.
