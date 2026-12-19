@@ -152,12 +152,12 @@ function Secao({ titulo, children }: { titulo: string; children: React.ReactNode
   );
 }
 
-function ResultadoConferencia({ c, vazio }: { c: Conferencia; vazio: string }) {
+function ResultadoConferencia({ c, vazio, semPrevia }: { c: Conferencia; vazio: string; semPrevia?: boolean }) {
   if (!c.conferidoEm) return <p className="text-xs text-muted-foreground">{vazio}</p>;
   const sim = (v: boolean | null) => (v ? <span className="text-emerald-700 dark:text-emerald-400">sim</span> : <span className="font-medium text-red-700 dark:text-red-400">não</span>);
   return (
     <div className="space-y-0.5 text-xs">
-      <p className="text-muted-foreground">Conferida em {dataHoraBR(c.conferidoEm)} · respondeu: {sim(c.ok)} · prévia completa: {sim(c.previaOk)}</p>
+      <p className="text-muted-foreground">Conferida em {dataHoraBR(c.conferidoEm)} · {semPrevia ? <>endereço do perfil: {sim(c.ok)}</> : <>respondeu: {sim(c.ok)} · prévia completa: {sim(c.previaOk)}</>}</p>
       {c.titulo && c.ok && <p className="truncate text-muted-foreground">Título da prévia: {c.titulo}</p>}
       {c.erro && <p className="font-medium text-red-700 dark:text-red-400">Erro: {c.erro}</p>}
       {c.foraCirculacao
@@ -208,7 +208,7 @@ function LinhaLink({ link: l, onAtualizado }: { link: LinkTela; onAtualizado: (l
     ? <Button asChild size="sm" variant="outline"><a href={url} target="_blank" rel="noopener noreferrer">Abrir</a></Button>
     : <Button size="sm" variant="outline" disabled>Abrir</Button>);
   const Testar = ({ url }: { url: string | null }) => (
-    <Button size="sm" variant="outline" onClick={testar} carregando={ocupado === 'testar'} disabled={!url || sujo || (busy && ocupado !== 'testar')} title={sujo ? 'Salve os endereços antes de testar.' : undefined}>Testar agora</Button>);
+    <Button size="sm" variant="outline" onClick={testar} carregando={ocupado === 'testar'} disabled={!url || sujo || (busy && ocupado !== 'testar')} title={sujo ? 'Salve os endereços antes de testar.' : undefined}>{instagram ? 'Conferir endereço' : 'Testar agora'}</Button>);
   const Chave = ({ campo, marcado, rotulo, desligado, onChange }: { campo: Campo; marcado: boolean; rotulo: string; desligado?: boolean; onChange: (v: boolean) => void }) => (
     <div>
       <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm">
@@ -236,8 +236,8 @@ function LinhaLink({ link: l, onAtualizado }: { link: LinkTela; onAtualizado: (l
             <Input value={of} onChange={(e) => { setOf(e.target.value); erro('urlOficial', null); }} onKeyDown={aoEnter} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false}
               placeholder={instagram ? 'https://www.instagram.com/seuperfil/' : 'https://seu-dominio.com.br/pagina'} aria-invalid={!!erros.urlOficial} /></label>
           <Mensagem c="urlOficial" />
-          <div className="flex flex-wrap gap-2"><Abrir url={l.urlOficial} />{!instagram && <Testar url={l.urlOficial} />}</div>
-          <ResultadoConferencia c={l.oficial} vazio={instagram ? 'Sem conferência: o sistema só confere que o endereço continua sendo o perfil da empresa.' : 'Ainda não conferida.'} />
+          <div className="flex flex-wrap gap-2"><Abrir url={l.urlOficial} /><Testar url={l.urlOficial} /></div>
+          <ResultadoConferencia c={l.oficial} semPrevia={instagram} vazio={instagram ? 'Ainda não conferido. O sistema confere só o endereço do perfil (não lê a página do Instagram).' : 'Ainda não conferida.'} />
         </div>
         {!instagram && (
           <div className="space-y-2">
@@ -267,7 +267,7 @@ function LinhaLink({ link: l, onAtualizado }: { link: LinkTela; onAtualizado: (l
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
         {instagram
-          ? 'Antes de ativar, abra o link no celular e confira se a prévia aparece. A Meta pode não gerar prévia do Instagram. O sistema não lê a página do Instagram.'
+          ? 'Basta salvar o endereço do perfil da empresa e ligar a chave: o sistema confere o endereço sozinho, sem prévia obrigatória. Se a Meta não gerar prévia, o cliente recebe um cartão com a foto da empresa e o botão Ver Instagram (nunca o link solto).'
           : 'Para ativar: salve o endereço, clique em Testar agora, marque as fotos reais (oficial) e ligue a chave. A ativação só funciona com a última conferência boa.'}
       </p>
     </div>

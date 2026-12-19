@@ -49,6 +49,7 @@ Internet ──HTTPS──> Traefik (Easypanel) ──> serviço "sistema" (port
 | `WHATSAPP_PHONE_NUMBER_ID` | não | (desligado) | Id do número na Meta; o webhook só aceita eventos deste número |
 | `WHATSAPP_LOJA_ID` | não | empresa original (DHC) | Empresa dona do número. Outra empresa nunca recebe |
 | `WHATSAPP_API_VERSION` | não | `v23.0` | Versão da Graph API |
+| `PUBLIC_URL` | não | `https://sistema.dhcpersianas.com.br` | Endereço https público do sistema (notificações e logo do cartão do Instagram no WhatsApp). Já tem padrão: só mude se o domínio for outro |
 | `ANTHROPIC_API_KEY` | não | (robô desligado) | Chave da API do Claude, **exclusiva do robô** (crie no Console da Anthropic com limite mensal próprio). Só no Easypanel |
 | `WHATSAPP_NUMEROS_TESTE` | não | (vazio: todo número é REAL) | Ids de número da Meta (`phone_number_id`) que são **de teste**, separados por vírgula. É a única coisa que diz ao sistema se uma conversa é de TESTE (pode receber link de rascunho do site) ou REAL (só link oficial). Vazio, desconhecido ou conversa antiga = REAL. Ver docs/whatsapp-ia.md |
 | `WHATSAPP_USUARIO_ID` | não | (robô não grava no ERP) | Id do usuário **Atendente - Nível 1** do robô, da mesma empresa. Nunca o Presidente nem o token da Gabrielly |

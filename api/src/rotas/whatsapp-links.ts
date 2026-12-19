@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { z } from 'zod';
+import { lerLogo } from '../empresas/identidade.js';
 import { exigir } from '../auth/plugin.js';
 import { mensagemErro } from '../cadastros/campos.js';
 import { ambienteDaConversa, ErroWa } from '../whatsapp/servico.js';
@@ -22,6 +23,15 @@ function paraTela(l: LinkCadastro) {
 }
 
 export async function rotasWhatsappLinks(app: FastifyInstance) {
+  /** Logo da empresa para o cartão do Instagram (a Meta busca a imagem sem login). Público, só a logo, nada mais. */
+  app.get('/api/whatsapp/logo-cartao/:lojaId', { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } }, async (req, res) => {
+    const { lojaId } = req.params as { lojaId: string };
+    if (!/^[0-9a-f-]{36}$/i.test(lojaId)) return res.code(404).send({ erro: 'Não encontrada.' });
+    const l = await lerLogo(app.db, lojaId);
+    if (!l) return res.code(404).send({ erro: 'Não encontrada.' });
+    return res.header('content-type', l.tipo).header('cache-control', 'public, max-age=86400').send(l.dados);
+  });
+
   const adm = { preHandler: exigir('gerente.permissoes') };
   const loja = (req: { usuario: { lojaId: string } | null }) => req.usuario!.lojaId;
   const falhar = (res: FastifyReply, e: unknown) => {

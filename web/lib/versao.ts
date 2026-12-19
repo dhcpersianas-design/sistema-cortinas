@@ -244,5 +244,6 @@
  *   0.0.151 Atendimento IA: o robô do WhatsApp manda o site como portfólio (cartão com foto e botão, uma página por modelo). Abas Links do site e Relatório de links (só Presidente), estados Desligado/Teste/Ativo, conferência diária, cliente real nunca recebe rascunho; API da Gabrielly (links-site). Migração 0096. Manual v3.42.
  *   0.0.153 Tela inicial mais limpa: saem do Início a Agenda de hoje, os Orçamentos quentes e o Financeiro (limite do MEI, meta, vence hoje, vencido); seguem completos nos menus próprios. Pedidos para acompanhar fica. Manual v3.44.
  *   0.0.154 Robô do WhatsApp, "vou pensar": validade da proposta só com proposta enviada (sem proposta o sistema tira a frase), "vou pensar" sempre pelo site (Instagram, sem repetir a página). Manual do robô v7. Sem migração. Manual v3.45.
+ *   0.0.155 Instagram nos links do robô: ativa só com o endereço do perfil conferido (sem prévia obrigatória, botão Conferir endereço); sem prévia da Meta, o cartão usa a foto do Site ou a logo da empresa; em conversa de teste a foto vem do Site de teste, nunca do oficial. Nunca link pelado. Sem migração. Manual v3.46.
  */
-export const VERSAO_SISTEMA = '0.0.154';
+export const VERSAO_SISTEMA = '0.0.155';
