@@ -242,6 +242,7 @@
  *            do mesmo tamanho do catálogo; toque padrão em todos os botões; menus, gavetas, janelas e avisos deslizam na entrada e na saída. Sem migração.
  *   0.0.150 Modo Auditoria e senha provisória removidos por completo (cartão, Equipe, faixa dos modelos, rotas, colunas; migração 0095). Modelos seguem só do administrador. Manual v3.41.
  *   0.0.151 Atendimento IA: o robô do WhatsApp manda o site como portfólio (cartão com foto e botão, uma página por modelo). Abas Links do site e Relatório de links (só Presidente), estados Desligado/Teste/Ativo, conferência diária, cliente real nunca recebe rascunho; API da Gabrielly (links-site). Migração 0096. Manual v3.42.
- *   0.0.152 Robô do WhatsApp, "vou pensar": validade da proposta só com proposta enviada (sem proposta o sistema tira a frase), "vou pensar" sempre pelo site (Instagram, sem repetir a página). Manual do robô v7. Sem migração. Manual v3.43.
+ *   0.0.153 Tela inicial mais limpa: saem do Início a Agenda de hoje, os Orçamentos quentes e o Financeiro (limite do MEI, meta, vence hoje, vencido); seguem completos nos menus próprios. Pedidos para acompanhar fica. Manual v3.44.
+ *   0.0.154 Robô do WhatsApp, "vou pensar": validade da proposta só com proposta enviada (sem proposta o sistema tira a frase), "vou pensar" sempre pelo site (Instagram, sem repetir a página). Manual do robô v7. Sem migração. Manual v3.45.
  */
-export const VERSAO_SISTEMA = '0.0.152';
+export const VERSAO_SISTEMA = '0.0.154';
