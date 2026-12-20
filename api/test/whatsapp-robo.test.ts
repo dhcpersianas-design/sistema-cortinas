@@ -90,9 +90,9 @@ async function religar(modo: 'TESTE' | 'SOMBRA' | 'AUTOMATICO' = 'TESTE') {
 }
 
 describe('manual versionado', () => {
-  it('carrega o v7: do "Prompt do robô" até os roteiros (fora), instrução ao dev fora, exemplos de tom dentro, regras do Gabriel', () => {
+  it('carrega o v8: do "Prompt do robô" até os roteiros (fora), instrução ao dev fora, exemplos de tom dentro, regras do Gabriel', () => {
     const m = carregarManual();
-    expect(m.versao).toBe('v7');
+    expect(m.versao).toBe('v8');
     expect(m.texto.startsWith('Você é o atendimento da DHC Persianas & Cortinas')).toBe(true);
     expect(m.texto).not.toContain('Instrução ao dev');
     expect(m.texto).not.toContain('PR 173');
@@ -117,6 +117,11 @@ describe('manual versionado', () => {
     expect(m.texto).toContain('crédito em até 4x sem juros e até 12x com acréscimo');
     expect(m.texto).toContain('Não pergunte bairro nem endereço na coleta');
     expect(m.texto).not.toMatch(/[\u2013\u2014]/);
+    expect(m.texto).toContain('## Quando você monta e envia a proposta sozinha');
+    expect(m.texto).toContain('incluir_item_orcamento uma vez por ambiente');
+    expect(m.texto).toContain('confirmar_e_enviar_proposta');
+    expect(m.texto).toContain('consultar_proposta_enviada');
+    expect(m.texto).toMatch(/nunca escreva nem calcule preço/i);
   });
 });
 
@@ -200,7 +205,7 @@ describe('robô: conversa de ponta a ponta (modo Teste)', () => {
     expect(cli.telefone_whatsapp).toBe(`+${fone.slice(0, 2)}${fone.slice(2)}`);
     expect(cli.criado_por_id).toBe(atendenteId);
     expect(cli.bairro).toBeNull();
-    expect((await q('SELECT cliente_id, manual_versao FROM wa_conversas WHERE id = $1', [conv]))[0]).toMatchObject({ cliente_id: cli.id, manual_versao: 'v7' });
+    expect((await q('SELECT cliente_id, manual_versao FROM wa_conversas WHERE id = $1', [conv]))[0]).toMatchObject({ cliente_id: cli.id, manual_versao: 'v8' });
     // rascunho vazio, sem preço, com a ficha nas observações internas, e auditoria
     const [orc] = await q("SELECT id, status, titulo, observacoes_internas, valor_total_venda, vendedor_id FROM orcamentos WHERE cliente_id = $1", [cli.id]);
     expect(orc.status).toBe('RASCUNHO');
@@ -629,7 +634,7 @@ describe('painel', () => {
     const r = await chamar(admin, 'GET', '/api/whatsapp/painel');
     const j = r.json();
     expect(j.servidor).toMatchObject({ chaveIa: true, usuarioRobo: true });
-    expect(j.manual).toEqual({ versaoEmVigor: 'v7' });
+    expect(j.manual).toEqual({ versaoEmVigor: 'v8' });
     expect(r.body).not.toContain(CHAVE_IA);
   });
 });

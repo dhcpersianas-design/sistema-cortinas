@@ -5,10 +5,10 @@ import type { FastifyInstance } from 'fastify';
 import { appTeste, bancoLimpo, criarUsuario, entrar, LOJA } from './ajuda.js';
 import type { ConfigWhatsapp } from '../src/config.js';
 import { usarFetch } from '../src/whatsapp/meta.js';
-import { usuarioDoRobo } from '../src/whatsapp/robo/ferramentas.js';
+import { executarFerramenta, FERRAMENTAS, ferramentasDaConversa, usuarioDoRobo, type ContextoFerramentas } from '../src/whatsapp/robo/ferramentas.js';
 import { lerNoEscopo } from '../src/integracao/servico.js';
 import {
-  buscarModeloRobo, conferirDados, dentroDosLimitesRobo, enviarPropostaRobo, incluirItemRobo,
+  buscarModeloRobo, conferirDados, dentroDosLimitesRobo, enviarPropostaRobo, incluirItemRobo, tabelaCodigosRobo,
 } from '../src/whatsapp/robo/proposta.js';
 
 /**
@@ -146,6 +146,100 @@ describe('incluirItemRobo: mesmo caminho da tela, sem cálculo pela IA', () => {
     expect(r.itemId).toBeTruthy();
     const dados = await conferirDados(app.db, orcId);
     expect(dados.ok, dados.motivo).toBe(true);
+  });
+
+  it('incluir de novo o mesmo ambiente (sem distinguir maiúscula) TROCA o item, não duplica', async () => {
+    const orcId = await novoOrcamentoVazio();
+    const u = (await usuarioDoRobo({ db: app.db, cfg, lojaId: LOJA }))!;
+    const doc1 = await lerNoEscopo(app.db, u, orcId);
+    const r1 = await incluirItemRobo(app.db, u, doc1, 'ROLO-ROBO', { ambiente: 'Sala', larguraM: 1.2, alturaM: 1.2 });
+    expect(r1.ok, r1.motivo).toBe(true);
+
+    const doc2 = await lerNoEscopo(app.db, u, orcId);
+    const r2 = await incluirItemRobo(app.db, u, doc2, 'ROLO-ROBO', { ambiente: 'sala', larguraM: 1.5, alturaM: 1.5 });
+    expect(r2.ok, r2.motivo).toBe(true);
+    expect(r2.itemId).toBe(r1.itemId); // mesmo id: trocou, não duplicou
+
+    const itens = await q('SELECT ambiente FROM orcamento_itens_compostos WHERE orcamento_id = $1', [orcId]);
+    expect(itens).toHaveLength(1);
+    const [acao] = await q(`SELECT acao FROM orcamento_auditoria WHERE orcamento_id = $1 ORDER BY criado_em DESC LIMIT 1`, [orcId]);
+    expect(acao.acao).toBe('ITEM_EDITADO_ROBO');
+  });
+});
+
+describe('ferramentasDaConversa: as novas ferramentas só aparecem com modelo liberado, e enviar só com a coleta completa', () => {
+  it('sem catálogo, só as ferramentas de sempre', () => {
+    const nomes = ferramentasDaConversa(false, '', false).map((f) => f.name);
+    expect(nomes).toEqual(FERRAMENTAS.map((f) => f.name));
+  });
+  it('com catálogo mas sem item ainda, incluir e consultar entram, mas NUNCA confirmar_e_enviar_proposta (Gabriel, 19/12/2026)', () => {
+    const nomes = ferramentasDaConversa(true, '# tabela', false).map((f) => f.name);
+    expect(nomes).toEqual([...FERRAMENTAS.map((f) => f.name), 'mostrar_site', 'incluir_item_orcamento', 'consultar_proposta_enviada']);
+  });
+  it('com catálogo e coleta completa (pelo menos um item), as 3 novas entram', () => {
+    const nomes = ferramentasDaConversa(true, '# tabela', true).map((f) => f.name);
+    expect(nomes).toEqual([...FERRAMENTAS.map((f) => f.name), 'mostrar_site', 'incluir_item_orcamento', 'confirmar_e_enviar_proposta', 'consultar_proposta_enviada']);
+  });
+});
+
+describe('tabelaCodigosRobo: bloco cacheado dos modelos liberados (claude.ts)', () => {
+  it('lista o modelo liberado, com tipo e limites; some se ninguém estiver liberado', async () => {
+    const txt = await tabelaCodigosRobo(app.db, LOJA);
+    expect(txt).toContain('ROLO-ROBO');
+    expect(txt).toContain('Persiana');
+    expect(txt).toContain('0.5');
+    await pool.query('UPDATE modelos_persiana SET liberado_robo = FALSE WHERE id = $1', [modeloPersianaId]);
+    try {
+      expect(await tabelaCodigosRobo(app.db, LOJA)).toBe('');
+    } finally {
+      await pool.query('UPDATE modelos_persiana SET liberado_robo = TRUE WHERE id = $1', [modeloPersianaId]);
+    }
+  });
+});
+
+describe('executarFerramenta: incluir_item_orcamento / confirmar_e_enviar_proposta / consultar_proposta_enviada (PR C)', () => {
+  async function conversaComRascunho(): Promise<{ conversaId: string; orcamentoId: string; ctx: ContextoFerramentas }> {
+    const conversaId = await novaConversaTeste();
+    const orcamentoId = await novoOrcamentoVazio();
+    await pool.query(`INSERT INTO wa_acoes_robo (loja_id, conversa_id, tipo, detalhe) VALUES ($1, $2, 'RASCUNHO_CRIADO', $3)`, [LOJA, conversaId, JSON.stringify({ orcamentoId })]);
+    const ctx: ContextoFerramentas = { db: app.db, cfg, lojaId: LOJA, conversaId, telefone: '5541988010203', nomePerfil: 'Cliente Robô', clienteId: null, handoff: null, encerrar: null };
+    return { conversaId, orcamentoId, ctx };
+  }
+
+  it('código fora da tabela não inclui nada (a IA nunca inventa código)', async () => {
+    const { ctx } = await conversaComRascunho();
+    const r = await executarFerramenta(ctx, 'incluir_item_orcamento', { codigo_robo: 'NAO-EXISTE', ambiente: 'Sala', largura_m: 1.2, altura_m: 1.2 }, 'v8');
+    expect(r.erro).toBe(true);
+    expect(JSON.parse(r.texto).instrucao).toMatch(/não corresponde/);
+  });
+
+  it('sem rascunho ainda, pede para criar antes', async () => {
+    const conversaId = await novaConversaTeste();
+    const ctx: ContextoFerramentas = { db: app.db, cfg, lojaId: LOJA, conversaId, telefone: '5541988010204', nomePerfil: 'Cliente Robô', clienteId: null, handoff: null, encerrar: null };
+    const r = await executarFerramenta(ctx, 'incluir_item_orcamento', { codigo_robo: 'ROLO-ROBO', ambiente: 'Sala', largura_m: 1.2, altura_m: 1.2 }, 'v8');
+    expect(r.erro).toBe(true);
+    expect(JSON.parse(r.texto).codigo).toBe('RASCUNHO_AUSENTE');
+  });
+
+  it('inclui o item, confirma e envia a proposta pelo PDF; consultar depois nunca mostra preço nem total', async () => {
+    const { orcamentoId, ctx } = await conversaComRascunho();
+    const incl = await executarFerramenta(ctx, 'incluir_item_orcamento', { codigo_robo: 'ROLO-ROBO', ambiente: 'Sala', largura_m: 1.2, altura_m: 1.2 }, 'v8');
+    expect(incl.erro, incl.texto).toBe(false);
+
+    const env = await executarFerramenta(ctx, 'confirmar_e_enviar_proposta', {}, 'v8');
+    expect(env.erro, env.texto).toBe(false);
+    const envCorpo = JSON.parse(env.texto);
+    expect(envCorpo.instrucao).not.toMatch(/R\$/);
+    const [orc] = await q('SELECT status FROM orcamentos WHERE id = $1', [orcamentoId]);
+    expect(orc.status).toBe('ENVIADO');
+
+    const cons = await executarFerramenta(ctx, 'consultar_proposta_enviada', {}, 'v8');
+    expect(cons.erro).toBe(false);
+    const consCorpo = JSON.parse(cons.texto);
+    expect(consCorpo.ok).toBe(true);
+    expect(consCorpo.itens).toEqual([{ ambiente: 'Sala', tipo: 'PERSIANA' }]);
+    expect(Object.keys(consCorpo.itens[0])).toEqual(['ambiente', 'tipo']); // nunca medida, área, preço ou total
+    expect(JSON.stringify(consCorpo)).not.toMatch(/\d[.,]\d\d|R\$/); // nenhum valor numérico com casas decimais (medida/preço)
   });
 });
 

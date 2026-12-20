@@ -7,13 +7,14 @@ import { corpoCriar, criarCliente } from '../../clientes/servico.js';
 import { atualizarPermissoesCargoSeVelho } from '../../auth/permissoes-cargo.js';
 import type { UsuarioSessao } from '../../auth/sessao.js';
 import { condicoes as esquemaCondicoes } from '../../orcamentos/esquemas.js';
-import { auditar, salvarDocumento } from '../../orcamentos/servico.js';
+import { auditar, ErroOrcamento, lerCabecalho, salvarDocumento } from '../../orcamentos/servico.js';
 import { condicoesDoDocumento, exigirRascunho, itensDoDocumento, lerNoEscopo } from '../../integracao/servico.js';
-import { acharClientePorTelefone, registrarAcao } from '../servico.js';
+import { acharClientePorTelefone, ErroWa, registrarAcao } from '../servico.js';
 import type { FerramentaClaude } from './claude.js';
 import { medidaEstranha } from './filtro.js';
 import { MODELOS } from '../links/chaves.js';
 import { MOMENTOS, type DecisaoLink } from '../links/montar.js';
+import { enviarPropostaRobo, incluirItemRobo, type EntradaItemRobo } from './proposta.js';
 
 /**
  * Ferramentas do robô (Gabriel, 18/12/2026). Só o que o Manual permite:
@@ -137,8 +138,53 @@ export function lerDecisaoSite(entrada: unknown): DecisaoLink | null {
   return { motivo: p.data.motivo as DecisaoLink['motivo'], itens: p.data.itens, pergunta: p.data.pergunta ?? null, resposta_sem_link: p.data.resposta_sem_link };
 }
 
-/** Ferramentas oferecidas à conversa: mostrar_site só quando o recurso vale para o ambiente dela. */
-export const ferramentasDaConversa = (recursoAtivo: boolean): FerramentaClaude[] => (recursoAtivo ? [...FERRAMENTAS, FERRAMENTA_MOSTRAR_SITE] : FERRAMENTAS);
+/**
+ * incluir_item_orcamento / confirmar_e_enviar_proposta / consultar_proposta_enviada (Gabriel, 19/12/2026, PR C):
+ * o robô monta e envia a proposta sozinho, SEM participação humana, fase teste. Regra de ouro continua: a IA
+ * nunca escreve preço, medida calculada nem total — só manda código (da tabela cacheada), medida como o cliente
+ * passou e cor/acionamento; quem calcula é sempre o motor (incluirItemRobo = montarItem/gravarItens, mesmo
+ * caminho da tela). Só são oferecidas quando há ao menos um modelo liberado para o robô (tabelaCodigosRobo).
+ */
+export const FERRAMENTA_INCLUIR_ITEM: FerramentaClaude = {
+  name: 'incluir_item_orcamento',
+  description: 'Inclui (ou troca, se o ambiente já tinha item) UM item do orçamento a partir de um modelo pronto liberado. Use SOMENTE um código que esteja na tabela de modelos liberados que você recebeu; nunca invente nem chute um código. Chame uma vez por ambiente, só depois de confirmar com o cliente o modelo e a medida daquele ambiente. Nunca calcule nem informe medida final, área ou preço: isso é sempre o sistema.',
+  input_schema: {
+    type: 'object', additionalProperties: false, required: ['codigo_robo', 'ambiente', 'largura_m', 'altura_m'],
+    properties: {
+      codigo_robo: { type: 'string', description: 'Código exatamente como está na tabela de modelos liberados.' },
+      ambiente: { type: 'string', description: 'Ex.: sala, quarto, sacada. Incluir de novo o mesmo ambiente troca o item.' },
+      largura_m: { type: 'number', description: 'Largura em metros, exatamente como o cliente informou (sem folga: quem soma a folga é o sistema).' },
+      altura_m: { type: 'number', description: 'Altura em metros, exatamente como o cliente informou.' },
+      cor: { type: 'string', description: 'Cor/tecido escolhido, se o cliente já decidiu.' },
+      acionamento: { type: 'string', enum: ['MANUAL', 'MOTORIZADO'] },
+      tipo_medida: { type: 'string', enum: ['MEDIDA_FINAL', 'VAO_BRUTO_DENTRO', 'VAO_BRUTO_FORA'], description: 'Só persiana: vão exato por dentro/fora do vão, ou peça final/não sabe (medida_final, usa como veio).' },
+      lado_comando: { type: 'string', enum: ['DIREITO', 'ESQUERDO'], description: 'Só persiana motorizada ou com cordão, se o cliente tiver preferência.' },
+    },
+  },
+};
+
+export const FERRAMENTA_ENVIAR_PROPOSTA: FerramentaClaude = {
+  name: 'confirmar_e_enviar_proposta',
+  description: 'Monta a proposta de verdade e manda o PDF ao cliente pelo WhatsApp. Chame SÓ depois que o cliente disser claramente "sim"/"pode mandar" a uma confirmação curta sua (ambientes e modelos, sem preço). Nunca chame sem essa confirmação explícita, e nunca mais de uma vez para a mesma proposta.',
+  input_schema: { type: 'object', additionalProperties: false, properties: {} },
+};
+
+export const FERRAMENTA_CONSULTAR_PROPOSTA: FerramentaClaude = {
+  name: 'consultar_proposta_enviada',
+  description: 'Consulta os ambientes e modelos de uma proposta já enviada (sem preço nem total: isso nunca sai da sua boca, nem depois de enviada). Use se o cliente perguntar o que ficou incluído.',
+  input_schema: { type: 'object', additionalProperties: false, properties: {} },
+};
+
+/**
+ * Ferramentas oferecidas à conversa: mostrar_site só quando o recurso vale para o ambiente dela; incluir_item_orcamento
+ * e consultar_proposta_enviada só com ao menos um modelo liberado (catalogoRobo); confirmar_e_enviar_proposta só
+ * depois disso E com a coleta completa (podeEnviarProposta, Gabriel 19/12/2026): nunca aparece de orçamento vazio.
+ */
+export const ferramentasDaConversa = (recursoAtivo: boolean, catalogoRobo: string, podeEnviarProposta: boolean): FerramentaClaude[] => [
+  ...FERRAMENTAS,
+  ...(recursoAtivo ? [FERRAMENTA_MOSTRAR_SITE] : []),
+  ...(catalogoRobo ? [FERRAMENTA_INCLUIR_ITEM, ...(podeEnviarProposta ? [FERRAMENTA_ENVIAR_PROPOSTA] : []), FERRAMENTA_CONSULTAR_PROPOSTA] : []),
+];
 
 // ───────────────────────── ficha ─────────────────────────
 
@@ -299,6 +345,86 @@ async function criarClienteERascunho(c: ContextoFerramentas, manual: string) {
   }
 }
 
+// ───────────────────────── orçamento automático (PR C) ─────────────────────────
+
+/** Orçamento (rascunho) que o robô já criou para esta conversa, se houver. */
+export async function orcamentoDaConversa(db: Banco, conversaId: string): Promise<string | null> {
+  const { rows } = await db.execute(sql`SELECT detalhe->>'orcamentoId' AS id FROM wa_acoes_robo WHERE conversa_id = ${conversaId} AND tipo = 'RASCUNHO_CRIADO' ORDER BY criado_em DESC LIMIT 1`);
+  return (rows[0] as { id: string } | undefined)?.id ?? null;
+}
+
+/**
+ * Trava do Gabriel (19/12/2026, PR C): a ferramenta de enviar a proposta só existe depois que a coleta
+ * está completa (pelo menos um item incluído) — ela nunca aparece para o robô montar o pedido do zero.
+ * A confirmação explícita do cliente (o "sim" antes de chamar) continua sendo do manual, como chamar_gabriel.
+ */
+export async function temItemNoRascunho(db: Banco, conversaId: string): Promise<boolean> {
+  const orcamentoId = await orcamentoDaConversa(db, conversaId);
+  if (!orcamentoId) return false;
+  const { rows } = await db.execute(sql`SELECT 1 FROM orcamento_itens_compostos WHERE orcamento_id = ${orcamentoId} LIMIT 1`);
+  return rows.length > 0;
+}
+
+const esquemaIncluirItem = z.object({
+  codigo_robo: z.string().trim().min(1).max(40),
+  ambiente: z.string().trim().min(1).max(60),
+  largura_m: z.number().positive().max(20),
+  altura_m: z.number().positive().max(20),
+  cor: z.string().trim().max(120).nullish(),
+  acionamento: z.enum(['MANUAL', 'MOTORIZADO']).nullish(),
+  tipo_medida: z.enum(['MEDIDA_FINAL', 'VAO_BRUTO_DENTRO', 'VAO_BRUTO_FORA']).nullish(),
+  lado_comando: z.enum(['DIREITO', 'ESQUERDO']).nullish(),
+});
+
+async function incluirItem(c: ContextoFerramentas, entrada: unknown) {
+  const p = esquemaIncluirItem.safeParse(entrada);
+  if (!p.success) return { ok: false, erro: 'Dados do item inválidos.' };
+  const u = await usuarioDoRobo(c);
+  if (!u) return { ok: false, codigo: 'ERP_INDISPONIVEL', instrucao: 'Não consigo gravar no sistema agora. Continue a coleta e chame internamente se precisar.' };
+  const orcamentoId = await orcamentoDaConversa(c.db, c.conversaId);
+  if (!orcamentoId) return { ok: false, codigo: 'RASCUNHO_AUSENTE', instrucao: 'Ainda não existe um rascunho para esta conversa. Chame criar_cliente_e_rascunho antes.' };
+  let doc;
+  try { doc = await lerNoEscopo(c.db, u, orcamentoId); exigirRascunho(doc); }
+  catch {
+    c.handoff = { motivo: 'PROPOSTA_ROBO', resumo: 'O cliente quer mudar um item de uma proposta que já foi enviada/congelada. Precisa de alguém para fazer a nova versão.' };
+    return { ok: false, codigo: 'ORCAMENTO_JA_ENVIADO', instrucao: 'A equipe já foi chamada para ajustar a proposta. Diga ao cliente uma frase natural, sem citar nome, que já retorna por ali.' };
+  }
+  const entradaItem: EntradaItemRobo = {
+    ambiente: p.data.ambiente, larguraM: p.data.largura_m, alturaM: p.data.altura_m,
+    cor: p.data.cor ?? undefined, acionamento: p.data.acionamento ?? undefined,
+    tipoMedida: p.data.tipo_medida ?? undefined, ladoComando: p.data.lado_comando ?? undefined,
+  };
+  const r = await incluirItemRobo(c.db, u, doc, p.data.codigo_robo, entradaItem);
+  if (!r.ok) return { ok: false, instrucao: r.motivo };
+  return { ok: true, instrucao: 'Item gravado. Nunca diga medida final, área ou preço: isso só sai no PDF, pelo sistema.' };
+}
+
+async function enviarProposta(c: ContextoFerramentas) {
+  const u = await usuarioDoRobo(c);
+  if (!u) return { ok: false, codigo: 'ERP_INDISPONIVEL', instrucao: 'Não consigo enviar agora. Chame internamente.' };
+  const orcamentoId = await orcamentoDaConversa(c.db, c.conversaId);
+  if (!orcamentoId) return { ok: false, codigo: 'RASCUNHO_AUSENTE', instrucao: 'Ainda não há nada montado para enviar.' };
+  try {
+    const r = await enviarPropostaRobo(c.db, c.cfg, u, { lojaId: c.lojaId, conversaId: c.conversaId, orcamentoId });
+    if (r.estado === 'ENVIADA') return { ok: true, instrucao: 'Proposta enviada ao cliente em PDF. Não diga nenhum valor, medida final ou área: está tudo no PDF. Só confirme o envio.' };
+    if (r.estado === 'ERRO') return { ok: false, codigo: 'ERRO', instrucao: 'Falha técnica ao enviar; o sistema tenta de novo sozinho em instantes. Diga ao cliente, em uma frase, que já está providenciando.' };
+    return { ok: false, codigo: r.estado, instrucao: 'Não deu para enviar sozinho; a equipe já foi avisada. Diga ao cliente uma frase natural, sem citar nome, que já retorna por ali.' };
+  } catch (e) {
+    const msg = e instanceof ErroWa || e instanceof ErroOrcamento ? e.message : 'Falha ao enviar a proposta.';
+    return { ok: false, codigo: 'ERRO', instrucao: `Não deu para enviar agora (${msg}). Continue o atendimento e chame internamente se o cliente insistir.` };
+  }
+}
+
+async function consultarProposta(c: ContextoFerramentas) {
+  const orcamentoId = await orcamentoDaConversa(c.db, c.conversaId);
+  if (!orcamentoId) return { ok: false, instrucao: 'Ainda não há proposta para esta conversa.' };
+  const cab = await lerCabecalho(c.db, orcamentoId);
+  if (!cab || cab.status === 'RASCUNHO') return { ok: false, instrucao: 'A proposta ainda não foi enviada.' };
+  const { rows } = await c.db.execute(sql`SELECT ambiente, tipo_item::text AS tipo FROM orcamento_itens_compostos WHERE orcamento_id = ${orcamentoId} ORDER BY ordem`);
+  const itens = (rows as { ambiente: string; tipo: string }[]).map((i) => ({ ambiente: i.ambiente, tipo: i.tipo }));
+  return { ok: true, itens, instrucao: 'Aqui só vão ambientes e tipos. NUNCA diga medida final, área, preço ou total: isso está só no PDF que o cliente já recebeu.' };
+}
+
 // ───────────────────────── execução ─────────────────────────
 
 /** Executa uma ferramenta pedida pelo Claude. Sempre devolve um texto JSON curto (nunca stack, nunca segredo). */
@@ -315,7 +441,10 @@ export async function executarFerramenta(c: ContextoFerramentas, nome: string, e
       const m = z.object({ motivo: z.string().trim().min(1).max(200) }).safeParse(entrada);
       c.encerrar = { motivo: m.success ? m.data.motivo : 'Cliente pediu para parar' };
       r = { ok: true, instrucao: 'Atendimento encerrado. Agradeça em uma frase.' };
-    } else return { texto: JSON.stringify({ ok: false, erro: 'Ferramenta desconhecida.' }), erro: true };
+    } else if (nome === 'incluir_item_orcamento') r = await incluirItem(c, entrada);
+    else if (nome === 'confirmar_e_enviar_proposta') r = await enviarProposta(c);
+    else if (nome === 'consultar_proposta_enviada') r = await consultarProposta(c);
+    else return { texto: JSON.stringify({ ok: false, erro: 'Ferramenta desconhecida.' }), erro: true };
     return { texto: JSON.stringify(r), erro: (r as { ok?: boolean }).ok === false };
   } catch {
     return { texto: JSON.stringify({ ok: false, erro: 'Falha interna ao executar a ferramenta.' }), erro: true };

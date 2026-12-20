@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { exigir } from '../auth/plugin.js';
 import { mensagemErro } from '../cadastros/campos.js';
 import type { UsuarioSessao } from '../auth/sessao.js';
+import { listarPropostasRobo, resumoDiarioPropostasRobo } from '../whatsapp/robo/proposta.js';
 
 /**
  * Campos do robô do WhatsApp nos modelos prontos (Gabriel, 19/12/2026): código curto, chave
@@ -156,6 +157,12 @@ export function registrarModelosRoboApi({ app, r, ErroApi, ler, u }: DepsModelos
     }
     if (!m) throw new ErroApi('Modelo não encontrado (precisa estar ativo e aprovado).', 404, 'NAO_ENCONTRADO');
     return { modelo: { ...m, completo: ehCompleto(m) } };
+  });
+
+  /** Mesma lista da tela "Propostas do robô" (só leitura): nenhuma rota daqui dispara envio. */
+  r.get('/api/v1/propostas-robo', robo, async (req) => {
+    const lojaId = u(req).lojaId;
+    return { propostas: await listarPropostasRobo(app.db, lojaId), resumoDiario: await resumoDiarioPropostasRobo(app.db, lojaId) };
   });
 }
 

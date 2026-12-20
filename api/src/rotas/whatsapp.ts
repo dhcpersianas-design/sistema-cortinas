@@ -4,6 +4,7 @@ import { exigir } from '../auth/plugin.js';
 import { mensagemErro } from '../cadastros/campos.js';
 import { carregarManual } from '../whatsapp/robo/manual.js';
 import { usuarioDoRobo } from '../whatsapp/robo/ferramentas.js';
+import { listarPropostasRobo, resumoDiarioPropostasRobo } from '../whatsapp/robo/proposta.js';
 import { assinaturaValida, verifyTokenValido } from '../whatsapp/meta.js';
 import {
   enviarTexto, ErroWa, lerConfigPainel, lerConversa, lerMidia, listarConversas, listarLog, marcarComoLida, MODOS, MODOS_PROPOSTA, pausarConversa, pausarGeral, resetarConversaTeste,
@@ -152,5 +153,11 @@ export async function rotasWhatsapp(app: FastifyInstance) {
     const q = z.object({ conversaId: z.uuid().optional(), clienteId: z.uuid().optional(), antes: z.iso.datetime({ offset: true }).optional() }).safeParse(req.query);
     if (!q.success) return res.code(400).send({ erro: 'Filtro inválido.' });
     return { acoes: await listarLog(app.db, loja(req), q.data) };
+  });
+
+  /** Propostas do robô (PR C, 19/12/2026): lista + resumo diário, só leitura. Nada aqui dispara envio. */
+  app.get('/api/whatsapp/propostas-robo', adm, async (req) => {
+    const l = loja(req);
+    return { propostas: await listarPropostasRobo(app.db, l), resumoDiario: await resumoDiarioPropostasRobo(app.db, l) };
   });
 }

@@ -122,10 +122,10 @@ afterAll(async () => { usarFetch(null); usarFetchClaude(null); await app.close()
 
 // ───────────────────────── manual v6 ─────────────────────────
 
-describe('manual v7', () => {
+describe('manual v8', () => {
   it('é o manual carregado e não tem endereço nenhum, nem exemplo de domínio', () => {
     const m = carregarManual();
-    expect(m.versao).toBe('v7');
+    expect(m.versao).toBe('v8');
     expect(m.texto).toContain('mostrar_site');
     expect(m.texto).toContain('só existe quando o sistema libera');
     expect(m.texto.toLowerCase()).not.toContain('http');

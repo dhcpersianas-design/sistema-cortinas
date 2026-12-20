@@ -255,5 +255,10 @@
  *            congela a versão (congelarParaRobo, sem a permissão orcamentos.enviar) e manda o PDF pela Meta (enviarDocumento). Idempotente por
  *            orçamento+versão (wa_propostas_robo), nunca envia sem id da Meta, retentativa crescente (1/5/15/60 min) em falha, reprova/retém e avisa o
  *            Gabriel quando algo não fecha. Controle "Proposta automática" em Controles do Atendimento IA. Migração 0098. Manual v3.48.
+ *   0.0.158 Robô decide sozinho mandar a proposta (fase 1 do orçamento automático pelo WhatsApp, PR C — só no número de teste): ferramentas
+ *            incluir_item_orcamento (inclui/troca um item por ambiente, a partir de um código da tabela de modelos liberados, cacheada à parte
+ *            do manual), confirmar_e_enviar_proposta (só existe depois de pelo menos um item incluído; quem decide enviar de verdade continua
+ *            sendo o código, pelas 3 conferências) e consultar_proposta_enviada (nunca traz preço nem total). Aba "Propostas do robô" no
+ *            Atendimento IA e mesma lista pela API da Gabrielly (GET /api/v1/propostas-robo), com resumo diário. Sem migração. Manual do robô v8.
  */
-export const VERSAO_SISTEMA = '0.0.157';
+export const VERSAO_SISTEMA = '0.0.158';
