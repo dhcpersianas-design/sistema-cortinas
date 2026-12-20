@@ -260,5 +260,8 @@
  *            do manual), confirmar_e_enviar_proposta (só existe depois de pelo menos um item incluído; quem decide enviar de verdade continua
  *            sendo o código, pelas 3 conferências) e consultar_proposta_enviada (nunca traz preço nem total). Aba "Propostas do robô" no
  *            Atendimento IA e mesma lista pela API da Gabrielly (GET /api/v1/propostas-robo), com resumo diário. Sem migração. Manual do robô v8.
+ *   0.0.159 Tela "Modelos do robô" (Catálogo, só quem pode editar o catálogo): a rota já existia desde a 0.0.156 mas não tinha tela. Lista os
+ *            modelos prontos (cortina e persiana), código do robô, limites e folga editáveis ali mesmo, e a chave de ligar o robô para aquele
+ *            modelo (só liga com o modelo completo). Sem migração, sem mudar o manual do robô.
  */
-export const VERSAO_SISTEMA = '0.0.158';
+export const VERSAO_SISTEMA = '0.0.159';
