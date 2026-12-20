@@ -7,8 +7,9 @@ import { criarApp } from '../src/app.js';
 /**
  * Campos do robô nos modelos prontos (Gabriel, 19/12/2026): a Gabrielly (API, /api/v1/modelos-robo) completa
  * código, limites e folga de um modelo já cadastrado na tela; só o Presidente (tela "Modelos do robô",
- * /api/modelos-robo) liga a chave liberado_robo, e só quando o modelo está completo. Nunca mexe em preço,
- * produto, acessório nem cria modelo novo.
+ * /api/modelos-robo) liga a chave liberado_robo. Nunca mexe em preço, produto, acessório nem cria modelo
+ * novo. "Completo" (20/12/2026, pedido do Gabriel) só exige o CÓDIGO: limites de largura/altura/área são
+ * um teto opcional por cima do que o sistema já aceita, não uma condição para ligar a chave.
  */
 let pool: pg.Pool;
 let app: FastifyInstance;
@@ -125,6 +126,18 @@ describe('Tela do admin: "Modelos do robô" liga/desliga liberado_robo', () => {
   it('desligar não exige completo', async () => {
     const r = await tela(admin, 'PATCH', `/api/modelos-robo/CORTINA/${modeloCortina}/liberar`, { liberar: false });
     expect(r.statusCode).toBe(200);
+  });
+
+  it('libera com só o código, sem nenhum limite preenchido (Gabriel, 20/12/2026: limite é opcional, não condição)', async () => {
+    const p = await tela(admin, 'POST', '/api/catalogo/modelos-persiana', {
+      nome: 'Rolô Screen sem limite', sku: 'PER-003', acionamento: 'MANUAL', ladoComando: 'DIREITO', possuiBando: false, extras: [],
+    });
+    const id = p.json().id;
+    await g('PATCH', `/api/v1/modelos-robo/PERSIANA/${id}`, { codigoRobo: 'SCREEN-SL' });
+    const lista = (await tela(admin, 'GET', '/api/modelos-robo')).json().modelos;
+    expect(lista.find((m: { id: string }) => m.id === id).completo).toBe(true);
+    const r = await tela(admin, 'PATCH', `/api/modelos-robo/PERSIANA/${id}/liberar`, { liberar: true });
+    expect(r.statusCode, r.body).toBe(200);
   });
 });
 

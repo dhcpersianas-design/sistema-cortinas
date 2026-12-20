@@ -18,10 +18,11 @@ const br = (v: string | null) => (v ? v.replace('.', ',') : '');
 const paraApi = (v: string) => (v.trim() === '' ? null : v.trim().replace(',', '.'));
 
 /**
- * "Modelos do robô" (PR C, 20/12/2026): lista para o Presidente ligar/desligar a chave liberado_robo
- * de cada modelo pronto. A rota já existia desde o PR A (/api/modelos-robo), mas nunca tinha tela —
- * Gabrielly grava código e limites pela API dela; aqui só se confere e se liga a chave, modelo por modelo.
- * Ligar só é aceito com o modelo completo (código + limites; na cortina, também a folga).
+ * "Modelos do robô" (20/12/2026): lista para o Presidente ligar/desligar a chave liberado_robo de cada
+ * modelo pronto, em lista, sem precisar digitar limite nenhum (Gabriel, 20/12/2026) — só o código do robô
+ * é obrigatório para ligar. Os limites de largura/altura/área são um teto OPCIONAL por cima do que o
+ * sistema já aceita: em branco, o robô vende do jeito que o sistema já aceitaria pela tela, sem teto extra.
+ * A rota já existia desde o PR A (/api/modelos-robo), mas nunca tinha tela.
  */
 export function ModelosRobo() {
   const [modelos, setModelos] = useState<ModeloRobo[] | null>(null);
@@ -60,10 +61,11 @@ export function ModelosRobo() {
 
   return (
     <div className="flex flex-col gap-4">
-      <CabecalhoPagina titulo="Modelos do robô" descricao="Quais modelos prontos o robô do WhatsApp pode vender sozinho, e até que tamanho." />
+      <CabecalhoPagina titulo="Modelos do robô" descricao="Quais modelos prontos o robô do WhatsApp pode vender sozinho." />
       <p className="text-xs text-muted-foreground">
-        A Gabrielly grava o código de cada modelo pela API dela; aqui você confere os limites e liga a chave. Qualquer edição aqui desliga a chave de
-        novo — ligue depois de conferir. Limite em branco não deixa ligar, exceto onde não se aplica (área só em persiana, folga só em cortina).
+        A Gabrielly grava o código de cada modelo pela API dela; aqui você só confere e liga a chave — não precisa digitar nenhum limite para ligar.
+        Os limites abaixo são um teto opcional: em branco, o robô vende do jeito que o sistema já aceitaria pela tela, sem teto extra. Qualquer
+        edição aqui desliga a chave de novo — ligue de novo depois de conferir.
       </p>
       <Mensagens erro={erro} />
       {modelos === null ? <p className="text-sm text-muted-foreground">Carregando…</p> : modelos.length === 0 ? (
@@ -90,7 +92,7 @@ export function ModelosRobo() {
                 <tr key={m.id} className="border-t">
                   <td className="px-3 py-2">
                     {m.nome} <Badge className="ml-1">{m.tipo === 'CORTINA' ? 'Cortina' : 'Persiana'}</Badge>
-                    {!m.completo && <Badge className="ml-1 border-amber-500/50">faltam dados</Badge>}
+                    {!m.completo && <Badge className="ml-1 border-amber-500/50">falta código</Badge>}
                   </td>
                   <td className="px-3 py-2">
                     <Input defaultValue={m.codigoRobo ?? ''} disabled={ocupado === m.id} onBlur={(e) => void salvarCampo(m, 'codigoRobo', e.target.value)}
