@@ -25,11 +25,15 @@ export interface ModeloRobo {
 
 const TABELA: Record<TipoModeloRobo, 'modelos_cortina' | 'modelos_persiana'> = { CORTINA: 'modelos_cortina', PERSIANA: 'modelos_persiana' };
 
-/** Tudo que o modelo precisa ter preenchido para a chave liberado_robo poder ligar. */
-export function ehCompleto(m: Pick<ModeloRobo, 'tipo' | 'codigoRobo' | 'larguraMaxM' | 'alturaMaxM' | 'folgaLarguraM' | 'folgaAlturaM'>): boolean {
-  if (!m.codigoRobo || m.larguraMaxM == null || m.alturaMaxM == null) return false;
-  if (m.tipo === 'CORTINA' && (m.folgaLarguraM == null || m.folgaAlturaM == null)) return false;
-  return true;
+/**
+ * Tudo que o modelo precisa ter preenchido para a chave liberado_robo poder ligar (Gabriel, 20/12/2026):
+ * só o código. Os limites de largura/altura/área são um teto OPCIONAL por cima do que o sistema já aceita
+ * — em branco, dentroDosLimitesRobo (proposta.ts) não aplica teto nenhum naquela dimensão, o robô vende
+ * do jeito que o sistema já aceitaria pela tela. Exigir o preenchimento aqui faria o Presidente digitar um
+ * número só para poder ligar a chave, que é exatamente o que ele pediu para não precisar fazer.
+ */
+export function ehCompleto(m: Pick<ModeloRobo, 'codigoRobo'>): boolean {
+  return !!m.codigoRobo;
 }
 
 const numeroOpcional = (rotulo: string, max = 20) => z.union([z.number(), z.string()]).nullish().transform((v, ctx) => {
@@ -186,7 +190,7 @@ export async function rotasModelosRoboTela(app: FastifyInstance) {
     const m = await buscar(app.db, lojaId, p.data.tipo, p.data.id);
     if (!m) return res.code(404).send({ erro: 'Modelo não encontrado.' });
     if (corpo.data.liberar && !ehCompleto(m)) {
-      return res.code(400).send({ erro: 'Faltam dados para liberar: código do robô, limites de largura/altura' + (p.data.tipo === 'CORTINA' ? ' e a folga sobre o vão.' : '.') });
+      return res.code(400).send({ erro: 'Falta o código do robô para liberar este modelo.' });
     }
     await app.db.execute(sql`UPDATE ${sql.raw(TABELA[p.data.tipo])} SET liberado_robo = ${corpo.data.liberar}, atualizado_em = NOW() WHERE id = ${p.data.id} AND loja_id = ${lojaId}`);
     return { id: p.data.id, liberadoRobo: corpo.data.liberar };
