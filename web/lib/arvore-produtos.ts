@@ -22,6 +22,8 @@ export type OpcaoMenu = {
   detalhe?: string;
   /** Título de identificação em destaque acima do rótulo, entre [ ] (modelos de cortina; só interno). */
   destaque?: string | null;
+  /** Ícone do modelo pronto (chave de TipoIcone), mostrado à esquerda da linha. */
+  icone?: { tipo: string; forro?: boolean; motor?: boolean };
   /** Caminho da categoria, do topo para baixo. Vazio = fica na raiz. */
   caminho: string[];
 };

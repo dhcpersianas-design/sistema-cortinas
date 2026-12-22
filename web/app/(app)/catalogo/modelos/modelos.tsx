@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { classeSelect, Mensagens } from '@/components/cadastro/campos';
 import { avisar } from '@/components/aviso-flutuante';
+import { IconeModelo, ROTULO_ICONE } from '@/components/icone-modelo';
 import { SeletorProduto, TituloIdentificacao } from '@/components/seletor-produto';
 import { opcaoProduto } from '@/lib/opcao-produto';
 import { api } from '@/lib/cliente';
@@ -192,9 +193,12 @@ export function ModelosCortina({ aprovador = true }: { aprovador?: boolean }) {
             <Card key={m.id} data-teclado-item className={m.ativo ? '' : 'opacity-60'}>
               <CardContent className="flex flex-col gap-3 p-4">
                 {/* Card enxuto (Gabriel, 09/12/2026): só título [ ], nome em branco/negrito e etiquetas. Detalhes ficam na edição. */}
-                <div className="flex flex-col gap-1 rounded-md bg-zinc-900 px-3 py-2.5">
-                  {m.titulo ? <TituloIdentificacao texto={m.titulo} className="block" /> : <span className="text-sm italic text-muted-foreground">sem título de identificação</span>}
-                  <p className="font-bold leading-snug text-white">{m.nome}</p>
+                <div className="flex items-center gap-3 rounded-md bg-zinc-900 px-3 py-2.5 text-white">
+                  <IconeModelo tipo={m.confeccao} forro={!!m.secundarioSku} motor={ehMotorizado(produto(m.trilhoSku))} titulo={`${ROTULO_ICONE[m.confeccao]}${m.secundarioSku ? ' com forro' : ''}`} className="size-16" />
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    {m.titulo ? <TituloIdentificacao texto={m.titulo} className="block" /> : <span className="text-sm italic text-zinc-400">sem título de identificação</span>}
+                    <p className="text-sm font-bold leading-snug text-white">{m.nome}</p>
+                  </div>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {m.aprovacao === 'PENDENTE' && <Badge className="border-transparent bg-amber-500 px-2.5 py-1 text-xs font-bold text-black">Aguardando aprovação do administrador</Badge>}
