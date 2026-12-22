@@ -296,5 +296,7 @@
  *            chat, social mídia, equipe, empresas, configurações, atalhos, WhatsApp e ajuda): botões, campos, selos de estado, interruptores e cabeçalhos no padrão
  *            do guia B, cores de estado (ok, aviso, erro, info) por variável do tema em claro e escuro. Só visual: nenhuma regra, cálculo ou dado muda.
  *   0.0.177 Correção de tela (vistoria geral): no passo a passo do Novo item, a mensagem de erro (ex.: "Informe o ambiente") espremia os cartões numa coluna estreita. Só visual.
+ *   0.0.178 Vistoria (só tela): os botões flutuantes (Catálogo, Site e Instagram) continuam suspensos, mas ficam quase transparentes e deixam o toque passar quando estão em cima de outro botão ou link (celular e tela curta);
+ *            a Agenda do Atendente não pede mais instalações que ele não pode ver (sem erro 403 silencioso). Zoom do mapa com Ctrl + roda conferido.
  */
-export const VERSAO_SISTEMA = '0.0.177';
+export const VERSAO_SISTEMA = '0.0.178';

@@ -121,7 +121,8 @@ function alertar(lista: EventoAgenda[]) {
   }
 }
 
-export function Agenda({ admin, presidente = false }: { admin: boolean; presidente?: boolean }) {
+/** `verPedidos`: quem não vê pedidos (Atendente) não baixa instalações nem a lista "sem data" (a API recusaria com 403). */
+export function Agenda({ admin, presidente = false, verPedidos = true }: { admin: boolean; presidente?: boolean; verPedidos?: boolean }) {
   const sp = useSearchParams();
   const aberta = sp.get('m');
   const aceite = sp.get('i');
@@ -194,12 +195,12 @@ export function Agenda({ admin, presidente = false }: { admin: boolean; presiden
     (async () => {
       // Sempre atualiza os pacotes da obra (ficam no aparelho para medir e colher o aceite sem internet).
       const pacote = tique ? null : await carregarPacote().catch(() => null); // nas atualizações automáticas só a agenda é buscada
-      const pacoteInst = tique ? null : await carregarInstalacoes().catch(() => null);
+      const pacoteInst = tique || !verPedidos ? null : await carregarInstalacoes().catch(() => null);
       setLocais(await visitasSoNoAparelho().catch(() => []));
       try {
         const r = await chamar<RespostaAgenda>(`/api/agenda?de=${de}&ate=${ate}${responsavel ? `&responsavel=${responsavel}` : ''}`);
         setDados(r); setOffline(null); setErro(null);
-        chamar<{ semData: SemData[] }>('/api/instalacoes?de=2000-01-01&ate=2000-01-01').then((x) => setSemData(x.semData)).catch(() => {});
+        if (verPedidos) chamar<{ semData: SemData[] }>('/api/instalacoes?de=2000-01-01&ate=2000-01-01').then((x) => setSemData(x.semData)).catch(() => {});
       } catch (e) {
         if (e instanceof ErroApi && e.status !== 503) { setErro(e.message); return; }
         setOffline({ medicoes: pacote?.medicoes ?? [], instalacoes: pacoteInst?.instalacoes ?? [], baixadoEm: pacote?.baixadoEm ?? null });

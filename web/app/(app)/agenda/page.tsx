@@ -7,7 +7,7 @@ export default async function PaginaAgenda() {
   const u = await exigirUsuario('medicoes.proprias');
   return (
     <Suspense>
-      <Agenda admin={u.permissoes.includes('medicoes.todas')} presidente={u.perfil === 'ADMIN'} />
+      <Agenda admin={u.permissoes.includes('medicoes.todas')} presidente={u.perfil === 'ADMIN'} verPedidos={u.permissoes.includes('pedidos.proprios')} />
     </Suspense>
   );
 }

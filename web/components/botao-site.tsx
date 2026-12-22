@@ -1,6 +1,7 @@
 'use client';
 import { Globe, Instagram } from 'lucide-react';
 import { usePathname } from 'next/navigation';
+import { useDesviar } from './usa-desviar';
 
 /** Endereço do Instagram a partir do que está cadastrado na empresa (@usuario, usuario, instagram.com/usuario ou link completo). */
 export function enderecoInstagram(valor: string | null): string | null {
@@ -20,6 +21,7 @@ const ESTILO = 'flex size-10 items-center justify-center gap-2 rounded-full bord
  */
 export function BotaoSite({ site, instagram }: { site: string | null; instagram?: string | null }) {
   // No Atendimento IA (WhatsApp), estes botões cobriam a primeira mensagem no celular (correção do Gabriel, 19/12/2026).
+  const [ref, sobre] = useDesviar<HTMLDivElement>();
   const naTelaCheia = usePathname().startsWith('/whatsapp');
   const hrefSite = site ? (/^https?:\/\//i.test(site) ? site : `https://${site}`) : null;
   const hrefInsta = enderecoInstagram(instagram ?? null);
@@ -27,8 +29,9 @@ export function BotaoSite({ site, instagram }: { site: string | null; instagram?
   if ((!hrefSite && !hrefInsta) || naTelaCheia) return null;
   return (
     <div
+      ref={ref}
       style={{ bottom: 'calc(1rem + var(--barra-inferior) + var(--barra-extra, 0px) + env(safe-area-inset-bottom))', left: 'calc(1rem + var(--menu-lateral) + env(safe-area-inset-left))' }}
-      className="fixed z-40 flex items-center gap-2 print:hidden"
+      className={`fixed z-40 flex items-center gap-2 transition-opacity print:hidden ${sobre ? 'pointer-events-none opacity-20' : ''}`}
     >
       {hrefSite && (
         <a href={hrefSite} target="_blank" rel="noopener noreferrer" aria-label="Abrir o site da empresa em nova aba" title="Site da empresa" className={ESTILO}>
