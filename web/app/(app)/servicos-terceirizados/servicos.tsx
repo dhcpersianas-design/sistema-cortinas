@@ -1,9 +1,9 @@
 'use client';
 import { avisarProximidade } from '@/components/logistica';
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { CheckCircle2, CopyCheck, FileText, Pencil, Plus, Table2, Trash2, Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { MenuMais } from '@/components/menu-mais';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent } from '@/components/ui/card';
@@ -189,8 +189,10 @@ export function ServicosTerceirizados() {
       <CabecalhoPagina titulo="Serviços terceirizados" descricao="Instalações de persianas feitas para outra empresa."
         acoes={<>
           <Button onClick={() => { setErro(null); setForm(vazio()); }}><Plus className="size-4" /> Novo serviço</Button>
-          <Link href="/servicos-terceirizados/tabela"><Button variant="outline"><Table2 className="size-4" /> Tabela de instalação</Button></Link>
-          <Link href="/servicos-terceirizados/duplicatas"><Button variant="outline"><CopyCheck className="size-4" /> Reuniões duplicadas</Button></Link>
+          <MenuMais itens={[
+            { rotulo: <span className="flex items-center gap-2"><Table2 className="size-4" /> Tabela de instalação</span>, href: '/servicos-terceirizados/tabela' },
+            { rotulo: <span className="flex items-center gap-2"><CopyCheck className="size-4" /> Reuniões duplicadas</span>, href: '/servicos-terceirizados/duplicatas' },
+          ]} />
         </>} />
 
       <Mensagens erro={erro} />

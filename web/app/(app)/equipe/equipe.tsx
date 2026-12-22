@@ -2,6 +2,7 @@
 import { MULTIEMPRESA_ATIVA } from '@/lib/multiempresa';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { MenuMais } from '@/components/menu-mais';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
@@ -196,10 +197,12 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
               {m.id !== meuId && (
                 <div className="flex flex-wrap gap-2">
                   <Button variant="outline" size="sm" onClick={() => abrirPermissoes(m)} aria-expanded={permAberto === m.id}>Permissões</Button>
-                  <Button variant="outline" size="sm" onClick={() => copiarId(m)}>Copiar ID</Button>
-                  <Button variant="outline" size="sm" onClick={() => redefinir(m)}>Redefinir senha</Button>
-                  <Button variant="outline" size="sm" onClick={() => alterar(m.id, { ativo: !m.ativo })}>{m.ativo ? 'Desativar' : 'Reativar'}</Button>
-                  <Button variant="outline" size="sm" className="text-destructive" onClick={() => excluir(m)}>Excluir</Button>
+                  <MenuMais tamanho="sm" itens={[
+                    { rotulo: 'Copiar ID', onClick: () => copiarId(m) },
+                    { rotulo: 'Redefinir senha', onClick: () => redefinir(m) },
+                    { rotulo: m.ativo ? 'Desativar' : 'Reativar', onClick: () => alterar(m.id, { ativo: !m.ativo }) },
+                    { rotulo: 'Excluir', onClick: () => excluir(m), perigo: true },
+                  ]} />
                 </div>
               )}
               {permAberto === m.id && m.id !== meuId && (

@@ -274,5 +274,7 @@
  *   0.0.163 "Incluir item" do orçamento em menos passos (só tela, o cálculo e as regras não mudam): cortina e persiana passam de 5 para 3 passos
  *            (1 Medidas e modelo, 2 Tecido e trilho / Persiana e cor, 3 Conferir) e o serviço fica em 1 passo só (ambiente e serviços juntos,
  *            sem Avançar). A persiana mostra "Persiana e comando" antes de "Cor e peças". Manual v3.54.
+ *   0.0.164 Botões organizados (só layout): Agenda, Serviços terceirizados, Financeiro e Equipe mostram a ação principal e põem as secundárias no
+ *            botão "Mais"; no celular o fim das telas ganha folga para os botões flutuantes (Site, Instagram, Catálogo, Chat) não taparem o conteúdo. Manual v3.55.
  */
-export const VERSAO_SISTEMA = '0.0.163';
+export const VERSAO_SISTEMA = '0.0.164';
