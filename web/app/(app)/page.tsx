@@ -1,9 +1,8 @@
 import Link from 'next/link';
-import { ClipboardList, TriangleAlert, Plus } from 'lucide-react';
-import { apiServidor, empresaAtual, exigirUsuario } from '@/lib/sessao';
-import { DESCRICAO_PERFIL } from '@/lib/perfis';
-import { VERSAO_SISTEMA } from '@/lib/versao';
-import { AlertaChat, AvisoSemConexao, NaoLidasChat } from './painel-cliente';
+import { Plus } from 'lucide-react';
+import { apiServidor, exigirUsuario } from '@/lib/sessao';
+import { AvisoSemConexao } from './painel-cliente';
+import { ParaFazerAgora, ResumoPendencias, type Acao } from './para-fazer';
 import { MenuInicial, type ModuloMenu, type PreferenciasMenu } from './menu-inicial';
 
 type Modulo = ModuloMenu & { permissao: string };
@@ -49,10 +48,11 @@ function saudacao() {
   return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
 }
 
-type Medicao = { id: string; dataAgendada: string; clienteNome: string; endereco: string | null };
+type Medicao = { id: string; dataAgendada: string; clienteNome: string; endereco: string | null; status?: string };
 type Instalacao = { id: string; numero: string; data: string; clienteNome: string; endereco: string | null; status: string };
 type Reuniao = { id: string; dataInicio: string; titulo: string; local: string | null; status: string };
 type Agenda = { medicoes: Medicao[]; instalacoes: Instalacao[]; reunioes?: Reuniao[]; pendencias: { atrasadas: Medicao[]; aConferir: Medicao[] } };
+type OrcLinha = { id: string; codigo: string; clienteNome: string; total: string | number; enviadoEm: string | null; atualizadoEm: string; quente: boolean };
 type PedidoLinha = { id: string; numero: string; clienteNome: string; status: string; atrasado: boolean; previsaoEntrega: string | null; instalacaoAgendada: string | null };
 
 const STATUS_PEDIDO: Record<string, string> = {
@@ -92,15 +92,16 @@ const Tag = ({ children, cor }: { children: React.ReactNode; cor?: 'marca' | 'pe
 
 export default async function Painel() {
   const u = await exigirUsuario();
-  const { empresa } = await empresaAtual();
   const tem = (p: string) => u.permissoes.includes(p);
   const meus: ModuloMenu[] = MODULOS.filter((m) => tem(m.permissao)).map(({ permissao: _p, ...m }) => m);
   const hoje = hojeISO();
   // Cada bloco só é pedido (e só aparece) se a conta tem a permissão; o servidor confere de novo em cada rota.
-  const [prefsR, agendaR, pedR] = await Promise.all([
+  const [prefsR, agendaR, pedR, orcR, contasR] = await Promise.all([
     apiServidor<{ preferencias: PreferenciasMenu | null }>('/api/preferencias/menu'),
     tem('medicoes.proprias') ? apiServidor<Agenda>(`/api/agenda?de=${hoje}&ate=${hoje}`) : null,
     tem('pedidos.proprios') ? apiServidor<{ pedidos: PedidoLinha[] }>('/api/pedidos?status=ABERTOS&limite=100') : null,
+    tem('orcamentos.proprios') ? apiServidor<{ orcamentos: OrcLinha[] }>('/api/orcamentos?situacao=AGUARDANDO_RETORNO&limite=100') : null,
+    tem('financeiro.gerenciar') ? apiServidor<{ vencidas: number; vencendo: number }>('/api/financeiro/alertas/contagem') : null,
   ]);
   const prefs = prefsR.dados?.preferencias ?? null;
   const agenda = agendaR?.dados ?? null;
@@ -108,7 +109,6 @@ export default async function Painel() {
 
   const atrasadas = agenda?.pendencias.atrasadas ?? [];
   const aConferir = agenda?.pendencias.aConferir ?? [];
-  const atrasados = (pedidos ?? []).filter((p) => p.atrasado).length;
   const listaPed = [...(pedidos ?? [])].sort((a, b) => Number(b.atrasado) - Number(a.atrasado)).slice(0, 4);
   const hojeTxt = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: FUSO }).format(new Date());
 
@@ -118,45 +118,50 @@ export default async function Painel() {
     { t: 'Agenda', href: '/agenda', ok: tem('medicoes.proprias') },
   ];
 
+  // ---- "Para fazer agora": só dados que já existem, cada bloco só com a permissão da conta (o servidor confere de novo).
+  const hora = (iso: string) => new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: FUSO }).format(new Date(iso));
+  const plural = (n: number, um: string, varios: string) => (n === 1 ? `1 ${um}` : `${n} ${varios}`);
+  const nomes = (l: { clienteNome: string }[]) => `${l.slice(0, 2).map((x) => x.clienteNome).join(' e ')}${l.length > 2 ? ' e outros' : ''}`;
+  const reais = (v: string | number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(v));
+  const acoes: Acao[] = [];
+  if (atrasadas.length) acoes.push({ id: 'med-atrasadas', grupo: 'agora', icone: 'medicao', titulo: `${plural(atrasadas.length, 'medição atrasada', 'medições atrasadas')}`, sub: nomes(atrasadas), rotulo: 'Abrir agenda', href: '/agenda' });
+  const pedAtrasados = (pedidos ?? []).filter((p) => p.atrasado);
+  if (pedAtrasados.length === 1) acoes.push({ id: 'ped-atrasado', grupo: 'agora', icone: 'pedido', titulo: `Pedido ${pedAtrasados[0]!.numero} atrasado`, sub: pedAtrasados[0]!.clienteNome, rotulo: 'Ver pedido', href: `/pedidos?p=${pedAtrasados[0]!.id}` });
+  else if (pedAtrasados.length > 1) acoes.push({ id: 'ped-atrasado', grupo: 'agora', icone: 'pedido', titulo: `${pedAtrasados.length} pedidos atrasados`, sub: nomes(pedAtrasados), rotulo: 'Ver pedidos', href: '/pedidos' });
+  const contas = contasR?.dados ?? null;
+  if (contas && contas.vencidas > 0) acoes.push({ id: 'contas-vencidas', grupo: 'agora', icone: 'conta', titulo: plural(contas.vencidas, 'conta vencida', 'contas vencidas'), sub: 'A pagar', rotulo: 'Ver contas', href: '/financeiro' });
+  const doDia: { hora: string; a: Acao }[] = [
+    ...(agenda?.instalacoes ?? []).filter((i) => !/CONCLU|CANCEL/.test(i.status)).map((i) => ({ hora: i.data, a: { id: `ins-${i.id}`, grupo: 'hoje' as const, icone: 'instalacao' as const, titulo: `Instalação · ${hora(i.data)} · ${i.clienteNome}`, sub: i.endereco ?? `Pedido ${i.numero}`, rotulo: 'Abrir', href: '/agenda' } })),
+    ...(agenda?.medicoes ?? []).filter((m) => !m.status || m.status === 'AGENDADA').map((m) => ({ hora: m.dataAgendada, a: { id: `med-${m.id}`, grupo: 'hoje' as const, icone: 'medicao' as const, titulo: `Medição · ${hora(m.dataAgendada)} · ${m.clienteNome}`, sub: m.endereco ?? 'Sem endereço', rotulo: 'Abrir', href: '/agenda' } })),
+    ...(agenda?.reunioes ?? []).filter((r) => !/CANCEL|CONCLU|REALIZ/.test(r.status)).map((r) => ({ hora: r.dataInicio, a: { id: `reu-${r.id}`, grupo: 'hoje' as const, icone: 'reuniao' as const, titulo: `Reunião · ${hora(r.dataInicio)} · ${r.titulo}`, sub: r.local ?? 'Sem local', rotulo: 'Abrir', href: '/agenda' } })),
+  ].sort((x, y) => x.hora.localeCompare(y.hora));
+  acoes.push(...doDia.map((d) => d.a));
+  if (aConferir.length) acoes.push({ id: 'med-conferir', grupo: 'acompanhar', icone: 'conferir', titulo: plural(aConferir.length, 'medição feita espera conferência', 'medições feitas esperam conferência'), sub: nomes(aConferir), rotulo: 'Conferir', href: '/agenda' });
+  const dias = (o: OrcLinha) => Math.floor((Date.now() - new Date(o.enviadoEm ?? o.atualizadoEm).getTime()) / 86_400_000);
+  const parados = (orcR?.dados?.orcamentos ?? []).filter((o) => dias(o) >= 3).sort((x, y) => Number(y.quente) - Number(x.quente) || dias(y) - dias(x)).slice(0, 3);
+  for (const o of parados) acoes.push({ id: `orc-${o.id}`, grupo: 'acompanhar', icone: 'orcamento', titulo: `${o.clienteNome} sem resposta há ${dias(o)} dias`, sub: `${o.codigo} · ${reais(o.total)}`, rotulo: 'Abrir e cobrar', href: `/orcamentos?o=${o.id}` });
+  if (contas && contas.vencendo > 0) acoes.push({ id: 'contas-vencendo', grupo: 'acompanhar', icone: 'conta', titulo: plural(contas.vencendo, 'conta vence', 'contas vencem') + ' em até 2 dias', sub: 'A pagar', rotulo: 'Ver contas', href: '/financeiro' });
+
   return (
     <div className="entrar">
       <AvisoSemConexao />
-      <section className="mb-5">
-        <p className="mb-1 text-sm font-medium text-muted-foreground first-letter:uppercase">{hojeTxt}</p>
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-          {saudacao()}, <span className="texto-marca">{empresa?.nome ?? u.nome.split(' ')[0]}</span>
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">{DESCRICAO_PERFIL[u.perfil]}</p>
-        <p className="mt-0.5 text-[11px] text-muted-foreground/70">Ver. {VERSAO_SISTEMA}</p>
-      </section>
-
-      <div className="mb-5 flex flex-wrap gap-2">
-        {atalhos.filter((a) => a.ok).map((a) => (
-          <Link key={a.href} href={a.href} className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold ${a.principal ? 'bg-primary text-primary-foreground' : 'border bg-card'}`}>
-            {a.principal && <Plus className="size-4" aria-hidden />}{a.t}
-          </Link>
-        ))}
-        {tem('chat.usar') && (
-          <Link href="/chat" className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border bg-card px-4 text-sm font-semibold">
-            Chat<span className="empty:hidden rounded-full bg-red-600 px-1.5 text-xs font-bold text-white"><NaoLidasChat /></span>
-          </Link>
-        )}
-      </div>
-
-      <div className="mb-5 flex flex-col gap-2">
-        {tem('chat.usar') && <AlertaChat />}
-        {atrasadas.length > 0 && (
-          <Link href="/agenda" className="flex min-h-11 items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-sm">
-            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-            <span>{atrasadas.length === 1 ? '1 medição atrasada' : `${atrasadas.length} medições atrasadas`}: {atrasadas.slice(0, 2).map((m) => m.clienteNome).join(' e ')}{atrasadas.length > 2 ? ' e outras' : ''}</span>
-          </Link>
-        )}
-        {aConferir.length > 0 && (
-          <Link href="/agenda" className="flex min-h-11 items-start gap-3 rounded-xl border bg-card px-4 py-2.5 text-sm">
-            <ClipboardList className="mt-0.5 size-4 shrink-0" aria-hidden />
-            <span>{aConferir.length === 1 ? '1 medição feita espera conferência' : `${aConferir.length} medições feitas esperam conferência`}</span>
-          </Link>
-        )}
+      <div className="mb-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.55fr)] lg:items-start">
+        <section className="relative overflow-hidden rounded-3xl border p-6 shadow-[var(--sombra)] sm:p-7"
+          style={{ backgroundImage: 'linear-gradient(135deg, color-mix(in srgb, var(--marca-1) 20%, transparent), color-mix(in srgb, var(--marca-2) 6%, transparent) 55%, transparent), linear-gradient(var(--card), var(--card))' }}>
+          <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground">{hojeTxt}</p>
+          <h1 className="mt-2 text-3xl font-semibold leading-[1.05] sm:text-4xl">
+            {saudacao()},<br /><span className="texto-marca">{u.nome.split(' ')[0]}</span>
+          </h1>
+          <p className="mt-3 max-w-sm text-sm text-foreground/80"><ResumoPendencias acoes={acoes} /></p>
+          <div className="mt-6 flex flex-wrap gap-2">
+            {atalhos.filter((a) => a.ok).map((a) => (
+              <Link key={a.href} href={a.href} className={`inline-flex min-h-11 items-center gap-1.5 rounded-md px-4 text-sm font-semibold shadow-sm transition-colors ${a.principal ? 'bg-primary text-primary-foreground hover:bg-primary/90' : 'border bg-card hover:bg-muted'}`}>
+                {a.principal && <Plus className="size-4" aria-hidden />}{a.t}
+              </Link>
+            ))}
+          </div>
+        </section>
+        <ParaFazerAgora acoes={acoes} />
       </div>
 
       <div className="grid gap-3">

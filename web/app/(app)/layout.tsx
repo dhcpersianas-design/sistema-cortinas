@@ -24,7 +24,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
   if (!empresa) redirect('/login');
   const { dados: atalhos } = await apiServidor<{ teclas: Record<string, string> }>('/api/atalhos');
   return (
-    <div className="min-h-dvh lg:pl-64">
+    <div className="min-h-dvh lg:pl-[18rem]">
       {/* Cor do sistema desta empresa (muda sozinha ao trocar de empresa). */}
       <style dangerouslySetInnerHTML={{ __html: cssDaEmpresa(empresa) }} />
       <MenuLateral categorias={categoriasDaConta(u.permissoes)} empresa={empresa} nome={u.nome} rotuloPerfil={NOMES_PERFIL[u.perfil]} acessoTotal={u.perfil === 'ADMIN'} />

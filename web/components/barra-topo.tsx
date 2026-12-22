@@ -32,9 +32,9 @@ export function BarraTopo({ nome, perfil, empresa, empresas }: PropsTopo) {
     else router.push('/');
   }
 
-  const botao = 'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-sm font-medium sm:px-3 transition-colors hover:bg-muted';
+  const botao = 'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border bg-card px-2.5 text-sm font-semibold shadow-sm transition-colors hover:bg-muted sm:px-3.5';
   return (
-    <header className="sticky top-0 z-30 border-b bg-card/75 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+    <header className="sticky top-0 z-30 bg-background/90 pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-1 px-2 sm:gap-2 sm:px-6">
         <button type="button" onClick={voltar} className={botao} aria-label="Voltar para a tela anterior">
           <ArrowLeft className="size-5" aria-hidden />
@@ -42,7 +42,7 @@ export function BarraTopo({ nome, perfil, empresa, empresas }: PropsTopo) {
         </button>
         <Link
           href="/"
-          className={cn(botao, naInicial ? 'bg-accent text-accent-foreground hover:bg-accent' : '')}
+          className={cn(botao, naInicial && 'border-[color:var(--marca-1)]/45 bg-[color-mix(in_srgb,var(--marca-1)_12%,var(--card))] hover:bg-[color-mix(in_srgb,var(--marca-1)_16%,var(--card))]')}
           aria-current={naInicial ? 'page' : undefined}
         >
           <House className="size-5" aria-hidden />
@@ -93,9 +93,9 @@ function MenuUsuario({ nome, perfil }: Props) {
         aria-expanded={aberto}
         aria-haspopup="menu"
         aria-label="Menu do usuário: tema e sair"
-        className="flex shrink-0 items-center gap-2 rounded-full p-1 transition-colors hover:bg-muted sm:pr-3"
+        className="flex shrink-0 items-center gap-2 rounded-full border bg-card p-0.5 shadow-sm transition-colors hover:bg-muted sm:pr-3"
       >
-        <span className="faixa-marca flex size-9 items-center justify-center rounded-full text-sm font-semibold text-white shadow-marca">
+        <span className="faixa-marca flex size-9 items-center justify-center rounded-full text-sm font-bold shadow-marca">
           {iniciais(nome)}
         </span>
         <span className="hidden max-w-32 truncate text-sm font-medium lg:inline">{nome.split(' ')[0]}</span>

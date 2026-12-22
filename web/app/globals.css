@@ -1,74 +1,76 @@
 @import "tailwindcss";
 
 /*
- * Identidade visual DHC (logo: coral #EC5242 → pêssego #F2915A).
- * Dois temas (Gabriel, 30/11/2026, sem azul): claro em tons de areia (padrão) e escuro cinza quase preto.
- * O sol/lua na barra do topo troca o tema (fica salvo no aparelho). A classe .dark no <html> é aplicada por um
- * script no <head> antes de desenhar a tela (sem piscar).
+ * Visual "Obsidiana" (Gabriel, 22/12/2026): neutros frios de alto contraste, cantos grandes, brilho suave do destaque no fundo
+ * e botões com profundidade. Coral da logo (#EE4A34 → #FF9159) só em detalhes. Dois temas: claro (padrão) e escuro.
+ * Tudo que é "cor da marca" sai de --marca-1/--marca-2, que a empresa pode trocar (lib/cores-empresa.ts): fundo, brilho,
+ * menu e botões acompanham sozinhos. A classe .dark no <html> é aplicada por um script no <head> (sem piscar).
  */
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   color-scheme: light;
-  /* Claro (padrão): areia, minimalista. Nada de azul. */
-  --background: #f4efe6;
-  --foreground: #2e2924;
-  --card: #fbf8f3;
-  --card-foreground: #2e2924;
-  --primary: #3b342d;
-  --primary-foreground: #fbf8f3;
-  --muted: #ece5d9;
-  --muted-foreground: #7b7064;
-  --border: #e3d9ca;
-  --input: #d5c8b5;
-  --ring: #e8735a;
-  --destructive: #c8372d;
-  --accent: #efe7da;
-  --accent-foreground: #3b342d;
-  --marca-1: #ec5242;
-  --marca-2: #f2915a;
-  --estrela: #f2915a;
+  --background: #e9eaed;
+  --foreground: #101216;
+  --card: #fbfbfc;
+  --card-foreground: #101216;
+  --primary: #14161a;
+  --primary-foreground: #ffffff;
+  --muted: #e1e3e8;
+  --muted-foreground: #565d6b;
+  --border: #d6d9e0;
+  --input: #c3c7d0;
+  --ring: #ee4a34;
+  --destructive: #c4301f;
+  --accent: #e3e5ea;
+  --accent-foreground: #101216;
+  --marca-1: #ee4a34;
+  --marca-2: #ff9159;
+  --on-marca: #ffffff;
+  --estrela: #ff9159;
   /* Card favorito: pêssego bem claro da logo. */
-  --favorito: #fcebdd;
-  --favorito-borda: #f2c9a8;
-  --icone-favorito: #fbdcc6;
-  --sombra: 0 1px 2px rgb(60 45 30 / 0.05), 0 4px 14px -6px rgb(60 45 30 / 0.10);
-  --sombra-forte: 0 2px 4px rgb(60 45 30 / 0.06), 0 14px 32px -12px rgb(60 45 30 / 0.24);
-  /* fundo desenhado: lâminas de persiana bem claras */
-  --desenho: rgb(70 52 34 / 0.045);
-  --brilho: rgb(242 145 90 / 0.10);
-  --radius: 0.75rem;
+  --favorito: #fdebe4;
+  --favorito-borda: #f6c7b8;
+  --icone-favorito: #fbd9cd;
+  --sombra: 0 1px 2px rgb(20 22 30 / 0.05), 0 6px 18px -10px rgb(20 22 30 / 0.18);
+  --sombra-forte: 0 2px 4px rgb(20 22 30 / 0.06), 0 18px 40px -18px rgb(20 22 30 / 0.34);
+  --desenho: transparent;
+  --brilho: rgb(255 120 80 / 0.22);
+  --radius: 0.875rem;
 }
 
 .dark {
   color-scheme: dark;
-  /* Escuro: cinza quase preto, textos brancos, títulos no laranja da logo. Nada de azul. */
-  --background: #121212;
-  --foreground: #ffffff;
-  --card: #1c1b1a;
-  --card-foreground: #ffffff;
-  --primary: #f5f2ee;
-  --primary-foreground: #121212;
-  --muted: #242322;
-  --muted-foreground: #b4aea7;
-  --border: #2d2b29;
-  --input: #3a3735;
-  --ring: #f2915a;
-  --destructive: #f87171;
-  --accent: #262422;
-  --accent-foreground: #ffffff;
-  --estrela: #f2915a;
-  --favorito: #2a1f19;
+  --background: #0a0b0d;
+  --foreground: #f4f5f7;
+  --card: #14161a;
+  --card-foreground: #f4f5f7;
+  --primary: #f4f5f7;
+  --primary-foreground: #0a0b0d;
+  --muted: #1d2025;
+  --muted-foreground: #a9afba;
+  --border: #272b32;
+  --input: #383d46;
+  --ring: #ff6a52;
+  --destructive: #ff8a80;
+  --accent: #21252b;
+  --accent-foreground: #f4f5f7;
+  --marca-1: #ff5b45;
+  --marca-2: #ffa06b;
+  --on-marca: #0a0b0d;
+  --estrela: #ffa06b;
+  --favorito: #2a1d18;
   --favorito-borda: #5a3424;
   --icone-favorito: #3a2519;
-  --sombra: 0 1px 2px rgb(0 0 0 / 0.45), 0 4px 16px -6px rgb(0 0 0 / 0.55);
-  --sombra-forte: 0 2px 4px rgb(0 0 0 / 0.45), 0 16px 36px -12px rgb(0 0 0 / 0.75);
-  --desenho: rgb(255 255 255 / 0.03);
-  --brilho: rgb(236 82 66 / 0.08);
+  --sombra: 0 1px 2px rgb(0 0 0 / 0.5), 0 8px 22px -10px rgb(0 0 0 / 0.7);
+  --sombra-forte: 0 2px 4px rgb(0 0 0 / 0.5), 0 20px 44px -16px rgb(0 0 0 / 0.85);
+  --desenho: transparent;
+  --brilho: rgb(255 91 69 / 0.18);
 }
 
 @theme inline {
-  --font-sans: var(--fonte-montserrat), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--fonte-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-titulo: var(--fonte-sora), var(--fonte-inter), ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -88,6 +90,7 @@
   --radius-md: var(--radius);
   --radius-lg: calc(var(--radius) + 4px);
   --radius-xl: calc(var(--radius) + 8px);
+  --radius-2xl: calc(var(--radius) + 8px);
   --shadow-sm: var(--sombra);
   --shadow-marca: var(--sombra-forte);
 }
@@ -103,8 +106,11 @@ body {
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
-/* Fundo levemente desenhado: linhas finas como lâminas de persiana, que somem para baixo,
-   e um brilho suave no topo. Fica atrás de tudo e não interfere nos cliques. */
+/* Títulos em Sora, justos. */
+h1, h2, .font-titulo { font-family: var(--font-titulo); letter-spacing: -0.03em; }
+
+/* Fundo: dois brilhos suaves do destaque (topo à direita e canto inferior esquerdo). É só um degradê estático,
+   fixo atrás de tudo, sem animação e sem desfoque: custo zero de desempenho. Não interfere nos cliques. */
 body::before {
   content: "";
   position: fixed;
@@ -112,10 +118,8 @@ body::before {
   z-index: -1;
   pointer-events: none;
   background-image:
-    radial-gradient(70rem 26rem at 85% -10rem, var(--brilho), transparent 70%),
-    repeating-linear-gradient(180deg, var(--desenho) 0 1px, transparent 1px 18px);
-  -webkit-mask-image: linear-gradient(180deg, #000 0%, rgb(0 0 0 / 0.35) 45%, transparent 85%);
-  mask-image: linear-gradient(180deg, #000 0%, rgb(0 0 0 / 0.35) 45%, transparent 85%);
+    radial-gradient(60rem 34rem at 78% -8rem, var(--brilho), transparent 70%),
+    radial-gradient(40rem 26rem at 0% 100%, color-mix(in srgb, var(--marca-2) 12%, transparent), transparent 70%);
 }
 
 * { border-color: var(--border); }
@@ -126,7 +130,7 @@ body::before {
 select, input, textarea { accent-color: var(--primary); }
 
 /* Faixa com o degradê da logo. */
-.faixa-marca { background-image: linear-gradient(90deg, var(--marca-1), var(--marca-2)); }
+.faixa-marca { background-image: linear-gradient(135deg, var(--marca-1), var(--marca-2)); color: var(--on-marca); }
 .texto-marca {
   background-image: linear-gradient(90deg, var(--marca-1), var(--marca-2));
   -webkit-background-clip: text;
@@ -136,6 +140,52 @@ select, input, textarea { accent-color: var(--primary); }
 
 /* Card favorito (tela inicial): fundo pêssego claro / marrom quente no escuro. */
 .card-favorito { background-color: var(--favorito); border-color: var(--favorito-borda); }
+
+/* ---------- Menu lateral: itens que acendem na cor da marca ----------
+   O item da tela atual e o item sob o mouse/foco usam o mesmo destaque: um degradê suave atrás do nome e o quadradinho do
+   ícone preenchido com a cor da marca. A entrada é um fade (só opacidade, 220 ms; sem animar layout). */
+.nav-item { position: relative; isolation: isolate; }
+.nav-item::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--marca-1) 16%, transparent), transparent 92%);
+  opacity: 0; transition: opacity 220ms ease;
+}
+.nav-item:hover::before, .nav-item:focus-visible::before, .nav-item[data-ativo='true']::before { opacity: 1; }
+.nav-item:hover, .nav-item:focus-visible, .nav-item[data-ativo='true'] { color: var(--foreground); }
+.nav-ico {
+  position: relative; isolation: isolate; display: grid; flex: none; place-items: center;
+  width: 2rem; height: 2rem; border-radius: 0.65rem; background: var(--muted); color: var(--muted-foreground);
+  transition: color 220ms ease, box-shadow 220ms ease;
+}
+.nav-ico::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+  background-image: linear-gradient(135deg, var(--marca-1), var(--marca-2));
+  opacity: 0; transition: opacity 220ms ease;
+}
+.nav-item:hover .nav-ico, .nav-item:focus-visible .nav-ico, .nav-item[data-ativo='true'] .nav-ico {
+  color: var(--on-marca); box-shadow: 0 6px 16px -6px var(--marca-1);
+}
+.nav-item:hover .nav-ico::before, .nav-item:focus-visible .nav-ico::before, .nav-item[data-ativo='true'] .nav-ico::before { opacity: 1; }
+/* Barra inferior do celular: o destaque é um bloco inteiro (não um degradê para a direita). */
+.nav-aba::before { background: color-mix(in srgb, var(--marca-1) 14%, transparent); }
+.nav-sub { position: relative; isolation: isolate; }
+.nav-sub::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+  background-image: linear-gradient(135deg, var(--marca-1), var(--marca-2)); opacity: 0; transition: opacity 220ms ease;
+}
+.nav-sub:hover::before, .nav-sub:focus-visible::before, .nav-sub[data-ativo='true']::before { opacity: 1; }
+.nav-sub:hover, .nav-sub:focus-visible, .nav-sub[data-ativo='true'] { color: var(--on-marca); }
+
+/* Botão de ação com a marca: degradê e brilho (ação principal da tela). */
+.btn-marca {
+  background-image: linear-gradient(135deg, var(--marca-1), var(--marca-2)); color: var(--on-marca);
+  box-shadow: 0 10px 26px -10px var(--marca-1);
+}
+.btn-marca:hover { filter: brightness(1.06); }
+
+/* Início: lista "Para fazer agora". */
+.fila-grupo { display: flex; align-items: center; gap: 0.5rem; padding: 0.9rem 0 0.25rem; font-size: 11px; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted-foreground); }
+.fila-grupo:first-child { padding-top: 0.15rem; }
 
 /* Tema escuro: títulos dos menus e das seções no degradê laranja da logo. */
 .dark .titulo-menu,
@@ -195,10 +245,10 @@ select, input, textarea { accent-color: var(--primary); }
 }
 
 /* Altura da barra inferior do menu no celular (0 no PC); os botões flutuantes sobem por cima dela. */
-:root { --barra-inferior: 4.5rem; }
+:root { --barra-inferior: 5.75rem; }
 :root { --menu-lateral: 0px; }
 @media (max-width: 1023px) { html.com-barra-resumo { --barra-extra: 4rem; } }
-@media (min-width: 1024px) { :root { --barra-inferior: 0px; --menu-lateral: 16rem; } }
+@media (min-width: 1024px) { :root { --barra-inferior: 0px; --menu-lateral: 17rem; } }
 
 /* ---------- Ajuste para celular (Ver. 0.0.73) ---------- */
 /* Grade sem colunas definidas deixa o conteúdo largo empurrar a tela para o lado: filhos podem encolher. */

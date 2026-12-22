@@ -287,5 +287,8 @@
  *   0.0.172 Do orçamento ao pedido com menos cliques (só caminho, sem regra nova nem migração): ao aprovar, o painel já vem preenchido e dá para
  *            registrar o sinal e liberar as compras na mesma ação; no pedido, "Marcar todas como enviadas" e "Chegou tudo"; a lista de pedidos
  *            mostra o próximo passo (e resolve enviar/receber ali); agendar a instalação já vem com instalador e data sugeridos. Manual v3.60 (seção 9.49, que o manual chama de 0.0.170).
+ *   0.0.173 Visual novo "Obsidiana" (base, menu e Início): cores neutras de alto contraste, fontes Inter e Sora, cantos maiores, fundo com brilho suave da cor da empresa,
+ *            botões com profundidade, menu lateral flutuante em que cada item acende com fade ao passar o mouse, barra inferior flutuante no celular e Início com
+ *            "Para fazer agora" (lista única com o botão que resolve). O balão flutuante do chat saiu da tela (o chat segue no menu, com o número de não lidas); ficam Catálogo, Site e Instagram. Só visual. Menu com os itens e ícones à mostra, busca única no topo (cliente, orçamento, pedido) e fundo contínuo.
  */
-export const VERSAO_SISTEMA = '0.0.172';
+export const VERSAO_SISTEMA = '0.0.173';

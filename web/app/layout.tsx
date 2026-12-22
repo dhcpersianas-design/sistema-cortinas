@@ -24,22 +24,14 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: 'cover',
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f4efe6' },
-    { media: '(prefers-color-scheme: dark)', color: '#121212' },
+    { media: '(prefers-color-scheme: light)', color: '#e9eaed' },
+    { media: '(prefers-color-scheme: dark)', color: '#0a0b0d' },
   ],
 };
 
-// Mesma fonte da proposta em PDF (arquivos locais: não depende de internet no build).
-const montserrat = localFont({
-  variable: '--fonte-montserrat',
-  display: 'swap',
-  src: [
-    { path: './fontes/Montserrat-Regular.ttf', weight: '400' },
-    { path: './fontes/Montserrat-Medium.ttf', weight: '500' },
-    { path: './fontes/Montserrat-SemiBold.ttf', weight: '600' },
-    { path: './fontes/Montserrat-Bold.ttf', weight: '700' },
-  ],
-});
+// Fontes do visual Obsidiana (arquivos locais, variáveis, só o conjunto latino: não depende de internet no build).
+const inter = localFont({ variable: '--fonte-inter', display: 'swap', src: './fontes/Inter-Variable.woff2', weight: '100 900' });
+const sora = localFont({ variable: '--fonte-sora', display: 'swap', src: './fontes/Sora-Variable.woff2', weight: '100 800' });
 
 /** Aplica o tema antes de desenhar a tela: claro (areia) por padrão; escuro só se escolhido no sol/lua. */
 const SCRIPT_TEMA = `(function(){try{document.documentElement.classList.toggle('dark',localStorage.getItem('tema')==='escuro')}catch(e){}})()`;
@@ -50,7 +42,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   try { icone = (await apiServidor<typeof icone>('/api/app-icone/info')).dados ?? icone; } catch { /* sem API: ícone padrão */ }
   const personalizado = !!icone.lojaId && icone.versao > 0;
   return (
-    <html lang="pt-BR" className={montserrat.variable} suppressHydrationWarning>
+    <html lang="pt-BR" className={`${inter.variable} ${sora.variable}`} suppressHydrationWarning>
       <head>
         <link rel="manifest" href={personalizado ? `/manifesto?e=${icone.lojaId}&v=${icone.versao}` : '/manifesto'} />
         {personalizado && <link rel="apple-touch-icon" href={`/api/app-icone/${icone.lojaId}/192?v=${icone.versao}`} />}

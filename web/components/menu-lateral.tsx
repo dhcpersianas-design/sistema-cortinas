@@ -9,6 +9,7 @@ import { MarcaEmpresa } from '@/components/marca-empresa';
 import type { EmpresaAtual } from '@/lib/sessao-tipos';
 import type { CategoriaMenu, IconeMenu } from '@/lib/menu-categorias';
 import { api } from '@/lib/cliente';
+import { useNaoLidasChat } from '@/lib/chat-aviso';
 import { cn } from '@/lib/utils';
 import { VERSAO_SISTEMA } from '@/lib/versao';
 
@@ -55,6 +56,7 @@ export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTot
   const [clicado, setClicado] = useState<string | null>(null);
   const [gaveta, setGaveta] = useState(false);
   const [busca, setBusca] = useState('');
+  const naoLidasChat = useNaoLidasChat();
   const chaveAtual = useMemo(() => itemAtual(categorias, pathname, sp, clicado), [categorias, pathname, sp, clicado]);
   const categoriaAtual = chaveAtual ? chaveAtual.split('|')[0] : null;
   const chaveQuery = sp.toString();
@@ -97,7 +99,7 @@ export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTot
 
   function alternar(id: string) { setAbertas((a) => (a.includes(id) ? a.filter((x) => x !== id) : [...a, id])); }
 
-  const linha = 'flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors hover:bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring';
+  const linha = 'nav-item flex min-h-11 w-full items-center gap-3 rounded-xl px-2 text-sm font-medium text-foreground/85 outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
   const conteudo = (
     <div className="flex h-full flex-col gap-3 p-3">
@@ -111,7 +113,7 @@ export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTot
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
         <input
           type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar no menu…" aria-label="Buscar no menu"
-          className="h-10 w-full rounded-xl border-0 bg-muted pl-9 pr-3 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-10 w-full rounded-xl border border-transparent bg-muted pl-9 pr-3 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
         />
       </div>
       <nav className="-mx-1 flex-1 space-y-0.5 overflow-y-auto px-1" aria-label="Menu principal">
@@ -121,8 +123,12 @@ export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTot
           if (c.href && !c.itens.length) {
             const on = chaveAtual === `${c.id}|`;
             return (
-              <Link key={c.id} href={c.href} onClick={() => setClicado(`${c.id}|`)} aria-current={on ? 'page' : undefined} className={cn(linha, on && 'bg-accent text-accent-foreground')}>
-                <Icone className={cn('size-5 shrink-0', on && 'text-[var(--marca-1)]')} aria-hidden /> {c.titulo}
+              <Link key={c.id} href={c.href} onClick={() => setClicado(`${c.id}|`)} aria-current={on ? 'page' : undefined} data-ativo={on} className={cn(linha, on && 'font-semibold')}>
+                <span className="nav-ico"><Icone className="size-[18px]" aria-hidden /></span>
+                <span className="flex-1">{c.titulo}</span>
+                {c.id === 'chat' && naoLidasChat > 0 && (
+                  <span aria-label={`${naoLidasChat} mensagens não lidas`} className="flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1.5 text-[11px] font-bold text-[#fff] dark:text-[#2a0a07]">{naoLidasChat > 99 ? '99+' : naoLidasChat}</span>
+                )}
               </Link>
             );
           }
@@ -130,8 +136,8 @@ export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTot
           const daCategoria = c.id === categoriaAtual;
           return (
             <div key={c.id}>
-              <button type="button" onClick={() => alternar(c.id)} aria-expanded={aberta} className={cn(linha, daCategoria && 'bg-accent text-accent-foreground')}>
-                <Icone className={cn('size-5 shrink-0', daCategoria && 'text-[var(--marca-1)]')} aria-hidden />
+              <button type="button" onClick={() => alternar(c.id)} aria-expanded={aberta} data-ativo={daCategoria} className={cn(linha, daCategoria && 'font-semibold')}>
+                <span className="nav-ico"><Icone className="size-[18px]" aria-hidden /></span>
                 <span className="flex-1 text-left">{c.titulo}</span>
                 {c.id === 'financeiro' && alertas.total > 0 && (
                   <span title={`${alertas.total} conta(s) a pagar vencendo em até 2 dias ou vencida(s)`} aria-label={`${alertas.total} contas a pagar vencendo ou vencidas`}
@@ -142,22 +148,22 @@ export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTot
                 {aberta ? <ChevronDown className="size-4 text-muted-foreground" aria-hidden /> : <ChevronRight className="size-4 text-muted-foreground" aria-hidden />}
               </button>
               {aberta && (
-                <ul className="ml-[1.65rem] mt-0.5 space-y-0.5 border-l-2 border-border pl-2.5">
+                <ul className="ml-[1.45rem] mt-0.5 space-y-0.5 border-l-2 border-border pl-2.5">
                   {c.itens.map((i) => {
                     const on = chaveAtual === `${c.id}|${i.titulo}`;
                     return (
                       <li key={i.titulo}>
                         {i.grupo && !termo && (
-                          <p className="px-3 pb-0.5 pt-2 text-[11px] font-extrabold uppercase tracking-wide text-foreground/80">{i.grupo}</p>
+                          <p className="px-3 pb-0.5 pt-2 text-[11px] font-extrabold uppercase tracking-[0.12em] text-foreground/80">{i.grupo}</p>
                         )}
                         {i.novaAba ? (
                           <a href={i.href} target="_blank" rel="noopener noreferrer"
-                            className="flex min-h-10 items-center rounded-lg px-3 text-[13px] text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                            className="nav-sub flex min-h-10 items-center rounded-lg px-3 text-[13px] text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
                             {i.titulo}
                           </a>
                         ) : (
                         <Link href={i.href} onClick={() => setClicado(`${c.id}|${i.titulo}`)} aria-current={on ? 'page' : undefined}
-                          className={cn('flex min-h-10 items-center rounded-lg px-3 text-[13px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring', on ? 'faixa-marca font-semibold text-white' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}>
+                          data-ativo={on} className={cn('nav-sub flex min-h-10 items-center rounded-lg px-3 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring', on ? 'font-semibold' : 'text-muted-foreground')}>
                           {i.titulo}
                         </Link>
                         )}
@@ -183,32 +189,33 @@ export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTot
   return (
     <>
       {/* PC: fixo à esquerda */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r bg-card print:hidden lg:block">{conteudo}</aside>
+      <aside className="fixed inset-y-4 left-4 z-30 hidden w-64 overflow-hidden rounded-3xl border bg-card shadow-marca print:hidden lg:block">{conteudo}</aside>
 
       {/* Celular: gaveta */}
       {gaveta && (
         <div className="fixed inset-0 z-[55] lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
           <button data-sl="fundo" type="button" aria-label="Fechar menu" className="absolute inset-0 bg-black/50" onClick={() => setGaveta(false)} />
-          <div data-sl="esq" className="absolute inset-y-0 left-0 w-[85%] max-w-80 bg-card pt-[env(safe-area-inset-top)] shadow-2xl">{conteudo}</div>
+          <div data-sl="esq" className="absolute inset-y-0 left-0 w-[85%] max-w-80 rounded-r-3xl bg-card pt-[env(safe-area-inset-top)] shadow-2xl">{conteudo}</div>
         </div>
       )}
 
       {/* Celular: barra inferior */}
-      <nav aria-label="Atalhos" className="fixed inset-x-0 bottom-0 z-30 flex h-[calc(4.5rem+env(safe-area-inset-bottom))] items-start justify-around border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl print:hidden lg:hidden">
+      <nav aria-label="Atalhos" className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 flex h-[4.25rem] items-center justify-around rounded-3xl border bg-card px-1 shadow-marca print:hidden lg:hidden">
         {rapidos.map((c) => {
           const Icone = ICONES[c.icone];
           const on = c.id === categoriaAtual;
           const destino = c.href ?? c.itens[0]?.href ?? '/';
           return (
             <Link key={c.id} href={destino} aria-current={on ? 'page' : undefined}
-              className={cn('flex h-[4.5rem] min-w-16 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium outline-none focus-visible:bg-muted', on ? 'text-[var(--marca-1)]' : 'text-muted-foreground')}>
-              <Icone className="size-6" aria-hidden /> {c.titulo}
+              data-ativo={on} className={cn('nav-item nav-aba relative flex h-[3.5rem] min-w-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring', on ? 'font-semibold text-foreground' : 'text-muted-foreground')}>
+              <Icone className={cn('size-[22px]', on && 'text-[var(--marca-1)]')} aria-hidden /> {c.titulo}
+              {c.id === 'chat' && naoLidasChat > 0 && <span className="absolute right-2.5 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-[#fff] dark:text-[#2a0a07]">{naoLidasChat > 99 ? '99+' : naoLidasChat}</span>}
             </Link>
           );
         })}
         <button type="button" onClick={() => setGaveta(true)} aria-label="Abrir o menu completo"
-          className="flex h-[4.5rem] min-w-16 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium text-muted-foreground">
-          <Menu className="size-6" aria-hidden /> Menu
+          className="nav-item nav-aba flex h-[3.5rem] min-w-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <Menu className="size-[22px]" aria-hidden /> Menu
         </button>
       </nav>
     </>

@@ -61,7 +61,7 @@ export function paletaClara(fundo: string, destaque: string): Record<string, str
     muted: misturar(fundo, fg, 0.06), 'muted-foreground': garantir(misturar(fundo, fg, 0.55), fundo, fg, 4.5),
     border: misturar(fundo, fg, 0.12), input: misturar(fundo, fg, 0.24),
     ring: dest, accent: misturar(fundo, fg, 0.08), 'accent-foreground': fg,
-    'marca-1': dest, 'marca-2': misturar(dest, fundo, 0.25), estrela: dest,
+    'marca-1': dest, 'marca-2': misturar(dest, fundo, 0.25), 'on-marca': textoSobre(dest), estrela: dest,
     favorito: misturar(fundo, dest, 0.12), 'favorito-borda': misturar(fundo, dest, 0.35), 'icone-favorito': misturar(fundo, dest, 0.22),
     desenho: rgba(fg, 0.045), brilho: rgba(dest, 0.1),
   };
@@ -78,7 +78,7 @@ export function paletaEscura(fundo: string, destaque: string): Record<string, st
     muted: misturar(bg, '#ffffff', 0.08), 'muted-foreground': '#b4aea7',
     border: misturar(bg, '#ffffff', 0.12), input: misturar(bg, '#ffffff', 0.2),
     ring: dest, accent: misturar(bg, '#ffffff', 0.09), 'accent-foreground': '#ffffff',
-    'marca-1': dest, 'marca-2': misturar(dest, '#ffffff', 0.2), estrela: dest,
+    'marca-1': dest, 'marca-2': misturar(dest, '#ffffff', 0.2), 'on-marca': textoSobre(dest), estrela: dest,
     favorito: misturar(bg, dest, 0.14), 'favorito-borda': misturar(bg, dest, 0.4), 'icone-favorito': misturar(bg, dest, 0.25),
     desenho: 'rgb(255 255 255 / 0.03)', brilho: rgba(dest, 0.08),
   };
