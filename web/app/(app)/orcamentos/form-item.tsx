@@ -334,7 +334,7 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
     const s = (k: string) => String(f.get(k) ?? '').trim();
     const ambiente = s('ambiente');
     if (!ambiente) { setErro('Informe o ambiente (ex.: Sala).'); if (!classico) setPasso(1); return; }
-    if (!classico && salvarModelo && !inicial && !tituloModelo.trim()) { setErro('Salvar como modelo pronto: digite o título do modelo (ex.: WAVE LINHO).'); setPasso(2); return; }
+    if (!classico && salvarModelo && !inicial && !tituloModelo.trim()) { setErro('Salvar como modelo pronto: digite o título do modelo (ex.: WAVE LINHO).'); setPasso(1); return; }
     const medida = (k: string, rotulo: string, lim: number) => {
       const v = paraMetros(s(k), unidade);
       if (!v) throw new Error(`${rotulo}: informe um número em ${unidade === 'm' ? 'metros (ex.: 2,60)' : 'centímetros (ex.: 260)'}.`);
@@ -384,8 +384,8 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
       setErro(msg);
       // Passo a passo: volta para o passo onde está o campo com problema.
       if (!classico) {
-        const alvo = /ambiente|largura|altura/i.test(msg) ? 1 : /servi[cç]o/i.test(msg) ? 2 : /cor do tecido/i.test(msg) ? 4 : /trilho motorizado/i.test(msg) ? 4 : null;
-        if (alvo) setPasso(Math.min(alvo, tipo === 'SERVICO' ? 2 : 5));
+        const alvo = /ambiente|largura|altura/i.test(msg) ? 1 : /servi[cç]o/i.test(msg) ? 1 : /cor do tecido/i.test(msg) ? 2 : /trilho motorizado/i.test(msg) ? 2 : null;
+        if (alvo) setPasso(Math.min(alvo, ultima));
       }
     }
   }
@@ -508,7 +508,7 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
   const conteudo = (
     <form ref={formRef} onSubmit={salvar} onChange={aoMudar} noValidate={passos} onKeyDown={passos ? teclaEnter : undefined}
       className={passos ? 'grid grid-cols-[minmax(0,1fr)] gap-4' : 'grid grid-cols-[minmax(0,1fr)] gap-4 rounded-lg border bg-muted/30 p-4 sm:grid-cols-2'}>
-      {passos ? (
+      {passos ? (ultima > 1 &&
         <Passos etapas={etapas} atual={atual} visitado={inicial ? ultima : visitado} avisos={avisosConferir} onIr={irPara} />
       ) : (
         <p className="text-xs text-muted-foreground sm:col-span-2">
@@ -572,7 +572,7 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
       {/* key por tipo: trocar cortina/persiana não reaproveita os campos do outro tipo */}
       <Fragment key={tipo}>
       {tipo === 'SERVICO' ? (
-        <Etapa n={2} titulo="Serviços" tom="produto">
+        <Etapa n={1} titulo="Serviços" tom="produto">
           <p className="text-sm text-muted-foreground sm:col-span-2">Só serviço, sem produto (ex.: instalar ou consertar a persiana que o cliente já tem).</p>
           {porCategoria.servicos.length === 0 && (
             <p role="alert" className="text-sm text-destructive sm:col-span-2">Nenhum serviço ativo no Catálogo. Cadastre em Catálogo › Serviços.</p>
@@ -612,7 +612,7 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
         </Etapa>
       ) : tipo === 'CORTINA' ? (
         <>
-          <Etapa n={2} titulo="Modelo pronto ou montar" tom="produto">
+          <Etapa n={1} titulo="Modelo pronto ou montar" tom="produto">
             {(modelos.length > 0 || modeloAtual) ? (
               <div className="flex flex-col gap-1.5 sm:col-span-2">
                 <SeletorProduto id="modeloCortina" rotulo="Modelo pronto" titulo="Modelos prontos" valor={modeloId} onEscolher={setModeloId}
@@ -630,7 +630,7 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
             {!modeloAtual && passos && podeSalvarModelo && <SalvarComoModelo marcado={salvarModelo} onMarcar={setSalvarModelo} titulo={tituloModelo} onTitulo={setTituloModelo} />}
           </Etapa>
           {modeloAtual ? (
-            <Etapa n={3} titulo="Tecido e barra" tom="produto">
+            <Etapa n={2} titulo="Tecido e barra" tom="produto">
               <SeletorCor key={`cm-${modeloAtual.tecidoSku}`} produto={obterProduto(modeloAtual.tecidoSku)} valor={e.cores?.[modeloAtual.tecidoSku]} rotulo="Cor do tecido primário" />
               {modeloAtual.secundarioSku && (
                 <SeletorCor key={`cs-${modeloAtual.secundarioSku}`} produto={obterProduto(modeloAtual.secundarioSku)} valor={e.cores?.[modeloAtual.secundarioSku]} rotulo="Cor do tecido secundário" />
@@ -650,7 +650,7 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
               {modeloAtual.secundarioSku && <CaixaMesmaBarra marcado={Boolean(e.secundarioMesmaBarra)} />}
             </Etapa>
           ) : (
-            <Etapa n={3} titulo="Tecido, forro e barra" tom="produto">
+            <Etapa n={2} titulo="Tecido, forro e barra" tom="produto">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="confeccao">Confecção</Label>
               <select id="confeccao" name="confeccao" value={confeccao} onChange={(ev) => setConfeccao(ev.target.value)} className={classeSelect}>
@@ -675,7 +675,7 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
             )}
             </Etapa>
           )}
-          <Etapa n={4} titulo="Trilho e acionamento" tom="acionamento">
+          <Etapa n={2} titulo="Trilho e acionamento" tom="acionamento">
           {passos && modeloAtual && !cortinaMotor && (
             <SeletorCor key={`ct-${modeloAtual.trilhoSku}`} produto={obterProduto(modeloAtual.trilhoSku)} valor={e.cores?.[modeloAtual.trilhoSku]} rotulo="Cor do trilho" />
           )}
@@ -718,7 +718,7 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
         </>
       ) : (
         <>
-          <Etapa n={2} titulo="Modelo pronto ou montar" tom="produto">
+          <Etapa n={1} titulo="Modelo pronto ou montar" tom="produto">
           {(modelosPersiana.length > 0 || modeloPerId) ? (
             <div className="flex flex-col gap-1.5 sm:col-span-2">
               <SeletorProduto id="modeloPersiana" rotulo="Modelo pronto" titulo="Modelos de persiana" valor={modeloPerId} onEscolher={escolherModeloPersiana}
@@ -736,34 +736,7 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
           </Etapa>
           {/* key pelo modelo: escolher outro modelo recarrega os campos com os valores dele. */}
           <Fragment key={`mp-${modeloPerId}`}>
-          <Etapa n={passos ? 4 : 3} titulo="Cor e peças" tom="produto">
-          <CampoCor key={`cor-${persianaAtual?.sku}`} cores={coresPersiana} valor={String((ep.cores as Record<string, string> | undefined)?.[persianaAtual?.sku ?? ''] ?? '')} />
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="numPecas">Peças (módulos)</Label>
-            <select id="numPecas" value={numPecas} onChange={(ev) => setNumPecas(Number(ev.target.value))} className={classeSelect}>
-              {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n === 1 ? '1 peça' : `${n} peças iguais`}</option>)}
-            </select>
-            <span className="text-xs text-muted-foreground">Divide a largura em peças iguais (vão maior que o tecido).</span>
-          </div>
-          {extrasModelo.some((x) => x.recomendado) && (
-            <fieldset className="flex flex-col gap-1.5 sm:col-span-2">
-              <legend className="mb-1 text-sm font-medium">Recomendados do modelo</legend>
-              {extrasModelo.filter((x) => x.recomendado).map((x) => (
-                <label key={x.sku} className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" name="extraRecomendado" value={x.sku}
-                    defaultChecked={ep.deModelo || !Array.isArray(ep.extras) || (ep.extras as ExtraPersiana[]).some((y) => y.sku === x.sku)} />
-                  {obterProduto(x.sku)?.nome ?? x.sku} ({ROTULO_REGRA_EXTRA[x.regra].toLowerCase()}{x.quantidade && Number(x.quantidade) !== 1 ? ` x ${String(x.quantidade).replace('.', ',')}` : ''})
-                </label>
-              ))}
-            </fieldset>
-          )}
-          {extrasModelo.some((x) => !x.recomendado) && (
-            <p className="text-xs text-muted-foreground sm:col-span-2">
-              Sempre incluído pelo modelo: {extrasModelo.filter((x) => !x.recomendado).map((x) => obterProduto(x.sku)?.nome ?? x.sku).join(', ')}.
-            </p>
-          )}
-          </Etapa>
-          <Etapa n={3} titulo={modeloPer || modeloPerId ? 'Persiana e comando (do modelo)' : 'Persiana e comando'} tom="acionamento">
+          <Etapa n={2} titulo={modeloPer || modeloPerId ? 'Persiana e comando (do modelo)' : 'Persiana e comando'} tom="acionamento">
           <DetalhesPersiana resumo={modeloPer || modeloPerId ? resumoPersiana(ep, persianaAtual?.nome) : null}>
           <SeletorProduto nome="persiana" rotulo="Persiana" valorInicial={ep.sku} onEscolher={aoEscolher('persiana')} opcoes={porCategoria.persianas.map((p) => opcaoProduto(p))} largo />
           <Selecao nome="acionamento" rotulo="Acionamento" valor={ep.acionamento ?? 'MANUAL'} opcoes={[['MANUAL', 'Manual'], ['MOTORIZADO', 'Motorizado']]} />
@@ -821,6 +794,33 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
           )}
           </DetalhesPersiana>
           </Etapa>
+          <Etapa n={2} titulo="Cor e peças" tom="produto">
+          <CampoCor key={`cor-${persianaAtual?.sku}`} cores={coresPersiana} valor={String((ep.cores as Record<string, string> | undefined)?.[persianaAtual?.sku ?? ''] ?? '')} />
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="numPecas">Peças (módulos)</Label>
+            <select id="numPecas" value={numPecas} onChange={(ev) => setNumPecas(Number(ev.target.value))} className={classeSelect}>
+              {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n === 1 ? '1 peça' : `${n} peças iguais`}</option>)}
+            </select>
+            <span className="text-xs text-muted-foreground">Divide a largura em peças iguais (vão maior que o tecido).</span>
+          </div>
+          {extrasModelo.some((x) => x.recomendado) && (
+            <fieldset className="flex flex-col gap-1.5 sm:col-span-2">
+              <legend className="mb-1 text-sm font-medium">Recomendados do modelo</legend>
+              {extrasModelo.filter((x) => x.recomendado).map((x) => (
+                <label key={x.sku} className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" name="extraRecomendado" value={x.sku}
+                    defaultChecked={ep.deModelo || !Array.isArray(ep.extras) || (ep.extras as ExtraPersiana[]).some((y) => y.sku === x.sku)} />
+                  {obterProduto(x.sku)?.nome ?? x.sku} ({ROTULO_REGRA_EXTRA[x.regra].toLowerCase()}{x.quantidade && Number(x.quantidade) !== 1 ? ` x ${String(x.quantidade).replace('.', ',')}` : ''})
+                </label>
+              ))}
+            </fieldset>
+          )}
+          {extrasModelo.some((x) => !x.recomendado) && (
+            <p className="text-xs text-muted-foreground sm:col-span-2">
+              Sempre incluído pelo modelo: {extrasModelo.filter((x) => !x.recomendado).map((x) => obterProduto(x.sku)?.nome ?? x.sku).join(', ')}.
+            </p>
+          )}
+          </Etapa>
           </Fragment>
         </>
       )}
@@ -848,7 +848,7 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
           {atual > 1
             ? <Button key="voltar" type="button" variant="outline" onClick={() => irPara(atual - 1)}>← Voltar</Button>
             : <Button key="cancelar" type="button" variant="ghost" onClick={onCancelar}>Cancelar</Button>}
-          <span className="flex-1 text-center text-xs text-muted-foreground">Passo {atual} de {ultima}</span>
+          <span className="flex-1 text-center text-xs text-muted-foreground">{ultima > 1 ? `Passo ${atual} de ${ultima}` : ''}</span>
           {atual < ultima
             // keys diferentes e "Incluir" por requestSubmit: o clique em Avançar não pode virar envio no mesmo botão.
             ? <Button key="avancar" type="button" onClick={avancar}>Avançar →</Button>
@@ -1108,9 +1108,9 @@ function DetalhesPersiana({ resumo, children }: { resumo: string | null; childre
 
 // ---------------------------------------------------------------- passo a passo (Gabriel, 01/12/2026)
 
-const ETAPAS_CORTINA = ['Ambiente e medidas', 'Modelo', 'Tecido e barra', 'Trilho e acionamento', 'Conferir'];
-const ETAPAS_PERSIANA = ['Ambiente e medidas', 'Modelo', 'Persiana e comando', 'Cor e peças', 'Conferir'];
-const ETAPAS_SERVICO = ['Ambiente', 'Serviços'];
+const ETAPAS_CORTINA = ['Medidas e modelo', 'Tecido e trilho', 'Conferir'];
+const ETAPAS_PERSIANA = ['Medidas e modelo', 'Persiana e cor', 'Conferir'];
+const ETAPAS_SERVICO = ['Ambiente e serviços'];
 const AMBIENTES_PADRAO = ['Sala', 'Quarto', 'Suíte', 'Cozinha', 'Escritório'];
 
 const CtxEtapa = createContext<{ passos: boolean; atual: number }>({ passos: false, atual: 1 });
