@@ -271,5 +271,8 @@
  *            Equipe e segurança / Empresa / Integrações; Catálogo com um menu "Modelos e regras" no lugar de 6 botões. Sem migração, sem regra nova.
  *   0.0.162 Foto do produto no Catálogo: uma foto por produto (JPG reduzido no navegador, guardada no banco, isolada por empresa), adicionada no
  *            cadastro do produto (só quem edita o catálogo), miniatura na lista e foto na ficha da Busca rápida. Migração 0099.
+ *   0.0.163 "Incluir item" do orçamento em menos passos (só tela, o cálculo e as regras não mudam): cortina e persiana passam de 5 para 3 passos
+ *            (1 Medidas e modelo, 2 Tecido e trilho / Persiana e cor, 3 Conferir) e o serviço fica em 1 passo só (ambiente e serviços juntos,
+ *            sem Avançar). A persiana mostra "Persiana e comando" antes de "Cor e peças". Manual v3.54.
  */
-export const VERSAO_SISTEMA = '0.0.162';
+export const VERSAO_SISTEMA = '0.0.163';
