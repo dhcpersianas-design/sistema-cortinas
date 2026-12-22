@@ -280,5 +280,6 @@
  *   0.0.167 Mapas (Mapa do dia da Agenda, rota e pino do cliente): Ctrl + roda do mouse dá zoom + ou - no mapa (e não na página); sem Ctrl a página rola normalmente. Manual v3.57.
  *   0.0.168 Atalhos de teclado configuráveis (Alt + letra abre as telas; Ctrl + S salva); o Presidente troca as teclas em Ajuda > Atalhos de teclado,
  *            valem para a empresa toda. Migração 0100 (coluna nova em lojas). Manual v3.58.
+ *   0.0.169 Velocidade (sem mudar nenhuma regra): menos chamadas repetidas ao abrir cada tela, lista de clientes e de orçamentos sem baixar a cópia offline a cada visita (vale por 5 a 10 min), avisos em segundo plano pausam com a aba escondida e a cópia offline de orçamentos é montada em paralelo.
  */
-export const VERSAO_SISTEMA = '0.0.168';
+export const VERSAO_SISTEMA = '0.0.169';
