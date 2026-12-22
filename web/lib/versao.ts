@@ -280,8 +280,12 @@
  *   0.0.167 Mapas (Mapa do dia da Agenda, rota e pino do cliente): Ctrl + roda do mouse dá zoom + ou - no mapa (e não na página); sem Ctrl a página rola normalmente. Manual v3.57.
  *   0.0.168 Atalhos de teclado configuráveis (Alt + letra abre as telas; Ctrl + S salva); o Presidente troca as teclas em Ajuda > Atalhos de teclado,
  *            valem para a empresa toda. Migração 0100 (coluna nova em lojas). Manual v3.58.
- *   0.0.170 Do orçamento ao pedido com menos cliques (só caminho, sem regra nova nem migração): ao aprovar, o painel já vem preenchido e dá para
+ *   0.0.169 Velocidade (sem mudar nenhuma regra): menos chamadas repetidas ao abrir cada tela, lista de clientes e de orçamentos sem baixar a cópia offline a cada visita (vale por 5 a 10 min), avisos em segundo plano pausam com a aba escondida e a cópia offline de orçamentos é montada em paralelo.
+ *   0.0.171 Modelos prontos de cortina e persiana em lista (opção A do Gabriel): desenho realista do produto, título padrão curto em cor neutra,
+ *            linha cinza com o título de identificação e etiquetas só de Forro/Motor; vale no Catálogo e na escolha do modelo no item do orçamento.
+ *            Só visual, sem migração. Manual v3.60.
+ *   0.0.172 Do orçamento ao pedido com menos cliques (só caminho, sem regra nova nem migração): ao aprovar, o painel já vem preenchido e dá para
  *            registrar o sinal e liberar as compras na mesma ação; no pedido, "Marcar todas como enviadas" e "Chegou tudo"; a lista de pedidos
- *            mostra o próximo passo (e resolve enviar/receber ali); agendar a instalação já vem com instalador e data sugeridos. Manual v3.59.
+ *            mostra o próximo passo (e resolve enviar/receber ali); agendar a instalação já vem com instalador e data sugeridos. Manual v3.60 (seção 9.49, que o manual chama de 0.0.170).
  */
-export const VERSAO_SISTEMA = '0.0.170';
+export const VERSAO_SISTEMA = '0.0.172';

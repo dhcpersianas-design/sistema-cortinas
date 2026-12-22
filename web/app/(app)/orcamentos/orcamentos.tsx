@@ -87,22 +87,23 @@ export function Orcamentos({ admin, verCusto, podeEnviar = true, podeWhatsapp = 
   // Mensagem que sobrevive à troca de versão (o configurador reabre com o novo id).
   const [recado, setRecado] = useState<string | null>(null);
 
-  const sincronizar = useCallback(async () => {
+  const sincronizar = useCallback(async (forcar = false) => {
     try {
       // Clientes cadastrados na obra vão antes: o orçamento depende deles.
       await enviarClientes().catch(() => null);
       const r = await enviarPendentes();
       if (r.avisos.length || r.recusados.length) setAvisos([...r.avisos, ...r.recusados.map((x) => `Recusado: ${x}`)]);
       if (r.enviados) setVersao((v) => v + 1);
-      await baixarPacote();
+      await baixarPacote(forcar === true);
     } catch { /* sem internet */ }
     setPendentes(await contarPendentes());
   }, []);
 
   useEffect(() => {
     sincronizar();
-    window.addEventListener('online', sincronizar);
-    return () => window.removeEventListener('online', sincronizar);
+    const aoVoltarOnline = () => { void sincronizar(true); };
+    window.addEventListener('online', aoVoltarOnline);
+    return () => window.removeEventListener('online', aoVoltarOnline);
   }, [sincronizar]);
 
   useEffect(() => {
@@ -175,7 +176,7 @@ export function Orcamentos({ admin, verCusto, podeEnviar = true, podeWhatsapp = 
       <div className="flex flex-wrap items-center gap-2 text-xs">
         {offline && <Badge className="border-amber-500/50 text-amber-700 dark:text-amber-400">Sem internet: dados do aparelho</Badge>}
         {pendentes > 0 && <Badge className="border-amber-500/50 text-amber-700 dark:text-amber-400">{pendentes} orçamento(s) aguardando envio</Badge>}
-        {pendentes > 0 && !offline && <button type="button" className="underline" onClick={sincronizar}>Enviar agora</button>}
+        {pendentes > 0 && !offline && <button type="button" className="underline" onClick={() => void sincronizar(true)}>Enviar agora</button>}
       </div>
       <Mensagens erro={erro} ok={ok} avisos={avisos} />
 

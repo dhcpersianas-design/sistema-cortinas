@@ -5,12 +5,11 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { classeSelect, Mensagens } from '@/components/cadastro/campos';
 import { avisar } from '@/components/aviso-flutuante';
-import { IconeModelo, ROTULO_ICONE } from '@/components/icone-modelo';
-import { SeletorProduto, TituloIdentificacao } from '@/components/seletor-produto';
+import { IconeModelo, ROTULO_ICONE, TextoModelo } from '@/components/icone-modelo';
+import { SeletorProduto } from '@/components/seletor-produto';
 import { opcaoProduto } from '@/lib/opcao-produto';
 import { api } from '@/lib/cliente';
 import { dinheiro } from '@/lib/utils';
@@ -59,20 +58,6 @@ function regraSugerida(p: ProdutoCatalogo | undefined, aplica: Aplica): string {
   if (/garra|suporte|presilha/.test(n)) return 'GARRA';
   if (p.perfil === 'TECIDO' || p.unidade === 'ML') return 'ML_TECIDO';
   return 'FIXA';
-}
-
-/**
- * Etiquetas coloridas do card (só apresentação), derivadas dos dados do modelo. Cores fixas e escuras com texto branco:
- * leem bem nos temas claro e escuro.
- */
-function etiquetasModelo(m: ModeloCortina, motorizada: boolean): { texto: string; cor: string }[] {
-  const conf = { WAVE: 'bg-sky-700 text-white', PREGA: 'bg-violet-700 text-white', FRANZIDO: 'bg-emerald-700 text-white' }[m.confeccao];
-  const e: { texto: string; cor: string }[] = [{ texto: CONFECCAO[m.confeccao], cor: conf }];
-  if (m.secundarioSku) e.push({ texto: 'Com forro', cor: 'bg-amber-700 text-white' });
-  if (motorizada) e.push({ texto: 'Motorizada', cor: 'bg-rose-700 text-white' });
-  if (motorizada && m.trilhoSecundarioSku) e.push({ texto: 'Trilho duplo', cor: 'bg-fuchsia-700 text-white' });
-  if (!m.ativo) e.push({ texto: 'Inativo', cor: 'bg-slate-600 text-white' });
-  return e;
 }
 
 export function ModelosCortina({ aprovador = true }: { aprovador?: boolean }) {
@@ -191,20 +176,15 @@ export function ModelosCortina({ aprovador = true }: { aprovador?: boolean }) {
         <div ref={listaRef} className="grid gap-3 md:grid-cols-2">
           {visiveis.map((m) => (
             <Card key={m.id} data-teclado-item className={m.ativo ? '' : 'opacity-60'}>
-              <CardContent className="flex flex-col gap-3 p-4">
-                {/* Card enxuto (Gabriel, 09/12/2026): só título [ ], nome em branco/negrito e etiquetas. Detalhes ficam na edição. */}
-                <div className="flex items-center gap-3 rounded-md bg-zinc-900 px-3 py-2.5 text-white">
-                  <IconeModelo tipo={m.confeccao} forro={!!m.secundarioSku} motor={ehMotorizado(produto(m.trilhoSku))} titulo={`${ROTULO_ICONE[m.confeccao]}${m.secundarioSku ? ' com forro' : ''}`} className="size-16" />
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    {m.titulo ? <TituloIdentificacao texto={m.titulo} className="block" /> : <span className="text-sm italic text-zinc-400">sem título de identificação</span>}
-                    <p className="text-sm font-bold leading-snug text-white">{m.nome}</p>
+              <CardContent className="flex flex-col gap-2 p-3">
+                {/* Card em lista (Gabriel, 22/12/2026, opção A): desenho + título padrão curto + etiquetas + linha cinza com o título de identificação (ou o nome). */}
+                <div className="flex items-center gap-3">
+                  <IconeModelo tipo={m.confeccao} forro={!!m.secundarioSku} motor={ehMotorizado(produto(m.trilhoSku))} titulo={`${ROTULO_ICONE[m.confeccao]}${m.secundarioSku ? ' com forro' : ''}`} className="size-14 text-foreground" />
+                  <div className="min-w-0 flex-1 text-sm">
+                    <TextoModelo tipo={m.confeccao} forro={!!m.secundarioSku} motor={ehMotorizado(produto(m.trilhoSku))}
+                      extra={[...(m.trilhoSecundarioSku ? ['Trilho duplo'] : []), ...(m.ativo ? [] : ['Inativo']), ...(m.aprovacao === 'PENDENTE' ? ['Aguardando aprovação'] : [])]}
+                      sub={m.titulo || m.nome} />
                   </div>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {m.aprovacao === 'PENDENTE' && <Badge className="border-transparent bg-amber-500 px-2.5 py-1 text-xs font-bold text-black">Aguardando aprovação do administrador</Badge>}
-                  {etiquetasModelo(m, ehMotorizado(produto(m.trilhoSku))).map((e) => (
-                    <Badge key={e.texto} className={`border-transparent px-2.5 py-1 text-xs font-bold ${e.cor}`}>{e.texto}</Badge>
-                  ))}
                 </div>
                 {excluir === m.id ? (
                   <div role="alertdialog" className="flex flex-wrap items-center gap-2 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-sm">

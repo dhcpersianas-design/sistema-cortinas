@@ -33,11 +33,11 @@ export function Clientes({ admin, presidente = false }: { admin: boolean; presid
   const [erro, setErro] = useState<string | null>(null);
   const [versao, setVersao] = useState(0); // força nova busca após gravar/sincronizar
 
-  const sincronizar = useCallback(async () => {
+  const sincronizar = useCallback(async (forcar = false) => {
     try {
       const r = await enviarFila();
       if (r.enviados || r.recusados.length) setVersao((v) => v + 1);
-      await baixarPacote();
+      await baixarPacote(forcar === true);
     } catch { /* sem internet: fica com o que está no aparelho */ }
     setPendentes(await contarPendentes());
     setRecusados(await lerRecusados());
@@ -45,8 +45,9 @@ export function Clientes({ admin, presidente = false }: { admin: boolean; presid
 
   useEffect(() => {
     sincronizar();
-    window.addEventListener('online', sincronizar);
-    return () => window.removeEventListener('online', sincronizar);
+    const aoVoltarOnline = () => { void sincronizar(true); };
+    window.addEventListener('online', aoVoltarOnline);
+    return () => window.removeEventListener('online', aoVoltarOnline);
   }, [sincronizar]);
 
   useEffect(() => {

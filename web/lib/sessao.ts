@@ -1,4 +1,5 @@
 import 'server-only';
+import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
@@ -24,13 +25,18 @@ export async function apiServidor<T>(caminho: string): Promise<{ status: number;
 }
 
 /** Empresa em uso e, para o administrador, todas as empresas (seletor do topo). */
+type RespostaEu = { usuario: Usuario; empresa: EmpresaAtual | null; empresas: EmpresaResumo[] };
+
+/** Uma única chamada a /api/auth/eu por requisição (layout + página + menus dividem o resultado). */
+const lerEu = cache(() => apiServidor<RespostaEu>('/api/auth/eu'));
+
 export async function empresaAtual(): Promise<{ empresa: EmpresaAtual | null; empresas: EmpresaResumo[] }> {
-  const { dados } = await apiServidor<{ empresa: EmpresaAtual | null; empresas: EmpresaResumo[] }>('/api/auth/eu');
+  const { dados } = await lerEu();
   return { empresa: dados?.empresa ?? null, empresas: dados?.empresas ?? [] };
 }
 
 export async function usuarioAtual(): Promise<Usuario | null> {
-  const { dados } = await apiServidor<{ usuario: Usuario }>('/api/auth/eu');
+  const { dados } = await lerEu();
   return dados?.usuario ?? null;
 }
 
