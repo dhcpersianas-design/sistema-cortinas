@@ -36,7 +36,7 @@ export function BotaoTema({ className }: { className?: string }) {
       onClick={() => escolher(escuro ? 'claro' : 'escuro')}
       aria-label={escuro ? 'Mudar para o tema claro' : 'Mudar para o tema escuro'}
       title={escuro ? 'Tema claro' : 'Tema escuro'}
-      className={cn('inline-flex size-10 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-muted', className)}
+      className={cn('inline-flex size-10 shrink-0 items-center justify-center rounded-full border bg-card shadow-sm transition-colors hover:bg-muted', className)}
     >
       {escuro ? <Sun className="size-5 text-[color:var(--marca-2)]" aria-hidden /> : <Moon className="size-5" aria-hidden />}
     </button>
