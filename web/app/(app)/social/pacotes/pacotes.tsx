@@ -42,7 +42,7 @@ export function Pacotes({ podePublicar }: { podePublicar: boolean }) {
 
   return (
     <div className="entrar space-y-4">
-      <CabecalhoPagina titulo="Pacotes para o Presidente" descricao="Postagens prontas: baixe os arquivos, copie a legenda e suba no horário indicado. Depois toque em &quot;Publicado&quot;." />
+      <CabecalhoPagina titulo="Pacotes para publicar" descricao="Postagens prontas: baixe os arquivos, copie a legenda e suba no horário indicado. Depois toque em &quot;Publicado&quot;." />
       <Mensagens erro={erro} />
       {lista.length === 0 && <p className="text-sm text-muted-foreground">Nenhum pacote esperando publicação.</p>}
       <div className="grid gap-4 lg:grid-cols-2">

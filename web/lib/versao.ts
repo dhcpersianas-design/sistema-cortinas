@@ -263,6 +263,17 @@
  *   0.0.159 Tela "Modelos do robô" (Catálogo, só quem pode editar o catálogo): a rota já existia desde a 0.0.156 mas não tinha tela. Lista os
  *            modelos prontos (cortina e persiana), código do robô, limites e folga editáveis ali mesmo, e a chave de ligar o robô para aquele
  *            modelo (só liga com o modelo completo). Sem migração, sem mudar o manual do robô.
+ *   0.0.160 Ícones nos cards dos modelos prontos de cortina (Wave, Prega macho, Franzido) e persiana (rolô, romana, horizontal, vertical, celular,
+ *            painel, double vision) no lugar do texto grande, e na lista "Modelo pronto" do orçamento. Persiana mostra só título, nome e etiquetas.
+ *            Só visual, sem migração. Manual complemento v3.51.
+ *   0.0.161 Menu mais claro (só navegação): Cadastro separado em subtítulos (Pessoas e empresas, Produtos e serviços, Modelos e regras), "Novo produto
+ *            ou serviço" num item só, Fornecedores sem repetir em Compras, Modelos do robô e Regras de instalação no menu, Administração em
+ *            Equipe e segurança / Empresa / Integrações; Catálogo com um menu "Modelos e regras" no lugar de 6 botões. Sem migração, sem regra nova.
+ *   0.0.162 Foto do produto no Catálogo: uma foto por produto (JPG reduzido no navegador, guardada no banco, isolada por empresa), adicionada no
+ *            cadastro do produto (só quem edita o catálogo), miniatura na lista e foto na ficha da Busca rápida. Migração 0099.
+ *   0.0.163 "Incluir item" do orçamento em menos passos (só tela, o cálculo e as regras não mudam): cortina e persiana passam de 5 para 3 passos
+ *            (1 Medidas e modelo, 2 Tecido e trilho / Persiana e cor, 3 Conferir) e o serviço fica em 1 passo só (ambiente e serviços juntos,
+ *            sem Avançar). A persiana mostra "Persiana e comando" antes de "Cor e peças". Manual v3.54.
  *   0.0.164 Botões organizados (só layout): Agenda, Serviços terceirizados, Financeiro e Equipe mostram a ação principal e põem as secundárias no
  *            botão "Mais"; no celular o fim das telas ganha folga para os botões flutuantes (Site, Instagram, Catálogo, Chat) não taparem o conteúdo. Manual v3.55.
  */
