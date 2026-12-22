@@ -263,5 +263,8 @@
  *   0.0.159 Tela "Modelos do robô" (Catálogo, só quem pode editar o catálogo): a rota já existia desde a 0.0.156 mas não tinha tela. Lista os
  *            modelos prontos (cortina e persiana), código do robô, limites e folga editáveis ali mesmo, e a chave de ligar o robô para aquele
  *            modelo (só liga com o modelo completo). Sem migração, sem mudar o manual do robô.
+ *   0.0.160 Menu mais claro (só navegação): Cadastro separado em subtítulos (Pessoas e empresas, Produtos e serviços, Modelos e regras), "Novo produto
+ *            ou serviço" num item só, Fornecedores sem repetir em Compras, Modelos do robô e Regras de instalação no menu, Administração em
+ *            Equipe e segurança / Empresa / Integrações; Catálogo com um menu "Modelos e regras" no lugar de 6 botões. Sem migração, sem regra nova.
  */
-export const VERSAO_SISTEMA = '0.0.159';
+export const VERSAO_SISTEMA = '0.0.160';
