@@ -92,7 +92,7 @@ export function ModelosRobo() {
                 <tr key={m.id} className="border-t">
                   <td className="px-3 py-2">
                     {m.nome} <Badge className="ml-1">{m.tipo === 'CORTINA' ? 'Cortina' : 'Persiana'}</Badge>
-                    {!m.completo && <Badge className="ml-1 border-amber-500/50">falta código</Badge>}
+                    {!m.completo && <Badge className="ml-1 border-aviso/50">falta código</Badge>}
                   </td>
                   <td className="px-3 py-2">
                     <Input defaultValue={m.codigoRobo ?? ''} disabled={ocupado === m.id} onBlur={(e) => void salvarCampo(m, 'codigoRobo', e.target.value)}

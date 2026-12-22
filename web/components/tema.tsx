@@ -51,7 +51,7 @@ const OPCOES: { valor: Tema; rotulo: string; Icone: typeof Sun }[] = [
 export function SeletorTema() {
   const { tema, escolher } = useTema();
   return (
-    <div role="radiogroup" aria-label="Tema" className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
+    <div role="radiogroup" aria-label="Tema" className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1">
       {OPCOES.map(({ valor, rotulo, Icone }) => (
         <button
           key={valor}

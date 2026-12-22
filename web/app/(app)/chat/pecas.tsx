@@ -230,7 +230,7 @@ export function SeletorIcone({ canal, onMudou }: { canal: Canal; onMudou: () => 
     <div className="relative ml-auto">
       <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto} className="h-9 rounded-md border px-2.5 text-xs font-medium text-muted-foreground hover:bg-muted max-md:min-h-10">Ícone</button>
       {aberto && (
-        <div className="absolute right-0 z-30 mt-1 w-60 rounded-lg border bg-card p-2 shadow-lg" role="menu" aria-label="Escolher ícone do canal">
+        <div className="absolute right-0 z-30 mt-1 w-60 rounded-md border bg-card p-2 shadow-lg" role="menu" aria-label="Escolher ícone do canal">
           <div className="grid grid-cols-4 gap-1">
             {ICONES_CANAL.map(({ chave, nome, Icone }) => (
               <button key={chave} type="button" role="menuitem" title={nome} aria-label={nome} onClick={() => void escolher(chave)}
@@ -302,7 +302,7 @@ export function Mensagem({ m, nomes, fotoV, destacada, podeResponder, podeApagar
               {m.anexo && (
                 <a href={`/api/chat/anexos/${m.id}`} target="_blank" rel="noreferrer" className="mt-1 inline-block">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/api/chat/anexos/${m.id}`} alt="Foto anexada" loading="lazy" className="max-h-56 max-w-full rounded-lg border object-cover" />
+                  <img src={`/api/chat/anexos/${m.id}`} alt="Foto anexada" loading="lazy" className="max-h-56 max-w-full rounded-md border object-cover" />
                 </a>
               )}
             </>
@@ -414,7 +414,7 @@ export function Escrever({ conversa, pessoas, respostaA, citando, placeholder, o
   return (
     <div className="relative border-t bg-card px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:px-3">
       {opcoes.length > 0 && (
-        <ul className="absolute bottom-full left-3 z-20 mb-1 w-64 max-w-[calc(100%-1.5rem)] overflow-hidden rounded-lg border bg-card shadow-lg">
+        <ul className="absolute bottom-full left-3 z-20 mb-1 w-64 max-w-[calc(100%-1.5rem)] overflow-hidden rounded-md border bg-card shadow-lg">
           {opcoes.map((p) => (
             <li key={p.id}>
               <button type="button" onMouseDown={(e) => e.preventDefault()}
@@ -427,7 +427,7 @@ export function Escrever({ conversa, pessoas, respostaA, citando, placeholder, o
         </ul>
       )}
       {citando && (
-        <div className="mb-2 flex items-center gap-2 rounded-lg border-l-2 border-primary bg-muted/60 px-2 py-1.5 text-xs">
+        <div className="mb-2 flex items-center gap-2 rounded-md border-l-2 border-primary bg-muted/60 px-2 py-1.5 text-xs">
           <span className="min-w-0 flex-1 truncate text-muted-foreground">Respondendo a <b>{citando.autor}</b>: {citando.texto || '📎 Anexo'}</span>
           <button type="button" onClick={onCancelarCitacao} aria-label="Cancelar resposta" className="inline-flex size-7 items-center justify-center rounded-full hover:bg-muted"><X className="size-4" aria-hidden /></button>
         </div>
@@ -437,9 +437,9 @@ export function Escrever({ conversa, pessoas, respostaA, citando, placeholder, o
         <div className="mb-2 flex items-center gap-2.5 rounded-xl border bg-muted/40 p-2">
           {anexo.previa ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={anexo.previa} alt="Pré-visualização" className="size-14 shrink-0 rounded-lg border object-cover" />
+            <img src={anexo.previa} alt="Pré-visualização" className="size-14 shrink-0 rounded-md border object-cover" />
           ) : (
-            <span className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-red-500 text-white"><FileText className="size-6" aria-hidden /></span>
+            <span className="flex size-14 shrink-0 items-center justify-center rounded-md bg-red-500 text-white"><FileText className="size-6" aria-hidden /></span>
           )}
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium">{anexo.arquivo.name}</span>
@@ -552,7 +552,7 @@ export function LinhaConversa({ item, marcada, compacta, onAbrir, onMudou }: {
         <span aria-hidden className="text-lg leading-none">⋯</span>
       </button>
       {menu && (
-        <div className="absolute right-2 top-full z-30 w-56 overflow-hidden rounded-lg border bg-card text-sm shadow-lg">
+        <div className="absolute right-2 top-full z-30 w-56 overflow-hidden rounded-md border bg-card text-sm shadow-lg">
           {!item.oculta && (
             <button type="button" onClick={() => void mudar({ fixada: !item.fixadaEm })} className="flex w-full items-center gap-2 px-3 py-2.5 text-left hover:bg-muted">
               {item.fixadaEm ? <PinOff className="size-4" aria-hidden /> : <Pin className="size-4" aria-hidden />}{item.fixadaEm ? 'Soltar do topo' : 'Fixar no topo'}

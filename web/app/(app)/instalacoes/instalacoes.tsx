@@ -90,11 +90,11 @@ export function Instalacoes({ admin }: { admin: boolean }) {
     <div className="space-y-4">
       <CabecalhoPagina titulo="Instalações" descricao="Agenda das instalações e aceite do cliente na obra" />
       {offline && (
-        <p className="rounded-xl border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm">
+        <p className="rounded-xl border border-aviso/50 bg-aviso/10 px-3 py-2 text-sm">
           Sem internet: mostrando as instalações guardadas no aparelho{baixadoEm ? ` (baixadas em ${dataHoraBR(baixadoEm)})` : ''}. O aceite funciona normalmente.
         </p>
       )}
-      {pendentes > 0 && <p className="text-sm text-amber-700 dark:text-amber-400">{pendentes} aceite(s) aguardando internet para enviar.</p>}
+      {pendentes > 0 && <p className="text-sm text-aviso">{pendentes} aceite(s) aguardando internet para enviar.</p>}
       <Mensagens avisos={avisos} />
       {!admin && <p className="text-sm text-muted-foreground">Quem agenda é o administrador. Abra a instalação na obra para colher o aceite do cliente.</p>}
 
@@ -214,7 +214,7 @@ export function Aceite({ id, onVoltar, onFeito }: { id: string; onVoltar: () => 
           {inst.instalacaoAgendada && <p><strong>{dataHoraBR(inst.instalacaoAgendada)}</strong>{inst.instaladorNome ? ` · ${inst.instaladorNome}` : ''}</p>}
           <p>{inst.endereco ?? 'Endereço não informado'} {mapa && <a className="underline" href={mapa} target="_blank" rel="noopener">mapa</a>}</p>
           <p><a className="underline" href={`tel:${inst.clienteTelefone}`}>{telefone(inst.clienteTelefone)}</a></p>
-          {inst.obsAcesso && <p className="text-amber-700 dark:text-amber-400">Acesso/condomínio: {inst.obsAcesso}</p>}
+          {inst.obsAcesso && <p className="text-aviso">Acesso/condomínio: {inst.obsAcesso}</p>}
           {inst.obsInstalacao && <p>Observações: {inst.obsInstalacao}</p>}
           {Number(inst.saldo) > 0 && <p className="font-medium">Saldo a receber do cliente: {moeda(inst.saldo)}</p>}
         </CardContent>
@@ -246,7 +246,7 @@ export function Aceite({ id, onVoltar, onFeito }: { id: string; onVoltar: () => 
             <label className="flex flex-col gap-1">Nome de quem recebeu<Input value={nome} onChange={(e) => setNome(e.target.value)} /></label>
             <label className="flex flex-col gap-1">Documento (opcional)<Input value={documento} inputMode="numeric" onChange={(e) => setDocumento(e.target.value)} /></label>
           </div>
-          <label className="flex flex-col gap-1">Observações {!todos && <span className="text-xs text-amber-700 dark:text-amber-400">(obrigatório: há item não conferido)</span>}
+          <label className="flex flex-col gap-1">Observações {!todos && <span className="text-xs text-aviso">(obrigatório: há item não conferido)</span>}
             <textarea className={classeTextarea} value={obs} onChange={(e) => setObs(e.target.value)} />
           </label>
           <p className="text-muted-foreground">Declaro que os itens acima foram instalados e conferidos, e que recebi as orientações de uso.</p>

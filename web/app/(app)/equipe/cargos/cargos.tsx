@@ -11,10 +11,7 @@ export type Tela = { cargo: string; nome: string; grupos: { id: string; nome: st
 /** Interruptor liga/desliga com área de toque grande (celular). */
 function Chave({ ligado, onClick, nome }: { ligado: boolean; onClick: () => void; nome: string }) {
   return (
-    <button type="button" role="switch" aria-checked={ligado} aria-label={nome} onClick={onClick}
-      className={`relative h-8 w-14 shrink-0 rounded-full border transition-colors ${ligado ? 'border-green-600 bg-green-600' : 'border-input bg-muted'}`}>
-      <span className={`absolute top-0.5 size-6 rounded-full bg-white shadow transition-all ${ligado ? 'left-[1.625rem]' : 'left-0.5'}`} />
-    </button>
+    <button type="button" role="switch" aria-checked={ligado} aria-label={nome} onClick={onClick} className="interruptor min-h-0" />
   );
 }
 
@@ -84,7 +81,7 @@ export function PermissoesCargo({ inicial }: { inicial: Tela }) {
         </Card>
       ))}
 
-      <div className="sticky bottom-2 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 shadow">
+      <div className="sticky bottom-2 flex flex-wrap items-center gap-2 rounded-md border bg-card p-3 shadow">
         <Button disabled={ocupado || mudancas.length === 0} onClick={salvar}>
           {mudancas.length ? `Salvar ${mudancas.length} mudança(s)` : 'Sem mudanças'}
         </Button>

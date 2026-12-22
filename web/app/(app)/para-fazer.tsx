@@ -20,7 +20,7 @@ const ICONES: Record<IconeAcao, LucideIcon> = {
 const GRUPOS: { id: GrupoAcao; nome: string; cor: string }[] = [
   { id: 'agora', nome: 'Agora', cor: 'bg-destructive shadow-[0_0_0_4px_color-mix(in_srgb,var(--destructive)_20%,transparent)]' },
   { id: 'hoje', nome: 'Hoje', cor: 'bg-[var(--marca-1)]' },
-  { id: 'acompanhar', nome: 'Acompanhar', cor: 'bg-amber-500' },
+  { id: 'acompanhar', nome: 'Acompanhar', cor: 'bg-aviso' },
 ];
 const LIMITE = 6;
 

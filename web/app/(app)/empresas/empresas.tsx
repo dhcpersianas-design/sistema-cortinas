@@ -55,7 +55,7 @@ function Previa({ modo, fundo, destaque }: { modo: CorModo; fundo: string; desta
         <div key={t} className={`previa-cor ${t} rounded-xl border p-4`} style={{ background: 'var(--background)', color: 'var(--foreground)', borderColor: 'var(--border)' }}>
           <p className="mb-2 text-xs" style={{ color: 'var(--muted-foreground)' }}>Tema {t ? 'escuro' : 'claro'}</p>
           <p className="mb-2 text-base font-semibold" style={{ color: 'var(--primary)' }}>Título da tela</p>
-          <div className="mb-3 rounded-lg border p-3 text-sm" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>Cartão com texto de exemplo</div>
+          <div className="mb-3 rounded-md border p-3 text-sm" style={{ background: 'var(--card)', borderColor: 'var(--border)' }}>Cartão com texto de exemplo</div>
           <span className="inline-block rounded-md px-3 py-1.5 text-sm font-medium" style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}>Botão</span>
         </div>
       ))}
@@ -304,7 +304,7 @@ export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: Empresa
         <CardContent className="flex flex-col gap-5">
           <p className="text-sm text-muted-foreground">Numeração dos documentos: {empresa.codigoNumeracao ? `ORC-${empresa.codigoNumeracao}.1, ORC-${empresa.codigoNumeracao}.2...` : 'formato original (ORC-ano-0001...)'}</p>
           <div className="flex flex-wrap items-center gap-4">
-            <div className="flex h-14 min-w-32 items-center rounded-lg border bg-muted/40 px-3"><MarcaEmpresa empresa={empresa} /></div>
+            <div className="flex h-14 min-w-32 items-center rounded-md border bg-muted/40 px-3"><MarcaEmpresa empresa={empresa} /></div>
             <input ref={arquivo} type="file" accept="image/png,image/jpeg" className="hidden" onChange={(e) => enviarLogo(e.target.files?.[0])} />
             <Button type="button" variant="outline" onClick={() => arquivo.current?.click()}><ImagePlus className="mr-2 size-4" aria-hidden /> {empresa.temLogo ? 'Trocar logo' : 'Enviar logo'}</Button>
             {empresa.temLogo && <Button type="button" variant="ghost" onClick={tirarLogo}><Trash2 className="mr-2 size-4" aria-hidden /> Remover logo</Button>}
@@ -362,7 +362,7 @@ export function Empresas({ atual, todas }: { atual: EmpresaAtual; todas: Empresa
             <div><Button type="submit" disabled={ocupado}>{ocupado ? 'Criando e copiando…' : 'Criar empresa e copiar o cadastro'}</Button></div>
           </form>
           {criada && (
-            <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/40 p-3 text-sm">
+            <div className="flex flex-wrap items-center gap-3 rounded-md border bg-muted/40 p-3 text-sm">
               <span>Para cadastrar vendedores, logo e ajustes de {criada.nome}, passe a usar a empresa nova.</span>
               <Button size="sm" onClick={() => trocarPara(criada.id)}>Usar {criada.nome} agora</Button>
             </div>

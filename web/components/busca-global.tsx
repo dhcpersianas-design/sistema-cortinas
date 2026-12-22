@@ -102,7 +102,7 @@ export function BuscaGlobal({ pode }: { pode: Pode }) {
                   {lista.map((r, i) => r.grupo !== g ? null : (
                     <button key={r.chave} type="button" role="option" aria-selected={i === ativo} onMouseEnter={() => setAtivo(i)} onClick={() => ir(r)}
                       className={cn('flex min-h-11 w-full items-center gap-3 rounded-xl px-2 text-left outline-none', i === ativo && 'bg-[color-mix(in_srgb,var(--marca-1)_12%,var(--card))]')}>
-                      <span className="grid size-8 flex-none place-items-center rounded-lg bg-muted text-muted-foreground"><Icone className="size-4" aria-hidden /></span>
+                      <span className="grid size-8 flex-none place-items-center rounded-md bg-muted text-muted-foreground"><Icone className="size-4" aria-hidden /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">{r.titulo}</span>
                         {r.sub && <span className="block truncate text-xs text-muted-foreground">{r.sub}</span>}

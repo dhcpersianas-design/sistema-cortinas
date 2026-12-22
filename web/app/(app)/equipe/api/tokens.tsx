@@ -67,7 +67,7 @@ export function TokensApi() {
       {erro && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">{erro}</p>}
 
       {novo && (
-        <Card className="border-amber-500/60">
+        <Card className="border-aviso/60">
           <CardContent className="space-y-2 p-4">
             <p className="font-semibold">Token de {novo.usuario}: copie agora</p>
             <p className="text-sm text-muted-foreground">Ele não será mostrado de novo. Guarde num lugar seguro e nunca o envie por chat ou e-mail.</p>

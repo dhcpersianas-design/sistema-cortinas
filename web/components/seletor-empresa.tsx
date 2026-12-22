@@ -41,7 +41,7 @@ export function SeletorEmpresa({ atualId, empresas }: { atualId: string; empresa
         </select>
       </label>
       {erro && (
-        <p role="alert" className="absolute right-0 top-full z-50 mt-2 w-72 rounded-lg border border-destructive/40 bg-card p-3 text-xs text-destructive shadow-marca">{erro}</p>
+        <p role="alert" className="absolute right-0 top-full z-50 mt-2 w-72 rounded-md border border-destructive/40 bg-card p-3 text-xs text-destructive shadow-marca">{erro}</p>
       )}
     </div>
   );

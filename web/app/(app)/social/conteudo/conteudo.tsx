@@ -104,7 +104,7 @@ export function Conteudo({ podeEditar, podeLimpar }: { podeEditar: boolean; pode
                   <Input aria-label="Ambiente" defaultValue={a.ambiente} disabled={!podeEditar} placeholder="Ambiente" onBlur={(e) => void editar(a, 'ambiente', e.target.value.trim())} />
                 </div>
                 <div className="flex gap-2">
-                  <a href={urlArquivo(a.id)} download className="inline-flex h-8 items-center gap-1 rounded-lg border px-3 text-sm hover:bg-muted"><Download className="size-4" /> Baixar</a>
+                  <a href={urlArquivo(a.id)} download className="inline-flex h-8 items-center gap-1 rounded-md border px-3 text-sm hover:bg-muted"><Download className="size-4" /> Baixar</a>
                   {podeEditar && <Button size="sm" variant="ghost" className="text-destructive" onClick={() => void apagar(a)}><Trash2 className="size-4" /> Apagar</Button>}
                 </div>
               </div>

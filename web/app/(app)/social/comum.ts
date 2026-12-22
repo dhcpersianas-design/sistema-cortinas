@@ -4,10 +4,10 @@ import { api } from '@/lib/cliente';
 export type Status = 'IDEIA' | 'EM_PRODUCAO' | 'APROVADO' | 'ENVIADO' | 'PUBLICADO';
 export const STATUS: { id: Status; nome: string; cor: string }[] = [
   { id: 'IDEIA', nome: 'Ideia', cor: 'bg-muted text-muted-foreground' },
-  { id: 'EM_PRODUCAO', nome: 'Em produção', cor: 'bg-amber-500/15 text-amber-700 dark:text-amber-300' },
-  { id: 'APROVADO', nome: 'Aprovado', cor: 'bg-sky-500/15 text-sky-700 dark:text-sky-300' },
+  { id: 'EM_PRODUCAO', nome: 'Em produção', cor: 'bg-aviso/15 text-aviso' },
+  { id: 'APROVADO', nome: 'Aprovado', cor: 'bg-info/15 text-info' },
   { id: 'ENVIADO', nome: 'Enviado ao Presidente', cor: 'bg-violet-500/15 text-violet-700 dark:text-violet-300' },
-  { id: 'PUBLICADO', nome: 'Publicado', cor: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' },
+  { id: 'PUBLICADO', nome: 'Publicado', cor: 'bg-ok/15 text-ok' },
 ];
 export const nomeStatus = (s: Status) => STATUS.find((x) => x.id === s)!.nome;
 export const corStatus = (s: Status) => STATUS.find((x) => x.id === s)!.cor;
