@@ -284,5 +284,8 @@
  *   0.0.171 Modelos prontos de cortina e persiana em lista (opção A do Gabriel): desenho realista do produto, título padrão curto em cor neutra,
  *            linha cinza com o título de identificação e etiquetas só de Forro/Motor; vale no Catálogo e na escolha do modelo no item do orçamento.
  *            Só visual, sem migração. Manual v3.60.
+ *   0.0.172 Do orçamento ao pedido com menos cliques (só caminho, sem regra nova nem migração): ao aprovar, o painel já vem preenchido e dá para
+ *            registrar o sinal e liberar as compras na mesma ação; no pedido, "Marcar todas como enviadas" e "Chegou tudo"; a lista de pedidos
+ *            mostra o próximo passo (e resolve enviar/receber ali); agendar a instalação já vem com instalador e data sugeridos. Manual v3.60 (seção 9.49, que o manual chama de 0.0.170).
  */
-export const VERSAO_SISTEMA = '0.0.171';
+export const VERSAO_SISTEMA = '0.0.172';

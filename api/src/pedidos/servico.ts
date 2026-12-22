@@ -181,9 +181,11 @@ export type EntradaAprovacao = { formaPagamento?: string | null; parcelas?: numb
  */
 export async function aprovarOrcamento(db: Banco, u: UsuarioSessao, orcamentoId: string, e: EntradaAprovacao) {
   return db.transaction(async (tx) => {
-    const c = await lerCabecalho(tx, orcamentoId);
-    if (!c || !noEscopo(u, c)) throw new ErroPedido('Orçamento não encontrado.', 404);
-    await tx.execute(sql`SELECT id FROM orcamentos WHERE grupo_id = ${c.grupoId} FOR UPDATE`);
+    const c0 = await lerCabecalho(tx, orcamentoId);
+    if (!c0 || !noEscopo(u, c0)) throw new ErroPedido('Orçamento não encontrado.', 404);
+    await tx.execute(sql`SELECT id FROM orcamentos WHERE grupo_id = ${c0.grupoId} FOR UPDATE`);
+    // Relê depois da trava: num clique duplo, quem esperou enxerga o pedido que o outro acabou de criar (409, não 500).
+    const c = (await lerCabecalho(tx, orcamentoId))!;
     if (c.pedidoId) throw new ErroPedido(`Este projeto já virou o pedido ${c.pedidoNumero}.`, 409, { pedidoId: c.pedidoId });
     if (c.versaoMaisNovaId !== c.id) throw new ErroPedido(`Aprove a versão mais nova (v${c.versaoMaisNova}).`, 409);
     if (c.status === 'RASCUNHO') throw new ErroPedido('Envie a proposta ao cliente antes de aprovar (a versão aprovada precisa estar congelada).', 409);
