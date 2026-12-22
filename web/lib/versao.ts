@@ -269,5 +269,7 @@
  *   0.0.161 Menu mais claro (só navegação): Cadastro separado em subtítulos (Pessoas e empresas, Produtos e serviços, Modelos e regras), "Novo produto
  *            ou serviço" num item só, Fornecedores sem repetir em Compras, Modelos do robô e Regras de instalação no menu, Administração em
  *            Equipe e segurança / Empresa / Integrações; Catálogo com um menu "Modelos e regras" no lugar de 6 botões. Sem migração, sem regra nova.
+ *   0.0.162 Foto do produto no Catálogo: uma foto por produto (JPG reduzido no navegador, guardada no banco, isolada por empresa), adicionada no
+ *            cadastro do produto (só quem edita o catálogo), miniatura na lista e foto na ficha da Busca rápida. Migração 0099.
  */
-export const VERSAO_SISTEMA = '0.0.161';
+export const VERSAO_SISTEMA = '0.0.162';

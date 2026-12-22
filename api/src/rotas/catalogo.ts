@@ -16,6 +16,7 @@ import { ErroPlanilha } from '../planilhas/xlsx.js';
 import { carregarCategorias, ehCategoriaInstalacao, erroCategoriaProduto, markupDe, regraInstalacaoDe, type CategoriaArvore } from '../catalogo/categorias.js';
 import { aplicarMarkup, erroMarkupCategoria, previaMarkup } from '../catalogo/markup-categoria.js';
 import { faltaConfirmacao, respostaConfirmacao } from '../catalogo/confirmacao.js';
+import { tipoDaImagem } from '../empresas/identidade.js';
 
 /**
  * Catálogo de componentes (especificação v1.1, seções 7 e 13).
@@ -195,7 +196,8 @@ export async function rotasCatalogo(app: FastifyInstance) {
       .orderBy(asc(categoriasProduto.ordemExibicao), asc(produtos.sku));
     const barras = await barrasDe(linhas.map((l) => l.id));
     const cats = await categorias(req.usuario!.lojaId);
-    return { produtos: linhas.map((p) => produtoPublico(req, comCategoria(p, cats), barras.get(p.id) ?? [])) };
+    const fotos = await fotosDe(req.usuario!.lojaId);
+    return { produtos: linhas.map((p) => ({ ...produtoPublico(req, comCategoria(p, cats), barras.get(p.id) ?? []), fotoV: fotos.get(p.id) ?? null })) };
   });
 
   app.get('/api/catalogo/categorias', { preHandler: exigir('catalogo.ver') }, async (req) => {
@@ -391,7 +393,7 @@ export async function rotasCatalogo(app: FastifyInstance) {
     if (!p || (!p.ativo && !pode(req.usuario!, 'catalogo.editar'))) return res.code(404).send({ erro: 'Produto não encontrado.' });
     const barras = (await barrasDe([p.id])).get(p.id) ?? [];
     const prod = comCategoria(p, await categorias(req.usuario!.lojaId));
-    const resposta: Record<string, unknown> = { produto: produtoPublico(req, prod, barras), trilho: prod.perfil === 'TRILHO' };
+    const resposta: Record<string, unknown> = { produto: { ...produtoPublico(req, prod, barras), fotoV: (await fotosDe(req.usuario!.lojaId, p.id)).get(p.id) ?? null }, trilho: prod.perfil === 'TRILHO' };
     if (pode(req.usuario!, 'precos.editar')) {
       resposta.historico = await app.db.select({
         id: historicoPrecosProduto.id, tamanhoM: historicoPrecosProduto.tamanhoM,
@@ -404,6 +406,41 @@ export async function rotasCatalogo(app: FastifyInstance) {
         .orderBy(desc(historicoPrecosProduto.alteradoEm)).limit(200);
     }
     return resposta;
+  });
+
+  /** Versão (milissegundos) da foto de cada produto desta empresa; serve para o navegador trocar a imagem em cache. */
+  async function fotosDe(lojaId: string, produtoId?: string) {
+    const { rows } = await app.db.execute(sql`SELECT produto_id, atualizado_em FROM produto_fotos WHERE loja_id = ${lojaId} ${produtoId ? sql`AND produto_id = ${produtoId}` : sql``}`);
+    return new Map((rows as { produto_id: string; atualizado_em: Date }[]).map((r) => [r.produto_id, new Date(r.atualizado_em).getTime()]));
+  }
+
+  /** Foto do produto (Gabriel, 22/12/2026): uma por produto, só JPEG pequeno (o navegador reduz antes de enviar), isolada por empresa. */
+  app.get<{ Params: { id: string } }>('/api/catalogo/produtos/:id/foto', { preHandler: exigir('catalogo.ver') }, async (req, res) => {
+    if (!z.uuid().safeParse(req.params.id).success) return res.code(404).send({ erro: 'Foto não encontrada.' });
+    const { rows } = await app.db.execute(sql`SELECT tipo, dados FROM produto_fotos WHERE produto_id = ${req.params.id} AND loja_id = ${req.usuario!.lojaId}`);
+    const f = rows[0] as { tipo: string; dados: Buffer } | undefined;
+    if (!f) return res.code(404).send({ erro: 'Este produto ainda não tem foto.' });
+    return res.header('content-type', f.tipo).header('cache-control', 'private, max-age=86400').send(f.dados);
+  });
+
+  app.put<{ Params: { id: string } }>('/api/catalogo/produtos/:id/foto', { ...editar, bodyLimit: 1_000_000 }, async (req, res) => {
+    if (!z.uuid().safeParse(req.params.id).success) return res.code(404).send({ erro: 'Produto não encontrado.' });
+    const c = z.object({ dados: z.string().min(20).max(700_000) }).safeParse(req.body);
+    if (!c.success) return res.code(400).send({ erro: 'Escolha uma foto JPG de até 500 KB.' });
+    const bytes = Buffer.from(c.data.dados, 'base64');
+    if (bytes.length > 500_000 || tipoDaImagem(bytes) !== 'image/jpeg') return res.code(400).send({ erro: 'Foto inválida ou grande demais. Use JPG de até 500 KB.' });
+    const lojaId = req.usuario!.lojaId;
+    const { rows } = await app.db.execute(sql`INSERT INTO produto_fotos (produto_id, loja_id, tipo, dados)
+      SELECT id, loja_id, 'image/jpeg', ${bytes} FROM produtos WHERE id = ${req.params.id} AND loja_id = ${lojaId}
+      ON CONFLICT (produto_id) DO UPDATE SET dados = EXCLUDED.dados, tipo = EXCLUDED.tipo, atualizado_em = NOW() RETURNING atualizado_em`);
+    if (!rows[0]) return res.code(404).send({ erro: 'Produto não encontrado.' });
+    return { fotoV: new Date((rows[0] as { atualizado_em: Date }).atualizado_em).getTime() };
+  });
+
+  app.delete<{ Params: { id: string } }>('/api/catalogo/produtos/:id/foto', editar, async (req, res) => {
+    if (!z.uuid().safeParse(req.params.id).success) return res.code(404).send({ erro: 'Produto não encontrado.' });
+    await app.db.execute(sql`DELETE FROM produto_fotos WHERE produto_id = ${req.params.id} AND loja_id = ${req.usuario!.lojaId}`);
+    return { ok: true };
   });
 
   async function validarRefs(lojaId: string, categoriaId?: number, fornecedorId?: string | null) {
