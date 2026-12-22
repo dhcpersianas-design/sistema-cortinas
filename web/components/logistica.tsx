@@ -58,10 +58,27 @@ function Mapa({ marcas, tracado, editavel, inicial, onPino }: { marcas?: Marca[]
   useEffect(() => {
     let mapa: import('leaflet').Map | null = null;
     let vivo = true;
+    let aoRoda: ((e: WheelEvent) => void) | null = null;
+    let elRoda: HTMLDivElement | null = null;
     (async () => {
       const L = (await import('leaflet')).default;
       if (!vivo || !ref.current) return;
       mapa = L.map(ref.current, { scrollWheelZoom: false });
+      // Ctrl + roda do mouse (ou pinça do touchpad) dá zoom no mapa em vez de na página; sem Ctrl a página rola normalmente.
+      const el = ref.current;
+      const m = mapa;
+      let acumulado = 0;
+      aoRoda = (e: WheelEvent) => {
+        if (!e.ctrlKey) return;
+        e.preventDefault();
+        acumulado += e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
+        if (Math.abs(acumulado) < 50) return;
+        const passo = acumulado < 0 ? 1 : -1;
+        acumulado = 0;
+        m.setZoomAround(m.mouseEventToContainerPoint(e), Math.max(m.getMinZoom(), Math.min(m.getMaxZoom(), m.getZoom() + passo)));
+      };
+      el.addEventListener('wheel', aoRoda, { passive: false });
+      elRoda = el;
       L.tileLayer(process.env.NEXT_PUBLIC_MAPA_TILES ?? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(mapa);
       const icone = (r: string, base?: boolean) => L.divIcon({
         className: '', iconSize: [28, 28], iconAnchor: [14, 14],
@@ -81,7 +98,7 @@ function Mapa({ marcas, tracado, editavel, inicial, onPino }: { marcas?: Marca[]
       } else if (pts.length) mapa.fitBounds(pts, { padding: [30, 30], maxZoom: 16 });
       else mapa.setView(CENTRO_PADRAO, 11);
     })();
-    return () => { vivo = false; mapa?.remove(); };
+    return () => { vivo = false; if (aoRoda) elRoda?.removeEventListener('wheel', aoRoda); mapa?.remove(); };
   }, [marcas, tracado, editavel, inicial]);
   return <div ref={ref} className="h-72 w-full overflow-hidden rounded-xl border bg-muted sm:h-80" />;
 }
