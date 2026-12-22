@@ -60,7 +60,7 @@ export function Faturas({ irConfigurar }: { irConfigurar?: () => void } = {}) {
   );
 
   const formCompra = (
-    <form className="grid gap-2 rounded-md border bg-muted/30 p-3 text-sm sm:grid-cols-6" onSubmit={async (e) => {
+    <form className="grid gap-2 rounded-2xl border bg-muted/30 p-3 text-sm sm:grid-cols-6" onSubmit={async (e) => {
       e.preventDefault();
       const x = new FormData(e.currentTarget);
       try {
@@ -81,7 +81,7 @@ export function Faturas({ irConfigurar }: { irConfigurar?: () => void } = {}) {
     </form>
   );
   const formUnica = (
-    <form className="grid gap-2 rounded-md border bg-muted/30 p-3 text-sm sm:grid-cols-6" onSubmit={async (e) => {
+    <form className="grid gap-2 rounded-2xl border bg-muted/30 p-3 text-sm sm:grid-cols-6" onSubmit={async (e) => {
       e.preventDefault();
       const x = new FormData(e.currentTarget);
       try {
@@ -121,7 +121,7 @@ export function Faturas({ irConfigurar }: { irConfigurar?: () => void } = {}) {
           {form === 'compra' && formCompra}
           {form === 'unica' && formUnica}
           {fat.map((f) => (
-            <div key={f.id} className="rounded-md border p-2">
+            <div key={f.id} className="rounded-2xl border p-2">
               <div className="flex flex-wrap items-center gap-2">
                 <button type="button" className="flex-1 text-left font-medium" onClick={() => setAberta(aberta === f.id ? null : f.id)}>
                   {f.cartao} · {mesTxt(f.mes)}
@@ -143,7 +143,7 @@ export function Faturas({ irConfigurar }: { irConfigurar?: () => void } = {}) {
                 )}
               </div>
               {pagando === f.id && (
-                <form className="mt-2 grid gap-2 rounded-md border bg-muted/30 p-3 sm:grid-cols-4" onSubmit={async (e) => {
+                <form className="mt-2 grid gap-2 rounded-2xl border bg-muted/30 p-3 sm:grid-cols-4" onSubmit={async (e) => {
                   e.preventDefault();
                   const x = new FormData(e.currentTarget);
                   try {

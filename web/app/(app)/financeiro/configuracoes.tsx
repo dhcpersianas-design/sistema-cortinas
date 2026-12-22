@@ -92,7 +92,7 @@ function Contas({ c, onFeito, onErro }: P) {
   const [tipoForm, setTipoForm] = useState('CONTA_CORRENTE');
   const abrir = (id: string, tipo = 'CONTA_CORRENTE') => { setTipoForm(tipo); setEditando(id); };
   const form = (x?: Config['contas'][number]) => (
-    <form className="grid gap-2 rounded-md border bg-muted/30 p-3 sm:grid-cols-4" onSubmit={async (e) => {
+    <form className="grid gap-2 rounded-2xl border bg-muted/30 p-3 sm:grid-cols-4" onSubmit={async (e) => {
       e.preventDefault();
       const f = new FormData(e.currentTarget);
       const corpo = { nome: f.get('nome'), tipo: f.get('tipo'), saldoInicial: f.get('saldo') || '0', ativo: f.get('ativo') === 'on', diaFechamento: f.get('fech') || null, diaVencimento: f.get('venc') || null, limite: f.get('limite') || null };

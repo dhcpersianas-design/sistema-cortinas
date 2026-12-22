@@ -17,7 +17,6 @@ import { cn } from '@/lib/utils';
 import { dataBR, dataHoraBR, isoParaLocal, localParaIso, STATUS_PEDIDO } from '../pedidos/formato';
 import { TelaMedicao } from './medicao';
 import { Aceite } from '../instalacoes/instalacoes';
-import { CabecalhoPagina } from '@/components/pagina';
 import { AvisosAgenda } from '@/components/avisos-agenda';
 import { avisarProximidade, ConfigLogistica, LocalCompromisso, MapaDoDia, OportunidadesAgrupar, SugestoesDoCompromisso } from '@/components/logistica';
 import {
@@ -77,10 +76,20 @@ function titulo(visao: Visao, ref: string, dias: string[]) {
   const f = (iso: string, o: Intl.DateTimeFormatOptions) => aoMeioDia(iso).toLocaleDateString('pt-BR', o);
   if (visao === 'DIA') return f(ref, { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
   if (visao === 'MES') return f(ref, { month: 'long', year: 'numeric' });
-  return `${f(dias[0]!, { day: '2-digit', month: 'short' })} a ${f(dias[6]!, { day: '2-digit', month: 'short', year: 'numeric' })}`;
+  const mesmo = aoMeioDia(dias[0]!).getMonth() === aoMeioDia(dias[6]!).getMonth();
+  return mesmo ? `${f(dias[0]!, { day: 'numeric' })} – ${f(dias[6]!, { day: 'numeric', month: 'long' })}` : `${f(dias[0]!, { day: 'numeric', month: 'short' })} – ${f(dias[6]!, { day: 'numeric', month: 'short' })}`;
 }
 const horasNum = (v: string | null, padrao: number) => { const n = Number((v ?? '').replace(',', '.')); return n > 0 ? n : padrao; };
 const fimDe = (e: { inicio: string; duracaoH: number }) => new Date(e.inicio).getTime() + e.duracaoH * 36e5;
+
+/** Número da semana (ISO) para o selo do topo. */
+function semanaDoAno(iso: string) {
+  const d = aoMeioDia(iso);
+  const dia = (d.getDay() + 6) % 7;
+  d.setDate(d.getDate() - dia + 3);
+  const primeira = new Date(d.getFullYear(), 0, 4);
+  return 1 + Math.round(((d.getTime() - primeira.getTime()) / 864e5 - 3 + ((primeira.getDay() + 6) % 7)) / 7);
+}
 
 function irPara(q: string | null) {
   window.history.pushState(null, '', q ? `/agenda?${q}` : '/agenda');
@@ -294,15 +303,21 @@ export function Agenda({ admin, presidente = false }: { admin: boolean; presiden
 
   return (
     <div className="space-y-4">
-      <CabecalhoPagina titulo="Agenda" descricao="Medições, instalações e reuniões numa agenda só"
-        acoes={<>
+      <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+        <div className="min-w-0">
+          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">{visao === 'SEMANA' ? `Semana ${semanaDoAno(dias[0] ?? ref)}` : visao === 'MES' ? 'Mês' : 'Dia'} · Agenda</p>
+          <h1 className="text-2xl font-bold tracking-tight first-letter:uppercase sm:text-4xl">{titulo(visao, ref, dias)}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{(dados || offline) ? `${visiveis.length} compromisso${visiveis.length === 1 ? '' : 's'} · hoje ${doDia.length} · ${comAlerta.length} alerta${comAlerta.length === 1 ? '' : 's'}` : 'Medições, instalações e reuniões numa agenda só'}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" onClick={() => { setFormReuniao({ reuniao: null }); setPrefill(null); }} disabled={Boolean(offline)}>Marcar reunião</Button>
-          <Button onClick={() => { setPrefill({ clienteId: '', clienteNome: '' }); setFormReuniao(null); }}>Marcar medição</Button>
+          <Button variant="marca" onClick={() => { setPrefill({ clienteId: '', clienteNome: '' }); setFormReuniao(null); }}>Marcar medição</Button>
           <MenuMais itens={[
             { rotulo: 'Mapa do dia', onClick: () => setMapaDia(true), ocultar: !presidente || Boolean(offline) },
             { rotulo: 'Logística', onClick: () => setConfigLog(true), ocultar: !presidente || Boolean(offline) },
           ]} />
-        </>} />
+        </div>
+      </header>
       <AvisosAgenda admin={admin} />
       {presidente && !offline && visao === 'SEMANA' && de && <OportunidadesAgrupar de={de} ate={ate} recarregar={recarregar} onMudou={() => setRecarregar((n) => n + 1)} onConfigurar={() => setConfigLog(true)} />}
       {mapaDia && <MapaDoDia dia={visao === 'DIA' ? ref : hoje} onFechar={() => setMapaDia(false)} />}
@@ -327,47 +342,35 @@ export function Agenda({ admin, presidente = false }: { admin: boolean; presiden
       )}
 
       {/* Barra: navegação, visão, legenda/filtro por tipo e equipe */}
-      <div className="space-y-3 rounded-2xl border bg-card p-3 shadow-sm sm:p-4">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <div className="flex items-center gap-1.5">
-            <Button size="sm" variant="outline" aria-label="Anterior" onClick={() => mover(-1)}>←</Button>
-            <Button size="sm" variant={ref === hoje ? 'default' : 'outline'} onClick={() => setRef(hoje)}>Hoje</Button>
-            <Button size="sm" variant="outline" aria-label="Próximo" onClick={() => mover(1)}>→</Button>
-          </div>
-          <h2 className="min-w-[9rem] flex-1 text-base font-semibold tracking-tight first-letter:uppercase sm:text-lg">{titulo(visao, ref, dias)}</h2>
-          <div role="group" aria-label="Visão da agenda" className="flex w-full rounded-full border bg-muted/40 p-0.5 sm:inline-flex sm:w-auto">
-            {([['DIA', 'Dia'], ['SEMANA', 'Semana'], ['MES', 'Mês']] as const).map(([v, nome]) => (
-              <button key={v} type="button" aria-pressed={visao === v} onClick={() => setVisao(v)}
-                className={cn('min-h-9 flex-1 rounded-full px-4 text-xs font-semibold transition-colors sm:flex-none', visao === v ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}>{nome}</button>
-            ))}
-          </div>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+        <div className="flex items-center gap-1.5">
+          <Button size="sm" variant="outline" className="rounded-full" aria-label="Anterior" onClick={() => mover(-1)}>←</Button>
+          <Button size="sm" variant={ref === hoje ? 'default' : 'outline'} className="rounded-full" onClick={() => setRef(hoje)}>Hoje</Button>
+          <Button size="sm" variant="outline" className="rounded-full" aria-label="Próximo" onClick={() => mover(1)}>→</Button>
         </div>
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-3">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 sm:gap-x-4">
-            {(['MEDICAO', 'INSTALACAO', 'REUNIAO', 'TERCEIRIZADO'] as TipoEvento[]).map((t) => (
-              <button key={t} type="button" aria-pressed={tipos[t]} onClick={() => setTipos({ ...tipos, [t]: !tipos[t] })}
-                className={cn('inline-flex min-h-8 items-center gap-1.5 rounded-md px-0.5 text-xs font-medium transition-opacity hover:opacity-100', !tipos[t] && 'opacity-40')}>
-                <span className={cn('h-2.5 w-2.5 rounded-full', COR_TIPO[t].ponto)} />{NOME_TIPO[t]}
-              </button>
-            ))}
-              <button type="button" aria-pressed={mostrarCanceladas} onClick={() => setMostrarCanceladas(!mostrarCanceladas)}
-                className={cn('inline-flex min-h-8 items-center gap-1.5 rounded-md px-0.5 text-xs font-medium transition-opacity hover:opacity-100', !mostrarCanceladas && 'opacity-40')}>
-                <span className="h-2.5 w-2.5 rounded-full border border-dashed border-muted-foreground" />Canceladas
-              </button>
-          </div>
-          {(dados || offline) && (
-            <p className="text-xs text-muted-foreground">
-              Hoje <strong className="text-foreground">{doDia.length}</strong>
-              <span className="mx-2 opacity-40">|</span>
-              Alertas <strong className={comAlerta.length ? 'text-red-600 dark:text-red-400' : 'text-foreground'}>{comAlerta.length}</strong>
-            </p>
-          )}
-          {admin && (
-            <select aria-label="Responsável" className={`${classeSelect} !h-9 w-full text-xs sm:ml-auto sm:w-52`} value={responsavel} onChange={(e) => setResponsavel(e.target.value)}>
-              <option value="">Toda a equipe</option>
-              {vendedores.map((v) => <option key={v.id} value={v.id}>{v.nome}</option>)}
-            </select>
-          )}
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 sm:w-auto sm:flex-1 sm:gap-x-4">
+          {(['MEDICAO', 'INSTALACAO', 'REUNIAO', 'TERCEIRIZADO'] as TipoEvento[]).map((t) => (
+            <button key={t} type="button" aria-pressed={tipos[t]} onClick={() => setTipos({ ...tipos, [t]: !tipos[t] })}
+              className={cn('inline-flex min-h-8 items-center gap-1.5 rounded-md px-0.5 text-xs font-semibold transition-opacity hover:opacity-100', !tipos[t] && 'opacity-40')}>
+              <span className={cn('h-2.5 w-2.5 rounded-[4px]', COR_TIPO[t].ponto)} />{NOME_TIPO[t]}
+            </button>
+          ))}
+          <button type="button" aria-pressed={mostrarCanceladas} onClick={() => setMostrarCanceladas(!mostrarCanceladas)}
+            className={cn('inline-flex min-h-8 items-center gap-1.5 rounded-md px-0.5 text-xs font-semibold transition-opacity hover:opacity-100', !mostrarCanceladas && 'opacity-40')}>
+            <span className="h-2.5 w-2.5 rounded-[4px] border border-dashed border-muted-foreground" />Canceladas
+          </button>
+        </div>
+        {admin && (
+          <select aria-label="Responsável" className={`${classeSelect} !h-9 w-full rounded-full text-xs sm:w-52`} value={responsavel} onChange={(e) => setResponsavel(e.target.value)}>
+            <option value="">Toda a equipe</option>
+            {vendedores.map((v) => <option key={v.id} value={v.id}>{v.nome}</option>)}
+          </select>
+        )}
+        <div role="group" aria-label="Visão da agenda" className="flex w-full gap-1.5 max-sm:order-first sm:w-auto">
+          {([['DIA', 'Dia'], ['SEMANA', 'Semana'], ['MES', 'Mês']] as const).map(([v, nome]) => (
+            <button key={v} type="button" aria-pressed={visao === v} onClick={() => setVisao(v)}
+              className={cn('min-h-10 flex-1 rounded-full border px-5 text-xs font-bold transition-colors sm:flex-none', visao === v ? 'border-primary bg-primary text-primary-foreground shadow-[var(--sombra)]' : 'bg-card hover:bg-muted')}>{nome}</button>
+          ))}
         </div>
       </div>
 
@@ -377,8 +380,8 @@ export function Agenda({ admin, presidente = false }: { admin: boolean; presiden
       {(dados || offline) && visiveis.length === 0 && <p className="text-sm text-muted-foreground">Nada marcado neste período.</p>}
 
       {!offline && (comAlerta.length > 0 || (pend && (pend.semVisita.length > 0 || pend.aConferir.length > 0 || pend.atrasadas.length > 0)) || semData.length > 0) && (
-        <section aria-label="Precisa de atenção" className="overflow-hidden rounded-2xl border bg-card shadow-sm">
-          <h3 className="border-b bg-muted/30 px-4 py-3 text-sm font-semibold">Precisa de atenção</h3>
+        <section aria-label="Precisa de atenção" className="overflow-hidden rounded-3xl border bg-card shadow-[var(--sombra)]">
+          <h3 className="border-b px-5 py-4 font-titulo text-sm font-bold">Precisa de atenção</h3>
           <div className="divide-y text-sm">
             {comAlerta.length > 0 && (
               <GrupoAlerta titulo="Alertas neste período" total={comAlerta.length}>
@@ -484,9 +487,9 @@ function Detalhe({ e, offline, dados, presidente, onFechar, onEditar, onMudou }:
   }
 
   return (
-    <div data-sl="fundo" className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onClick={onFechar}>
+    <div data-sl="fundo" className="fixed inset-0 z-[60] flex items-end justify-center bg-black/55 sm:items-center sm:p-4" onClick={onFechar}>
       <div data-sl="folha" role="dialog" aria-modal="true" aria-label={`${NOME_TIPO[e.tipo]}: ${e.titulo}`} onClick={(ev) => ev.stopPropagation()}
-        className="max-h-[85vh] w-full max-w-md space-y-3 overflow-y-auto rounded-t-2xl border bg-card p-4 text-sm shadow-xl sm:rounded-2xl">
+        className="max-h-[85vh] w-full max-w-md space-y-3 overflow-y-auto rounded-t-3xl border bg-card p-5 text-sm shadow-[var(--sombra-forte)] sm:rounded-3xl">
         <div className="flex items-start gap-2">
           <span className={cn('mt-1.5 h-3 w-3 shrink-0 rounded-full', COR_TIPO[e.tipo].ponto)} />
           <div className="min-w-0 flex-1">
