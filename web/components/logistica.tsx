@@ -36,7 +36,7 @@ function Janela({ titulo, onFechar, children, larga }: { titulo: string; onFecha
   return (
     <div data-sl="fundo" className="fixed inset-0 z-[70] flex items-end justify-center bg-black/50 sm:items-center sm:p-4" onClick={onFechar}>
       <div data-sl="folha" role="dialog" aria-modal="true" aria-label={titulo} onClick={(e) => e.stopPropagation()}
-        className={cn('max-h-[90vh] w-full space-y-3 overflow-y-auto rounded-t-2xl border bg-card p-4 text-sm shadow-xl sm:rounded-2xl', larga ? 'max-w-2xl' : 'max-w-lg')}>
+        className={cn('max-h-[90vh] w-full space-y-3 overflow-y-auto rounded-t-3xl border bg-card p-5 text-sm shadow-[var(--sombra-forte)] sm:rounded-3xl', larga ? 'max-w-2xl' : 'max-w-lg')}>
         <div className="flex items-start gap-2">
           <h3 className="min-w-0 flex-1 text-lg font-semibold leading-tight">{titulo}</h3>
           <Button size="sm" variant="ghost" aria-label="Fechar" onClick={onFechar}>✕</Button>
@@ -100,7 +100,7 @@ function Mapa({ marcas, tracado, editavel, inicial, onPino }: { marcas?: Marca[]
     })();
     return () => { vivo = false; if (aoRoda) elRoda?.removeEventListener('wheel', aoRoda); mapa?.remove(); };
   }, [marcas, tracado, editavel, inicial]);
-  return <div ref={ref} className="h-72 w-full overflow-hidden rounded-xl border bg-muted sm:h-80" />;
+  return <div ref={ref} className="h-72 w-full overflow-hidden rounded-2xl border bg-muted sm:h-80" />;
 }
 
 // ------------------------------------------------------------------ sugestão (cartão e aceite)
@@ -108,7 +108,7 @@ function Mapa({ marcas, tracado, editavel, inicial, onPino }: { marcas?: Marca[]
 function CartaoSugestao({ s, onAceitar, onRecusar, ocupado }: { s: Sugestao; onAceitar: () => void; onRecusar: () => void; ocupado?: boolean }) {
   const q = s.novo;
   return (
-    <div className="space-y-2 rounded-xl border bg-background p-3">
+    <div className="space-y-2 rounded-2xl border bg-background p-3.5">
       <p className="font-medium">
         Passar a {s.mover.nomeTipo.toLowerCase()} de {s.mover.rotulo} ({diaCurto(s.mover.dia)}, {s.mover.periodo ? NOME_PERIODO[s.mover.periodo].toLowerCase() : s.mover.de}) para{' '}
         {diaCurto(q.dia)}, {q.bloco && q.periodo ? NOME_PERIODO[q.periodo].toLowerCase() : `${q.de} às ${q.ate}`}
@@ -234,7 +234,7 @@ export function OportunidadesAgrupar({ de, ate, recarregar, onMudou, onConfigura
   const falta = r.pendentes > 0 || r.semLocalizacao > 0;
   if (!r.sugestoes.length && !falta && !r.baseSemLocalizacao) return null;
   return (
-    <section aria-label="Oportunidades de agrupar" className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+    <section aria-label="Oportunidades de agrupar" className="overflow-hidden rounded-3xl border bg-card shadow-[var(--sombra)]">
       <button type="button" aria-expanded={aberto} onClick={() => setAberto(!aberto)} className="flex w-full items-center gap-2 border-b bg-muted/30 px-4 py-2.5 text-left text-sm font-semibold">
         <span className="flex-1">Oportunidades de agrupar</span>
         <span className="rounded-full bg-muted px-2 py-0.5 text-xs tabular-nums">{r.sugestoes.length}</span>
@@ -310,7 +310,7 @@ export function LocalCompromisso({ tipo, id, onMudou }: { tipo: TipoCompromisso;
   }
   const cor = l.situacao === 'OK' ? (l.origem === 'CEP' ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300') : 'bg-muted text-muted-foreground';
   return (
-    <div className="space-y-2 rounded-xl border bg-background p-3">
+    <div className="space-y-2 rounded-2xl border bg-background p-3.5">
       <p className="text-xs font-semibold uppercase text-muted-foreground">Endereço deste compromisso</p>
       <p>{l.texto || 'Sem endereço cadastrado'} <span className="text-xs text-muted-foreground">({l.proprio ? 'próprio deste compromisso' : 'do cadastro'})</span></p>
       <p className={cn('inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold', cor)}>{l.precisao}</p>

@@ -78,7 +78,7 @@ export function AvisosAgenda({ admin }: { admin: boolean }) {
 
   if (estado === 'carregando') return null;
   return (
-    <section aria-label="Avisos no celular" className="rounded-xl border bg-card px-3 py-2 text-sm">
+    <section aria-label="Avisos no celular" className="rounded-2xl border bg-card px-4 py-2.5 text-sm shadow-[var(--sombra)]">
       <div className="flex flex-wrap items-center gap-2">
         <strong>Avisos no celular</strong>
         {estado === 'ativo' && <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">Ativos neste aparelho</span>}

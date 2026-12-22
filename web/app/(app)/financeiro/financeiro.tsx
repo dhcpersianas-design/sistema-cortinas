@@ -6,7 +6,7 @@ import { MenuMais } from '@/components/menu-mais';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { CabecalhoPagina, Numero, Painel, Pilulas } from '@/components/pagina';
+import { Numero, Painel, Pilulas } from '@/components/pagina';
 import { classeSelect, Mensagens } from '@/components/cadastro/campos';
 import { api } from '@/lib/cliente';
 import { moeda } from '../orcamentos/formato';
@@ -37,7 +37,11 @@ export function Financeiro({ podeConfigurar = false }: { podeConfigurar?: boolea
   const abas = podeConfigurar ? ABAS : ABAS.filter((a) => a[0] !== 'config');
   return (
     <div className="space-y-4">
-      <CabecalhoPagina titulo="Financeiro" descricao="Contas a receber, a pagar, caixa e limite do MEI" />
+      <header>
+        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted-foreground">Financeiro · {new Date().toLocaleDateString('pt-BR', { month: 'long' })}</p>
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{aba === 'resumo' ? 'Visão geral' : abas.find((a) => a[0] === aba)?.[1]}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Contas a receber, a pagar, caixa e limite do MEI</p>
+      </header>
       {/* Seções do dia a dia em pílulas; as de uso raro ficam em "Mais" (Ver. 0.0.164). */}
       <div className="flex items-start gap-2">
         <Pilulas className="min-w-0 flex-1 max-sm:[&_button]:px-3" rotulo="Seção do financeiro" valor={aba} onChange={setAba} opcoes={abas.filter((a) => !SECUNDARIAS.includes(a[0]))} />
@@ -76,7 +80,7 @@ function PainelResumo({ irPara, podeConfigurar }: { irPara: (a: 'receber' | 'pag
   if (!r) return erro ? <Mensagens erro={erro} /> : <p className="text-sm text-muted-foreground">Carregando…</p>;
   const f = r.faixas;
   const Bloco = ({ titulo, k, onClick }: { titulo: string; k: 'receber' | 'pagar'; onClick: () => void }) => (
-    <Painel titulo={titulo} className="cursor-pointer transition-colors hover:bg-muted/50"
+    <Painel titulo={titulo} className="cursor-pointer rounded-3xl shadow-[var(--sombra)] transition-colors hover:bg-muted/50"
       acao={<button type="button" onClick={onClick} className="min-h-10 px-1 text-xs font-medium text-muted-foreground underline-offset-2 hover:underline">Ver lista</button>}>
       <div className="grid gap-3 text-sm" onClick={onClick}>
         <p className="text-3xl font-semibold tabular-nums tracking-tight">{moeda(f[`${k}Total`]!)}<span className="ml-2 text-xs font-normal text-muted-foreground">em aberto</span></p>
@@ -99,18 +103,20 @@ function PainelResumo({ irPara, podeConfigurar }: { irPara: (a: 'receber' | 'pag
         </p>
       ))}
       {r.pendencias.map((p) => <p key={p} className="cursor-pointer rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm" onClick={() => irPara('config')}>{p}</p>)}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Numero rotulo="Caixa e banco" valor={moeda(r.saldo)} tom={Number(r.saldo) < 0 ? 'alerta' : undefined} apoio={`A cair da maquininha: ${moeda(f.maquininha!)}`} />
-        <Numero rotulo={`MEI ${r.mei.ano}`} valor={`${Number(r.mei.usadoPct).toFixed(0)}% do limite`} tom={r.mei.nivel === 'ESTOUROU' ? 'alerta' : r.mei.nivel === 'ALERTA' ? 'aviso' : undefined} apoio={`Ainda cabe ${moeda(r.mei.restante)}`} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi rotulo="Caixa e banco" valor={moeda(r.saldo)} tom={Number(r.saldo) < 0 ? 'alerta' : undefined} apoio={`A cair da maquininha: ${moeda(f.maquininha!)}`} />
+        <Kpi rotulo="A receber" valor={moeda(f.receberTotal!)} apoio={Number(f.receberVencido) > 0 ? `${moeda(f.receberVencido!)} vencido` : `Próximos 30 dias: ${moeda(f.receber30!)}`} tom={Number(f.receberVencido) > 0 ? 'aviso' : undefined} onClick={() => irPara('receber')} />
+        <Kpi rotulo="A pagar" valor={moeda(f.pagarTotal!)} apoio={Number(f.pagarVencido) > 0 ? `${moeda(f.pagarVencido!)} vencido` : `Próximos 30 dias: ${moeda(f.pagar30!)}`} tom={Number(f.pagarVencido) > 0 ? 'alerta' : undefined} onClick={() => irPara('pagar')} />
+        <Kpi rotulo={`MEI ${r.mei.ano}`} valor={`${Number(r.mei.usadoPct).toFixed(0)}%`} tom={r.mei.nivel === 'ESTOUROU' ? 'alerta' : r.mei.nivel === 'ALERTA' ? 'aviso' : undefined} apoio={`Ainda cabe ${moeda(r.mei.restante)}`} />
       </div>
-      <Painel><BarraMei mei={r.mei} /></Painel>
-      <Painel><BarraMeta podeConfigurar={podeConfigurar} /></Painel>
+      <Painel className="rounded-3xl"><BarraMei mei={r.mei} /></Painel>
+      <Painel className="rounded-3xl"><BarraMeta podeConfigurar={podeConfigurar} /></Painel>
       <div className="grid gap-3 sm:grid-cols-2">
         <Bloco titulo="A receber dos clientes" k="receber" onClick={() => irPara('receber')} />
         <Bloco titulo="A pagar" k="pagar" onClick={() => irPara('pagar')} />
       </div>
       {r.contas.some((c) => c.ativo && c.tipo === 'CARTAO_CREDITO') && (
-        <Painel titulo="Cartões de crédito">
+        <Painel titulo="Cartões de crédito" className="rounded-3xl">
           <div className="space-y-1 text-sm">
             {r.contas.filter((c) => c.ativo && c.tipo === 'CARTAO_CREDITO').map((c) => (
               <div key={c.id} className="flex flex-wrap items-baseline justify-between gap-2 border-b py-1 last:border-0">
@@ -124,7 +130,7 @@ function PainelResumo({ irPara, podeConfigurar }: { irPara: (a: 'receber' | 'pag
           </div>
         </Painel>
       )}
-      <Painel titulo="Dinheiro em caixa e banco">
+      <Painel titulo="Dinheiro em caixa e banco" className="rounded-3xl">
         <div className="space-y-1 text-sm">
           {r.contas.filter((c) => c.ativo && c.tipo !== 'CARTAO_CREDITO').map((c) => <Valor key={c.id} r={c.nome} v={c.saldo} />)}
           <Valor r="A cair da maquininha" v={f.maquininha!} />
@@ -155,6 +161,22 @@ function PainelResumo({ irPara, podeConfigurar }: { irPara: (a: 'receber' | 'pag
       )}
     </div>
   );
+}
+
+/** Número grande do topo do Resumo (visual Obsidiana). Só aparência: os valores vêm do mesmo resumo de antes. */
+function Kpi({ rotulo, valor, apoio, tom, onClick }: { rotulo: string; valor: string; apoio?: string; tom?: 'alerta' | 'aviso'; onClick?: () => void }) {
+  const cor = tom === 'alerta' ? 'text-destructive' : tom === 'aviso' ? 'text-amber-700 dark:text-amber-400' : '';
+  const conteudo = (
+    <>
+      <p className="text-xs font-semibold text-muted-foreground">{rotulo}</p>
+      <p className={`mt-2 font-titulo text-2xl font-bold tabular-nums tracking-tight sm:text-3xl ${cor}`}>{valor}</p>
+      {apoio && <p className={`mt-1 text-xs ${cor || 'text-muted-foreground'}`}>{apoio}</p>}
+    </>
+  );
+  const base = 'block w-full rounded-3xl border bg-card p-5 text-left shadow-[var(--sombra-forte)]';
+  return onClick
+    ? <button type="button" onClick={onClick} className={`${base} transition-colors hover:bg-muted/60`}>{conteudo}</button>
+    : <div className={base}>{conteudo}</div>;
 }
 
 function Valor({ r, v, forte, alerta }: { r: string; v: string; forte?: boolean; alerta?: boolean }) {
@@ -218,7 +240,7 @@ function Lista({ tipo }: { tipo: 'RECEITA' | 'DESPESA' }) {
             const s = situacao(l);
             const cobranca = l.tipo === 'RECEITA' && l.pedidoId && !l.cartao;
             return (
-              <div key={l.id} className="rounded-md border bg-card p-3 text-sm">
+              <div key={l.id} className="rounded-2xl border bg-card p-4 text-sm shadow-[var(--sombra)]">
                 <div className="flex flex-wrap items-start gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="font-medium">{l.descricao}{l.estimado && <Badge className="ml-2 text-amber-700 dark:text-amber-400">valor a confirmar</Badge>}</div>
@@ -227,7 +249,7 @@ function Lista({ tipo }: { tipo: 'RECEITA' | 'DESPESA' }) {
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="font-semibold">{moeda(l.valor)}</div>
+                    <div className="font-titulo text-lg font-bold tabular-nums">{moeda(l.valor)}</div>
                     {l.valorOriginal && <div className="text-xs text-muted-foreground">original {moeda(l.valorOriginal)}</div>}
                     {Number(l.taxa) > 0 && <div className="text-xs text-muted-foreground">taxa {moeda(l.taxa)} · líquido {moeda(l.liquido)}</div>}
                   </div>
@@ -274,7 +296,7 @@ function NovoLancamento({ tipo, config, onFeito, onErro }: { tipo: 'RECEITA' | '
   const [pago, setPago] = useState(false);
   useEffect(() => { if (tipo === 'DESPESA') api<{ fornecedores: { id: string; nomeFantasia: string }[] }>('/api/fornecedores').then((r) => setFornecedores(r.fornecedores)).catch(() => null); }, [tipo]);
   return (
-    <form className="grid gap-2 rounded-md border p-3 text-sm sm:grid-cols-3" onSubmit={async (e) => {
+    <form className="grid gap-2 rounded-2xl border p-3 text-sm sm:grid-cols-3" onSubmit={async (e) => {
       e.preventDefault();
       const f = new FormData(e.currentTarget);
       try {
@@ -330,7 +352,7 @@ function NovoLancamento({ tipo, config, onFeito, onErro }: { tipo: 'RECEITA' | '
 
 function EditarLancamento({ l, config, onFeito, onErro, onCancelar }: { l: Lancamento; config: Opcoes; onFeito: (m: string) => void; onErro: (m: string) => void; onCancelar: () => void }) {
   return (
-    <form className="grid gap-2 rounded-md border bg-muted/30 p-3 text-sm sm:grid-cols-4" onSubmit={async (e) => {
+    <form className="grid gap-2 rounded-2xl border bg-muted/30 p-3 text-sm sm:grid-cols-4" onSubmit={async (e) => {
       e.preventDefault();
       const f = new FormData(e.currentTarget);
       try {
