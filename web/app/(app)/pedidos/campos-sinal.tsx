@@ -18,10 +18,10 @@ export function corpoSinal(s: EstadoSinal): object {
 }
 
 /** Campos do sinal (valor, forma, cobrança no cartão e data), usados no pedido e na aprovação do orçamento. */
-export function CamposSinal({ s, onChange }: { s: EstadoSinal; onChange: (s: EstadoSinal) => void }) {
+export function CamposSinal({ s, onChange, compacto }: { s: EstadoSinal; onChange: (s: EstadoSinal) => void; compacto?: boolean }) {
   const set = (p: Partial<EstadoSinal>) => onChange({ ...s, ...p });
   return (
-    <div className="grid gap-2 sm:grid-cols-3">
+    <div className={compacto ? 'grid gap-2' : 'grid gap-2 sm:grid-cols-3'}>
       <label className="flex flex-col gap-1">Valor do sinal<Input inputMode="decimal" required value={s.valor} onChange={(e) => set({ valor: e.target.value })} /></label>
       <label className="flex flex-col gap-1">Forma
         <select className={classeSelect} value={s.forma} onChange={(e) => set({ forma: e.target.value })}>

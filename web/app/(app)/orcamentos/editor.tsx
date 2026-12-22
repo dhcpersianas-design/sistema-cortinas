@@ -545,7 +545,7 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
                           <span className="block text-xs text-muted-foreground">Registra o sinal e libera as compras agora, sem passar pela tela do pedido.</span>
                         </span>
                       </label>
-                      {aprovacao.sinal && <CamposSinal s={aprovacao.sinal} onChange={(sinal) => setAprovacao({ ...aprovacao, sinal })} />}
+                      {aprovacao.sinal && <CamposSinal compacto s={aprovacao.sinal} onChange={(sinal) => setAprovacao({ ...aprovacao, sinal })} />}
                     </div>
                   )}
                   <div className="flex flex-wrap gap-2">
