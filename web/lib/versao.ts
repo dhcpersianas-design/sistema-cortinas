@@ -295,5 +295,6 @@
  *   0.0.176 Visual "Obsidiana" nas demais telas (login, clientes, catálogo e modelos, fornecedores, compras, estoque, instalações, pós-venda, terceirizados, notas fiscais,
  *            chat, social mídia, equipe, empresas, configurações, atalhos, WhatsApp e ajuda): botões, campos, selos de estado, interruptores e cabeçalhos no padrão
  *            do guia B, cores de estado (ok, aviso, erro, info) por variável do tema em claro e escuro. Só visual: nenhuma regra, cálculo ou dado muda.
+ *   0.0.177 Correção de tela (vistoria geral): no passo a passo do Novo item, a mensagem de erro (ex.: "Informe o ambiente") espremia os cartões numa coluna estreita. Só visual.
  */
-export const VERSAO_SISTEMA = '0.0.176';
+export const VERSAO_SISTEMA = '0.0.177';

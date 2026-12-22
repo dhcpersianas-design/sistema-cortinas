@@ -843,7 +843,7 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
       </Etapa>
       </CtxEtapa.Provider>
 
-      {erro && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive sm:col-span-2">{erro}</p>}
+      {erro && <p role="alert" className={`rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive ${passos ? '' : 'sm:col-span-2'}`}>{erro}</p>}
       {passos ? (
         <div className="sticky bottom-0 -mx-4 flex items-center gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
           {atual > 1
