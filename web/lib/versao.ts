@@ -263,5 +263,7 @@
  *   0.0.159 Tela "Modelos do robô" (Catálogo, só quem pode editar o catálogo): a rota já existia desde a 0.0.156 mas não tinha tela. Lista os
  *            modelos prontos (cortina e persiana), código do robô, limites e folga editáveis ali mesmo, e a chave de ligar o robô para aquele
  *            modelo (só liga com o modelo completo). Sem migração, sem mudar o manual do robô.
+ *   0.0.162 Foto do produto no Catálogo: uma foto por produto (JPG reduzido no navegador, guardada no banco, isolada por empresa), adicionada no
+ *            cadastro do produto (só quem edita o catálogo), miniatura na lista e foto na ficha da Busca rápida. Migração 0099.
  */
-export const VERSAO_SISTEMA = '0.0.159';
+export const VERSAO_SISTEMA = '0.0.162';

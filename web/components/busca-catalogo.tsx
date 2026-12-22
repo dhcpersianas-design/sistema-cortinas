@@ -6,6 +6,7 @@ import { api } from '@/lib/cliente';
 import { cn, dinheiro } from '@/lib/utils';
 import { semAcento } from '@/lib/texto';
 import { lerListaCores, modeloCadastro, textoDisponibilidade } from '@sistema/motor-calculo/navegador';
+import { MiniaturaProduto } from '@/components/foto-produto';
 import type { ProdutoLista } from '@/app/(app)/catalogo/lista';
 
 /**
@@ -197,6 +198,7 @@ function Ficha({ p, verCusto }: { p: Produto; verCusto: boolean }) {
 
   return (
     <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 select-text">
+      {p.fotoV && <MiniaturaProduto id={p.id} fotoV={p.fotoV} className="h-48 w-full max-w-sm" />}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">Selecione o texto para copiar ou use o botão.</p>
         <button type="button" onClick={copiar} className="inline-flex h-10 items-center gap-2 rounded-full border border-primary bg-primary/10 px-4 text-sm font-medium hover:bg-primary/20">

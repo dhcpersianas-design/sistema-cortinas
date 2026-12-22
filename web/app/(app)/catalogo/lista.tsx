@@ -6,6 +6,7 @@ import { CabecalhoPagina, CampoBusca, Vazio } from '@/components/pagina';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { MiniaturaProduto } from '@/components/foto-produto';
 import { classeSelect, Mensagens } from '@/components/cadastro/campos';
 import { api } from '@/lib/cliente';
 import { dinheiro } from '@/lib/utils';
@@ -24,6 +25,7 @@ export type ProdutoLista = {
   categoriaPrincipalId?: number | null; categoriaPrincipal?: string; faltaSubcategoria?: boolean;
   disponibilidade?: string; previsaoDisponivel?: string | null; metadata?: Record<string, unknown>;
   custoUnitario?: string; precoVendaUnitario: string; ativo: boolean | null; fornecedorNome?: string | null;
+  fotoV?: number | null;
   tabelaBarrasCompleta: boolean; barras: { tamanhoM: number; custo?: string; venda: string }[];
 };
 
@@ -123,6 +125,7 @@ export function ListaCatalogo({ verCusto, editar }: { verCusto: boolean; editar:
                 <tr key={p.id} data-teclado-item className={`border-t ${p.ativo === false ? 'opacity-50' : ''}`}>
                   <td className="px-3 py-2 font-mono text-xs">{editar ? <Link className="underline" data-teclado-abrir href={`/catalogo/${p.id}`}>{p.sku}</Link> : p.sku}</td>
                   <td className="px-3 py-2">
+                    <MiniaturaProduto id={p.id} fotoV={p.fotoV} className="mr-2 size-9 align-middle" />
                     {p.nome}{p.corColecao ? (lerListaCores(p.corColecao).length >= 2 ? ` · ${lerListaCores(p.corColecao).length} cores` : ` · ${p.corColecao}`) : ''}
                     {(() => {
                       // Cores com alerta (em falta / fora de linha): só o vendedor vê.
