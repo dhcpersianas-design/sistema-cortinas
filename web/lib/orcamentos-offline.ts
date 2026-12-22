@@ -320,7 +320,11 @@ export async function contarPendentes(): Promise<number> {
 }
 
 /** Baixa os orçamentos abertos do vendedor (não mexe nos pendentes do aparelho). */
-export async function baixarPacote(): Promise<void> {
+export async function baixarPacote(forcar = false): Promise<void> {
+  if (!forcar) {
+    const quando = await ler<string>('meta', 'orcamentosBaixadosEm');
+    if (quando && Date.now() - Date.parse(quando) < 5 * 60_000) return;
+  }
   const p = await chamar<{ orcamentos: Orcamento[]; parametros: unknown }>('/api/orcamentos/pacote-offline');
   const locais = new Map((await todos<Orcamento>('orcamentos')).map((o) => [o.id, o]));
   for (const o of p.orcamentos) { if (!locais.get(o.id)?.pendente) await gravar('orcamentos', o); }

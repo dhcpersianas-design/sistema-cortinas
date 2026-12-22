@@ -110,9 +110,11 @@ export function AvisoChat() {
       });
     }
     conectar();
-    const lista = setInterval(() => { void atualizarLista(); }, 30_000);
+    const lista = setInterval(() => { if (document.visibilityState === 'visible') void atualizarLista(); }, 30_000);
+    const aoVoltar = () => { if (document.visibilityState === 'visible') void atualizarLista(); };
+    document.addEventListener('visibilitychange', aoVoltar);
     const timers = temporizadores.current;
-    return () => { fim = true; es?.close(); clearTimeout(tentativa); clearInterval(lista); timers.forEach(clearTimeout); timers.clear(); };
+    return () => { fim = true; es?.close(); clearTimeout(tentativa); clearInterval(lista); document.removeEventListener('visibilitychange', aoVoltar); timers.forEach(clearTimeout); timers.clear(); };
   }, [atualizarLista, mostrar]);
 
   // O chat avisa quando algo foi lido, para o contador acompanhar.

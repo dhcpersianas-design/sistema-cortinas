@@ -80,7 +80,7 @@ export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTot
     let vivo = true;
     const ler = () => api<{ total: number; vencidas: number }>('/api/financeiro/alertas/contagem').then((r) => { if (vivo) setAlertas(r); }).catch(() => {});
     void ler();
-    const t = setInterval(ler, 60_000);
+    const t = setInterval(() => { if (document.visibilityState === 'visible') void ler(); }, 60_000);
     const aoVoltar = () => { if (document.visibilityState === 'visible') void ler(); };
     document.addEventListener('visibilitychange', aoVoltar);
     return () => { vivo = false; clearInterval(t); document.removeEventListener('visibilitychange', aoVoltar); };

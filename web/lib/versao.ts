@@ -277,5 +277,6 @@
  *   0.0.164 Botões organizados (só layout): Agenda, Serviços terceirizados, Financeiro e Equipe mostram a ação principal e põem as secundárias no
  *            botão "Mais"; no celular o fim das telas ganha folga para os botões flutuantes (Site, Instagram, Catálogo, Chat) não taparem o conteúdo. Manual v3.55.
  *   0.0.165 Subtítulos do menu lateral (Orçar, Pessoas e empresas etc.) em negrito e cor mais escura, para ler melhor. Só visual.
+ *   0.0.169 Velocidade (sem mudar nenhuma regra): menos chamadas repetidas ao abrir cada tela, lista de clientes e de orçamentos sem baixar a cópia offline a cada visita (vale por 5 a 10 min), avisos em segundo plano pausam com a aba escondida e a cópia offline de orçamentos é montada em paralelo.
  */
-export const VERSAO_SISTEMA = '0.0.165';
+export const VERSAO_SISTEMA = '0.0.169';
