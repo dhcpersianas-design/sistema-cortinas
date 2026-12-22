@@ -292,5 +292,6 @@
  *            "Para fazer agora" (lista única com o botão que resolve). O balão flutuante do chat saiu da tela (o chat segue no menu, com o número de não lidas); ficam Catálogo, Site e Instagram. Só visual. Menu com os itens e ícones à mostra, busca única no topo (cliente, orçamento, pedido) e fundo contínuo.
  *   0.0.174 Visual Obsidiana em Orçamento e Pedido (só aparência): cabeçalho com código grande, itens em cartões com ícone, Total em destaque, linha do tempo das etapas do pedido. Nenhuma regra, cálculo ou ação mudou.
  *   0.0.175 Visual Obsidiana na Agenda (Dia, Semana, Mês, detalhe, mapa e logística: blocos tingidos pela cor do tipo, cabeçalho grande, hoje com a cor da empresa) e no Financeiro (números grandes no Resumo, cartões e listas). Só visual; nada de regra, valor ou dado mudou.
+ *   0.0.177 Correção de tela (vistoria geral): no passo a passo do Novo item, a mensagem de erro (ex.: "Informe o ambiente") espremia os cartões numa coluna estreita. Só visual.
  */
-export const VERSAO_SISTEMA = '0.0.175';
+export const VERSAO_SISTEMA = '0.0.177';
