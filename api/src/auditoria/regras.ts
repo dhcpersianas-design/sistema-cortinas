@@ -106,6 +106,8 @@ export const REGRAS: Record<string, Regra> = {
   'POST /api/catalogo/produtos': { tipo: 'PRECO', acao: 'Produto criado', alvo: 'produto', corpo: PRECO_PRODUTO },
   'PATCH /api/catalogo/produtos/:id': { tipo: 'PRECO', acao: 'Produto editado (preço)', alvo: 'produto', corpo: PRECO_PRODUTO },
   'DELETE /api/catalogo/produtos/:id': { tipo: 'CATALOGO', acao: 'Produto excluído', alvo: 'produto' },
+  'PUT /api/catalogo/produtos/:id/foto': { tipo: 'CATALOGO', acao: 'Foto do produto alterada', alvo: 'produto' },
+  'DELETE /api/catalogo/produtos/:id/foto': { tipo: 'CATALOGO', acao: 'Foto do produto removida', alvo: 'produto' },
   'PUT /api/catalogo/produtos/:id/barras': { tipo: 'PRECO', acao: 'Tabela de barras do trilho alterada', alvo: 'produto', corpo: ['barras'] },
   'PATCH /api/catalogo/categorias/:id': { tipo: 'PRECO', acao: 'Categoria/markup alterado', corpo: ['nome', 'markupPct', 'motivo'] },
   'PUT /api/catalogo/categorias/:id/instalacao': { tipo: 'PRECO', acao: 'Instalação da categoria alterada' },

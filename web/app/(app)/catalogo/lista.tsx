@@ -6,6 +6,7 @@ import { CabecalhoPagina, CampoBusca, Vazio } from '@/components/pagina';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { MiniaturaProduto } from '@/components/foto-produto';
 import { classeSelect, Mensagens } from '@/components/cadastro/campos';
 import { api } from '@/lib/cliente';
 import { dinheiro } from '@/lib/utils';
@@ -24,6 +25,7 @@ export type ProdutoLista = {
   categoriaPrincipalId?: number | null; categoriaPrincipal?: string; faltaSubcategoria?: boolean;
   disponibilidade?: string; previsaoDisponivel?: string | null; metadata?: Record<string, unknown>;
   custoUnitario?: string; precoVendaUnitario: string; ativo: boolean | null; fornecedorNome?: string | null;
+  fotoV?: number | null;
   tabelaBarrasCompleta: boolean; barras: { tamanhoM: number; custo?: string; venda: string }[];
 };
 
@@ -76,12 +78,18 @@ export function ListaCatalogo({ verCusto, editar }: { verCusto: boolean; editar:
       {/* Fase 4 do visual novo (Ver. 0.0.71) */}
       <CabecalhoPagina titulo="Catálogo" descricao={produtos ? `${filtrados.length} de ${produtos.length} produtos` : undefined} acoes={editar && (
           <>
-            <Button asChild variant="outline"><Link href="/catalogo/modelos">Modelos de cortina</Link></Button>
-            <Button asChild variant="outline"><Link href="/catalogo/modelos-persiana">Modelos de persiana</Link></Button>
-            <Button asChild variant="outline"><Link href="/catalogo/modelos-robo">Modelos do robô</Link></Button>
-            <Button asChild variant="outline"><Link href="/catalogo/categorias">Categorias e markup</Link></Button>
-            <Button asChild variant="outline"><Link href="/catalogo/instalacao">Regras de instalação</Link></Button>
-            <Button asChild variant="outline"><Link href="/catalogo/importar">Importar preços</Link></Button>
+            {/* 0.0.160: 6 botões viraram um menu "Modelos e regras" (o Novo produto fica como única ação principal). */}
+            <details className="group relative">
+              <summary className="inline-flex h-10 cursor-pointer list-none items-center gap-1 rounded-xl border bg-background px-4 text-sm font-medium hover:bg-muted [&::-webkit-details-marker]:hidden">
+                Modelos e regras <span aria-hidden className="text-xs transition-transform group-open:rotate-180">▾</span>
+              </summary>
+              <div className="absolute right-0 z-30 mt-1 flex w-60 flex-col rounded-xl border bg-popover p-1 shadow-lg">
+                {[['/catalogo/modelos', 'Modelos de cortina'], ['/catalogo/modelos-persiana', 'Modelos de persiana'], ['/catalogo/modelos-robo', 'Modelos do robô'],
+                  ['/catalogo/categorias', 'Categorias e markup'], ['/catalogo/instalacao', 'Regras de instalação'], ['/catalogo/importar', 'Importar preços']].map(([href, rotulo]) => (
+                  <Link key={href} href={href} className="flex min-h-10 items-center rounded-lg px-3 text-sm hover:bg-muted">{rotulo}</Link>
+                ))}
+              </div>
+            </details>
             <Button asChild><Link href="/catalogo/novo">Novo produto</Link></Button>
           </>
         )} />
@@ -123,6 +131,7 @@ export function ListaCatalogo({ verCusto, editar }: { verCusto: boolean; editar:
                 <tr key={p.id} data-teclado-item className={`border-t ${p.ativo === false ? 'opacity-50' : ''}`}>
                   <td className="px-3 py-2 font-mono text-xs">{editar ? <Link className="underline" data-teclado-abrir href={`/catalogo/${p.id}`}>{p.sku}</Link> : p.sku}</td>
                   <td className="px-3 py-2">
+                    <MiniaturaProduto id={p.id} fotoV={p.fotoV} className="mr-2 size-9 align-middle" />
                     {p.nome}{p.corColecao ? (lerListaCores(p.corColecao).length >= 2 ? ` · ${lerListaCores(p.corColecao).length} cores` : ` · ${p.corColecao}`) : ''}
                     {(() => {
                       // Cores com alerta (em falta / fora de linha): só o vendedor vê.

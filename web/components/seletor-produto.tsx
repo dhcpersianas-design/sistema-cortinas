@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as TeclaReact 
 import { createPortal } from 'react-dom';
 import { ArrowLeft, Check, ChevronDown, ChevronRight, Folder, Search, X } from 'lucide-react';
 import { Label } from '@/components/ui/label';
+import { IconeModelo, type TipoIcone } from '@/components/icone-modelo';
 import { buscarOpcoes, caminhoAte, montarArvore, type NoMenu, type OpcaoMenu } from '@/lib/arvore-produtos';
 import { focarNoComputador, useListaTeclado } from '@/lib/teclado';
 
@@ -84,6 +85,7 @@ export function SeletorProduto({ nome, id, rotulo, opcoes, valorInicial, valor, 
       {nome && <input type="hidden" name={nome} value={atual} />}
       <button ref={botao} id={idCampo} type="button" onClick={() => abrir()} onKeyDown={teclaNoCampo} aria-haspopup="dialog"
         className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-input bg-card px-3 py-2 text-left text-base outline-none transition-shadow focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 sm:min-h-10 sm:text-sm">
+        {escolhida?.icone && <IconeModelo tipo={escolhida.icone.tipo as TipoIcone} forro={escolhida.icone.forro} motor={escolhida.icone.motor} className="size-9 text-foreground" />}
         <span className="min-w-0 flex-1">
           {escolhida ? (
             <>
@@ -152,6 +154,7 @@ function MenuProduto({ titulo, opcoes, atual, vazio, abrirEm, buscaInicial, onEs
   const item = (o: OpcaoMenu, comCaminho = false) => (
     <li key={o.valor}>
       <button type="button" data-teclado-item onClick={() => onEscolher(o.valor)} className={`${linha} ${o.valor === atual ? 'bg-muted font-medium' : ''}`}>
+        {o.icone && <IconeModelo tipo={o.icone.tipo as TipoIcone} forro={o.icone.forro} motor={o.icone.motor} className="size-10 text-foreground" />}
         <span className="min-w-0 flex-1">
           {o.destaque && <TituloIdentificacao texto={o.destaque} className="block" />}
           <span className="block">{o.rotulo}</span>

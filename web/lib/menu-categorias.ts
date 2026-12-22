@@ -7,32 +7,34 @@
 export type IconeMenu =
   | 'inicio' | 'vendas' | 'cadastro' | 'agenda' | 'compras' | 'financeiro' | 'chat' | 'social' | 'admin' | 'ajuda';
 
-export type ItemCategoria = { titulo: string; href: string; permissao: string; sempre?: boolean; novaAba?: boolean };
+/** `grupo` (0.0.160): subtítulo que separa os itens da categoria; aparece quando muda de um item para o próximo. */
+export type ItemCategoria = { titulo: string; href: string; permissao: string; sempre?: boolean; novaAba?: boolean; grupo?: string };
 export type CategoriaMenu = { id: string; titulo: string; icone: IconeMenu; href?: string; permissao?: string; itens: ItemCategoria[] };
 
 export const CATEGORIAS: CategoriaMenu[] = [
   { id: 'inicio', titulo: 'Início', icone: 'inicio', href: '/', itens: [] },
   {
     id: 'vendas', titulo: 'Vendas', icone: 'vendas', itens: [
+      { titulo: 'Novo orçamento', href: '/orcamentos?novo=1', permissao: 'orcamentos.proprios', grupo: 'Orçar' },
       { titulo: 'Orçamentos', href: '/orcamentos', permissao: 'orcamentos.proprios' },
-      { titulo: 'Novo orçamento', href: '/orcamentos?novo=1', permissao: 'orcamentos.proprios' },
-      { titulo: 'Pedidos', href: '/pedidos', permissao: 'pedidos.proprios' },
       { titulo: 'Mensagens rápidas', href: '/mensagens-rapidas', permissao: 'orcamentos.proprios' },
+      { titulo: 'Pedidos', href: '/pedidos', permissao: 'pedidos.proprios', grupo: 'Depois do fechamento' },
     ],
   },
   {
     id: 'cadastro', titulo: 'Cadastro', icone: 'cadastro', itens: [
+      { titulo: 'Clientes', href: '/clientes', permissao: 'clientes.ver', grupo: 'Pessoas e empresas' },
       { titulo: 'Novo cliente', href: '/clientes?c=novo', permissao: 'clientes.ver' },
-      { titulo: 'Clientes', href: '/clientes', permissao: 'clientes.ver' },
-      { titulo: 'Novo produto', href: '/catalogo/novo', permissao: 'catalogo.editar' },
-      // Serviço é um produto da categoria "Serviços": abre o mesmo cadastro (escolha a categoria Serviços).
-      { titulo: 'Novo serviço', href: '/catalogo/novo', permissao: 'catalogo.editar' },
-      { titulo: 'Catálogo', href: '/catalogo', permissao: 'catalogo.ver' },
-      { titulo: 'Novo fornecedor', href: '/fornecedores', permissao: 'fornecedores.ver' },
-      { titulo: 'Modelos de cortina', href: '/catalogo/modelos', permissao: 'modelos.criar' },
-      { titulo: 'Modelos de persiana', href: '/catalogo/modelos-persiana', permissao: 'modelos.criar' },
-      { titulo: 'Categorias e markup', href: '/catalogo/categorias', permissao: 'catalogo.editar' },
+      { titulo: 'Fornecedores', href: '/fornecedores', permissao: 'fornecedores.ver' },
+      { titulo: 'Catálogo', href: '/catalogo', permissao: 'catalogo.ver', grupo: 'Produtos e serviços' },
+      // Serviço é um produto da categoria "Serviços": mesmo cadastro (escolha a categoria Serviços).
+      { titulo: 'Novo produto ou serviço', href: '/catalogo/novo', permissao: 'catalogo.editar' },
       { titulo: 'Importar preços', href: '/catalogo/importar', permissao: 'catalogo.editar' },
+      { titulo: 'Categorias e markup', href: '/catalogo/categorias', permissao: 'catalogo.editar' },
+      { titulo: 'Modelos de cortina', href: '/catalogo/modelos', permissao: 'modelos.criar', grupo: 'Modelos e regras' },
+      { titulo: 'Modelos de persiana', href: '/catalogo/modelos-persiana', permissao: 'modelos.criar' },
+      { titulo: 'Modelos do robô', href: '/catalogo/modelos-robo', permissao: 'catalogo.editar' },
+      { titulo: 'Regras de instalação', href: '/catalogo/instalacao', permissao: 'precos.editar' },
     ],
   },
   {
@@ -47,7 +49,6 @@ export const CATEGORIAS: CategoriaMenu[] = [
     id: 'compras', titulo: 'Compras', icone: 'compras', itens: [
       { titulo: 'Compras e produção', href: '/compras', permissao: 'compras.gerenciar' },
       { titulo: 'Estoque de insumos', href: '/estoque', permissao: 'compras.gerenciar' },
-      { titulo: 'Fornecedores', href: '/fornecedores', permissao: 'fornecedores.ver' },
     ],
   },
   {
@@ -62,27 +63,27 @@ export const CATEGORIAS: CategoriaMenu[] = [
   {
     id: 'social', titulo: 'Social mídia', icone: 'social', itens: [
       { titulo: 'Calendário de postagens', href: '/social', permissao: 'social.ver' },
-      { titulo: 'Pacotes para o Presidente', href: '/social/pacotes', permissao: 'social.ver' },
       { titulo: 'Banco de conteúdo', href: '/social/conteudo', permissao: 'social.ver' },
+      { titulo: 'Pacotes para publicar', href: '/social/pacotes', permissao: 'social.ver' },
       { titulo: 'Campanhas e metas', href: '/social/campanhas', permissao: 'social.ver' },
     ],
   },
   {
     id: 'admin', titulo: 'Administração', icone: 'admin', itens: [
-      { titulo: 'Equipe', href: '/equipe', permissao: 'usuarios.gerenciar' },
-      { titulo: 'Token da API', href: '/equipe/api', permissao: 'gerente.permissoes' },
-      { titulo: 'Atendimento IA (WhatsApp)', href: '/whatsapp', permissao: 'gerente.permissoes' },
-      { titulo: 'Empresas', href: '/empresas', permissao: 'usuarios.gerenciar' },
-      { titulo: 'Configurar PDF', href: '/configurar-pdf', permissao: 'parametros.editar' },
+      { titulo: 'Equipe', href: '/equipe', permissao: 'usuarios.gerenciar', grupo: 'Equipe e segurança' },
       { titulo: 'Logs e auditoria', href: '/logs', permissao: 'logs.ver' },
       { titulo: 'Backups', href: '/backups', permissao: 'backups.gerenciar' },
+      { titulo: 'Empresas', href: '/empresas', permissao: 'usuarios.gerenciar', grupo: 'Empresa' },
+      { titulo: 'Configurar PDF', href: '/configurar-pdf', permissao: 'parametros.editar' },
+      { titulo: 'Atendimento IA (WhatsApp)', href: '/whatsapp', permissao: 'gerente.permissoes', grupo: 'Integrações' },
+      { titulo: 'Token da API', href: '/equipe/api', permissao: 'gerente.permissoes' },
     ],
   },
   {
     // Ajuda (0.0.85+): visível a qualquer conta logada. O PDF vem da API autenticada e abre em nova aba.
     id: 'ajuda', titulo: 'Ajuda', icone: 'ajuda', itens: [
       { titulo: 'Manual do sistema (PDF)', href: '/api/manual-sistema', permissao: '', sempre: true, novaAba: true },
-      { titulo: 'Atualizações desde 0.0.79 (v3.2, complemento)', href: '/api/manual-sistema/complemento', permissao: '', sempre: true, novaAba: true },
+      { titulo: 'Atualizações do sistema (complemento)', href: '/api/manual-sistema/complemento', permissao: '', sempre: true, novaAba: true },
     ],
   },
 ];

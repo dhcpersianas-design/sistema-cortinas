@@ -11,6 +11,7 @@ import { api } from '@/lib/cliente';
 import { avisar } from '@/components/aviso-flutuante';
 import { dinheiro } from '@/lib/utils';
 import { CampoCores, alertasIniciais } from '@/components/cores-produto';
+import { CampoFotoProduto } from '@/components/foto-produto';
 import { chaveCor, lerListaCores, type AlertaCor } from '@sistema/motor-calculo/navegador';
 import { formatarData } from '@/lib/texto';
 import { comExcecaoInstalacao, excecaoInstalacao, metadataDosCampos, modeloCadastro, ROTULO_DISPONIBILIDADE, STATUS_DISPONIBILIDADE, type CampoTecnico } from '@sistema/motor-calculo/navegador';
@@ -96,6 +97,7 @@ export function EditorProduto({ id, inicial }: { id: string | null; inicial?: { 
   const [instManual, setInstManual] = useState('');
   const [instMotor, setInstMotor] = useState('');
   const [textoCores, setTextoCores] = useState('');
+  const [fotoV, setFotoV] = useState<number | null>(null);
   const [alertasCor, setAlertasCor] = useState<Record<string, AlertaCor>>({});
   const [servicosInst, setServicosInst] = useState<ServicoInstalacao[]>([]);
 
@@ -116,6 +118,7 @@ export function EditorProduto({ id, inicial }: { id: string | null; inicial?: { 
       setProduto(r.produto); setHistorico(r.historico ?? []);
       setCusto(paraCampo(r.produto.custoUnitario)); setVenda(paraCampo(r.produto.precoVendaUnitario)); setUnidade(r.produto.unidade);
       setDisponibilidade(r.produto.disponibilidade ?? 'DISPONIVEL'); setPrevisao(r.produto.previsaoDisponivel ?? '');
+      setFotoV((r.produto as { fotoV?: number | null }).fotoV ?? null);
       setTextoCores(r.produto.corColecao ?? ''); setAlertasCor(alertasIniciais(r.produto.metadata));
     }).catch((e) => setErro((e as Error).message));
   }, [id, versao]);
@@ -296,6 +299,7 @@ export function EditorProduto({ id, inicial }: { id: string | null; inicial?: { 
             )}
             <Campo rotulo="Nome do produto *" nome="nome" required defaultValue={produto?.nome ?? inicial?.nome} placeholder={modelo.exemploNome ? `Ex.: ${modelo.exemploNome}` : undefined}
               dica={perfil === 'TECIDO' ? 'A largura do rolo entra sozinha no fim do nome ao salvar (ex.: " - 3,00 MT").' : undefined} />
+            {id && produto && <CampoFotoProduto id={id} fotoV={fotoV} onMudou={setFotoV} />}
             <CampoCores rotulo={modelo.rotuloCor} texto={textoCores} onTexto={setTextoCores} alertas={alertasCor}
               onAlerta={(nome, a) => setAlertasCor((x) => ({ ...x, [chaveCor(nome)]: a }))} />
             <div className="flex flex-col gap-1.5">
