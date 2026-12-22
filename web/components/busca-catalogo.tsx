@@ -7,6 +7,7 @@ import { cn, dinheiro } from '@/lib/utils';
 import { semAcento } from '@/lib/texto';
 import { lerListaCores, modeloCadastro, textoDisponibilidade } from '@sistema/motor-calculo/navegador';
 import { MiniaturaProduto } from '@/components/foto-produto';
+import { useDesviar } from '@/components/usa-desviar';
 import type { ProdutoLista } from '@/app/(app)/catalogo/lista';
 
 /**
@@ -24,6 +25,7 @@ export function BuscaCatalogo({ verCusto }: { verCusto: boolean }) {
   // (correção do Gabriel, 19/12/2026): some nessa tela, como o balão do chat já faz em /chat.
   const naTelaCheia = usePathname().startsWith('/whatsapp');
   const [aberto, setAberto] = useState(false);
+  const [refBotao, sobre] = useDesviar<HTMLButtonElement>();
   const [produtos, setProdutos] = useState<Produto[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [q, setQ] = useState('');
@@ -123,10 +125,11 @@ export function BuscaCatalogo({ verCusto }: { verCusto: boolean }) {
         </section>
       )}
       <button
+        ref={refBotao}
         type="button" onClick={() => setAberto(!aberto)} aria-expanded={aberto} aria-label={aberto ? 'Fechar busca do catálogo' : 'Abrir busca rápida do catálogo'} title="Busca rápida do catálogo"
         // Logo acima do balão do chat (1 rem de margem + 3,5 rem do balão + 0,75 rem de respiro).
         style={{ bottom: 'calc(5rem + var(--barra-inferior) + var(--barra-extra, 0px) + env(safe-area-inset-bottom))', right: 'calc(1rem + env(safe-area-inset-right))' }}
-        className={cn('fixed z-50 flex size-12 items-center justify-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow-xl transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring print:hidden', aberto && 'max-md:hidden')}
+        className={cn('fixed z-50 flex size-12 items-center justify-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow-xl transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring print:hidden', aberto && 'max-md:hidden', !aberto && sobre && 'pointer-events-none opacity-20')}
       >
         {aberto ? <X className="size-5" aria-hidden /> : <Blinds className="size-5" aria-hidden />}
       </button>
