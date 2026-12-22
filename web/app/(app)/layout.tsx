@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
-import { empresaAtual, exigirUsuario } from '@/lib/sessao';
+import { apiServidor, empresaAtual, exigirUsuario } from '@/lib/sessao';
+import { AtalhosGlobais } from '@/components/atalhos-globais';
 import { BarraTopo } from '@/components/barra-topo';
 import { AvisoFlutuante } from '@/components/aviso-flutuante';
 import { BotaoSite } from '@/components/botao-site';
@@ -21,6 +22,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
   if (u.deveTrocarSenha) redirect('/trocar-senha');
   const { empresa, empresas } = await empresaAtual();
   if (!empresa) redirect('/login');
+  const { dados: atalhos } = await apiServidor<{ teclas: Record<string, string> }>('/api/atalhos');
   return (
     <div className="min-h-dvh lg:pl-64">
       {/* Cor do sistema desta empresa (muda sozinha ao trocar de empresa). */}
@@ -29,6 +31,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
       <BarraTopo nome={u.nome} perfil={u.perfil} empresa={empresa} empresas={empresas} />
       <GuardaEmpresa lojaId={empresa.id} usuarioId={u.id} />
       <Presenca />
+      <AtalhosGlobais trocadas={atalhos?.teclas ?? {}} permissoes={u.permissoes} />
       {!u.permissoes.includes('whatsapp.enviar') && <SemWhatsapp />}
       <main className="mx-auto max-w-6xl px-4 pb-[calc(var(--barra-inferior)+var(--barra-extra,0px)+9rem+env(safe-area-inset-bottom))] lg:pb-[calc(5rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 sm:pt-8">{children}</main>
       <BotaoSite site={empresa.site} instagram={empresa.instagram} />
