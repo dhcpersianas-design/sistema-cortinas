@@ -59,7 +59,7 @@ export function Duplicatas() {
       {itens === null ? <p className="text-sm">Carregando...</p> : itens.length === 0 ? <Vazio>Nenhuma reunião duplicada encontrada.</Vazio> : (
         <Card><CardContent className="space-y-3 pt-4">
           {itens.map((d) => (
-            <label key={chave(d)} className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm">
+            <label key={chave(d)} className="flex cursor-pointer items-start gap-3 rounded-md border p-3 text-sm">
               <input type="checkbox" className="mt-1 size-5" checked={marcados.has(chave(d))} onChange={() => alternar(chave(d))} />
               <span className="grid flex-1 gap-2 sm:grid-cols-2">
                 <span><strong>Reunião</strong> · {br(d.reuniaoData)} {d.reuniaoHora}<br />{d.reuniaoTitulo}<br />

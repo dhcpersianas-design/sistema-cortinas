@@ -299,7 +299,7 @@ export function Chat({ inicial }: { inicial: Conversas | null }) {
               <Columns3 className="size-4" aria-hidden />Painéis
             </button>
           )}
-          <span className={cn('size-2.5 rounded-full', aoVivo ? 'bg-emerald-500' : 'bg-amber-500')} title={aoVivo ? 'Ao vivo' : 'Reconectando…'} />
+          <span className={cn('size-2.5 rounded-full', aoVivo ? 'bg-ok' : 'bg-aviso')} title={aoVivo ? 'Ao vivo' : 'Reconectando…'} />
         </div>
         <div className="flex gap-1 border-b px-3 pt-2" role="tablist">
           {([['tudo', 'Tudo'], ['canais', 'Canais'], ['pessoas', 'Pessoas']] as const).filter(([k]) => k !== 'canais' || dados.canais.length > 0).map(([k, nome]) => (
@@ -500,7 +500,7 @@ function MinhaFoto({ eu, onMudou }: { eu: Conversas['eu']; onMudou: () => void }
       </button>
       <input ref={arquivo} type="file" accept="image/*" className="hidden" onChange={(e) => void trocar(e.target.files?.[0])} />
       {aberto && (
-        <div className="absolute left-0 top-full z-20 mt-2 w-48 overflow-hidden rounded-lg border bg-card text-sm shadow-lg">
+        <div className="absolute left-0 top-full z-20 mt-2 w-48 overflow-hidden rounded-md border bg-card text-sm shadow-lg">
           <button type="button" onClick={() => arquivo.current?.click()} className="block w-full px-3 py-2.5 text-left hover:bg-muted">Escolher minha foto</button>
           {eu.fotoV && <button type="button" onClick={() => void remover()} className="block w-full px-3 py-2.5 text-left hover:bg-muted">Remover foto</button>}
         </div>

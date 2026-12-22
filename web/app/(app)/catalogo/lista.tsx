@@ -14,10 +14,10 @@ import { semAcento } from '@/lib/texto';
 import { ROTULO_DISPONIBILIDADE, coresDoProduto, lerListaCores, textoDisponibilidade } from '@sistema/motor-calculo/navegador';
 
 const COR_STATUS: Record<string, string> = {
-  EM_FALTA_SEM_PREVISAO: 'border-amber-500/60 text-amber-600 dark:text-amber-400',
-  EM_FALTA_COM_PREVISAO: 'border-amber-500/60 text-amber-600 dark:text-amber-400',
-  FORA_DE_LINHA: 'border-red-500/60 text-red-600 dark:text-red-400',
-  SOB_CONSULTA: 'border-orange-500/60 text-orange-600 dark:text-orange-400',
+  EM_FALTA_SEM_PREVISAO: 'border-aviso/60 text-aviso',
+  EM_FALTA_COM_PREVISAO: 'border-aviso/60 text-aviso',
+  FORA_DE_LINHA: 'border-erro/60 text-erro',
+  SOB_CONSULTA: 'border-aviso/60 text-aviso',
 };
 
 export type ProdutoLista = {
@@ -86,7 +86,7 @@ export function ListaCatalogo({ verCusto, editar }: { verCusto: boolean; editar:
               <div className="absolute right-0 z-30 mt-1 flex w-60 flex-col rounded-xl border bg-popover p-1 shadow-lg">
                 {[['/catalogo/modelos', 'Modelos de cortina'], ['/catalogo/modelos-persiana', 'Modelos de persiana'], ['/catalogo/modelos-robo', 'Modelos do robô'],
                   ['/catalogo/categorias', 'Categorias e markup'], ['/catalogo/instalacao', 'Regras de instalação'], ['/catalogo/importar', 'Importar preços']].map(([href, rotulo]) => (
-                  <Link key={href} href={href} className="flex min-h-10 items-center rounded-lg px-3 text-sm hover:bg-muted">{rotulo}</Link>
+                  <Link key={href} href={href} className="flex min-h-10 items-center rounded-md px-3 text-sm hover:bg-muted">{rotulo}</Link>
                 ))}
               </div>
             </details>
@@ -136,20 +136,20 @@ export function ListaCatalogo({ verCusto, editar }: { verCusto: boolean; editar:
                     {(() => {
                       // Cores com alerta (em falta / fora de linha): só o vendedor vê.
                       const n = coresDoProduto({ metadata: p.metadata ?? {} }).filter((c) => c.alerta !== 'DISPONIVEL').length;
-                      return n > 0 && <Badge className="ml-2 border-amber-500/50">{n} {n === 1 ? 'cor com alerta' : 'cores com alerta'}</Badge>;
+                      return n > 0 && <Badge className="ml-2 border-aviso/50">{n} {n === 1 ? 'cor com alerta' : 'cores com alerta'}</Badge>;
                     })()}
                     {p.disponibilidade && p.disponibilidade !== 'DISPONIVEL' && (
                       <Badge className={`ml-2 ${COR_STATUS[p.disponibilidade] ?? ''}`}>{textoDisponibilidade(p.disponibilidade, p.previsaoDisponivel)}</Badge>
                     )}
                     {p.barras.length > 0 && (
-                      <Badge className={`ml-2 ${p.tabelaBarrasCompleta ? '' : 'border-amber-500/50'}`}>
+                      <Badge className={`ml-2 ${p.tabelaBarrasCompleta ? '' : 'border-aviso/50'}`}>
                         {p.tabelaBarrasCompleta ? 'preço por barra' : `barras ${p.barras.length}/6`}
                       </Badge>
                     )}
                   </td>
                   <td className="hidden px-3 py-2 text-muted-foreground sm:table-cell">
                     {p.categoria}
-                    {p.faltaSubcategoria && editar && <Badge className="ml-2 border-amber-500/50">falta subcategoria</Badge>}
+                    {p.faltaSubcategoria && editar && <Badge className="ml-2 border-aviso/50">falta subcategoria</Badge>}
                   </td>
                   <td className="px-3 py-2">{p.unidade}</td>
                   {verCusto && <td className="px-3 py-2 text-right tabular-nums">{dinheiro(p.custoUnitario)}</td>}

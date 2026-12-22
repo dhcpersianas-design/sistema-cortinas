@@ -70,8 +70,8 @@ export function Clientes({ admin, presidente = false }: { admin: boolean; presid
 
   const barraStatus = (
     <div className="flex flex-wrap items-center gap-2 text-xs">
-      {offline && <Badge className="border-amber-500/50 text-amber-700 dark:text-amber-400">Sem internet: dados do aparelho</Badge>}
-      {pendentes > 0 && <Badge className="border-amber-500/50">{pendentes} alteração(ões) aguardando envio</Badge>}
+      {offline && <Badge className="border-aviso/50 text-aviso">Sem internet: dados do aparelho</Badge>}
+      {pendentes > 0 && <Badge className="border-aviso/50">{pendentes} alteração(ões) aguardando envio</Badge>}
       {!offline && pendentes === 0 && lista && <span className="text-muted-foreground">Sincronizado</span>}
     </div>
   );
@@ -119,7 +119,7 @@ export function Clientes({ admin, presidente = false }: { admin: boolean; presid
           {lista.map((c) => (
             <LinhaLista key={c.id} data-teclado-item onClick={() => irPara({ c: c.id })}
               inicio={<Avatar nome={c.nomeCompleto} tamanho={40} />}
-              titulo={<>{c.nomeCompleto} {c.pendente && <Badge className="border-amber-500/50">não enviado</Badge>}{c.ativo === false && <Badge className="text-muted-foreground">inativo</Badge>}</>}
+              titulo={<>{c.nomeCompleto} {c.pendente && <Badge className="border-aviso/50">não enviado</Badge>}{c.ativo === false && <Badge className="text-muted-foreground">inativo</Badge>}</>}
               linhas={[c.telefoneFormatado, [c.bairro, c.cidade].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}
               fim={admin && c.vendedorResponsavelNome ? <span className="hidden text-xs text-muted-foreground sm:inline">{c.vendedorResponsavelNome}</span> : undefined} />
           ))}

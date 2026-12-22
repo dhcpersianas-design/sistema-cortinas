@@ -106,7 +106,7 @@ export function BuscaCatalogo({ verCusto }: { verCusto: boolean }) {
                         <span className="block break-words text-sm font-semibold">{p.nome}{p.corColecao ? (lerListaCores(p.corColecao).length >= 2 ? ` · ${lerListaCores(p.corColecao).length} cores` : ` · ${p.corColecao}`) : ''}</span>
                         <span className="mt-0.5 block truncate text-xs text-muted-foreground"><span className="font-mono">{p.sku}</span> · {p.categoria}</span>
                         {p.disponibilidade && p.disponibilidade !== 'DISPONIVEL' && (
-                          <span className="mt-1 block text-xs font-medium text-amber-600 dark:text-amber-400">{textoDisponibilidade(p.disponibilidade, p.previsaoDisponivel)}</span>
+                          <span className="mt-1 block text-xs font-medium text-aviso">{textoDisponibilidade(p.disponibilidade, p.previsaoDisponivel)}</span>
                         )}
                       </span>
                       <span className="shrink-0 text-right text-sm tabular-nums">

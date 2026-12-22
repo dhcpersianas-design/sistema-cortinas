@@ -179,9 +179,9 @@ export function ServicosTerceirizados() {
   const alternar = (id: string) => setMarcados((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
   /** Serviço recebido: mostra data e quem deu a baixa (histórico preservado). */
   const selo = (s: Servico) => s.situacao === 'CANCELADO' ? (
-    <div className="text-xs text-red-700 dark:text-red-400">Cancelado{s.motivoCancelamento ? `: ${s.motivoCancelamento}` : ''}</div>
+    <div className="text-xs text-erro">Cancelado{s.motivoCancelamento ? `: ${s.motivoCancelamento}` : ''}</div>
   ) : s.status === 'RECEBIDO' ? (
-    <div className="text-xs text-green-700 dark:text-green-400">Recebido em {s.dataRecebimento ? dataBR(s.dataRecebimento) : ''}{s.baixadoPor ? ` · baixa: ${s.baixadoPor}` : ''}</div>
+    <div className="text-xs text-ok">Recebido em {s.dataRecebimento ? dataBR(s.dataRecebimento) : ''}{s.baixadoPor ? ` · baixa: ${s.baixadoPor}` : ''}</div>
   ) : null;
 
   return (
@@ -227,14 +227,14 @@ export function ServicosTerceirizados() {
               {form.horaInicio === '' && <p className="text-xs text-muted-foreground sm:col-span-2">{form.periodo ? 'Sem hora, o serviço ocupa o período escolhido na Agenda.' : 'Sem hora e sem período, o serviço aparece na Agenda na faixa "Sem hora definida" do dia.'} Entre o fim de um compromisso e o início do próximo do mesmo responsável devem sobrar 2h30 livres.</p>}
             </div>
             {conflitos && (
-              <div role="alert" className="space-y-2 rounded-lg border border-amber-500/60 bg-amber-500/10 p-3 text-sm">
+              <div role="alert" className="space-y-2 rounded-md border border-aviso/60 bg-aviso/10 p-3 text-sm">
                 <p className="font-semibold">Conflito de horário: o responsável já tem compromisso neste horário.</p>
                 <ul className="list-disc pl-5">{conflitos.map((c) => <li key={c}>{c}</li>)}</ul>
                 <div className="flex gap-2"><Button size="sm" disabled={salvando} onClick={() => salvar(true)}>Salvar mesmo assim</Button><Button size="sm" variant="outline" onClick={() => setConflitos(null)}>Ajustar horário</Button></div>
               </div>
             )}
             {form.extras.length > 0 && (
-              <div className="space-y-2 rounded-lg border p-3">
+              <div className="space-y-2 rounded-md border p-3">
                 <h3 className="text-sm font-semibold">Serviços adicionais</h3>
                 {form.extras.map((e, i) => (
                   <div key={i} className="grid grid-cols-[1fr_5rem_7rem_auto] items-end gap-2 max-sm:grid-cols-2">
@@ -276,7 +276,7 @@ export function ServicosTerceirizados() {
           <div className="space-y-2">
             <Button variant="outline" onClick={() => setRelAberto((v) => !v)}><FileText className="size-4" /> Gerar relatório</Button>
             {relAberto && (
-              <div className="space-y-3 rounded-lg border p-3">
+              <div className="space-y-3 rounded-md border p-3">
                 <p className="text-sm text-muted-foreground">Período: {dataBR(de)} a {dataBR(ate)}. Marque as colunas que saem no relatório:</p>
                 <div className="flex flex-wrap gap-x-4 gap-y-2">
                   {COLS_REL.map((c) => (
@@ -297,7 +297,7 @@ export function ServicosTerceirizados() {
           </div>
 
           {baixa && (
-            <div className="space-y-3 rounded-lg border border-primary p-3" role="dialog" aria-label="Confirmar baixa">
+            <div className="space-y-3 rounded-md border border-primary p-3" role="dialog" aria-label="Confirmar baixa">
               <p className="text-sm"><strong>Dar baixa em {baixa.ids.length} serviço(s)?</strong> O valor entra como receita (Serviços terceirizados) nos ganhos, no DRE e no fluxo de caixa, na data do recebimento.</p>
               <div className="space-y-1"><Label htmlFor="st-drec">Data do recebimento</Label>
                 <Input id="st-drec" type="date" className="max-w-48" value={baixa.data} onChange={(e) => setBaixa({ ...baixa, data: e.target.value })} /></div>
@@ -339,7 +339,7 @@ export function ServicosTerceirizados() {
               </div>
               <ul className="space-y-2 md:hidden">
                 {lista.servicos.map((s) => (
-                  <li key={s.id} className="rounded-lg border p-3 text-sm">
+                  <li key={s.id} className="rounded-md border p-3 text-sm">
                     <div className="flex justify-between gap-2"><strong className="flex items-center gap-2">{s.status === 'A_RECEBER' && <input type="checkbox" className="size-5" aria-label={`Marcar ${s.cliente}`} checked={marcados.includes(s.id)} onChange={() => alternar(s.id)} />}{s.cliente}</strong><span className="whitespace-nowrap">{dataBR(s.dataServico)}{s.horaInicio ? ` ${s.horaInicio}` : s.periodo ? ` ${NOME_PERIODO[s.periodo].split(' (')[0]}` : ''}</span></div>
                     <div className="text-muted-foreground">Pedido {s.pedido} · {s.endereco}, {s.numero}</div>
                     <div>{s.produto} · {s.quantidade} un.</div>

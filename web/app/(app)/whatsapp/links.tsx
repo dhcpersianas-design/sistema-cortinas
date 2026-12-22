@@ -24,9 +24,9 @@ type PainelLinks = { estado: Estado; dominioOficial: string | null; dominioTeste
 type Campo = 'urlOficial' | 'urlTeste' | 'fotos' | 'ativoOficial' | 'ativoTeste' | 'testar';
 
 const erroDe = (e: unknown) => (e instanceof TypeError ? 'Sem internet.' : (e as Error).message);
-const verde = 'border-emerald-500/50 text-emerald-700 dark:text-emerald-400';
-const ambar = 'border-amber-500/50 text-amber-700 dark:text-amber-400';
-const vermelho = 'border-red-500/50 text-red-700 dark:text-red-400';
+const verde = 'border-ok/50 text-ok';
+const ambar = 'border-aviso/50 text-aviso';
+const vermelho = 'border-erro/50 text-erro';
 
 const ESTADOS: { valor: Estado; titulo: string; texto: string; cor: string }[] = [
   { valor: 'DESLIGADO', titulo: 'Desligado', texto: 'Ninguém recebe link. O robô segue a conversa só com texto. É como o recurso nasce.', cor: 'text-muted-foreground' },
@@ -98,7 +98,7 @@ export function LinksSite({ onErro, onOk }: { onErro: (m: string | null) => void
             );
           })}
         </div>
-        <p className={`mt-3 rounded-xl border p-3 text-sm ${p.numeroAtualETeste ? 'border-amber-500/50 bg-amber-500/10' : 'border-sky-500/50 bg-sky-500/10'}`}>
+        <p className={`mt-3 rounded-xl border p-3 text-sm ${p.numeroAtualETeste ? 'border-aviso/50 bg-aviso/10' : 'border-info/50 bg-info/10'}`}>
           {p.numeroAtualETeste
             ? <>O número do WhatsApp que o servidor usa agora é de <strong>TESTE</strong>. As conversas dele recebem os links de teste.</>
             : <>O número do WhatsApp que o servidor usa agora é <strong>REAL</strong> (clientes de verdade): só o link oficial é enviado. Para testar com rascunho, use o número de teste (variável <code>WHATSAPP_NUMEROS_TESTE</code> no Easypanel).</>}
@@ -109,7 +109,7 @@ export function LinksSite({ onErro, onOk }: { onErro: (m: string | null) => void
           <label className="flex flex-col gap-1 text-xs"><span>Domínio de teste (rascunho do site)</span>
             <Input value={dom.teste} onChange={(e) => setDom({ ...dom, teste: e.target.value })} placeholder="rascunho.dhcpersianas.com.br" autoCapitalize="none" autoCorrect="off" /></label>
         </div>
-        {erroDom && <p role="alert" className="mt-2 text-xs font-medium text-red-700 dark:text-red-400">{erroDom}</p>}
+        {erroDom && <p role="alert" className="mt-2 text-xs font-medium text-erro">{erroDom}</p>}
         <Button className="mt-3" size="sm" variant="outline" onClick={salvarDominios} carregando={salvandoDom}
           disabled={dom.oficial.trim() === (p.dominioOficial ?? '') && dom.teste.trim() === (p.dominioTeste ?? '')}>Salvar domínios</Button>
         <p className="mt-2 text-xs text-muted-foreground">O endereço oficial só aceita o domínio oficial; o de teste aceita o domínio de rascunho ou o oficial. Para o estado Ativo, o Site oficial precisa estar cadastrado e testado.</p>
@@ -154,15 +154,15 @@ function Secao({ titulo, children }: { titulo: string; children: React.ReactNode
 
 function ResultadoConferencia({ c, vazio, semPrevia }: { c: Conferencia; vazio: string; semPrevia?: boolean }) {
   if (!c.conferidoEm) return <p className="text-xs text-muted-foreground">{vazio}</p>;
-  const sim = (v: boolean | null) => (v ? <span className="text-emerald-700 dark:text-emerald-400">sim</span> : <span className="font-medium text-red-700 dark:text-red-400">não</span>);
+  const sim = (v: boolean | null) => (v ? <span className="text-ok">sim</span> : <span className="font-medium text-erro">não</span>);
   return (
     <div className="space-y-0.5 text-xs">
       <p className="text-muted-foreground">Conferida em {dataHoraBR(c.conferidoEm)} · {semPrevia ? <>endereço do perfil: {sim(c.ok)}</> : <>respondeu: {sim(c.ok)} · prévia completa: {sim(c.previaOk)}</>}</p>
       {c.titulo && c.ok && <p className="truncate text-muted-foreground">Título da prévia: {c.titulo}</p>}
-      {c.erro && <p className="font-medium text-red-700 dark:text-red-400">Erro: {c.erro}</p>}
+      {c.erro && <p className="font-medium text-erro">Erro: {c.erro}</p>}
       {c.foraCirculacao
-        ? <p className="font-medium text-red-700 dark:text-red-400">Fora de circulação: o robô não usa este link até uma nova conferência boa.</p>
-        : c.falhas > 0 && <p className="text-amber-700 dark:text-amber-400">{c.falhas} conferência ruim seguida; na segunda, o link sai de circulação.</p>}
+        ? <p className="font-medium text-erro">Fora de circulação: o robô não usa este link até uma nova conferência boa.</p>
+        : c.falhas > 0 && <p className="text-aviso">{c.falhas} conferência ruim seguida; na segunda, o link sai de circulação.</p>}
     </div>
   );
 }
@@ -203,7 +203,7 @@ function LinhaLink({ link: l, onAtualizado }: { link: LinkTela; onAtualizado: (l
   const sujo = sujoOf || sujoTe;
   const busy = ocupado !== null;
 
-  const Mensagem = ({ c }: { c: Campo }) => (erros[c] ? <p role="alert" className="text-xs font-medium text-red-700 dark:text-red-400">{erros[c]}</p> : null);
+  const Mensagem = ({ c }: { c: Campo }) => (erros[c] ? <p role="alert" className="text-xs font-medium text-erro">{erros[c]}</p> : null);
   const Abrir = ({ url }: { url: string | null }) => (url
     ? <Button asChild size="sm" variant="outline"><a href={url} target="_blank" rel="noopener noreferrer">Abrir</a></Button>
     : <Button size="sm" variant="outline" disabled>Abrir</Button>);
@@ -343,7 +343,7 @@ export function RelatorioLinks({ onErro }: { onErro: (m: string | null) => void 
             </Painel>
             <Painel titulo="Por modelo (enviados)">
               {r.porChave.length === 0 ? <p className="text-sm text-muted-foreground">Nada enviado no período.</p>
-                : <ul className="text-sm">{r.porChave.map((c) => linha(c.chave, c.nome, <>{c.enviadas} enviado(s){c.falhas > 0 && <span className="text-red-700 dark:text-red-400"> · {c.falhas} falha(s)</span>}</>))}</ul>}
+                : <ul className="text-sm">{r.porChave.map((c) => linha(c.chave, c.nome, <>{c.enviadas} enviado(s){c.falhas > 0 && <span className="text-erro"> · {c.falhas} falha(s)</span>}</>))}</ul>}
             </Painel>
             <Painel titulo="Modelos pedidos sem página (mais pedidos primeiro)">
               {r.lacunas.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum modelo ficou sem página no período.</p>

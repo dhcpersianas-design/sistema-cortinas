@@ -83,7 +83,7 @@ export function RegrasInstalacao() {
                   <span className="text-sm">
                     {p.produto
                       ? <>{p.sku} · {p.produto.nome} · <strong>{dinheiro(p.produto.precoVendaUnitario)}</strong>{` (demais peças ${dinheiro((Number(p.produto.precoVendaUnitario) / 2).toFixed(2))})`}
-                        {!p.produto.ativo && <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-0.5 text-xs text-amber-700 dark:text-amber-400">inativo: não entra no preço</span>}</>
+                        {!p.produto.ativo && <span className="ml-2 rounded bg-aviso/15 px-1.5 py-0.5 text-xs text-aviso">inativo: não entra no preço</span>}</>
                       : <><span className="font-mono">{p.sku}</span> <span className="ml-1 rounded bg-destructive/15 px-1.5 py-0.5 text-xs text-destructive">falta cadastrar: não entra no preço</span></>}
                   </span>
                   {p.produto

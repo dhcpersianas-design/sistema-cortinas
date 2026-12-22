@@ -33,10 +33,10 @@ export function AvisoFlutuante() {
   if (!msg) return null;
   return (
     <div data-sl="dir" role="status" aria-live="polite" style={{ bottom: 'calc(1rem + var(--barra-inferior) + var(--barra-extra, 0px) + env(safe-area-inset-bottom))' }}
-      className="fixed right-4 z-50 flex max-w-xs items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 shadow-lg dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200">
+      className="fixed right-4 z-50 flex max-w-xs items-center gap-2 rounded-xl border border-ok/40 bg-card px-4 py-3 text-sm font-medium text-ok shadow-lg">
       <span aria-hidden>✓</span>
       <span className="flex-1">{msg}</span>
-      <button type="button" onClick={() => setMsg(null)} className="text-emerald-700/70 hover:text-emerald-900 dark:text-emerald-300/70" aria-label="Fechar">×</button>
+      <button type="button" onClick={() => setMsg(null)} className="text-ok/70 hover:text-ok/70" aria-label="Fechar">×</button>
     </div>
   );
 }

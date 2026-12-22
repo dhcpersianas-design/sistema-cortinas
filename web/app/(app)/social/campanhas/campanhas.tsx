@@ -85,9 +85,9 @@ export function Campanhas({ podeEditar }: { podeEditar: boolean }) {
               </div>
               {c.meta && <p className="text-sm"><b>Meta:</b> {c.meta}</p>}
               <div className="grid grid-cols-3 gap-2 text-center text-sm">
-                <div className="rounded-lg bg-muted p-2"><div className="font-semibold">{n(c.alcance)}</div><div className="text-xs text-muted-foreground">Alcance</div></div>
-                <div className="rounded-lg bg-muted p-2"><div className="font-semibold">{n(c.curtidas)}</div><div className="text-xs text-muted-foreground">Curtidas</div></div>
-                <div className="rounded-lg bg-muted p-2"><div className="font-semibold">{n(c.mensagens)}</div><div className="text-xs text-muted-foreground">Mensagens</div></div>
+                <div className="rounded-md bg-muted p-2"><div className="font-semibold">{n(c.alcance)}</div><div className="text-xs text-muted-foreground">Alcance</div></div>
+                <div className="rounded-md bg-muted p-2"><div className="font-semibold">{n(c.curtidas)}</div><div className="text-xs text-muted-foreground">Curtidas</div></div>
+                <div className="rounded-md bg-muted p-2"><div className="font-semibold">{n(c.mensagens)}</div><div className="text-xs text-muted-foreground">Mensagens</div></div>
               </div>
               {c.resultados && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{c.resultados}</p>}
             </CardContent>

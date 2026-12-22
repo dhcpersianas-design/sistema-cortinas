@@ -58,9 +58,9 @@ export function CampoCores({ rotulo, texto, onTexto, alertas, onAlerta }: {
 }
 
 export const COR_BOLINHA: Record<AlertaCor, string> = {
-  DISPONIVEL: 'bg-emerald-500',
-  EM_FALTA: 'bg-amber-500',
-  FORA_DE_LINHA: 'bg-red-500',
+  DISPONIVEL: 'bg-ok',
+  EM_FALTA: 'bg-aviso',
+  FORA_DE_LINHA: 'bg-erro',
 };
 
 /** Alertas guardados no produto, no formato do CampoCores. */
