@@ -48,7 +48,7 @@ export function AnexosLancamento({ lancamentoId, onMudou, onErro }: { lancamento
   const carregar = () => api<{ anexos: { id: string; nome: string; tamanho: number }[] }>(`/api/financeiro/lancamentos/${lancamentoId}/anexos`).then((r) => setLista(r.anexos)).catch(() => null);
   useEffect(() => { carregar(); }, [lancamentoId]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="space-y-1 rounded-md border bg-muted/30 p-3 text-sm">
+    <div className="space-y-1 rounded-2xl border bg-muted/30 p-3 text-sm">
       {lista.length === 0 && <p className="text-muted-foreground">Nenhum anexo.</p>}
       {lista.map((a) => (
         <div key={a.id} className="flex items-center gap-2">
@@ -120,7 +120,7 @@ export function CamposCartao({ forma, valor, parcelas, setParcelas, canal = 'VIS
         </label>
       )}
       {sim && (
-        <p className="rounded-md border border-orange-500/30 bg-orange-500/10 px-2 py-1.5 text-sm sm:col-span-full">
+        <p className="rounded-2xl border border-orange-500/30 bg-orange-500/10 px-2 py-1.5 text-sm sm:col-span-full">
           Passe {canal === 'LINK' && forma !== 'DEBITO' ? 'no link de pagamento' : 'na maquininha'}: <strong>{moeda(sim.cobrado)}</strong>
           {sim.parcelas > 1 ? <> ({sim.parcelas}x de <strong>{moeda(sim.valorParcela)}</strong>)</> : null}
           {sim.repasse && Number(sim.cobrado) > v
@@ -144,7 +144,7 @@ export function FormReceber({ pedidoId, lancamentoId, valorPadrao, formaPadrao, 
   const [ocupado, setOcupado] = useState(false);
   const cartao = FORMAS_CARTAO_WEB.includes(forma);
   return (
-    <form className="grid gap-2 rounded-md border bg-muted/30 p-3 text-sm sm:grid-cols-3 lg:grid-cols-6" onSubmit={async (e) => {
+    <form className="grid gap-2 rounded-2xl border bg-muted/30 p-3 text-sm sm:grid-cols-3 lg:grid-cols-6" onSubmit={async (e) => {
       e.preventDefault();
       const f = new FormData(e.currentTarget);
       setOcupado(true);
@@ -194,7 +194,7 @@ export function FormBaixa({ l, contas, onFeito, onErro, onCancelar }: {
 }) {
   const [ocupado, setOcupado] = useState(false);
   return (
-    <form className="grid gap-2 rounded-md border bg-muted/30 p-3 text-sm sm:grid-cols-4" onSubmit={async (e) => {
+    <form className="grid gap-2 rounded-2xl border bg-muted/30 p-3 text-sm sm:grid-cols-4" onSubmit={async (e) => {
       e.preventDefault();
       const f = new FormData(e.currentTarget);
       setOcupado(true);

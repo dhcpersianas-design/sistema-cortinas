@@ -22,11 +22,12 @@ export type EventoAgenda = {
 };
 
 export const NOME_TIPO: Record<TipoEvento, string> = { MEDICAO: 'Medição', INSTALACAO: 'Instalação', REUNIAO: 'Reunião', TERCEIRIZADO: 'Serviço terceirizado' };
-export const COR_TIPO: Record<TipoEvento, { faixa: string; ponto: string; pilula: string }> = {
-  MEDICAO: { faixa: 'border-l-rose-500', ponto: 'bg-rose-500', pilula: 'border-rose-500/40 text-rose-700 dark:text-rose-300' },
-  INSTALACAO: { faixa: 'border-l-orange-500', ponto: 'bg-orange-500', pilula: 'border-orange-500/40 text-orange-700 dark:text-orange-300' },
-  REUNIAO: { faixa: 'border-l-violet-500', ponto: 'bg-violet-500', pilula: 'border-violet-500/40 text-violet-700 dark:text-violet-300' },
-  TERCEIRIZADO: { faixa: 'border-l-teal-500', ponto: 'bg-teal-500', pilula: 'border-teal-500/40 text-teal-700 dark:text-teal-300' },
+/** `bloco` = cartão tingido na cor do tipo (Obsidiana, 0.0.175); as cores por tipo continuam as mesmas. */
+export const COR_TIPO: Record<TipoEvento, { faixa: string; ponto: string; pilula: string; bloco: string }> = {
+  MEDICAO: { faixa: 'border-l-rose-500', ponto: 'bg-rose-500', pilula: 'border-rose-500/40 text-rose-700 dark:text-rose-300', bloco: 'bg-rose-500/[0.13] text-rose-950 hover:bg-rose-500/[0.2] dark:bg-rose-400/[0.16] dark:text-rose-50 dark:hover:bg-rose-400/[0.24]' },
+  INSTALACAO: { faixa: 'border-l-orange-500', ponto: 'bg-orange-500', pilula: 'border-orange-500/40 text-orange-700 dark:text-orange-300', bloco: 'bg-orange-500/[0.13] text-orange-950 hover:bg-orange-500/[0.2] dark:bg-orange-400/[0.16] dark:text-orange-50 dark:hover:bg-orange-400/[0.24]' },
+  REUNIAO: { faixa: 'border-l-violet-500', ponto: 'bg-violet-500', pilula: 'border-violet-500/40 text-violet-700 dark:text-violet-300', bloco: 'bg-violet-500/[0.13] text-violet-950 hover:bg-violet-500/[0.2] dark:bg-violet-400/[0.16] dark:text-violet-50 dark:hover:bg-violet-400/[0.24]' },
+  TERCEIRIZADO: { faixa: 'border-l-teal-500', ponto: 'bg-teal-500', pilula: 'border-teal-500/40 text-teal-700 dark:text-teal-300', bloco: 'bg-teal-500/[0.13] text-teal-950 hover:bg-teal-500/[0.2] dark:bg-teal-400/[0.16] dark:text-teal-50 dark:hover:bg-teal-400/[0.24]' },
 };
 
 /** Maior gravidade entre os alertas abertos do evento (ou null). */
@@ -37,7 +38,7 @@ export function nivelAlerta(e: EventoAgenda): 'perigo' | 'aviso' | null {
 
 export function classeBloco(e: EventoAgenda) {
   if (e.situacao === 'CANCELADO') return 'border-dashed border-border bg-muted/40 text-muted-foreground line-through';
-  return cn('border-border bg-card text-foreground shadow-sm hover:shadow-md', e.situacao === 'CONCLUIDO' && 'bg-muted/40');
+  return cn('border-transparent', COR_TIPO[e.tipo].bloco, e.situacao === 'CONCLUIDO' && 'opacity-70');
 }
 function Selo({ e }: { e: EventoAgenda }) {
   const n = nivelAlerta(e);
@@ -85,8 +86,8 @@ function colunas(lista: EventoAgenda[]) {
 
 // Só visual: sábado e domingo ganham rótulo laranja em negrito e fundo leve na coluna inteira.
 function ehFimDeSemana(iso: string) { const w = new Date(`${iso}T12:00:00`).getDay(); return w === 0 || w === 6; }
-const FDS_FUNDO = 'bg-orange-500/[0.07] dark:bg-orange-400/[0.10]';
-const FDS_TEXTO = 'font-bold text-orange-600 dark:text-orange-400';
+const FDS_FUNDO = 'bg-muted/40';
+const FDS_TEXTO = 'font-bold text-foreground';
 
 export function GradeTempo({ dias, eventos, hoje, onAbrir, onDia }: {
   dias: string[]; eventos: EventoAgenda[]; hoje: string; onAbrir: (e: EventoAgenda) => void; onDia?: (iso: string) => void;
@@ -112,20 +113,20 @@ export function GradeTempo({ dias, eventos, hoje, onAbrir, onDia }: {
   const colunasCss = `${GUTTER} repeat(${dias.length}, minmax(0, 1fr))`;
 
   return (
-    <div ref={rolagem} className="overflow-x-auto rounded-2xl border bg-card shadow-sm">
+    <div ref={rolagem} className="overflow-x-auto rounded-3xl border bg-card shadow-[var(--sombra-forte)]">
       <div style={{ minWidth: unico ? undefined : 780 }}>
-        <div className="grid border-b bg-muted/30" style={{ gridTemplateColumns: colunasCss }}>
+        <div className="grid border-b" style={{ gridTemplateColumns: colunasCss }}>
           <div />
           {dias.map((d) => {
             const eHoje = d === hoje;
             return (
               <button key={d} type="button" onClick={() => onDia?.(d)} disabled={!onDia}
                 className={cn('flex flex-col items-center gap-0.5 border-l py-2.5 text-xs transition-colors', onDia && 'hover:bg-muted/60', ehFimDeSemana(d) && FDS_FUNDO)}>
-                <span className={cn('font-medium uppercase tracking-wide', ehFimDeSemana(d) ? FDS_TEXTO : eHoje ? 'text-primary' : 'text-muted-foreground')}>
+                <span className={cn('text-[10px] font-bold uppercase tracking-[0.14em]', ehFimDeSemana(d) ? FDS_TEXTO : eHoje ? 'text-foreground' : 'text-muted-foreground')}>
                   {unico ? nomeDia(d, 'longo') : nomeDia(d, 'curto')}
                 </span>
                 {!unico && (
-                  <span className={cn('flex h-7 w-7 items-center justify-center rounded-full text-sm font-semibold', eHoje ? 'bg-primary text-primary-foreground' : 'text-foreground')}>
+                  <span className={cn('flex h-8 w-8 items-center justify-center rounded-full font-titulo text-base font-bold', eHoje ? 'btn-marca' : 'text-foreground')}>
                     {Number(d.slice(8))}
                   </span>
                 )}
@@ -159,7 +160,7 @@ export function GradeTempo({ dias, eventos, hoje, onAbrir, onDia }: {
             const lista = porDia.get(d) ?? [];
             const pos = colunas(lista);
             return (
-              <div key={d} className={cn('relative border-l', ehFimDeSemana(d) && FDS_FUNDO, d === hoje && 'bg-primary/[0.04]')} style={{ height: horas.length * ALTURA_HORA }}>
+              <div key={d} className={cn('relative border-l', ehFimDeSemana(d) && FDS_FUNDO, d === hoje && 'bg-[color-mix(in_srgb,var(--marca-1)_6%,transparent)]')} style={{ height: horas.length * ALTURA_HORA }}>
                 {horas.map((h) => <div key={h} style={{ height: ALTURA_HORA }} className="border-t border-border/70" />)}
                 {d === hoje && posAgora > 0 && posAgora < horas.length * ALTURA_HORA && (
                   <div className="pointer-events-none absolute inset-x-0 z-10 border-t border-red-500" style={{ top: posAgora }}>
@@ -174,7 +175,7 @@ export function GradeTempo({ dias, eventos, hoje, onAbrir, onDia }: {
                   const estreito = false;
                   return (
                     <button key={e.chave} type="button" onClick={() => onAbrir(e)} title={`${horaTxt(e.inicio)} ${NOME_TIPO[e.tipo]} · ${e.titulo}`}
-                      className={cn('absolute flex flex-col gap-0.5 overflow-hidden rounded-lg border py-1 pl-3.5 pr-2 text-left text-xs leading-tight transition-shadow duration-150 hover:z-20 focus-visible:z-20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary', classeBloco(e))}
+                      className={cn('absolute flex flex-col gap-0.5 overflow-hidden rounded-xl border py-1.5 pl-3.5 pr-2 text-left text-xs leading-tight transition-colors duration-150 hover:z-20 focus-visible:z-20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary', classeBloco(e))}
                       style={cascata
                         ? { top: topo + 2, height: alt - 4, left: p.col * 16 + 3, width: `calc(100% - ${p.col * 16 + 6}px)`, zIndex: p.col + 1 }
                         : { top: topo + 2, height: alt - 4, left: `calc(${(p.col / p.total) * 100}% + 3px)`, width: `calc(${100 / p.total}% - 6px)` }}>
@@ -183,8 +184,8 @@ export function GradeTempo({ dias, eventos, hoje, onAbrir, onDia }: {
                         <span className="min-w-0 flex-1 truncate font-semibold">{e.titulo}</span>
                         <Selo e={e} />
                       </span>
-                      <span className="truncate text-[11px] text-muted-foreground">{horaTxt(e.inicio)}{estreito ? '' : ` · ${NOME_TIPO[e.tipo]}`}</span>
-                      {alt > 64 && !estreito && <span className="truncate text-[11px] text-muted-foreground">{e.subtitulo}</span>}
+                      <span className="truncate text-[11px] opacity-70">{horaTxt(e.inicio)}{estreito ? '' : ` · ${NOME_TIPO[e.tipo]}`}</span>
+                      {alt > 64 && !estreito && <span className="truncate text-[11px] opacity-70">{e.subtitulo}</span>}
                     </button>
                   );
                 })}
@@ -203,8 +204,8 @@ export function GradeMes({ dias, mesAtual, eventos, hoje, onAbrir, onDia }: {
   const porDia = new Map<string, EventoAgenda[]>();
   for (const e of eventos) { const k = isoDia(new Date(e.inicio)); porDia.set(k, [...(porDia.get(k) ?? []), e]); }
   return (
-    <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
-      <div className="grid grid-cols-7 border-b bg-muted/30 text-center text-xs font-medium uppercase tracking-wide text-muted-foreground">
+    <div className="overflow-hidden rounded-3xl border bg-card shadow-[var(--sombra-forte)]">
+      <div className="grid grid-cols-7 border-b text-center text-xs font-medium uppercase tracking-wide text-muted-foreground">
         {dias.slice(0, 7).map((d) => <div key={d} className={cn('py-2.5', ehFimDeSemana(d) && [FDS_FUNDO, FDS_TEXTO])}>{nomeDia(d, 'curto')}</div>)}
       </div>
       <div className="grid grid-cols-7">
@@ -213,9 +214,9 @@ export function GradeMes({ dias, mesAtual, eventos, hoje, onAbrir, onDia }: {
           const fora = Number(d.slice(5, 7)) - 1 !== mesAtual;
           const nivel = lista.some((e) => nivelAlerta(e) === 'perigo') ? 'perigo' : lista.some((e) => nivelAlerta(e) === 'aviso') ? 'aviso' : null;
           return (
-            <div key={d} className={cn('flex min-h-[4.75rem] min-w-0 flex-col gap-1 border-l p-1.5 sm:min-h-[7.5rem] sm:p-2', i >= 7 && 'border-t', i % 7 === 0 && 'border-l-0', fora && 'bg-muted/30', ehFimDeSemana(d) && FDS_FUNDO, d === hoje && 'bg-primary/[0.05]')}>
+            <div key={d} className={cn('flex min-h-[4.75rem] min-w-0 flex-col gap-1 border-l p-1.5 sm:min-h-[7.5rem] sm:p-2', i >= 7 && 'border-t', i % 7 === 0 && 'border-l-0', fora && 'bg-muted/30', ehFimDeSemana(d) && FDS_FUNDO, d === hoje && 'bg-[color-mix(in_srgb,var(--marca-1)_7%,transparent)]')}>
               <button type="button" onClick={() => onDia(d)} aria-label={`Abrir o dia ${Number(d.slice(8))}`}
-                className={cn('flex h-6 min-w-6 items-center justify-center gap-1 self-start rounded-full px-1.5 text-xs font-semibold tabular-nums transition-colors hover:bg-muted', fora && 'text-muted-foreground', d === hoje && 'bg-primary text-primary-foreground hover:bg-primary')}>
+                className={cn('flex h-6 min-w-6 items-center justify-center gap-1 self-start rounded-full px-1.5 text-xs font-semibold tabular-nums transition-colors hover:bg-muted', fora && 'text-muted-foreground', d === hoje && 'btn-marca hover:bg-transparent')}>
                 {Number(d.slice(8))}
                 {nivel && <span className={cn('h-1.5 w-1.5 rounded-full', nivel === 'perigo' ? 'bg-red-500' : 'bg-amber-500')} />}
               </button>
@@ -226,9 +227,9 @@ export function GradeMes({ dias, mesAtual, eventos, hoje, onAbrir, onDia }: {
               <div className="hidden min-w-0 flex-col gap-0.5 sm:flex">
                 {lista.slice(0, 3).map((e) => (
                   <button key={e.chave} type="button" onClick={() => onAbrir(e)} title={`${horaEvento(e)} ${e.titulo}`}
-                    className={cn('flex w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left text-[11px] transition-colors hover:bg-muted', e.situacao === 'CANCELADO' && 'text-muted-foreground line-through')}>
+                    className={cn('flex w-full min-w-0 items-center gap-1.5 rounded-lg px-1.5 py-0.5 text-left text-[11px] transition-colors', e.situacao === 'CANCELADO' ? 'text-muted-foreground line-through hover:bg-muted' : COR_TIPO[e.tipo].bloco)}>
                     <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', e.situacao === 'CANCELADO' ? 'bg-muted-foreground/40' : COR_TIPO[e.tipo].ponto)} />
-                    <span className="shrink-0 tabular-nums text-muted-foreground">{e.semHora ? '—' : horaTxt(e.inicio)}</span>
+                    <span className="shrink-0 tabular-nums opacity-70">{e.semHora ? '—' : horaTxt(e.inicio)}</span>
                     <span className="min-w-0 flex-1 truncate font-medium">{e.titulo}</span>
                     <Selo e={e} />
                   </button>

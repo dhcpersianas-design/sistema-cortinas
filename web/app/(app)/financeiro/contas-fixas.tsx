@@ -42,7 +42,7 @@ export function ContasFixas() {
   const contas = d.contas.filter((c) => c.ativo);
 
   const form = (f?: Fixa) => (
-    <form className="grid gap-2 rounded-md border bg-muted/30 p-3 sm:grid-cols-6" onSubmit={async (e) => {
+    <form className="grid gap-2 rounded-2xl border bg-muted/30 p-3 sm:grid-cols-6" onSubmit={async (e) => {
       e.preventDefault();
       const x = new FormData(e.currentTarget);
       const corpo = {
@@ -96,7 +96,7 @@ export function ContasFixas() {
           {lista.map((f) => {
             const meses = d.meses.filter((m) => m.fixaId === f.id);
             return (
-              <div key={f.id} className="rounded-md border p-2">
+              <div key={f.id} className="rounded-2xl border p-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="flex-1 font-medium">{f.descricao}
                     <span className="ml-2 text-xs font-normal text-muted-foreground">
