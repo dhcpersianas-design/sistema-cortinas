@@ -298,5 +298,6 @@
  *   0.0.177 Correção de tela (vistoria geral): no passo a passo do Novo item, a mensagem de erro (ex.: "Informe o ambiente") espremia os cartões numa coluna estreita. Só visual.
  *   0.0.178 Vistoria (só tela): os botões flutuantes (Catálogo, Site e Instagram) continuam suspensos, mas ficam quase transparentes e deixam o toque passar quando estão em cima de outro botão ou link (celular e tela curta);
  *            a Agenda do Atendente não pede mais instalações que ele não pode ver (sem erro 403 silencioso). Zoom do mapa com Ctrl + roda conferido.
+ *   0.0.179 Correção visual: ícones de situação (caixa do pedido, avião, relógio, selo) e o foguinho não aparecem mais pela metade na lista de orçamentos (ids de degradê repetidos entre os desenhos)
  */
-export const VERSAO_SISTEMA = '0.0.178';
+export const VERSAO_SISTEMA = '0.0.179';
