@@ -110,8 +110,12 @@ export async function rotasOrcamentos(app: FastifyInstance) {
          AND o.status NOT IN ('APROVADO', 'PERDIDO', 'EXPIRADO')
          AND o.versao = (SELECT MAX(versao) FROM orcamentos x WHERE x.grupo_id = o.grupo_id)
        ORDER BY o.atualizado_em DESC LIMIT 100`);
+    // Em lotes paralelos (a ordem da lista é mantida): antes eram 100 leituras em fila, uma depois da outra.
     const orcamentos = [];
-    for (const r of rows) { const doc = await documento(req, r.id); if (doc) orcamentos.push(doc); }
+    for (let i = 0; i < rows.length; i += 8) {
+      const lote = await Promise.all(rows.slice(i, i + 8).map((r) => documento(req, r.id)));
+      for (const doc of lote) if (doc) orcamentos.push(doc);
+    }
     const p = await parametrosMargem(app.db, u.lojaId, u.id, null, 1);
     // Mesma regra de parametrosMargem: de 4x a 12x a taxa vai embutida para o cliente e não pesa na margem.
     const regra = await regraCartao(app.db, u.lojaId, 2);

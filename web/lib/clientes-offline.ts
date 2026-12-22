@@ -57,7 +57,14 @@ const uuid = () => crypto.randomUUID();
 
 // ------------------------------------------------------------------ leitura
 
-export async function baixarPacote(): Promise<number> {
+/** Pacote baixado há menos disso é reaproveitado (a lista online já vem da API; o pacote só serve para o modo sem internet). */
+const PACOTE_VALIDO_MS = 10 * 60_000;
+
+export async function baixarPacote(forcar = false): Promise<number> {
+  if (!forcar) {
+    const quando = await ler<string>('meta', 'clientesBaixadosLocal');
+    if (quando && Date.now() - Date.parse(quando) < PACOTE_VALIDO_MS) return (await todos<Cliente>('clientes')).length;
+  }
   const { clientes, geradoEm } = await chamar<{ clientes: Cliente[]; geradoEm: string }>('/api/clientes/pacote-offline');
   // O que ainda está na fila continua valendo por cima do pacote.
   const fila = await todos<Operacao>('fila');
@@ -66,6 +73,7 @@ export async function baixarPacote(): Promise<number> {
   for (const op of fila) { const l = locais.get(op.clienteId); if (l) final.set(l.id, l); }
   await substituirTudo('clientes', [...final.values()]);
   await gravar('meta', geradoEm, 'clientesBaixadosEm');
+  await gravar('meta', new Date().toISOString(), 'clientesBaixadosLocal');
   return clientes.length;
 }
 
