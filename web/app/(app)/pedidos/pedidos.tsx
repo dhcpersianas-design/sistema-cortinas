@@ -130,8 +130,9 @@ export function Pedidos({ admin }: { admin: boolean }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="flex-1 text-2xl font-semibold tracking-tight">Pedidos</h1>
+      <div>
+        <p className="eyebrow">Vendas</p>
+        <h1 className="codigo-grande">Pedidos</h1>
       </div>
       <p className="text-sm text-muted-foreground">Pedido nasce quando o cliente aprova o orçamento (botão &quot;Cliente aprovou&quot; no orçamento enviado).</p>
       {/* Fase 3 do visual novo (Ver. 0.0.70): filtros em pílulas e barra de progresso das etapas em cada pedido. */}
@@ -148,15 +149,15 @@ export function Pedidos({ admin }: { admin: boolean }) {
         {lista?.map((p) => {
           const passo = proximoPasso(p, admin);
           return (
-          <div key={p.id} className="rounded-2xl border bg-card transition-colors hover:bg-muted/40">
+          <div key={p.id} className="cartao-item cartao-item-link">
           <button type="button" data-teclado-item onClick={() => irPara(p.id)} className="block w-full rounded-2xl p-4 text-left">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium">{p.numero}</span>
+              <span className="font-titulo font-bold">{p.numero}</span>
               <Badge className={corStatus(p.status)}>{STATUS_PEDIDO[p.status] ?? p.status}</Badge>
               {p.aditivoAberto && <Badge className="border-amber-500/50 text-amber-700 dark:text-amber-400">Aditivo em aberto</Badge>}
               {p.atrasado && <Badge className="border-red-500/50 text-red-700 dark:text-red-400">Atrasado</Badge>}
               {p.semNota && admin && <Badge className="border-red-500/50 text-red-700 dark:text-red-400">Sem nota fiscal</Badge>}
-              <span className="ml-auto font-medium">{moeda(p.valorTotal)}</span>
+              <span className="ml-auto font-titulo text-lg font-bold tabular-nums">{moeda(p.valorTotal)}</span>
             </div>
             <div className="mt-1 text-sm text-muted-foreground">
               {p.clienteNome}{p.titulo ? ` · ${p.titulo}` : ''}{admin ? ` · ${p.vendedorNome}` : ''}
@@ -164,7 +165,7 @@ export function Pedidos({ admin }: { admin: boolean }) {
             </div>
             {ETAPAS.includes(p.status) && (
               <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Etapa do pedido" aria-valuemin={0} aria-valuemax={ETAPAS.length} aria-valuenow={ETAPAS.indexOf(p.status) + 1}>
-                <div className="h-full rounded-full bg-gradient-to-r from-[#ec5242] to-[#f2915a]" style={{ width: `${((ETAPAS.indexOf(p.status) + 1) / ETAPAS.length) * 100}%` }} />
+                <div className="barra-marca h-full rounded-full" style={{ width: `${((ETAPAS.indexOf(p.status) + 1) / ETAPAS.length) * 100}%` }} />
               </div>
             )}
           </button>
@@ -243,20 +244,23 @@ function DetalhePedido({ id, admin, acaoInicial, onVoltar }: { id: string; admin
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="ghost" size="sm" className="min-h-10" onClick={onVoltar}>← Pedidos</Button>
-        <h1 className="text-2xl font-semibold tracking-tight">{p.numero}</h1>
-        <Badge className={corStatus(p.status)}>{p.statusNome}</Badge>
+      <div>
+        <Button variant="ghost" size="sm" className="-ml-2 min-h-10" onClick={onVoltar}>← Pedidos</Button>
+        <p className="eyebrow mt-1">Pedido · vendido em {dataBR(p.dataCompra)}</p>
+        <h1 className="codigo-grande">{p.numero}</h1>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+          <p className="text-sm text-muted-foreground">
+            {p.clienteNome}{p.titulo ? ` · ${p.titulo}` : ''} · vendedor {p.vendedorNome} ·{' '}
+            <a className="underline" href={`/orcamentos?o=${p.orcamentoId}`}>orçamento {p.orcamentoCodigo} v{p.orcamentoVersao}</a>
+          </p>
+          <Badge className={corStatus(p.status)}>{p.statusNome}</Badge>
+        </div>
       </div>
-      <p className="text-sm text-muted-foreground">
-        {p.clienteNome}{p.titulo ? ` · ${p.titulo}` : ''} · vendedor {p.vendedorNome} · vendido em {dataBR(p.dataCompra)} ·{' '}
-        <a className="underline" href={`/orcamentos?o=${p.orcamentoId}`}>orçamento {p.orcamentoCodigo} v{p.orcamentoVersao}</a>
-      </p>
 
       {p.status !== 'CANCELADO' && (
-        <ol className="flex gap-1.5 overflow-x-auto pb-1 text-xs">
+        <ol className="etapas" aria-label="Etapas do pedido">
           {ETAPAS.map((e, i) => (
-            <li key={e} className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 font-medium ${i < idxEtapa ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : i === idxEtapa ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
+            <li key={e} className={`etapa ${i < idxEtapa ? 'etapa-feita' : i === idxEtapa ? 'etapa-atual' : ''}`} aria-current={i === idxEtapa ? 'step' : undefined}>
               {STATUS_PEDIDO[e]}
             </li>
           ))}
@@ -270,7 +274,7 @@ function DetalhePedido({ id, admin, acaoInicial, onVoltar }: { id: string; admin
       <div role="tablist" aria-label="Seções do pedido" className="-mx-1 flex gap-1 overflow-x-auto border-b px-1">
         {abas.map(([k, nome]) => (
           <button key={k} type="button" role="tab" aria-selected={aba === k} onClick={() => setAba(k)}
-            className={`min-h-11 shrink-0 border-b-2 px-4 text-sm font-semibold ${aba === k ? 'border-[#ec5242] text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{nome}</button>
+            className={`min-h-11 shrink-0 border-b-2 px-4 text-sm font-semibold ${aba === k ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'}`}>{nome}</button>
         ))}
       </div>
       {aba === 'resumo' && (

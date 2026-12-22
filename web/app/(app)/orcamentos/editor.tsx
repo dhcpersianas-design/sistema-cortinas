@@ -9,6 +9,8 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { classeSelect, classeTextarea, Mensagens } from '@/components/cadastro/campos';
 import { AvisoEstoque } from '@/components/aviso-estoque';
+import { IconeModelo, tipoPersianaPeloNome, type TipoIcone } from '@/components/icone-modelo';
+import { Plus, Wrench } from 'lucide-react';
 import {
   abrirOrcamento, calcularLocal, carregarCatalogo, type CatalogoCarregado, descartarNovo, carregarModelosCortina, carregarModelosPersiana, carregarRegraCartao, chamar, ErroApi, excluirOrcamento, gravarOrcamento,
   type Exclusao, type Item, type ModeloCortina, type ModeloPersiana, type Orcamento, type ProdutoCatalogo,
@@ -293,17 +295,20 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="ghost" size="sm" className="min-h-10" onClick={voltar}>← Orçamentos</Button>
-        <h1 className="text-2xl font-semibold tracking-tight">{doc.codigo ?? 'Novo orçamento'}{doc.versao ? ` · v${doc.versao}` : ''}</h1>
-        <Badge>{STATUS[doc.status] ?? doc.status}</Badge>
-        {doc.pendente && <Badge className="border-amber-500/50 text-amber-700 dark:text-amber-400">Guardado no aparelho</Badge>}
-        {doc.provisorio && !doc.pendente && salvando && <Badge className="text-muted-foreground">Salvando…</Badge>}
-        {doc.congeladoEm && <Badge className="text-muted-foreground">Congelado</Badge>}
+      <div>
+        <Button variant="ghost" size="sm" className="-ml-2 min-h-10" onClick={voltar}>← Orçamentos</Button>
+        <p className="eyebrow mt-1">Orçamento{doc.versao ? ` · versão ${doc.versao}` : ''}</p>
+        <h1 className="codigo-grande">{doc.codigo ?? 'Novo orçamento'}</h1>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+          <p className="text-sm text-muted-foreground">
+            {doc.clienteNome}{doc.titulo ? ` · ${doc.titulo}` : ''}{doc.vendedorNome ? ` · vendedor ${doc.vendedorNome}` : ''}
+          </p>
+          <Badge>{STATUS[doc.status] ?? doc.status}</Badge>
+          {doc.pendente && <Badge className="border-amber-500/50 text-amber-700 dark:text-amber-400">Guardado no aparelho</Badge>}
+          {doc.provisorio && !doc.pendente && salvando && <Badge className="text-muted-foreground">Salvando…</Badge>}
+          {doc.congeladoEm && <Badge className="text-muted-foreground">Congelado</Badge>}
+        </div>
       </div>
-      <p className="text-sm text-muted-foreground">
-        {doc.clienteNome}{doc.titulo ? ` · ${doc.titulo}` : ''}{doc.vendedorNome ? ` · vendedor ${doc.vendedorNome}` : ''}
-      </p>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-4 lg:col-start-1">
@@ -349,9 +354,9 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
       <MedidasDaObra doc={doc} editavel={editavel} onAplicar={(itens, mensagem) => aplicar({ ...doc, itens }, { mensagem })} />
 
       {/* Itens por ambiente */}
-      <Card>
-        <CardHeader><CardTitle>Ambientes e itens</CardTitle></CardHeader>
-        <CardContent className="space-y-4">
+      <Card className="border-0 bg-transparent shadow-none">
+        <CardHeader className="px-0 pt-0"><p className="eyebrow">Ambientes e itens</p></CardHeader>
+        <CardContent className="space-y-4 px-0">
           {doc.itens.length === 0 && <p className="text-sm text-muted-foreground">Nenhum item ainda. Inclua o primeiro vão.</p>}
           {(() => {
             const c = controlesDaCasa(doc.itens);
@@ -376,7 +381,7 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
                 {editavel && <Button size="sm" variant="ghost" className="min-h-10" onClick={() => { setAmbienteNovo(amb); setForm('novo'); }}>+ item em {amb}</Button>}
               </div>
               {itens.map((i) => (
-                <div key={i.id} className="rounded-md border p-3">
+                <div key={i.id} className="cartao-item p-4">
                   {form === i.id ? (
                     <FormItem produtos={produtos} catalogo={catalogo} modelos={modelos} modelosPersiana={modelosPersiana} ambientes={ambientes} inicial={i} temControleNoOrcamento={temControleNoOrcamento}
                       onSalvar={salvarItem} onCancelar={() => setForm(null)}
@@ -384,15 +389,20 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
                   ) : (
                     <>
                       <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                          <p className="font-medium">{i.descricaoComercial || 'Item'}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {i.tipo === 'SERVICO' ? 'Só serviço' : <>Produção {metros(i.larguraProducao)} x {metros(i.alturaProducao)}</>}
-                            {i.ajustes.length > 0 && ` · ${i.ajustes.length} ajuste(s) manual(is)`}
-                          </p>
+                        <div className="flex min-w-0 items-start gap-3">
+                          <span className="ico-tile" aria-hidden>
+                            {i.tipo === 'SERVICO' ? <Wrench className="size-5" /> : <IconeModelo tipo={iconeDoItem(i)} className="size-9" />}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="font-semibold">{i.descricaoComercial || 'Item'}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {i.tipo === 'SERVICO' ? 'Só serviço' : <>Produção {metros(i.larguraProducao)} x {metros(i.alturaProducao)}</>}
+                              {i.ajustes.length > 0 && ` · ${i.ajustes.length} ajuste(s) manual(is)`}
+                            </p>
+                          </div>
                         </div>
                         <div className="text-right">
-                          <p className="font-semibold">{moeda(i.vendaTotal)}</p>
+                          <p className="font-semibold tabular-nums">{moeda(i.vendaTotal)}</p>
                           {i.descontoRateado && Number(i.descontoRateado) > 0 && <p className="text-xs text-muted-foreground">líquido {moeda(i.vendaLiquida)}</p>}
                           {verCustoDoc && i.custoTotal && <p className="text-xs text-muted-foreground">custo {moeda(i.custoTotal)}</p>}
                         </div>
@@ -431,7 +441,7 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
               onSalvar={salvarItem} onCancelar={() => setForm(null)}
               podeSalvarModelo={podeCriarModelo} onModeloSalvo={recarregarModelos} />
           ) : editavel && (
-            <Button onClick={() => { setAmbienteNovo(undefined); setForm('novo'); }}>Incluir item (novo ambiente ou vão)</Button>
+            <Button variant="outline" className="h-12 w-full rounded-2xl border-dashed bg-transparent text-muted-foreground hover:text-foreground" onClick={() => { setAmbienteNovo(undefined); setForm('novo'); }}><Plus aria-hidden className="size-4" />Incluir item (novo ambiente ou vão)</Button>
           )}
           {produtos.length === 0 && <p className="text-xs text-muted-foreground">Catálogo não carregado: abra o app com internet uma vez para usar na obra.</p>}
         </CardContent>
@@ -441,7 +451,7 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
       <aside id="resumo-orcamento" className="scroll-mt-4 space-y-4 lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
       {/* Totais e semáforo */}
       <Card>
-        <CardHeader><CardTitle>Total</CardTitle></CardHeader>
+        <CardHeader className="pb-2"><p className="eyebrow">Total</p></CardHeader>
         <CardContent className="space-y-1 text-sm">
           {/* Gabriel, 01/12/2026: o total em destaque é sempre o à vista no PIX, com o desconto automático
               (o máximo com margem saudável). Débito e crédito até 4x: valor cheio. */}
@@ -702,7 +712,7 @@ function BarraResumo({ total, semaforo, rotulo }: { total: string; semaforo?: st
       <div className="fixed inset-x-0 bottom-[var(--barra-inferior)] z-30 flex items-center gap-3 border-t bg-card px-4 py-2 shadow-[0_-6px_18px_-8px_rgb(0_0_0/0.25)] lg:hidden">
         <div className="min-w-0 flex-1">
           <p className="text-[11px] text-muted-foreground">Total à vista no PIX</p>
-          <p className="truncate text-lg font-semibold text-orange-600 dark:text-orange-400">{total}</p>
+          <p className="font-titulo truncate text-xl font-bold tabular-nums">{total}</p>
         </div>
         <Badge className={corSemaforo(semaforo ?? undefined)}>{rotulo}</Badge>
         <Button className="h-11 min-w-28" onClick={() => document.getElementById('resumo-orcamento')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Resumo ▼</Button>
@@ -713,9 +723,16 @@ function BarraResumo({ total, semaforo, rotulo }: { total: string; semaforo?: st
 
 function Linha({ rotulo, valor, forte, destaque }: { rotulo: string; valor: string; forte?: boolean; destaque?: boolean }) {
   return (
-    <div className={`flex justify-between ${forte ? 'text-base font-semibold' : ''}`}>
-      <span>{rotulo}</span><span className={destaque ? 'text-orange-600 dark:text-orange-400' : ''}>{valor}</span>
-    </div>
+    destaque ? (
+      <div className="pb-2">
+        <p className="text-xs text-muted-foreground">{rotulo}</p>
+        <p className="total-grande">{valor}</p>
+      </div>
+    ) : (
+      <div className={`flex justify-between gap-3 tabular-nums ${forte ? 'text-base font-semibold' : ''}`}>
+        <span>{rotulo}</span><span>{valor}</span>
+      </div>
+    )
   );
 }
 
@@ -915,4 +932,11 @@ function ConfirmarExclusao({ codigo, pedidoNumero, exigeSenha, aoCancelar, aoExc
       </form>
     </div>
   );
+}
+
+/** Ícone do item pelo nome comercial (só aparência). */
+function iconeDoItem(i: { tipo: string; descricaoComercial?: string | null }): TipoIcone {
+  const n = (i.descricaoComercial ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (i.tipo === 'CORTINA') return /prega/.test(n) ? 'PREGA' : /franz/.test(n) ? 'FRANZIDO' : 'WAVE';
+  return tipoPersianaPeloNome(i.descricaoComercial);
 }
