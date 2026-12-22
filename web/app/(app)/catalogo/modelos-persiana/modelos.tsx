@@ -14,6 +14,7 @@ import { opcaoProduto } from '@/lib/opcao-produto';
 import { api } from '@/lib/cliente';
 import { dinheiro } from '@/lib/utils';
 import { semAcento } from '@/lib/texto';
+import { IconeModelo, ROTULO_ICONE, tipoPersianaPeloNome } from '@/components/icone-modelo';
 import { carregarCatalogo, type ModeloPersiana, type ProdutoCatalogo } from '@/lib/orcamentos-offline';
 import { coresDoProdutoTela } from '@/lib/cores-tela';
 import {
@@ -159,22 +160,21 @@ export function ModelosPersiana({ aprovador = true }: { aprovador?: boolean }) {
           <div ref={listaRef} className="grid gap-3 md:grid-cols-2">
             {visiveis.map((m) => (
               <Card key={m.id} data-teclado-item className={m.ativo ? '' : 'opacity-60'}>
-                <CardHeader className="pb-2">
-                  {m.titulo && <TituloIdentificacao texto={m.titulo} className="block" />}
-                  <CardTitle className="flex flex-wrap items-center gap-2 text-base">
-                    {m.nome}
-                    <Badge>{m.acionamento === 'MOTORIZADO' ? 'Motorizada' : 'Manual'}</Badge>
-                    {!m.ativo && <Badge className="text-muted-foreground">inativo</Badge>}
-                    {m.aprovacao === 'PENDENTE' && <Badge className="border-transparent bg-amber-500 font-bold text-black">Aguardando aprovação do administrador</Badge>}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-2 text-sm">
-                  <p><span className="text-muted-foreground">Persiana:</span> {nome(m.sku)}{m.cor ? ` · cor ${m.cor}` : ''}</p>
-                  <p><span className="text-muted-foreground">Comando:</span> {m.ladoComando === 'ESQUERDO' ? 'esquerdo' : 'direito'}
-                    {m.acionamento === 'MANUAL' ? ` · ${m.alturaComandoM ? `${br(Number(m.alturaComandoM).toFixed(2))} m` : 'altura padrão'}` : ''}
-                    {m.corComponentes ? ` · componentes: ${m.corComponentes}` : ''}</p>
-                  <p><span className="text-muted-foreground">Leva:</span> {[m.possuiBando ? (m.skuBando ? nome(m.skuBando) : 'bandô') : null, m.possuiGuiaLateral ? 'guia lateral' : null,
-                    ...m.extras.map((x) => `${nome(x.sku)}${x.recomendado ? ' (recomendado)' : ''}`)].filter(Boolean).join(', ') || 'só a persiana'}</p>
+                <CardContent className="flex flex-col gap-3 p-4 text-sm">
+                  {/* Card enxuto (Gabriel, 22/12/2026): ícone do tipo de persiana + título [ ] + nome e etiquetas. Detalhes ficam na edição. */}
+                  <div className="flex items-center gap-3 rounded-md bg-zinc-900 px-3 py-2.5 text-white">
+                    <IconeModelo tipo={tipoPersianaPeloNome(nome(m.sku))} motor={m.acionamento === 'MOTORIZADO'} titulo={ROTULO_ICONE[tipoPersianaPeloNome(nome(m.sku))]} className="size-16" />
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      {m.titulo ? <TituloIdentificacao texto={m.titulo} className="block" /> : <span className="text-sm italic text-zinc-400">sem título de identificação</span>}
+                      <p className="text-sm font-bold leading-snug text-white">{m.nome}</p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <Badge className={`border-transparent px-2.5 py-1 text-xs font-bold text-white ${m.acionamento === 'MOTORIZADO' ? 'bg-rose-700' : 'bg-sky-700'}`}>{m.acionamento === 'MOTORIZADO' ? 'Motorizada' : 'Manual'}</Badge>
+                    {m.cor && <Badge className="border-transparent bg-slate-600 px-2.5 py-1 text-xs font-bold text-white">{m.cor}</Badge>}
+                    {!m.ativo && <Badge className="border-transparent bg-slate-600 px-2.5 py-1 text-xs font-bold text-white">Inativo</Badge>}
+                    {m.aprovacao === 'PENDENTE' && <Badge className="border-transparent bg-amber-500 px-2.5 py-1 text-xs font-bold text-black">Aguardando aprovação do administrador</Badge>}
+                  </div>
                   {excluir === m.id ? (
                     <div role="alertdialog" className="flex flex-wrap items-center gap-2 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2">
                       <span className="flex-1">Excluir este modelo? Orçamentos já feitos com ele não mudam.</span>

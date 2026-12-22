@@ -263,6 +263,9 @@
  *   0.0.159 Tela "Modelos do robô" (Catálogo, só quem pode editar o catálogo): a rota já existia desde a 0.0.156 mas não tinha tela. Lista os
  *            modelos prontos (cortina e persiana), código do robô, limites e folga editáveis ali mesmo, e a chave de ligar o robô para aquele
  *            modelo (só liga com o modelo completo). Sem migração, sem mudar o manual do robô.
+ *   0.0.160 Ícones nos cards dos modelos prontos de cortina (Wave, Prega macho, Franzido) e persiana (rolô, romana, horizontal, vertical, celular,
+ *            painel, double vision) no lugar do texto grande, e na lista "Modelo pronto" do orçamento. Persiana mostra só título, nome e etiquetas.
+ *            Só visual, sem migração. Manual complemento v3.51.
  *   0.0.162 Foto do produto no Catálogo: uma foto por produto (JPG reduzido no navegador, guardada no banco, isolada por empresa), adicionada no
  *            cadastro do produto (só quem edita o catálogo), miniatura na lista e foto na ficha da Busca rápida. Migração 0099.
  */
