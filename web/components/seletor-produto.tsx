@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as TeclaReact 
 import { createPortal } from 'react-dom';
 import { ArrowLeft, Check, ChevronDown, ChevronRight, Folder, Search, X } from 'lucide-react';
 import { Label } from '@/components/ui/label';
-import { IconeModelo, type TipoIcone } from '@/components/icone-modelo';
+import { IconeModelo, TextoModelo, type TipoIcone } from '@/components/icone-modelo';
 import { buscarOpcoes, caminhoAte, montarArvore, type NoMenu, type OpcaoMenu } from '@/lib/arvore-produtos';
 import { focarNoComputador, useListaTeclado } from '@/lib/teclado';
 
@@ -87,7 +87,9 @@ export function SeletorProduto({ nome, id, rotulo, opcoes, valorInicial, valor, 
         className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-input bg-card px-3 py-2 text-left text-base outline-none transition-shadow focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 sm:min-h-10 sm:text-sm">
         {escolhida?.icone && <IconeModelo tipo={escolhida.icone.tipo as TipoIcone} forro={escolhida.icone.forro} motor={escolhida.icone.motor} className="size-9 text-foreground" />}
         <span className="min-w-0 flex-1">
-          {escolhida ? (
+          {escolhida?.icone ? (
+            <TextoModelo tipo={escolhida.icone.tipo as TipoIcone} forro={escolhida.icone.forro} motor={escolhida.icone.motor} sub={escolhida.destaque || escolhida.rotulo} />
+          ) : escolhida ? (
             <>
               {escolhida.destaque && <TituloIdentificacao texto={escolhida.destaque} className="block truncate" />}
               <span className="block truncate">{escolhida.rotulo}</span>
@@ -154,12 +156,18 @@ function MenuProduto({ titulo, opcoes, atual, vazio, abrirEm, buscaInicial, onEs
   const item = (o: OpcaoMenu, comCaminho = false) => (
     <li key={o.valor}>
       <button type="button" data-teclado-item onClick={() => onEscolher(o.valor)} className={`${linha} ${o.valor === atual ? 'bg-muted font-medium' : ''}`}>
-        {o.icone && <IconeModelo tipo={o.icone.tipo as TipoIcone} forro={o.icone.forro} motor={o.icone.motor} className="size-10 text-foreground" />}
+        {o.icone && <IconeModelo tipo={o.icone.tipo as TipoIcone} forro={o.icone.forro} motor={o.icone.motor} className="size-11 text-foreground" />}
         <span className="min-w-0 flex-1">
-          {o.destaque && <TituloIdentificacao texto={o.destaque} className="block" />}
-          <span className="block">{o.rotulo}</span>
-          {(o.detalhe || comCaminho) && (
-            <span className="block text-xs text-muted-foreground">{[comCaminho ? o.caminho.join(' › ') : '', o.detalhe].filter(Boolean).join(' · ')}</span>
+          {o.icone ? (
+            <TextoModelo tipo={o.icone.tipo as TipoIcone} forro={o.icone.forro} motor={o.icone.motor} sub={o.destaque || o.rotulo} />
+          ) : (
+            <>
+              {o.destaque && <TituloIdentificacao texto={o.destaque} className="block" />}
+              <span className="block">{o.rotulo}</span>
+              {(o.detalhe || comCaminho) && (
+                <span className="block text-xs text-muted-foreground">{[comCaminho ? o.caminho.join(' › ') : '', o.detalhe].filter(Boolean).join(' · ')}</span>
+              )}
+            </>
           )}
         </span>
         {o.valor === atual && <Check aria-label="escolhido" className="size-4 shrink-0 text-primary" />}

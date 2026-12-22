@@ -5,16 +5,15 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { classeSelect, Mensagens } from '@/components/cadastro/campos';
 import { avisar } from '@/components/aviso-flutuante';
-import { SeletorProduto, TituloIdentificacao } from '@/components/seletor-produto';
+import { SeletorProduto } from '@/components/seletor-produto';
 import { opcaoProduto } from '@/lib/opcao-produto';
 import { api } from '@/lib/cliente';
 import { dinheiro } from '@/lib/utils';
 import { semAcento } from '@/lib/texto';
-import { IconeModelo, ROTULO_ICONE, tipoPersianaPeloNome } from '@/components/icone-modelo';
+import { IconeModelo, ROTULO_ICONE, TextoModelo, tipoPersianaPeloNome } from '@/components/icone-modelo';
 import { carregarCatalogo, type ModeloPersiana, type ProdutoCatalogo } from '@/lib/orcamentos-offline';
 import { coresDoProdutoTela } from '@/lib/cores-tela';
 import {
@@ -160,20 +159,15 @@ export function ModelosPersiana({ aprovador = true }: { aprovador?: boolean }) {
           <div ref={listaRef} className="grid gap-3 md:grid-cols-2">
             {visiveis.map((m) => (
               <Card key={m.id} data-teclado-item className={m.ativo ? '' : 'opacity-60'}>
-                <CardContent className="flex flex-col gap-3 p-4 text-sm">
-                  {/* Card enxuto (Gabriel, 22/12/2026): ícone do tipo de persiana + título [ ] + nome e etiquetas. Detalhes ficam na edição. */}
-                  <div className="flex items-center gap-3 rounded-md bg-zinc-900 px-3 py-2.5 text-white">
-                    <IconeModelo tipo={tipoPersianaPeloNome(nome(m.sku))} motor={m.acionamento === 'MOTORIZADO'} titulo={ROTULO_ICONE[tipoPersianaPeloNome(nome(m.sku))]} className="size-16" />
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
-                      {m.titulo ? <TituloIdentificacao texto={m.titulo} className="block" /> : <span className="text-sm italic text-zinc-400">sem título de identificação</span>}
-                      <p className="text-sm font-bold leading-snug text-white">{m.nome}</p>
+                <CardContent className="flex flex-col gap-2 p-3 text-sm">
+                  {/* Card em lista (Gabriel, 22/12/2026, opção A): desenho + título padrão curto + etiquetas + linha cinza com o título de identificação (ou o nome). */}
+                  <div className="flex items-center gap-3">
+                    <IconeModelo tipo={tipoPersianaPeloNome(nome(m.sku))} motor={m.acionamento === 'MOTORIZADO'} titulo={ROTULO_ICONE[tipoPersianaPeloNome(nome(m.sku))]} className="size-14 text-foreground" />
+                    <div className="min-w-0 flex-1">
+                      <TextoModelo tipo={tipoPersianaPeloNome(nome(m.sku))} motor={m.acionamento === 'MOTORIZADO'}
+                        extra={[...(m.cor ? [m.cor] : []), ...(m.ativo ? [] : ['Inativo']), ...(m.aprovacao === 'PENDENTE' ? ['Aguardando aprovação'] : [])]}
+                        sub={m.titulo || m.nome} />
                     </div>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    <Badge className={`border-transparent px-2.5 py-1 text-xs font-bold text-white ${m.acionamento === 'MOTORIZADO' ? 'bg-rose-700' : 'bg-sky-700'}`}>{m.acionamento === 'MOTORIZADO' ? 'Motorizada' : 'Manual'}</Badge>
-                    {m.cor && <Badge className="border-transparent bg-slate-600 px-2.5 py-1 text-xs font-bold text-white">{m.cor}</Badge>}
-                    {!m.ativo && <Badge className="border-transparent bg-slate-600 px-2.5 py-1 text-xs font-bold text-white">Inativo</Badge>}
-                    {m.aprovacao === 'PENDENTE' && <Badge className="border-transparent bg-amber-500 px-2.5 py-1 text-xs font-bold text-black">Aguardando aprovação do administrador</Badge>}
                   </div>
                   {excluir === m.id ? (
                     <div role="alertdialog" className="flex flex-wrap items-center gap-2 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2">

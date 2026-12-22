@@ -281,5 +281,8 @@
  *   0.0.168 Atalhos de teclado configuráveis (Alt + letra abre as telas; Ctrl + S salva); o Presidente troca as teclas em Ajuda > Atalhos de teclado,
  *            valem para a empresa toda. Migração 0100 (coluna nova em lojas). Manual v3.58.
  *   0.0.169 Velocidade (sem mudar nenhuma regra): menos chamadas repetidas ao abrir cada tela, lista de clientes e de orçamentos sem baixar a cópia offline a cada visita (vale por 5 a 10 min), avisos em segundo plano pausam com a aba escondida e a cópia offline de orçamentos é montada em paralelo.
+ *   0.0.171 Modelos prontos de cortina e persiana em lista (opção A do Gabriel): desenho realista do produto, título padrão curto em cor neutra,
+ *            linha cinza com o título de identificação e etiquetas só de Forro/Motor; vale no Catálogo e na escolha do modelo no item do orçamento.
+ *            Só visual, sem migração. Manual v3.60.
  */
-export const VERSAO_SISTEMA = '0.0.169';
+export const VERSAO_SISTEMA = '0.0.171';
