@@ -15,12 +15,12 @@ type Resposta = { propostas: Proposta[]; resumoDiario: ResumoDia[] };
 
 const ESTADO: Record<Estado, { texto: string; cor: string }> = {
   MONTANDO: { texto: 'Montando', cor: 'text-muted-foreground' },
-  ENVIANDO: { texto: 'Enviando', cor: 'border-sky-500/50 text-sky-700 dark:text-sky-400' },
-  ENVIADA: { texto: 'Enviada', cor: 'border-emerald-500/50 text-emerald-700 dark:text-emerald-400' },
-  REPROVADA: { texto: 'Reprovada', cor: 'border-red-500/50 text-red-700 dark:text-red-400' },
-  RETIDA: { texto: 'Retida', cor: 'border-amber-500/50 text-amber-700 dark:text-amber-400' },
-  ERRO: { texto: 'Erro (retenta sozinho)', cor: 'border-amber-500/50 text-amber-700 dark:text-amber-400' },
-  FORA_DA_JANELA: { texto: 'Fora da janela de 24h', cor: 'border-amber-500/50 text-amber-700 dark:text-amber-400' },
+  ENVIANDO: { texto: 'Enviando', cor: 'border-info/50 text-info' },
+  ENVIADA: { texto: 'Enviada', cor: 'border-ok/50 text-ok' },
+  REPROVADA: { texto: 'Reprovada', cor: 'border-erro/50 text-erro' },
+  RETIDA: { texto: 'Retida', cor: 'border-aviso/50 text-aviso' },
+  ERRO: { texto: 'Erro (retenta sozinho)', cor: 'border-aviso/50 text-aviso' },
+  FORA_DA_JANELA: { texto: 'Fora da janela de 24h', cor: 'border-aviso/50 text-aviso' },
 };
 const fone = (t: string) => { const d = t.replace(/^55/, ''); return d.length === 11 ? `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}` : d.length === 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : `+${t}`; };
 const erroDe = (e: unknown) => (e instanceof TypeError ? 'Sem internet.' : (e as Error).message);

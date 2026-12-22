@@ -201,7 +201,7 @@ export function MensagensRapidas({ usuarioId }: { usuarioId: string }) {
       )}
 
       {dados === null ? (!erro && <p className="text-sm text-muted-foreground">Carregando…</p>) : mensagens.length === 0 ? (
-        <p className="rounded-lg border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
+        <p className="rounded-md border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
           Nenhuma mensagem ainda.{dados.editar ? <> Toque em <strong>Editar mensagens</strong> e depois em <strong>Nova</strong>.</> : ' Peça ao administrador para cadastrar.'}
         </p>
       ) : (
@@ -233,7 +233,7 @@ export function MensagensRapidas({ usuarioId }: { usuarioId: string }) {
                           {ehProxima && <span className="rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary">Próxima</span>}
                           {enviada && !organizando && <span className="text-xs text-muted-foreground">Enviada</span>}
                         </div>
-                        <p className="whitespace-pre-wrap break-words rounded-lg bg-muted/60 px-3 py-2 text-sm leading-relaxed">{texto}</p>
+                        <p className="whitespace-pre-wrap break-words rounded-md bg-muted/60 px-3 py-2 text-sm leading-relaxed">{texto}</p>
                         {organizando ? (
                           excluir === m.id ? (
                             <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -309,7 +309,7 @@ function EditorMensagem({ r, mudar, variaveis, salvando, onSalvar, onCancelar }:
         {r.texto.trim() && (
           <div className="flex flex-col gap-1.5">
             <span className="text-sm font-medium">Como o cliente recebe</span>
-            <p className="whitespace-pre-wrap break-words rounded-lg bg-muted/60 px-3 py-2 text-sm leading-relaxed">{preencherMensagem(r.texto, variaveis)}</p>
+            <p className="whitespace-pre-wrap break-words rounded-md bg-muted/60 px-3 py-2 text-sm leading-relaxed">{preencherMensagem(r.texto, variaveis)}</p>
           </div>
         )}
         <div className="flex gap-2">

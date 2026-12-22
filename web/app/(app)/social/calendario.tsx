@@ -121,7 +121,7 @@ export function Calendario({ podeEditar, podePublicar }: { podeEditar: boolean; 
           </div>
 
           <div className="hidden md:block">
-            <div className="grid grid-cols-7 gap-px overflow-hidden rounded-lg border bg-border text-xs">
+            <div className="grid grid-cols-7 gap-px overflow-hidden rounded-md border bg-border text-xs">
               {DIAS.map((d) => <div key={d} className="bg-muted px-2 py-1 text-center font-medium text-muted-foreground">{d}</div>)}
               {grade.map((d, i) => (
                 <div key={d ?? `v${i}`} className={cn('min-h-24 bg-card p-1', !d && 'bg-muted/40')}>
@@ -234,7 +234,7 @@ function Editor({ inicial, campanhas, podeEditar, podePublicar, onFechar, onSalv
           <h2 className="font-semibold">{f.id ? 'Postagem' : 'Nova postagem'}</h2>
           {f.status && <Badge className={cn('border-transparent', corStatus(f.status))}>{nomeStatus(f.status)}</Badge>}
         </div>
-        {lerSo && <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">Somente consulta.</p>}
+        {lerSo && <p className="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">Somente consulta.</p>}
         <fieldset disabled={lerSo} className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             {campo('Título (só interno)', <Input value={f.titulo} onChange={(e) => set('titulo', e.target.value)} placeholder="Ex.: Cortina Wave na sala" />)}
@@ -252,7 +252,7 @@ function Editor({ inicial, campanhas, podeEditar, podePublicar, onFechar, onSalv
             {f.arquivos.length > 0 && (
               <ul className="grid gap-2 sm:grid-cols-2">
                 {f.arquivos.map((a) => (
-                  <li key={a.id} className="flex items-center gap-2 rounded-lg border p-2 text-sm">
+                  <li key={a.id} className="flex items-center gap-2 rounded-md border p-2 text-sm">
                     {a.tipo === 'FOTO' ? <img src={urlArquivo(a.id, true)} alt="" className="size-10 rounded object-cover" /> : <div className="grid size-10 place-items-center rounded bg-muted text-[10px] font-bold">{a.extensao.toUpperCase()}</div>}
                     <span className="min-w-0 flex-1 truncate">{a.nome}<span className="block text-xs text-muted-foreground">{tamanhoBR(a.tamanho)}</span></span>
                     {!lerSo && <button type="button" aria-label={`Tirar ${a.nome} do pacote`} className="rounded p-1 text-muted-foreground hover:bg-muted" onClick={() => set('arquivos', f.arquivos.filter((x) => x.id !== a.id))}><Trash2 className="size-4" /></button>}
@@ -269,7 +269,7 @@ function Editor({ inicial, campanhas, podeEditar, podePublicar, onFechar, onSalv
               </div>
             )}
             {escolher && (
-              <div className="max-h-64 space-y-1 overflow-y-auto rounded-lg border p-2">
+              <div className="max-h-64 space-y-1 overflow-y-auto rounded-md border p-2">
                 {banco.length === 0 && <p className="text-sm text-muted-foreground">O banco de conteúdo está vazio.</p>}
                 {banco.filter((a) => !f.arquivos.some((x) => x.id === a.id)).map((a) => (
                   <button key={a.id} type="button" className="flex w-full items-center gap-2 rounded p-1 text-left text-sm hover:bg-muted" onClick={() => set('arquivos', [...f.arquivos, a])}>

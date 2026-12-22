@@ -38,7 +38,7 @@ export function PosVenda() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="flex-1 font-medium">{i.cliente}</span>
             {i.status === 'PENDENTE'
-              ? <Badge className={i.paraHoje ? 'bg-amber-500/10 text-amber-800 dark:text-amber-300' : ''}>{i.paraHoje ? 'Fazer agora' : `A partir de ${dataBR(i.dataPrevista)}`}</Badge>
+              ? <Badge className={i.paraHoje ? 'bg-aviso/10 text-aviso' : ''}>{i.paraHoje ? 'Fazer agora' : `A partir de ${dataBR(i.dataPrevista)}`}</Badge>
               : <Badge>{i.status === 'FEITO' ? `Feito${i.nota ? ` · nota ${i.nota}/5` : ''}` : 'Cancelado'}</Badge>}
           </div>
           <div className="text-xs text-muted-foreground">

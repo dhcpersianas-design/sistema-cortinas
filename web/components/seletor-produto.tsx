@@ -84,7 +84,7 @@ export function SeletorProduto({ nome, id, rotulo, opcoes, valorInicial, valor, 
       <Label htmlFor={idCampo} className={semRotulo ? 'sr-only' : undefined}>{rotulo}</Label>
       {nome && <input type="hidden" name={nome} value={atual} />}
       <button ref={botao} id={idCampo} type="button" onClick={() => abrir()} onKeyDown={teclaNoCampo} aria-haspopup="dialog"
-        className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-input bg-card px-3 py-2 text-left text-base outline-none transition-shadow focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 sm:min-h-10 sm:text-sm">
+        className="flex min-h-11 w-full items-center gap-2 rounded-md border border-input bg-card px-3 py-2 text-left text-base outline-none transition-shadow focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/25 sm:min-h-10 sm:text-sm">
         {escolhida?.icone && <IconeModelo tipo={escolhida.icone.tipo as TipoIcone} forro={escolhida.icone.forro} motor={escolhida.icone.motor} className="size-9 text-foreground" />}
         <span className="min-w-0 flex-1">
           {escolhida?.icone ? (
@@ -180,18 +180,18 @@ function MenuProduto({ titulo, opcoes, atual, vazio, abrirEm, buscaInicial, onEs
       <div data-sl="folha" role="dialog" aria-modal="true" aria-label={titulo} onClick={(ev) => ev.stopPropagation()}
         className="flex h-full w-full flex-col bg-card pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] text-card-foreground sm:h-[80vh] sm:max-w-lg sm:rounded-xl sm:border sm:pt-0 sm:pb-0 sm:shadow-marca">
         <div className="flex items-center gap-2 border-b px-2 py-2">
-          <button type="button" onClick={voltar} className="flex min-h-11 items-center gap-1 rounded-lg px-2 text-base font-medium hover:bg-muted sm:text-sm">
+          <button type="button" onClick={voltar} className="flex min-h-11 items-center gap-1 rounded-md px-2 text-base font-medium hover:bg-muted sm:text-sm">
             <ArrowLeft aria-hidden className="size-5" /> Voltar
           </button>
           <p className="min-w-0 flex-1 truncate text-center text-sm font-semibold">
             {buscando ? 'Busca' : no.nome}
           </p>
-          <button type="button" onClick={onFechar} aria-label="Fechar" className="flex size-11 items-center justify-center rounded-lg hover:bg-muted">
+          <button type="button" onClick={onFechar} aria-label="Fechar" className="flex size-11 items-center justify-center rounded-md hover:bg-muted">
             <X aria-hidden className="size-5" />
           </button>
         </div>
         <div className="border-b px-3 py-2">
-          <label className="flex min-h-11 items-center gap-2 rounded-lg border border-input bg-background px-3 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25">
+          <label className="flex min-h-11 items-center gap-2 rounded-md border border-input bg-background px-3 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/25">
             <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
             <input ref={campoBusca} type="search" value={busca} onChange={(ev) => setBusca(ev.target.value)} placeholder="Buscar pelo nome ou código"
               onKeyDown={(ev) => { if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') setUsouSetas(true); onKeyDown(ev); }}

@@ -18,7 +18,7 @@ export function AvisoEstoque({ url, chave }: { url: string; chave?: string | num
   if (linhas.length === 0) return null;
   const n = (v: string) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
   return (
-    <div role="status" className="rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-300">
+    <div role="status" className="rounded-md border border-aviso/50 bg-aviso/10 px-3 py-2 text-sm text-aviso">
       <p className="font-medium">Estoque de insumos não cobre este pedido (a venda segue normal):</p>
       <ul className="mt-1 list-disc pl-5 text-xs">
         {linhas.map((l) => (

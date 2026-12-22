@@ -23,10 +23,10 @@ type Mov = {
 const LOCAL: Record<string, string> = { COSTUREIRA: 'Com a costureira', CASA: 'Em casa', OUTRO: 'Outro local' };
 const MOMENTO: Record<string, string> = { COSTURA: 'Ao enviar a ordem de costura', INSTALACAO: 'Na instalação', MANUAL: 'Só manual (ajuste)' };
 const SITUACAO: Record<string, { texto: string; cor: string }> = {
-  OK: { texto: 'Em dia', cor: 'border-emerald-500/50 text-emerald-700 dark:text-emerald-400' },
-  BAIXO: { texto: 'Abaixo do mínimo', cor: 'border-amber-500/50 text-amber-700 dark:text-amber-400' },
-  ZERADO: { texto: 'Zerado', cor: 'border-red-500/50 text-red-700 dark:text-red-400' },
-  NEGATIVO: { texto: 'Negativo', cor: 'border-red-500/50 text-red-700 dark:text-red-400' },
+  OK: { texto: 'Em dia', cor: 'border-ok/50 text-ok' },
+  BAIXO: { texto: 'Abaixo do mínimo', cor: 'border-aviso/50 text-aviso' },
+  ZERADO: { texto: 'Zerado', cor: 'border-erro/50 text-erro' },
+  NEGATIVO: { texto: 'Negativo', cor: 'border-erro/50 text-erro' },
 };
 const TIPO_MOV: Record<string, string> = { ENTRADA: 'Compra', BAIXA: 'Baixa', AJUSTE: 'Ajuste', ESTORNO: 'Estorno' };
 const n = (v: string | number) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 });

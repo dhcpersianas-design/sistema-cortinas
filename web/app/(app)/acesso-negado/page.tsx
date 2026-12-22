@@ -9,7 +9,7 @@ export default async function AcessoNegado() {
       <ShieldAlert className="size-12 text-destructive" aria-hidden />
       <h1 className="text-xl font-bold">Acesso não autorizado para o seu perfil</h1>
       <p className="text-sm text-muted-foreground">Esta área não está liberada para você. Se precisar dela, fale com o Administrador.</p>
-      <Link href="/" className="rounded-lg border px-4 py-2 text-sm font-medium hover:bg-muted">Voltar ao início</Link>
+      <Link href="/" className="rounded-md border px-4 py-2 text-sm font-medium hover:bg-muted">Voltar ao início</Link>
     </div>
   );
 }

@@ -24,7 +24,7 @@ export function Avatar({ nome, usuarioId, fotoV, online, tamanho = 40 }: {
       )}
       {online !== undefined && (
         <span
-          className={cn('absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-card', online ? 'bg-emerald-500' : 'bg-muted-foreground/40')}
+          className={cn('absolute -bottom-0.5 -right-0.5 size-3 rounded-full border-2 border-card', online ? 'bg-ok' : 'bg-muted-foreground/40')}
           title={online ? 'Online' : 'Offline'}
         />
       )}

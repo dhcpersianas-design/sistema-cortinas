@@ -56,22 +56,22 @@ export function Pacotes({ podePublicar }: { podePublicar: boolean }) {
                 </div>
                 <Badge className={cn('border-transparent', corStatus(p.status))}>{nomeStatus(p.status)}</Badge>
               </div>
-              <div className="rounded-lg bg-muted px-3 py-2 text-sm font-medium">Postar em {dataBR(p.dataPostagem)} às {p.horario}</div>
+              <div className="rounded-md bg-muted px-3 py-2 text-sm font-medium">Postar em {dataBR(p.dataPostagem)} às {p.horario}</div>
               <div className="space-y-1">
                 <div className="flex items-center justify-between"><span className="text-sm font-medium">Legenda</span>
                   <Button size="sm" variant="outline" onClick={async () => avisar((await copiar(p.legenda)) ? 'Legenda copiada.' : 'Não deu para copiar.')}><Copy className="size-4" /> Copiar legenda</Button>
                 </div>
-                <p className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-lg border p-3 text-sm">{p.legenda}</p>
+                <p className="max-h-48 overflow-y-auto whitespace-pre-wrap rounded-md border p-3 text-sm">{p.legenda}</p>
               </div>
-              {p.observacao && <p className="rounded-lg border border-dashed p-3 text-sm"><b>Recado do Social Mídia:</b> {p.observacao}</p>}
+              {p.observacao && <p className="rounded-md border border-dashed p-3 text-sm"><b>Recado do Social Mídia:</b> {p.observacao}</p>}
               <div className="space-y-2">
                 <span className="text-sm font-medium">Arquivos ({p.arquivos?.length ?? 0})</span>
                 <ul className="grid gap-2 sm:grid-cols-2">
                   {p.arquivos?.map((a) => (
-                    <li key={a.id} className="flex items-center gap-2 rounded-lg border p-2 text-sm">
+                    <li key={a.id} className="flex items-center gap-2 rounded-md border p-2 text-sm">
                       {a.tipo === 'FOTO' ? <img src={urlArquivo(a.id, true)} alt="" className="size-12 rounded object-cover" /> : <div className="grid size-12 place-items-center rounded bg-muted text-[10px] font-bold">{a.extensao.toUpperCase()}</div>}
                       <span className="min-w-0 flex-1 truncate">{a.nome}<span className="block text-xs text-muted-foreground">{tamanhoBR(a.tamanho)}</span></span>
-                      <a href={urlArquivo(a.id)} download aria-label={`Baixar ${a.nome}`} className="grid size-10 place-items-center rounded-lg border hover:bg-muted"><Download className="size-4" /></a>
+                      <a href={urlArquivo(a.id)} download aria-label={`Baixar ${a.nome}`} className="grid size-10 place-items-center rounded-md border hover:bg-muted"><Download className="size-4" /></a>
                     </li>
                   ))}
                 </ul>

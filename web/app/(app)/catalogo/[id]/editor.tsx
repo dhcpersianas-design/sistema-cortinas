@@ -258,7 +258,7 @@ export function EditorProduto({ id, inicial }: { id: string | null; inicial?: { 
       )}
       <Mensagens erro={erro} ok={ok} />
       {produto && ultima?.temSubcategorias && (
-        <p className="rounded-md border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm">
+        <p className="rounded-md border border-aviso/50 bg-aviso/10 px-3 py-2 text-sm">
           Este produto ainda não tem subcategoria. Escolha abaixo e salve.
         </p>
       )}

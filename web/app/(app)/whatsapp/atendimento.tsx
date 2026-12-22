@@ -28,10 +28,10 @@ type Acao = { id: string; tipo: string; detalhe: Record<string, unknown>; conver
 const MODO: Record<string, string> = { TESTE: 'Teste (número de teste)', SOMBRA: 'Sombra (robô sugere, você aprova)', AUTOMATICO: 'Automático com travas' };
 const MODO_PROPOSTA: Record<string, string> = { DESLIGADO: 'Desligado', TESTE: 'Teste (número de teste)', SOMBRA: 'Sombra (fase 2)', AUTOMATICO: 'Automático (fase 3)' };
 const STATUS: Record<string, { texto: string; cor: string }> = {
-  ROBO: { texto: 'Robô', cor: 'border-emerald-500/50 text-emerald-700 dark:text-emerald-400' },
-  PAUSADA: { texto: 'Pausada', cor: 'border-amber-500/50 text-amber-700 dark:text-amber-400' },
-  AGUARDANDO_GABRIEL: { texto: 'Aguardando você', cor: 'border-red-500/50 text-red-700 dark:text-red-400' },
-  AGUARDANDO_APROVACAO: { texto: 'Aguardando aprovação', cor: 'border-sky-500/50 text-sky-700 dark:text-sky-400' },
+  ROBO: { texto: 'Robô', cor: 'border-ok/50 text-ok' },
+  PAUSADA: { texto: 'Pausada', cor: 'border-aviso/50 text-aviso' },
+  AGUARDANDO_GABRIEL: { texto: 'Aguardando você', cor: 'border-erro/50 text-erro' },
+  AGUARDANDO_APROVACAO: { texto: 'Aguardando aprovação', cor: 'border-info/50 text-info' },
   ENCERRADA: { texto: 'Encerrada', cor: 'text-muted-foreground' },
 };
 const ROTULO_MOTIVO: Record<string, string> = {
@@ -96,13 +96,13 @@ export function AtendimentoIa() {
       <CabecalhoPagina titulo="Atendimento IA (WhatsApp)"
         descricao="Conversas do número oficial da DHC. Nesta etapa o sistema recebe, guarda e envia; o robô entra na próxima. Pausada, a conversa só recebe e grava."
         status={c && <span className="flex flex-wrap gap-2">
-          <Badge className={c.pausaGeral ? 'border-amber-500/50 text-amber-700 dark:text-amber-400' : 'border-emerald-500/50 text-emerald-700 dark:text-emerald-400'}>{c.pausaGeral ? 'Robô PAUSADO' : 'Robô liberado'}</Badge>
+          <Badge className={c.pausaGeral ? 'border-aviso/50 text-aviso' : 'border-ok/50 text-ok'}>{c.pausaGeral ? 'Robô PAUSADO' : 'Robô liberado'}</Badge>
           <Badge className="text-muted-foreground">{MODO[c.modo]}</Badge>
         </span>}
         acoes={c && <Button size="sm" variant={c.pausaGeral ? 'default' : 'outline'} onClick={alternarPausa}>{c.pausaGeral ? 'Liberar o robô' : 'Pausar tudo'}</Button>} />
       <Mensagens erro={erro} ok={ok} />
       {painel && !(painel.servidor.token && painel.servidor.appSecret && painel.servidor.verifyToken && painel.servidor.phoneNumberId) && (
-        <p className="rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-sm">O WhatsApp ainda não foi configurado no servidor. Veja a aba <strong>Controles</strong> para saber o que falta.</p>
+        <p className="rounded-xl border border-aviso/50 bg-aviso/10 p-3 text-sm">O WhatsApp ainda não foi configurado no servidor. Veja a aba <strong>Controles</strong> para saber o que falta.</p>
       )}
       <Pilulas rotulo="Seção" valor={aba} onChange={setAba} opcoes={[['conversas', 'Conversas'], ['controles', 'Controles'], ['links', 'Links do site'], ['relatorio', 'Relatório de links'], ['propostas', 'Propostas do robô'], ['log', 'Log']]} />
       {aba === 'conversas' && <Conversas modo={c?.modo} onErro={setErro} />}
@@ -145,11 +145,11 @@ function Conversas({ modo, onErro }: { modo?: Config['modo']; onErro: (m: string
               <span className="font-medium">{c.cliente ?? c.nomePerfil ?? fone(c.telefone)}</span>
               <span className="text-xs text-muted-foreground">{fone(c.telefone)}</span>
               <Badge className={st.cor}>{st.texto}</Badge>
-              {c.naoLidas > 0 && <Badge className="border-red-500/50 text-red-700 dark:text-red-400">{c.naoLidas} nova(s)</Badge>}
+              {c.naoLidas > 0 && <Badge className="border-erro/50 text-erro">{c.naoLidas} nova(s)</Badge>}
               {!c.janelaAberta && <Badge className="text-muted-foreground">Fora da janela de 24h</Badge>}
               <span className="ml-auto text-xs text-muted-foreground">{dataHoraBR(c.ultimaMsgEm)}</span>
             </div>
-            {c.status === 'AGUARDANDO_GABRIEL' && c.pausaMotivo && <p className="mt-1 text-xs font-medium text-red-700 dark:text-red-400">Motivo: {c.pausaMotivo}</p>}
+            {c.status === 'AGUARDANDO_GABRIEL' && c.pausaMotivo && <p className="mt-1 text-xs font-medium text-erro">Motivo: {c.pausaMotivo}</p>}
             <p className="mt-1 truncate text-muted-foreground">{c.previaDirecao === 'SAIDA' ? 'Você/robô: ' : ''}{c.previa ?? ''}</p>
           </button>
         );
@@ -201,13 +201,13 @@ function Detalhe({ id, modo, onVoltar, onErro }: { id: string; modo?: Config['mo
         </span>
       </div>
       {c.status === 'PAUSADA' && <p className="text-xs text-muted-foreground">{c.pausaMotivo ?? 'Pausada'}{c.pausadaAte ? ` até ${dataHoraBR(c.pausadaAte)}` : ' (até você liberar)'}. Respondendo daqui, a conversa pausa por 12 horas.</p>}
-      {c.status === 'AGUARDANDO_GABRIEL' && c.pausaMotivo && <p className="rounded-lg border border-red-300 bg-red-50 p-2 text-xs font-medium text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-400">Motivo da chamada: {c.pausaMotivo}</p>}
+      {c.status === 'AGUARDANDO_GABRIEL' && c.pausaMotivo && <p className="rounded-md border border-erro/40 bg-erro/10 p-2 text-xs font-medium text-erro">Motivo da chamada: {c.pausaMotivo}</p>}
       <div className="max-h-[55vh] space-y-2 overflow-y-auto rounded-2xl border bg-muted/30 p-3">
         {d.mensagens.length === 0 && <Vazio>Sem mensagens.</Vazio>}
         {d.mensagens.map((m) => (
           <div key={m.id} className={`flex ${m.direcao === 'SAIDA' ? 'justify-end' : 'justify-start'}`}>
             <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${m.direcao === 'SAIDA' ? 'bg-primary/10' : 'bg-card border'}`}>
-              {m.temMidia && m.midiaTipo?.startsWith('image/') && <img src={`/api/whatsapp/mensagens/${m.id}/midia`} alt="Foto do cliente" className="mb-1 max-h-64 rounded-lg" />}
+              {m.temMidia && m.midiaTipo?.startsWith('image/') && <img src={`/api/whatsapp/mensagens/${m.id}/midia`} alt="Foto do cliente" className="mb-1 max-h-64 rounded-md" />}
               {m.temMidia && m.midiaTipo?.startsWith('audio/') && <audio controls src={`/api/whatsapp/mensagens/${m.id}/midia`} className="mb-1 max-w-full" />}
               {m.temMidia && !m.midiaTipo?.startsWith('image/') && !m.midiaTipo?.startsWith('audio/') && <a className="mb-1 block underline" href={`/api/whatsapp/mensagens/${m.id}/midia`} target="_blank" rel="noreferrer">Abrir arquivo ({m.tipo})</a>}
               {!m.temMidia && m.tipo !== 'text' && !m.texto && <em className="text-muted-foreground">[{m.tipo}]{m.midiaStatus === 'PENDENTE' ? ' baixando…' : m.midiaStatus === 'FALHOU' ? ' não foi possível baixar' : ''}</em>}
@@ -252,8 +252,8 @@ function Controles({ painel, onSalvo, onErro }: { painel: Painel; onSalvo: (m: s
     } catch (e) { onErro(erroDe(e)); }
   };
   const pct = Math.min(100, u.percentual);
-  const tom = u.tetoEstourado ? 'bg-red-500' : u.alertaEm80 ? 'bg-amber-500' : 'bg-emerald-500';
-  const item = (nome: string, certo: boolean) => <li key={nome} className={certo ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'}>{certo ? '✓' : '✗'} {nome}</li>;
+  const tom = u.tetoEstourado ? 'bg-erro' : u.alertaEm80 ? 'bg-aviso' : 'bg-ok';
+  const item = (nome: string, certo: boolean) => <li key={nome} className={certo ? 'text-ok' : 'text-erro'}>{certo ? '✓' : '✗'} {nome}</li>;
   return (
     <div className="space-y-4">
       <Painel titulo={`Gasto de IA em ${u.mes.slice(5)}/${u.mes.slice(0, 4)}`}>

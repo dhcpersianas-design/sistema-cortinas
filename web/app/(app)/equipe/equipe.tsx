@@ -24,7 +24,7 @@ const fmt = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 's
 function Bolinha({ online }: { online: boolean }) {
   return (
     <span role="img" aria-label={online ? 'online' : 'offline'} title={online ? 'Online' : 'Offline'}
-      className={`inline-block size-3 shrink-0 rounded-full ${online ? 'animate-pulse bg-green-500' : 'bg-red-500'}`} />
+      className={`inline-block size-3 shrink-0 rounded-full ${online ? 'animate-pulse bg-ok' : 'bg-erro'}`} />
   );
 }
 

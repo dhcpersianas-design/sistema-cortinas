@@ -166,7 +166,7 @@ export function ModelosCortina({ aprovador = true }: { aprovador?: boolean }) {
       )}
 
       {modelos === null ? <p className="text-sm text-muted-foreground">Carregando…</p> : modelos.length === 0 && !editando ? (
-        <p className="rounded-lg border bg-card px-4 py-6 text-center text-sm text-muted-foreground">Nenhum modelo ainda. Toque em <strong>Novo modelo</strong> para montar o primeiro.</p>
+        <p className="rounded-md border bg-card px-4 py-6 text-center text-sm text-muted-foreground">Nenhum modelo ainda. Toque em <strong>Novo modelo</strong> para montar o primeiro.</p>
       ) : (
         <>
         {modelos.length > 0 && (
@@ -415,7 +415,7 @@ function EditorModelo({ r, mudar, produtos, catalogo, onSalvar, onCancelar }: {
             </ul>
             <p className="mt-2 border-t pt-2 text-right font-medium">Venda: {dinheiro(previa.total)}</p>
             {previa.alertas.length > 0 && (
-              <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-amber-700 dark:text-amber-300">{previa.alertas.map((a, n) => <li key={n}>{a}</li>)}</ul>
+              <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-aviso">{previa.alertas.map((a, n) => <li key={n}>{a}</li>)}</ul>
             )}
           </div>
         )}

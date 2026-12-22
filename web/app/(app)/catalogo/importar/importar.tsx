@@ -23,7 +23,7 @@ type Importacao = {
 
 const ROTULO: Record<Acao, { texto: string; classe: string }> = {
   CRIAR: { texto: 'novo', classe: 'border-primary/40 bg-primary/10 text-primary' },
-  ATUALIZAR: { texto: 'atualiza', classe: 'border-orange-500/40 bg-orange-500/10 text-orange-700 dark:text-orange-300' },
+  ATUALIZAR: { texto: 'atualiza', classe: 'border-aviso/40 bg-aviso/10 text-aviso' },
   SEM_MUDANCA: { texto: 'sem mudança', classe: 'text-muted-foreground' },
   IGNORADA: { texto: 'ignorada', classe: 'text-muted-foreground' },
   ERRO: { texto: 'erro', classe: 'border-destructive/40 bg-destructive/10 text-destructive' },
@@ -157,7 +157,7 @@ export function ImportarPrecos() {
               {previa.resumo.erros > 0 && <Badge className={ROTULO.ERRO.classe}>{previa.resumo.erros} com erro</Badge>}
             </div>
             {previa.resumo.erros > 0 && (
-              <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
+              <p className="rounded-md border border-aviso/40 bg-aviso/10 px-3 py-2 text-sm">
                 As linhas com erro <strong>não serão importadas</strong>. Você pode aplicar o resto agora e corrigir essas
                 linhas depois, ou corrigir a planilha e enviar de novo.
               </p>
@@ -167,7 +167,7 @@ export function ImportarPrecos() {
               mostrar só o que muda, avisos e erros
             </label>
             {itens.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma linha para mostrar.</p> : (
-              <div className="overflow-x-auto rounded-lg border bg-card">
+              <div className="overflow-x-auto rounded-md border bg-card">
                 <table className="w-full text-sm">
                   <thead className="bg-muted text-left">
                     <tr>
@@ -190,7 +190,7 @@ export function ImportarPrecos() {
                         <td className="px-3 py-2">
                           {i.mudancas.map((m) => <div key={m}>{m}</div>)}
                           {i.erros.map((m) => <div key={m} className="text-destructive">{m}</div>)}
-                          {i.avisos.map((m) => <div key={m} className="text-amber-700 dark:text-amber-300">{m}</div>)}
+                          {i.avisos.map((m) => <div key={m} className="text-aviso">{m}</div>)}
                         </td>
                       </tr>
                     ))}

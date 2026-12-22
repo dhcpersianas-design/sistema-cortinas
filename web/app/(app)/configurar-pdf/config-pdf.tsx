@@ -119,7 +119,7 @@ export function ConfigPdf() {
               ))}
             </div>
             {cfg.layout === 'PREMIUM' && (
-              <p className="rounded-lg border bg-muted/40 p-2 text-xs text-muted-foreground">
+              <p className="rounded-md border bg-muted/40 p-2 text-xs text-muted-foreground">
                 <strong>Logo deste layout:</strong> envie em <strong>Empresas</strong>. Tamanho ideal: <strong>900 × 300 px</strong> (horizontal, PNG com fundo transparente) — aparece sozinha, sem repetir o nome.
                 Se preferir só o símbolo, use <strong>400 × 400 px</strong> (quadrada): o nome da empresa é escrito ao lado. Sem logo, o PDF mostra um selo com as letras abaixo.
                 Nome, CNPJ, telefone, e-mail, site e endereço vêm do cadastro da empresa; as duas cores abaixo (principal e destaque) mudam todo o PDF, e o fundo claro das caixas é calculado a partir da cor principal.
@@ -168,7 +168,7 @@ export function ConfigPdf() {
                       className={cn('rounded-xl border p-2 text-left transition-all', cfg.efeito === ef ? 'border-primary ring-2 ring-primary' : 'hover:border-primary/40')}
                     >
                       <span
-                        className="block h-10 rounded-lg"
+                        className="block h-10 rounded-md"
                         style={{ background: ef === 'DEGRADE' ? `linear-gradient(90deg, ${cfg.corPrincipal}, ${cfg.corDestaque})` : cfg.corPrincipal }}
                       />
                       <span className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold">
@@ -209,7 +209,7 @@ function SeletorCor({ rotulo, dica, valor, onMudar }: { rotulo: string; dica: st
         <p className="text-xs text-muted-foreground">{dica}</p>
       </div>
       <div className="flex items-center gap-2">
-        <label className="relative size-11 shrink-0 cursor-pointer overflow-hidden rounded-lg border shadow-sm" style={{ background: valor }} title="Escolher cor">
+        <label className="relative size-11 shrink-0 cursor-pointer overflow-hidden rounded-md border shadow-sm" style={{ background: valor }} title="Escolher cor">
           <input type="color" value={valor.toLowerCase()} onChange={(e) => onMudar(e.target.value.toUpperCase())} className="absolute inset-0 size-full cursor-pointer opacity-0" aria-label={rotulo} />
         </label>
         <Input
