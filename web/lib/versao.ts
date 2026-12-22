@@ -277,5 +277,8 @@
  *   0.0.164 Botões organizados (só layout): Agenda, Serviços terceirizados, Financeiro e Equipe mostram a ação principal e põem as secundárias no
  *            botão "Mais"; no celular o fim das telas ganha folga para os botões flutuantes (Site, Instagram, Catálogo, Chat) não taparem o conteúdo. Manual v3.55.
  *   0.0.165 Subtítulos do menu lateral (Orçar, Pessoas e empresas etc.) em negrito e cor mais escura, para ler melhor. Só visual.
+ *   0.0.170 Do orçamento ao pedido com menos cliques (só caminho, sem regra nova nem migração): ao aprovar, o painel já vem preenchido e dá para
+ *            registrar o sinal e liberar as compras na mesma ação; no pedido, "Marcar todas como enviadas" e "Chegou tudo"; a lista de pedidos
+ *            mostra o próximo passo (e resolve enviar/receber ali); agendar a instalação já vem com instalador e data sugeridos. Manual v3.59.
  */
-export const VERSAO_SISTEMA = '0.0.165';
+export const VERSAO_SISTEMA = '0.0.170';

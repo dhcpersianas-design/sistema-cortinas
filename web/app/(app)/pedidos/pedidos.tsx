@@ -12,9 +12,9 @@ import { api } from '@/lib/cliente';
 import { AvisoEstoque } from '@/components/aviso-estoque';
 import { FORMAS, metros, moeda } from '../orcamentos/formato';
 import { NotasImportadas } from './notas-importadas';
-import { CartaoOrdem, type Ordem } from './ordens';
+import { CartaoOrdem, LoteOrdens, mensagemLote, processarLote, type Ordem } from './ordens';
 import { FinanceiroPedido, type FinanceiroDoPedido } from './financeiro-pedido';
-import { CamposCartao, FORMAS_RECEB } from '../financeiro/comum';
+import { CamposSinal, corpoSinal, sinalInicial } from './campos-sinal';
 import { corStatus, dataBR, dataHoraBR, ETAPAS, hojeISO, isoParaLocal, localParaIso, STATUS_PEDIDO } from './formato';
 
 type Resumo = {
@@ -46,8 +46,47 @@ type Pedido = {
   financeiro?: FinanceiroDoPedido | null;
 };
 
-function irPara(id: string | null) {
-  window.history.pushState(null, '', id ? `/pedidos?p=${id}` : '/pedidos');
+const CHAVE_INSTALADOR = 'ultimoInstalador';
+
+/** Data sugerida para a instalação: a previsão de entrega (ou amanhã), às 9h, pulando fim de semana. */
+function dataSugerida(previsao: string | null): string {
+  const hoje = new Date();
+  const amanha = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + 1);
+  let d = amanha;
+  if (previsao) {
+    const [a, m, dia] = previsao.slice(0, 10).split('-').map(Number);
+    const prev = new Date(a, m - 1, dia);
+    if (prev > amanha) d = prev;
+  }
+  while (d.getDay() === 0 || d.getDay() === 6) d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+  const dois = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}T09:00`;
+}
+
+/** Instalador já escolhido no pedido, o único cadastrado ou o último usado. */
+function instaladorPadrao(atual: string | null, lista: { id: string }[]): string {
+  if (atual) return atual;
+  if (lista.length === 1) return lista[0].id;
+  try { const u = localStorage.getItem(CHAVE_INSTALADOR); if (u && lista.some((i) => i.id === u)) return u; } catch { /* ignora */ }
+  return '';
+}
+
+function irPara(id: string | null, acao?: string) {
+  window.history.pushState(null, '', id ? `/pedidos?p=${id}${acao ? `&a=${acao}` : ''}` : '/pedidos');
+}
+
+/** Próximo passo de cada etapa: abre o pedido já no lugar certo, ou resolve na hora (enviar/receber as ordens). */
+function proximoPasso(p: Resumo, admin: boolean): { texto: string; abrir?: string; lote?: 'ENVIAR' | 'RECEBER' } | null {
+  if (p.aditivoAberto) return { texto: 'Resolver o aditivo' };
+  switch (p.status) {
+    case 'CONFERENCIA_MEDIDAS': return { texto: 'Conferir as medidas' };
+    case 'AGUARDANDO_SINAL': return admin ? { texto: 'Confirmar o sinal' } : null;
+    case 'EM_COMPRA': return admin ? { texto: 'Enviar todas as ordens', lote: 'ENVIAR' } : null;
+    case 'EM_PRODUCAO': return admin ? { texto: 'Chegou tudo', lote: 'RECEBER' } : null;
+    case 'PRONTO_ESTOQUE': return admin ? { texto: 'Agendar a instalação', abrir: 'agendar' } : null;
+    case 'INSTALACAO_AGENDADA': return { texto: 'Aceite do cliente na obra' };
+    default: return null;
+  }
 }
 
 export function Pedidos({ admin }: { admin: boolean }) {
@@ -58,6 +97,21 @@ export function Pedidos({ admin }: { admin: boolean }) {
   const [status, setStatus] = useState('ABERTOS');
   const [lista, setLista] = useState<Resumo[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [ok, setOk] = useState<string | null>(null);
+  const [recarga, setRecarga] = useState(0);
+  const [ocupadoId, setOcupadoId] = useState<string | null>(null);
+
+  /** Resolve o passo na própria lista: envia ou recebe todas as ordens do pedido. */
+  async function lote(p: Resumo, acao: 'ENVIAR' | 'RECEBER') {
+    setOcupadoId(p.id); setErro(null); setOk(null);
+    try {
+      const { pedido } = await api<{ pedido: Pedido }>(`/api/pedidos/${p.id}`);
+      const m = mensagemLote(acao, await processarLote(pedido.compras, acao));
+      setErro(m.erro ? `${p.numero}: ${m.erro}` : null); setOk(m.ok ? `${p.numero}: ${m.ok}` : null);
+      setRecarga((n) => n + 1);
+    } catch (e) { setErro(e instanceof TypeError ? 'Sem internet: precisa de conexão.' : (e as Error).message); }
+    setOcupadoId(null);
+  }
 
   useEffect(() => {
     if (aberto) return;
@@ -70,9 +124,9 @@ export function Pedidos({ admin }: { admin: boolean }) {
       } catch (e) { if (vivo) setErro(e instanceof TypeError ? 'Sem internet: a lista de pedidos precisa de conexão.' : (e as Error).message); }
     }, q ? 250 : 0);
     return () => { vivo = false; clearTimeout(t); };
-  }, [q, status, aberto]);
+  }, [q, status, aberto, recarga]);
 
-  if (aberto) return <DetalhePedido id={aberto} admin={admin} onVoltar={() => irPara(null)} />;
+  if (aberto) return <DetalhePedido id={aberto} admin={admin} acaoInicial={sp.get('a')} onVoltar={() => irPara(null)} />;
 
   return (
     <div className="space-y-4">
@@ -88,11 +142,14 @@ export function Pedidos({ admin }: { admin: boolean }) {
         ))}
       </div>
       <Input className="h-11 w-full rounded-xl" type="search" placeholder="Buscar cliente, número ou projeto" aria-label="Buscar pedidos" value={q} onChange={(e) => setQ(e.target.value)} {...propsBusca} />
-      <Mensagens erro={erro} />
+      <Mensagens erro={erro} ok={ok} />
       {lista && lista.length === 0 && <p className="text-sm text-muted-foreground">Nenhum pedido.</p>}
       <div ref={listaRef} className="space-y-2">
-        {lista?.map((p) => (
-          <button key={p.id} type="button" data-teclado-item onClick={() => irPara(p.id)} className="block w-full rounded-2xl border bg-card p-4 text-left transition-colors hover:bg-muted">
+        {lista?.map((p) => {
+          const passo = proximoPasso(p, admin);
+          return (
+          <div key={p.id} className="rounded-2xl border bg-card transition-colors hover:bg-muted/40">
+          <button type="button" data-teclado-item onClick={() => irPara(p.id)} className="block w-full rounded-2xl p-4 text-left">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{p.numero}</span>
               <Badge className={corStatus(p.status)}>{STATUS_PEDIDO[p.status] ?? p.status}</Badge>
@@ -111,7 +168,16 @@ export function Pedidos({ admin }: { admin: boolean }) {
               </div>
             )}
           </button>
-        ))}
+          {passo && (
+            <div className="flex items-center gap-2 border-t px-4 py-2 text-sm">
+              <span className="text-xs text-muted-foreground">Próximo passo</span>
+              <Button size="sm" className="ml-auto min-h-9" disabled={ocupadoId === p.id}
+                onClick={() => (passo.lote ? lote(p, passo.lote) : irPara(p.id, passo.abrir))}>{passo.texto}{passo.lote ? '' : ' →'}</Button>
+            </div>
+          )}
+          </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -119,13 +185,13 @@ export function Pedidos({ admin }: { admin: boolean }) {
 
 // ------------------------------------------------------------------ detalhe
 
-function DetalhePedido({ id, admin, onVoltar }: { id: string; admin: boolean; onVoltar: () => void }) {
+function DetalhePedido({ id, admin, acaoInicial, onVoltar }: { id: string; admin: boolean; acaoInicial?: string | null; onVoltar: () => void }) {
   const [p, setP] = useState<Pedido | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [avisos, setAvisos] = useState<string[]>([]);
   const [ocupado, setOcupado] = useState(false);
-  const [painel, setPainel] = useState<string | null>(null);
+  const [painel, setPainel] = useState<string | null>(acaoInicial === 'agendar' ? 'AGENDAR' : null);
   const [aba, setAba] = useState('resumo');
   const [instaladores, setInstaladores] = useState<{ id: string; nomeFantasia: string }[]>([]);
 
@@ -254,6 +320,9 @@ function DetalhePedido({ id, admin, onVoltar }: { id: string; admin: boolean; on
             <p>{p.status === 'EM_COMPRA' ? 'Compras liberadas: envie as ordens aos fornecedores.' : 'Tudo encomendado: aguardando chegar e ficar pronto.'}
               {p.instalacaoAgendada ? ` Instalação pré-agendada para ${dataHoraBR(p.instalacaoAgendada)}.` : ''}</p>
           )}
+          {admin && ['EM_COMPRA', 'EM_PRODUCAO'].includes(p.status) && (
+            <LoteOrdens ordens={p.compras} onMudou={carregar} onErro={(m, okMsg) => { setErro(m); setOk(okMsg ?? null); }} />
+          )}
           {p.status === 'PRONTO_ESTOQUE' && <p>Tudo pronto. Agende a instalação.</p>}
           {p.status === 'INSTALACAO_AGENDADA' && (
             <p>Instalação em <strong>{dataHoraBR(p.instalacaoAgendada)}</strong> com {p.instaladorNome}{p.duracaoHoras ? ` (cerca de ${p.duracaoHoras} h)` : ''}.</p>
@@ -268,17 +337,18 @@ function DetalhePedido({ id, admin, onVoltar }: { id: string; admin: boolean; on
           </div>
 
           {painel === 'AGENDAR' && (
-            <form className="grid gap-2 rounded-md border p-3 sm:grid-cols-2" onSubmit={(e) => {
+            <form key={instaladores.length} className="grid gap-2 rounded-md border p-3 sm:grid-cols-2" onSubmit={(e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
+              try { localStorage.setItem(CHAVE_INSTALADOR, String(f.get('instalador'))); } catch { /* sem armazenamento: só não lembra */ }
               acao(`/api/pedidos/${id}/agendar`, {
                 data: localParaIso(String(f.get('data'))), instaladorId: f.get('instalador'),
                 duracaoHoras: f.get('duracao') || null, observacoes: f.get('obs') || null,
               }, 'Instalação agendada.').then((r) => { if (r) avisarProximidade('INSTALACAO', id); });
             }}>
-              <label className="flex flex-col gap-1">Data e hora<Input type="datetime-local" name="data" required defaultValue={isoParaLocal(p.instalacaoAgendada)} /></label>
+              <label className="flex flex-col gap-1">Data e hora<Input type="datetime-local" name="data" required defaultValue={p.instalacaoAgendada ? isoParaLocal(p.instalacaoAgendada) : dataSugerida(p.previsaoEntrega)} /></label>
               <label className="flex flex-col gap-1">Instalador
-                <select name="instalador" className={classeSelect} required defaultValue={p.instaladorId ?? ''}>
+                <select name="instalador" className={classeSelect} required defaultValue={instaladorPadrao(p.instaladorId, instaladores)}>
                   <option value="" disabled>Escolha</option>
                   {instaladores.map((f) => <option key={f.id} value={f.id}>{f.nomeFantasia}</option>)}
                 </select>
@@ -351,6 +421,7 @@ function DetalhePedido({ id, admin, onVoltar }: { id: string; admin: boolean; on
         <Card>
           <CardHeader><CardTitle>Compras e produção</CardTitle></CardHeader>
           <CardContent className="space-y-2">
+            <LoteOrdens ordens={p.compras} onMudou={carregar} onErro={(m, okMsg) => { setErro(m); setOk(okMsg ?? null); }} />
             {p.compras.map((o) => (
               <CartaoOrdem key={o.id} ordem={o} onMudou={carregar} onErro={(m, okMsg) => { setErro(m); setOk(okMsg ?? null); }} />
             ))}
@@ -455,41 +526,15 @@ function Linha({ r, v, forte }: { r: string; v: string; forte?: boolean }) {
 
 function FormSinal({ p, ocupado, onSinal }: { p: Pedido; ocupado: boolean; onSinal: (c: object) => void }) {
   const [semSinal, setSemSinal] = useState(false);
-  const [forma, setForma] = useState(p.formaPagamento && p.formaPagamento !== 'MISTO' ? p.formaPagamento : 'PIX');
-  const [valor, setValor] = useState((Number(p.valorTotal) / 2).toFixed(2).replace('.', ','));
-  const [parcelas, setParcelas] = useState(3);
-  const [canal, setCanal] = useState('VISA_MASTER');
+  const [sinal, setSinal] = useState(() => sinalInicial(p.valorTotal, p.formaPagamento, hojeISO()));
   return (
     <form className="space-y-2" onSubmit={(e) => {
       e.preventDefault();
-      const f = new FormData(e.currentTarget);
-      onSinal(semSinal ? { semSinal: true, motivo: f.get('motivo') || null }
-        : { valor, forma, recebidoEm: f.get('data'), ...(forma === 'CREDITO_PARCELADO' ? { parcelas } : {}), ...(forma === 'CREDITO_AVISTA' || forma === 'CREDITO_PARCELADO' ? { bandeira: canal } : {}) });
+      onSinal(semSinal ? { semSinal: true, motivo: new FormData(e.currentTarget).get('motivo') || null } : corpoSinal(sinal));
     }}>
       <p>Confirme o sinal para liberar as compras. As ordens por fornecedor são geradas na hora.</p>
       <label className="flex items-center gap-2"><input type="checkbox" checked={semSinal} onChange={(e) => setSemSinal(e.target.checked)} /> Liberar sem sinal (decisão do administrador)</label>
-      {semSinal ? (
-        <Input name="motivo" className="w-72" placeholder="Motivo (opcional)" />
-      ) : (
-        <div className="grid gap-2 sm:grid-cols-3">
-          <label className="flex flex-col gap-1">Valor do sinal<Input inputMode="decimal" required value={valor} onChange={(e) => setValor(e.target.value)} /></label>
-          <label className="flex flex-col gap-1">Forma
-            <select name="forma" className={classeSelect} value={forma} onChange={(e) => setForma(e.target.value)}>
-              {FORMAS_RECEB.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
-            </select>
-          </label>
-          {(forma === 'CREDITO_AVISTA' || forma === 'CREDITO_PARCELADO') && (
-            <label className="flex flex-col gap-1">Cobrado por
-              <select className={classeSelect} value={canal} onChange={(e) => setCanal(e.target.value)}>
-                <option value="VISA_MASTER">Maquininha</option>
-                <option value="LINK">Link de pagamento</option>
-              </select>
-            </label>
-          )}
-          <CamposCartao forma={forma} valor={valor} parcelas={parcelas} setParcelas={setParcelas} canal={canal} />
-          <label className="flex flex-col gap-1">Recebido em<Input type="date" name="data" required defaultValue={hojeISO()} /></label>
-        </div>
-      )}
+      {semSinal ? <Input name="motivo" className="w-72" placeholder="Motivo (opcional)" /> : <CamposSinal s={sinal} onChange={setSinal} />}
       <Button disabled={ocupado}>{semSinal ? 'Liberar compras sem sinal' : 'Confirmar sinal e liberar compras'}</Button>
     </form>
   );

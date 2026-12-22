@@ -16,13 +16,15 @@ import {
 import { AvisoVaoInteiro, FormItem } from './form-item';
 import { TabelaComponentes } from './componentes';
 import { MedidasDaObra } from './medidas-obra';
+import { CamposSinal, corpoSinal, sinalInicial, type EstadoSinal } from '../pedidos/campos-sinal';
+import { hojeISO } from '../pedidos/formato';
 import { corSemaforo, FORMAS, metros, moeda, nomeSemaforo, pct, STATUS } from './formato';
 
-type Props = { id: string; admin: boolean; verCusto: boolean; podeEnviar?: boolean; podeWhatsapp?: boolean; podePdf?: boolean; podeLiberar?: boolean; podeCriarModelo?: boolean; recado?: string | null; onVoltar: (mensagem?: string) => void; onTrocarId: (id: string, mensagem?: string) => void };
+type Props = { id: string; admin: boolean; verCusto: boolean; podeEnviar?: boolean; podeWhatsapp?: boolean; podePdf?: boolean; podeLiberar?: boolean; podeCriarModelo?: boolean; podeSinal?: boolean; recado?: string | null; onVoltar: (mensagem?: string) => void; onTrocarId: (id: string, mensagem?: string) => void };
 type Evento = { id: string; versao: number; acao: string; descricao: string; offline: boolean; criadoEm: string; usuario: string | null };
 type Versao = { id: string; versao: number; status: string; total: string; enviadoEm: string | null };
 
-export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWhatsapp = true, podePdf = true, podeLiberar = admin, podeCriarModelo = admin, recado, onVoltar, onTrocarId }: Props) {
+export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWhatsapp = true, podePdf = true, podeLiberar = admin, podeCriarModelo = admin, podeSinal = admin, recado, onVoltar, onTrocarId }: Props) {
   const [doc, setDoc] = useState<Orcamento | null>(null);
   const [transicoes, setTransicoes] = useState<string[]>([]);
   /** Orçamento novo que ainda não foi gravado: voltar sem salvar nada não cria orçamento (Gabriel, 01/12/2026). */
@@ -44,7 +46,9 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
   const [podeAprovar, setPodeAprovar] = useState(false);
   const [exclusao, setExclusao] = useState<Exclusao | null>(null);
   const [excluindo, setExcluindo] = useState(false);
-  const [aprovacao, setAprovacao] = useState<{ medidasConferidas: boolean; formaPagamento: string; parcelas: number } | null>(null);
+  const [aprovacao, setAprovacao] = useState<{ medidasConferidas: boolean; formaPagamento: string; parcelas: number; sinal: EstadoSinal | null } | null>(null);
+  /** Pedido criado quando o sinal não pôde ser registrado junto: o botão leva direto a ele. */
+  const [pedidoCriado, setPedidoCriado] = useState<string | null>(null);
   const [regraBase, setRegraBase] = useState<RegraCartao | null>(null);
   /** Forma, parcelas e acréscimo enquanto o vendedor mexe no formulário (antes de salvar). */
   const [pg, setPg] = useState({ forma: '', parcelas: 1, acrescimo: '0' });
@@ -193,6 +197,16 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
         medidasConferidas: aprovacao.medidasConferidas, formaPagamento: aprovacao.formaPagamento || null,
         parcelas: aprovacao.formaPagamento === 'CREDITO_PARCELADO' ? aprovacao.parcelas : 1,
       });
+      // Sinal recebido junto: registra e libera as compras na mesma ação (mesma rota e regras do pedido).
+      if (aprovacao.sinal && aprovacao.medidasConferidas) {
+        try { await chamar(`/api/pedidos/${r.pedido.id}/liberar-compras`, 'POST', corpoSinal(aprovacao.sinal)); }
+        catch (e) {
+          setPedidoCriado(r.pedido.id); setAprovacao(null);
+          setErro(`O pedido foi criado, mas o sinal não foi registrado: ${e instanceof ErroApi ? e.message : 'sem internet'}. Abra o pedido para confirmar o sinal.`);
+          setSalvando(false);
+          return;
+        }
+      }
       window.location.href = `/pedidos?p=${r.pedido.id}`;
     } catch (e) {
       setErro(e instanceof ErroApi ? e.message : 'Sem internet: a aprovação precisa de conexão.');
@@ -294,6 +308,7 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-4 lg:col-start-1">
       <Mensagens erro={erro ?? doc.erroSync} ok={ok} avisos={avisos} />
+      {pedidoCriado && <Button asChild><a href={`/pedidos?p=${pedidoCriado}`}>Abrir o pedido e confirmar o sinal</a></Button>}
       {!naoGravado && !doc.provisorio && <AvisoEstoque url={`/api/orcamentos/${doc.id}/estoque`} chave={doc.atualizadoEm} />}
       {naoGravado && (
         <p className="rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground">
@@ -499,7 +514,7 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
           {podeAprovar && ultimaVersao && (
             <div className="space-y-2 border-t pt-3">
               {!aprovacao ? (
-                <Button disabled={salvando} onClick={() => setAprovacao({ medidasConferidas: doc.condicoes.medidasConferidas, formaPagamento: doc.condicoes.formaPagamento ?? '', parcelas: Math.max(2, doc.condicoes.parcelas || 2) })}>
+                <Button disabled={salvando} onClick={() => setAprovacao({ medidasConferidas: doc.condicoes.medidasConferidas, formaPagamento: doc.condicoes.formaPagamento ?? '', parcelas: Math.max(2, doc.condicoes.parcelas || 2), sinal: null })}>
                   Cliente aprovou: virar pedido
                 </Button>
               ) : (
@@ -521,8 +536,20 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
                   </label>
                   <CampoParcelas forma={aprovacao.formaPagamento} parcelas={aprovacao.parcelas} cheio={valorCheio(t?.subtotal, doc.condicoes.acrescimo)}
                     regra={regraCartao} onParcelas={(n) => setAprovacao({ ...aprovacao, parcelas: n })} semNome />
+                  {podeSinal && aprovacao.medidasConferidas && (
+                    <div className="space-y-2">
+                      <label className="flex items-start gap-2">
+                        <input type="checkbox" className="mt-1" checked={!!aprovacao.sinal}
+                          onChange={(e) => setAprovacao({ ...aprovacao, sinal: e.target.checked ? sinalInicial(t?.total ?? 0, aprovacao.formaPagamento, hojeISO()) : null })} />
+                        <span>Já recebi o sinal.
+                          <span className="block text-xs text-muted-foreground">Registra o sinal e libera as compras agora, sem passar pela tela do pedido.</span>
+                        </span>
+                      </label>
+                      {aprovacao.sinal && <CamposSinal s={aprovacao.sinal} onChange={(sinal) => setAprovacao({ ...aprovacao, sinal })} />}
+                    </div>
+                  )}
                   <div className="flex flex-wrap gap-2">
-                    <Button disabled={salvando} onClick={aprovar}>Confirmar aprovação</Button>
+                    <Button disabled={salvando} onClick={aprovar}>{aprovacao.sinal && aprovacao.medidasConferidas ? 'Aprovar e liberar compras' : 'Confirmar aprovação'}</Button>
                     <Button variant="ghost" onClick={() => setAprovacao(null)}>Cancelar</Button>
                   </div>
                 </div>

@@ -174,3 +174,43 @@ export function CartaoOrdem({ ordem, mostrarPedido, onMudou, onErro }: {
     </div>
   );
 }
+
+/** Envia ou recebe de uma vez as ordens de um pedido (mesma rota e mesmas regras de cada ordem, uma depois da outra). */
+export async function processarLote(ordens: Ordem[], acao: 'ENVIAR' | 'RECEBER') {
+  const alvo = ordens.filter((o) => (acao === 'ENVIAR' ? o.status === 'ABERTA' && !!o.fornecedorId : o.status === 'ABERTA' || o.status === 'ENVIADA'));
+  const semFornecedor = acao === 'ENVIAR' ? ordens.filter((o) => o.status === 'ABERTA' && !o.fornecedorId).map((o) => o.numero) : [];
+  const costura = alvo.some((o) => o.tipo === 'COSTURA');
+  let feitas = 0;
+  for (const o of alvo) {
+    try { await api(`/api/compras/${o.id}`, { method: 'POST', corpo: { acao } }); feitas++; }
+    catch (e) { return { feitas, semFornecedor, costura, erro: `${o.numero}: ${(e as Error).message}` }; }
+  }
+  return { feitas, semFornecedor, costura, erro: null as string | null };
+}
+
+export function mensagemLote(acao: 'ENVIAR' | 'RECEBER', r: Awaited<ReturnType<typeof processarLote>>): { erro: string | null; ok?: string } {
+  const erros = [r.erro, r.semFornecedor.length ? `Sem fornecedor definido (não enviada): ${r.semFornecedor.join(', ')}. Escolha o fornecedor e envie.` : null].filter(Boolean);
+  const verbo = acao === 'ENVIAR' ? 'enviada(s)' : 'recebida(s)';
+  const estoque = r.costura && r.feitas > 0 ? ' O estoque de insumos baixou nas quantidades sugeridas.' : '';
+  return { erro: erros.length ? erros.join(' ') : null, ok: r.feitas > 0 ? `${r.feitas} ordem(ns) ${verbo}.${estoque}` : undefined };
+}
+
+/** Botões "enviar todas" e "chegou tudo" de um pedido (só aparecem com 2 ou mais ordens para mexer). */
+export function LoteOrdens({ ordens, onMudou, onErro }: { ordens: Ordem[]; onMudou: () => void; onErro: (m: string | null, ok?: string) => void }) {
+  const [ocupado, setOcupado] = useState(false);
+  const aEnviar = ordens.filter((o) => o.status === 'ABERTA').length;
+  const aReceber = ordens.filter((o) => o.status === 'ABERTA' || o.status === 'ENVIADA').length;
+  async function rodar(acao: 'ENVIAR' | 'RECEBER') {
+    setOcupado(true);
+    const m = mensagemLote(acao, await processarLote(ordens, acao));
+    onErro(m.erro, m.ok); onMudou();
+    setOcupado(false);
+  }
+  if (aReceber < 2) return null;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {aEnviar >= 2 && <Button size="sm" disabled={ocupado} onClick={() => rodar('ENVIAR')}>Marcar todas como enviadas ({aEnviar})</Button>}
+      <Button size="sm" variant="outline" disabled={ocupado} onClick={() => rodar('RECEBER')}>Chegou tudo ({aReceber})</Button>
+    </div>
+  );
+}
