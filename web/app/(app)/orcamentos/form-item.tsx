@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { classeSelect } from '@/components/cadastro/campos';
+import { tipoPersianaPeloNome } from '@/components/icone-modelo';
 import { SeletorProduto, type OpcaoMenu } from '@/components/seletor-produto';
 import { opcaoProduto, sufixoStatus } from '@/lib/opcao-produto';
 import {
@@ -619,7 +620,7 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
                   vazio="Montar à mão (escolher tecido, forro e trilho)"
                   opcoes={[
                     ...(modeloId === 'COPIA' && modeloAtual ? [{ valor: 'COPIA', rotulo: modeloAtual.nome, detalhe: 'Modelo excluído; mantido neste item', caminho: [] }] : []),
-                    ...modelos.map((m): OpcaoMenu => ({ valor: m.id, rotulo: m.nome, destaque: m.titulo, detalhe: CONFECCAO_MODELO[m.confeccao], caminho: [] })),
+                    ...modelos.map((m): OpcaoMenu => ({ valor: m.id, rotulo: m.nome, destaque: m.titulo, detalhe: CONFECCAO_MODELO[m.confeccao], caminho: [], icone: { tipo: m.confeccao, forro: !!m.secundarioSku, motor: !!m.trilhoSecundarioSku || obterProduto(m.trilhoSku)?.metadata?.trilho_motorizado === true } })),
                   ]} />
                 <span className="text-xs text-muted-foreground">Puxa tecidos, trilho, acessórios e mão de obra cadastrados no modelo.</span>
               </div>
@@ -725,7 +726,7 @@ export function FormItem({ produtos, catalogo, modelos = [], modelosPersiana = [
                 vazio="Montar à mão (escolher persiana e opções)"
                 opcoes={[
                   ...(modeloPerId === 'COPIA' || (modeloPerId && !modeloPer) ? [{ valor: modeloPerId, rotulo: String(e.modelo?.nome ?? 'Modelo'), detalhe: 'Modelo excluído; mantido neste item', caminho: [] }] : []),
-                  ...modelosPersiana.map((m): OpcaoMenu => ({ valor: m.id, rotulo: m.nome, destaque: m.titulo, detalhe: m.acionamento === 'MOTORIZADO' ? 'Motorizada' : 'Manual', caminho: [] })),
+                  ...modelosPersiana.map((m): OpcaoMenu => ({ valor: m.id, rotulo: m.nome, destaque: m.titulo, detalhe: m.acionamento === 'MOTORIZADO' ? 'Motorizada' : 'Manual', caminho: [], icone: { tipo: tipoPersianaPeloNome(obterProduto(m.sku)?.nome), motor: m.acionamento === 'MOTORIZADO' } })),
                 ]} />
               <span className="text-xs text-muted-foreground">Puxa a persiana, o comando, as cores, o bandô e os itens do modelo. Depois é só escolher a cor.</span>
             </div>
