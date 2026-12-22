@@ -147,6 +147,9 @@ export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTot
                     const on = chaveAtual === `${c.id}|${i.titulo}`;
                     return (
                       <li key={i.titulo}>
+                        {i.grupo && !termo && (
+                          <p className="px-3 pb-0.5 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/70">{i.grupo}</p>
+                        )}
                         {i.novaAba ? (
                           <a href={i.href} target="_blank" rel="noopener noreferrer"
                             className="flex min-h-10 items-center rounded-lg px-3 text-[13px] text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">

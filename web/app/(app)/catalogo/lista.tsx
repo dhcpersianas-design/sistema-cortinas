@@ -78,12 +78,18 @@ export function ListaCatalogo({ verCusto, editar }: { verCusto: boolean; editar:
       {/* Fase 4 do visual novo (Ver. 0.0.71) */}
       <CabecalhoPagina titulo="Catálogo" descricao={produtos ? `${filtrados.length} de ${produtos.length} produtos` : undefined} acoes={editar && (
           <>
-            <Button asChild variant="outline"><Link href="/catalogo/modelos">Modelos de cortina</Link></Button>
-            <Button asChild variant="outline"><Link href="/catalogo/modelos-persiana">Modelos de persiana</Link></Button>
-            <Button asChild variant="outline"><Link href="/catalogo/modelos-robo">Modelos do robô</Link></Button>
-            <Button asChild variant="outline"><Link href="/catalogo/categorias">Categorias e markup</Link></Button>
-            <Button asChild variant="outline"><Link href="/catalogo/instalacao">Regras de instalação</Link></Button>
-            <Button asChild variant="outline"><Link href="/catalogo/importar">Importar preços</Link></Button>
+            {/* 0.0.160: 6 botões viraram um menu "Modelos e regras" (o Novo produto fica como única ação principal). */}
+            <details className="group relative">
+              <summary className="inline-flex h-10 cursor-pointer list-none items-center gap-1 rounded-xl border bg-background px-4 text-sm font-medium hover:bg-muted [&::-webkit-details-marker]:hidden">
+                Modelos e regras <span aria-hidden className="text-xs transition-transform group-open:rotate-180">▾</span>
+              </summary>
+              <div className="absolute right-0 z-30 mt-1 flex w-60 flex-col rounded-xl border bg-popover p-1 shadow-lg">
+                {[['/catalogo/modelos', 'Modelos de cortina'], ['/catalogo/modelos-persiana', 'Modelos de persiana'], ['/catalogo/modelos-robo', 'Modelos do robô'],
+                  ['/catalogo/categorias', 'Categorias e markup'], ['/catalogo/instalacao', 'Regras de instalação'], ['/catalogo/importar', 'Importar preços']].map(([href, rotulo]) => (
+                  <Link key={href} href={href} className="flex min-h-10 items-center rounded-lg px-3 text-sm hover:bg-muted">{rotulo}</Link>
+                ))}
+              </div>
+            </details>
             <Button asChild><Link href="/catalogo/novo">Novo produto</Link></Button>
           </>
         )} />

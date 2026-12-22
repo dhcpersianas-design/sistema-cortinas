@@ -266,6 +266,9 @@
  *   0.0.160 Ícones nos cards dos modelos prontos de cortina (Wave, Prega macho, Franzido) e persiana (rolô, romana, horizontal, vertical, celular,
  *            painel, double vision) no lugar do texto grande, e na lista "Modelo pronto" do orçamento. Persiana mostra só título, nome e etiquetas.
  *            Só visual, sem migração. Manual complemento v3.51.
+ *   0.0.161 Menu mais claro (só navegação): Cadastro separado em subtítulos (Pessoas e empresas, Produtos e serviços, Modelos e regras), "Novo produto
+ *            ou serviço" num item só, Fornecedores sem repetir em Compras, Modelos do robô e Regras de instalação no menu, Administração em
+ *            Equipe e segurança / Empresa / Integrações; Catálogo com um menu "Modelos e regras" no lugar de 6 botões. Sem migração, sem regra nova.
  *   0.0.162 Foto do produto no Catálogo: uma foto por produto (JPG reduzido no navegador, guardada no banco, isolada por empresa), adicionada no
  *            cadastro do produto (só quem edita o catálogo), miniatura na lista e foto na ficha da Busca rápida. Migração 0099.
  */
