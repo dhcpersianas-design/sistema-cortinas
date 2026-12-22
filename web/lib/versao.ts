@@ -277,5 +277,7 @@
  *   0.0.164 Botões organizados (só layout): Agenda, Serviços terceirizados, Financeiro e Equipe mostram a ação principal e põem as secundárias no
  *            botão "Mais"; no celular o fim das telas ganha folga para os botões flutuantes (Site, Instagram, Catálogo, Chat) não taparem o conteúdo. Manual v3.55.
  *   0.0.165 Subtítulos do menu lateral (Orçar, Pessoas e empresas etc.) em negrito e cor mais escura, para ler melhor. Só visual.
+ *   0.0.168 Atalhos de teclado configuráveis (Alt + letra abre as telas; Ctrl + S salva); o Presidente troca as teclas em Ajuda > Atalhos de teclado,
+ *            valem para a empresa toda. Migração 0100 (coluna nova em lojas). Manual v3.58.
  */
-export const VERSAO_SISTEMA = '0.0.165';
+export const VERSAO_SISTEMA = '0.0.168';

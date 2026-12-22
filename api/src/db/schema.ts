@@ -46,6 +46,8 @@ export const lojas = pgTable('lojas', {
   museFotoTipo: text('muse_foto_tipo'),
   museFotoAtualizadoEm: timestamp('muse_foto_atualizado_em', { withTimezone: true }),
   museUrl: text('muse_url'),
+  /** 0.0.166: teclas de atalho trocadas pelo Presidente (id da ação -> "Alt+X"); null = padrão (migração 0100). */
+  atalhosTeclado: jsonb('atalhos_teclado'),
   criadaEm: timestamp('criada_em', { withTimezone: true }).notNull().defaultNow(),
   ativo: boolean('ativo').default(true),
 });
