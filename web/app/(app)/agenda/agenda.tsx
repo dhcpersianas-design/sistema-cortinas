@@ -210,6 +210,15 @@ export function Agenda({ admin, presidente = false }: { admin: boolean; presiden
     if (novo && sp.get('cliente')) setPrefill({ clienteId: sp.get('cliente')!, clienteNome: sp.get('nome') ?? '', orcamentoId: sp.get('orcamento') });
   }, [novo, sp]);
 
+  // Atalho de teclado (0.0.166): ?marcar=medicao ou ?marcar=reuniao abre o mesmo formulário dos botões e limpa o endereço.
+  const marcar = sp.get('marcar');
+  useEffect(() => {
+    if (marcar === 'medicao') { setPrefill({ clienteId: '', clienteNome: '' }); setFormReuniao(null); }
+    else if (marcar === 'reuniao' && !offline) { setFormReuniao({ reuniao: null }); setPrefill(null); }
+    if (marcar) window.history.replaceState(null, '', '/agenda');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [marcar]);
+
   const eventos = useMemo(() => {
     const lista: EventoAgenda[] = [];
     const medicao = (m: { id: string; numero: string; status: string; statusNome: string; dataAgendada: string; duracaoHoras: string | null; clienteNome: string; clienteTelefone?: string; endereco: string | null; responsavelNome: string | null; pedidoNumero: string | null; orcamentoCodigo: string | null }) => {
