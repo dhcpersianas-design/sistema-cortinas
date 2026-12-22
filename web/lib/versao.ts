@@ -276,5 +276,6 @@
  *            sem Avançar). A persiana mostra "Persiana e comando" antes de "Cor e peças". Manual v3.54.
  *   0.0.164 Botões organizados (só layout): Agenda, Serviços terceirizados, Financeiro e Equipe mostram a ação principal e põem as secundárias no
  *            botão "Mais"; no celular o fim das telas ganha folga para os botões flutuantes (Site, Instagram, Catálogo, Chat) não taparem o conteúdo. Manual v3.55.
+ *   0.0.165 Subtítulos do menu lateral (Orçar, Pessoas e empresas etc.) em negrito e cor mais escura, para ler melhor. Só visual.
  */
-export const VERSAO_SISTEMA = '0.0.164';
+export const VERSAO_SISTEMA = '0.0.165';

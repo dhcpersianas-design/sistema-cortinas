@@ -148,7 +148,7 @@ export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTot
                     return (
                       <li key={i.titulo}>
                         {i.grupo && !termo && (
-                          <p className="px-3 pb-0.5 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/70">{i.grupo}</p>
+                          <p className="px-3 pb-0.5 pt-2 text-[11px] font-extrabold uppercase tracking-wide text-foreground/80">{i.grupo}</p>
                         )}
                         {i.novaAba ? (
                           <a href={i.href} target="_blank" rel="noopener noreferrer"
