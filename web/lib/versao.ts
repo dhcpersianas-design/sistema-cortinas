@@ -263,5 +263,7 @@
  *   0.0.159 Tela "Modelos do robô" (Catálogo, só quem pode editar o catálogo): a rota já existia desde a 0.0.156 mas não tinha tela. Lista os
  *            modelos prontos (cortina e persiana), código do robô, limites e folga editáveis ali mesmo, e a chave de ligar o robô para aquele
  *            modelo (só liga com o modelo completo). Sem migração, sem mudar o manual do robô.
+ *   0.0.164 Botões organizados (só layout): Agenda, Serviços terceirizados, Financeiro e Equipe mostram a ação principal e põem as secundárias no
+ *            botão "Mais"; no celular o fim das telas ganha folga para os botões flutuantes (Site, Instagram, Catálogo, Chat) não taparem o conteúdo. Manual v3.55.
  */
-export const VERSAO_SISTEMA = '0.0.159';
+export const VERSAO_SISTEMA = '0.0.164';

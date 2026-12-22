@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
+import { MenuMais } from '@/components/menu-mais';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -26,6 +27,7 @@ type Resumo = {
 };
 
 const ABAS = [['resumo', 'Resumo'], ['receber', 'A receber'], ['pagar', 'A pagar'], ['fixas', 'Contas fixas'], ['faturas', 'Faturas'], ['config', 'Configurar']] as const;
+const SECUNDARIAS: readonly string[] = ['fixas', 'config'];
 /** O que as telas A receber/A pagar precisam (sem saldo inicial, taxas nem parâmetros, que são da aba Configurar). */
 type Opcoes = { contas: { id: string; nome: string; tipo: string; ativo: boolean }[]; planoContas: { id: number; codigo: string; nome: string; grupo: string }[] };
 
@@ -36,7 +38,12 @@ export function Financeiro({ podeConfigurar = false }: { podeConfigurar?: boolea
   return (
     <div className="space-y-4">
       <CabecalhoPagina titulo="Financeiro" descricao="Contas a receber, a pagar, caixa e limite do MEI" />
-      <Pilulas rotulo="Seção do financeiro" valor={aba} onChange={setAba} opcoes={abas} />
+      {/* Seções do dia a dia em pílulas; as de uso raro ficam em "Mais" (Ver. 0.0.164). */}
+      <div className="flex items-start gap-2">
+        <Pilulas className="min-w-0 flex-1" rotulo="Seção do financeiro" valor={aba} onChange={setAba} opcoes={abas.filter((a) => !SECUNDARIAS.includes(a[0]))} />
+        <MenuMais ativo={SECUNDARIAS.includes(aba)} rotulo={SECUNDARIAS.includes(aba) ? abas.find((a) => a[0] === aba)?.[1] : 'Mais'}
+          itens={abas.filter((a) => SECUNDARIAS.includes(a[0])).map((a) => ({ rotulo: a[1], onClick: () => setAba(a[0]), ativo: aba === a[0] }))} />
+      </div>
       {aba === 'resumo' && <PainelResumo podeConfigurar={podeConfigurar} irPara={(a) => (a === 'config' && !podeConfigurar ? undefined : setAba(a))} />}
       {aba === 'receber' && <Lista tipo="RECEITA" />}
       {aba === 'pagar' && <Lista tipo="DESPESA" />}

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { useListaTeclado } from '@/lib/teclado';
 import { useSearchParams } from 'next/navigation';
 import { Button } from '@/components/ui/button';
+import { MenuMais } from '@/components/menu-mais';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -288,8 +289,10 @@ export function Agenda({ admin, presidente = false }: { admin: boolean; presiden
         acoes={<>
           <Button variant="outline" onClick={() => { setFormReuniao({ reuniao: null }); setPrefill(null); }} disabled={Boolean(offline)}>Marcar reunião</Button>
           <Button onClick={() => { setPrefill({ clienteId: '', clienteNome: '' }); setFormReuniao(null); }}>Marcar medição</Button>
-          {presidente && !offline && <Button variant="outline" onClick={() => setMapaDia(true)}>Mapa do dia</Button>}
-          {presidente && !offline && <Button variant="outline" onClick={() => setConfigLog(true)}>Logística</Button>}
+          <MenuMais itens={[
+            { rotulo: 'Mapa do dia', onClick: () => setMapaDia(true), ocultar: !presidente || Boolean(offline) },
+            { rotulo: 'Logística', onClick: () => setConfigLog(true), ocultar: !presidente || Boolean(offline) },
+          ]} />
         </>} />
       <AvisosAgenda admin={admin} />
       {presidente && !offline && visao === 'SEMANA' && de && <OportunidadesAgrupar de={de} ate={ate} recarregar={recarregar} onMudou={() => setRecarregar((n) => n + 1)} onConfigurar={() => setConfigLog(true)} />}
