@@ -169,9 +169,12 @@ export function Orcamentos({ admin, verCusto, podeEnviar = true, podeWhatsapp = 
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Orçamentos</h1>
-        <Button className="h-11 border-0 bg-gradient-to-r from-[#ec5242] to-[#f2915a] text-white hover:opacity-90" onClick={() => setNovo((v) => !v)}>+ Novo orçamento</Button>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <p className="eyebrow">Vendas</p>
+          <h1 className="codigo-grande">Orçamentos</h1>
+        </div>
+        <Button variant="marca" className="h-11" onClick={() => setNovo((v) => !v)}>+ Novo orçamento</Button>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-xs">
         {offline && <Badge className="border-amber-500/50 text-amber-700 dark:text-amber-400">Sem internet: dados do aparelho</Badge>}
@@ -203,7 +206,7 @@ export function Orcamentos({ admin, verCusto, podeEnviar = true, podeWhatsapp = 
           {lista.map((o) => (
             <div key={o.id} className="relative">
             <button type="button" data-teclado-item className="block w-full rounded-xl text-left" onClick={() => irPara(o.id)}>
-              <Card className="rounded-2xl transition-colors hover:bg-muted">
+              <Card className="cartao-item cartao-item-link">
                 <CardContent className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 p-4">
                   <div className="flex min-w-0 items-start gap-3">
                     <span className="mt-0.5"><Bolinha situacao={o.situacao} etapa={o.etapa} /></span>
@@ -222,7 +225,7 @@ export function Orcamentos({ admin, verCusto, podeEnviar = true, podeWhatsapp = 
                     {o.vendedorPerfil === 'ATENDENTE' && o.status === 'RASCUNHO' && <Badge className="border-sky-500/50 text-sky-700 dark:text-sky-400">Rascunho de Atendente</Badge>}
                     {o.pendente && <Badge className="border-amber-500/50 text-amber-700 dark:text-amber-400">No aparelho</Badge>}
                     {o.semaforo && o.semaforo !== 'PENDENTE' && <Badge className={corSemaforo(o.semaforo)}>{o.semaforo.toLowerCase()}</Badge>}
-                    <span className="text-base font-semibold">{moeda(o.total)}</span>
+                    <span className="font-titulo text-lg font-bold tabular-nums">{moeda(o.total)}</span>
                   </div>
                 </CardContent>
               </Card>

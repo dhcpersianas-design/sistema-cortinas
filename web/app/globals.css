@@ -317,3 +317,25 @@ select, input, textarea { accent-color: var(--primary); }
   .sl-saindo { display: none !important; }
   .sl-gira { animation: none; }
 }
+
+/* Obsidiana nas telas de Orçamento e Pedido (0.0.174): só tokens, sem cor fixa. */
+.eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted-foreground); }
+.codigo-grande { font-family: var(--font-titulo); font-size: clamp(1.75rem, 5vw, 2.5rem); font-weight: 700; letter-spacing: -0.035em; line-height: 1.05; }
+.total-grande { font-family: var(--font-titulo); font-size: clamp(1.9rem, 6vw, 2.5rem); font-weight: 700; letter-spacing: -0.035em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.cartao-item { border-radius: 1.25rem; border: 1px solid var(--border); background: var(--card); color: var(--card-foreground); box-shadow: var(--sombra); }
+.cartao-item-link { transition: background-color 0.15s ease; }
+.cartao-item-link:hover { background: color-mix(in srgb, var(--muted) 55%, var(--card)); }
+.ico-tile { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 0.85rem; background: var(--muted); color: var(--marca-1); overflow: hidden; }
+.barra-marca { background-image: linear-gradient(90deg, var(--marca-1), var(--marca-2)); }
+/* Linha do tempo do pedido (bolinhas ligadas por uma linha). */
+.etapas { display: flex; overflow-x: auto; padding-bottom: 0.25rem; }
+.etapa { position: relative; flex: 1 0 5.75rem; padding-top: 1.6rem; font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
+.etapa::before { content: ""; position: absolute; top: 0; left: 0; width: 14px; height: 14px; border-radius: 999px; border: 2px solid var(--border); background: var(--card); z-index: 1; }
+.etapa::after { content: ""; position: absolute; top: 6px; left: 14px; right: 0; height: 2px; background: var(--border); }
+.etapa:last-child { flex: 0 0 auto; min-width: 5.75rem; }
+.etapa:last-child::after { display: none; }
+.etapa-feita { color: var(--foreground); }
+.etapa-feita::before { background: var(--marca-1); border-color: var(--marca-1); }
+.etapa-feita::after { background: var(--marca-1); }
+.etapa-atual { color: var(--foreground); }
+.etapa-atual::before { border-color: var(--marca-1); box-shadow: 0 0 0 4px color-mix(in srgb, var(--marca-1) 22%, transparent); }
