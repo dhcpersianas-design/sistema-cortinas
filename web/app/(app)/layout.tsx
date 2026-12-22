@@ -28,7 +28,8 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
       {/* Cor do sistema desta empresa (muda sozinha ao trocar de empresa). */}
       <style dangerouslySetInnerHTML={{ __html: cssDaEmpresa(empresa) }} />
       <MenuLateral categorias={categoriasDaConta(u.permissoes)} empresa={empresa} nome={u.nome} rotuloPerfil={NOMES_PERFIL[u.perfil]} acessoTotal={u.perfil === 'ADMIN'} />
-      <BarraTopo nome={u.nome} perfil={u.perfil} empresa={empresa} empresas={empresas} />
+      <BarraTopo nome={u.nome} perfil={u.perfil} empresa={empresa} empresas={empresas}
+        busca={{ clientes: u.permissoes.includes('clientes.ver'), orcamentos: u.permissoes.includes('orcamentos.proprios'), pedidos: u.permissoes.includes('pedidos.proprios') }} />
       <GuardaEmpresa lojaId={empresa.id} usuarioId={u.id} />
       <Presenca />
       <AtalhosGlobais trocadas={atalhos?.teclas ?? {}} permissoes={u.permissoes} />

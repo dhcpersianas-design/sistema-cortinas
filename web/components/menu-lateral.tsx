@@ -3,7 +3,10 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
 import {
-  BellRing, Briefcase, CalendarDays, ChevronDown, ChevronRight, House, MessagesSquare, Menu, Search, Settings2, ShoppingCart, Heart, Wallet, CircleHelp, Plus, X, type LucideIcon,
+  BellRing, Blinds, BookOpen, Boxes, Briefcase, Banknote, Bot, Building2, CalendarDays, CalendarRange, ChartColumn, ChevronDown, ChevronRight, ClipboardList,
+  DatabaseBackup, FilePlus2, FileText, Handshake, Headset, House, Images, KeyRound, Keyboard, LayoutList, MessagesSquare, Menu, Package, PackagePlus, Percent,
+  Printer, Receipt, ScrollText, Search, Send, Settings2, ShieldCheck, ShoppingCart, Smartphone, Sparkles, Target, Truck, Heart, Users, UserPlus, Upload, Wallet, Wrench,
+  Zap, CircleHelp, Plus, X, type LucideIcon,
 } from 'lucide-react';
 import { MarcaEmpresa } from '@/components/marca-empresa';
 import type { EmpresaAtual } from '@/lib/sessao-tipos';
@@ -17,6 +20,24 @@ const ICONES: Record<IconeMenu, LucideIcon> = {
   inicio: House, vendas: Briefcase, cadastro: Plus, agenda: CalendarDays, compras: ShoppingCart,
   financeiro: Wallet, chat: MessagesSquare, social: Heart, admin: Settings2, ajuda: CircleHelp,
 };
+
+/** Ícone de cada item do menu (pela categoria e título); só visual. Sem entrada = ícone da categoria. */
+const ICONES_ITEM: Record<string, LucideIcon> = {
+  'Novo orçamento': FilePlus2, 'Orçamentos': FileText, 'Mensagens rápidas': Zap, 'Pedidos': Package,
+  'Clientes': Users, 'Novo cliente': UserPlus, 'Fornecedores': Truck, 'Catálogo': BookOpen, 'Novo produto ou serviço': PackagePlus,
+  'Importar preços': Upload, 'Categorias e markup': Percent, 'Modelos de cortina': Blinds, 'Modelos de persiana': LayoutList,
+  'Modelos do robô': Bot, 'Regras de instalação': Wrench,
+  'Agenda': CalendarDays, 'Pós-venda': Headset,
+  'Compras e produção': ClipboardList, 'Estoque de insumos': Boxes,
+  'Financeiro': Banknote, 'Notas fiscais': Receipt, 'Serviços terceirizados': Handshake, 'Relatórios': ChartColumn,
+  'Calendário de postagens': CalendarRange, 'Banco de conteúdo': Images, 'Pacotes para publicar': Send, 'Campanhas e metas': Target,
+  'Equipe': ShieldCheck, 'Logs e auditoria': ScrollText, 'Backups': DatabaseBackup, 'Empresas': Building2, 'Configurar PDF': Printer,
+  'Atendimento IA (WhatsApp)': Smartphone, 'Token da API': KeyRound,
+  'Manual do sistema (PDF)': BookOpen, 'Atalhos de teclado': Keyboard, 'Atualizações do sistema (complemento)': Sparkles,
+};
+
+/** Categorias abertas por padrão no computador (as mais usadas); as demais abrem com um clique. */
+const ABERTAS_NO_PC = ['vendas', 'agenda', 'compras', 'financeiro'];
 
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -67,6 +88,10 @@ export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTot
     setGaveta(false);
     if (categoriaAtual) setAbertas((a) => (a.includes(categoriaAtual) ? a : [...a, categoriaAtual]));
   }, [pathname, chaveQuery, categoriaAtual]);
+  // No computador (lg+) as categorias mais usadas já abrem com os itens visíveis; no celular a gaveta segue enxuta.
+  useEffect(() => {
+    if (window.matchMedia('(min-width: 1024px)').matches) setAbertas((a) => [...new Set([...a, ...ABERTAS_NO_PC])]);
+  }, []);
   useEffect(() => {
     document.body.style.overflow = gaveta ? 'hidden' : '';
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setGaveta(false); };
@@ -135,37 +160,39 @@ export function MenuLateral({ categorias, empresa, nome, rotuloPerfil, acessoTot
           const aberta = !!termo || abertas.includes(c.id);
           const daCategoria = c.id === categoriaAtual;
           return (
-            <div key={c.id}>
-              <button type="button" onClick={() => alternar(c.id)} aria-expanded={aberta} data-ativo={daCategoria} className={cn(linha, daCategoria && 'font-semibold')}>
-                <span className="nav-ico"><Icone className="size-[18px]" aria-hidden /></span>
-                <span className="flex-1 text-left">{c.titulo}</span>
+            <div key={c.id} className="pt-1.5">
+              <button type="button" onClick={() => alternar(c.id)} aria-expanded={aberta} data-ativo={daCategoria}
+                className="group flex min-h-8 w-full items-center gap-2 rounded-lg px-2 text-[11px] font-extrabold uppercase tracking-[0.14em] text-foreground/60 outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                <span className={cn('flex-1 text-left', daCategoria && 'text-foreground')}>{c.titulo}</span>
                 {c.id === 'financeiro' && alertas.total > 0 && (
                   <span title={`${alertas.total} conta(s) a pagar vencendo em até 2 dias ou vencida(s)`} aria-label={`${alertas.total} contas a pagar vencendo ou vencidas`}
                     className={cn('flex h-5 min-w-5 items-center justify-center gap-0.5 rounded-full px-1.5 text-[11px] font-bold text-white', alertas.vencidas > 0 ? 'bg-red-600' : 'bg-amber-500')}>
                     <BellRing className="size-3" aria-hidden />{alertas.total}
                   </span>
                 )}
-                {aberta ? <ChevronDown className="size-4 text-muted-foreground" aria-hidden /> : <ChevronRight className="size-4 text-muted-foreground" aria-hidden />}
+                {aberta ? <ChevronDown className="size-3.5 opacity-60" aria-hidden /> : <ChevronRight className="size-3.5 opacity-60" aria-hidden />}
               </button>
               {aberta && (
-                <ul className="ml-[1.45rem] mt-0.5 space-y-0.5 border-l-2 border-border pl-2.5">
+                <ul className="mt-0.5 space-y-0.5">
                   {c.itens.map((i) => {
                     const on = chaveAtual === `${c.id}|${i.titulo}`;
+                    const IconeItem = ICONES_ITEM[i.titulo] ?? Icone;
+                    const conteudoItem = (
+                      <>
+                        <span className="nav-ico nav-ico-sm"><IconeItem className="size-4" aria-hidden /></span>
+                        <span className="flex-1 truncate">{i.titulo}</span>
+                      </>
+                    );
+                    const classe = cn('nav-item flex min-h-9 w-full items-center gap-2.5 rounded-xl px-2 text-[13px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring', on ? 'font-semibold text-foreground' : 'text-foreground/80');
                     return (
                       <li key={i.titulo}>
                         {i.grupo && !termo && (
-                          <p className="px-3 pb-0.5 pt-2 text-[11px] font-extrabold uppercase tracking-[0.12em] text-foreground/80">{i.grupo}</p>
+                          <p className="px-2 pb-0.5 pt-2 text-[11px] font-semibold text-muted-foreground">{i.grupo}</p>
                         )}
                         {i.novaAba ? (
-                          <a href={i.href} target="_blank" rel="noopener noreferrer"
-                            className="nav-sub flex min-h-10 items-center rounded-lg px-3 text-[13px] text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                            {i.titulo}
-                          </a>
+                          <a href={i.href} target="_blank" rel="noopener noreferrer" className={classe}>{conteudoItem}</a>
                         ) : (
-                        <Link href={i.href} onClick={() => setClicado(`${c.id}|${i.titulo}`)} aria-current={on ? 'page' : undefined}
-                          data-ativo={on} className={cn('nav-sub flex min-h-10 items-center rounded-lg px-3 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-ring', on ? 'font-semibold' : 'text-muted-foreground')}>
-                          {i.titulo}
-                        </Link>
+                          <Link href={i.href} onClick={() => setClicado(`${c.id}|${i.titulo}`)} aria-current={on ? 'page' : undefined} data-ativo={on} className={classe}>{conteudoItem}</Link>
                         )}
                       </li>
                     );

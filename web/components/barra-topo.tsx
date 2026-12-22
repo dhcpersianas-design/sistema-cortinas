@@ -9,20 +9,29 @@ import { MarcaEmpresa } from '@/components/marca-empresa';
 import { SeletorEmpresa } from '@/components/seletor-empresa';
 import type { EmpresaAtual, EmpresaResumo } from '@/lib/sessao-tipos';
 import { BotaoTema, SeletorTema } from '@/components/tema';
+import { BuscaGlobal } from '@/components/busca-global';
 import { api } from '@/lib/cliente';
 import { cn } from '@/lib/utils';
 import { NOMES_PERFIL, type Perfil } from '@/lib/perfis';
 
 type Props = { nome: string; perfil: Perfil };
-type PropsTopo = Props & { empresa: EmpresaAtual; empresas: EmpresaResumo[] };
+type PropsTopo = Props & { empresa: EmpresaAtual; empresas: EmpresaResumo[]; busca: { clientes: boolean; orcamentos: boolean; pedidos: boolean } };
 
 /**
  * Barra fixa no topo (Gabriel, 28/11/2026): sem menu de módulos (o acesso é pelos cards da tela inicial);
  * só Voltar, Início (sempre leva aos cards), a logo, o sol/lua do tema e o menu do usuário (tema e sair).
  */
-export function BarraTopo({ nome, perfil, empresa, empresas }: PropsTopo) {
+export function BarraTopo({ nome, perfil, empresa, empresas, busca }: PropsTopo) {
   const router = useRouter();
   const naInicial = usePathname() === '/';
+  // No topo da página a barra é transparente (o brilho do fundo passa direto); ao rolar ganha um véu que some para baixo.
+  const [rolou, setRolou] = useState(false);
+  useEffect(() => {
+    const ler = () => setRolou(window.scrollY > 8);
+    ler();
+    window.addEventListener('scroll', ler, { passive: true });
+    return () => window.removeEventListener('scroll', ler);
+  }, []);
   // No celular o seletor já mostra o nome da empresa e ocupa o lugar da logo.
   const comSeletor = MULTIEMPRESA_ATIVA && (perfil === 'ADMIN' || perfil === 'GERENTE') && empresas.length > 1;
 
@@ -32,10 +41,11 @@ export function BarraTopo({ nome, perfil, empresa, empresas }: PropsTopo) {
     else router.push('/');
   }
 
-  const botao = 'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border bg-card px-2.5 text-sm font-semibold shadow-sm transition-colors hover:bg-muted sm:px-3.5';
+  const botao = 'pointer-events-auto inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border bg-card px-2.5 text-sm font-semibold shadow-sm transition-colors hover:bg-muted sm:px-3.5';
   return (
-    <header className="sticky top-0 z-30 bg-background/90 pt-[env(safe-area-inset-top)]">
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-1 px-2 sm:gap-2 sm:px-6">
+    // Sem fundo próprio: o brilho fixo do fundo passa por trás e não aparece emenda; só os botões (todos com fundo) pegam o toque.
+    <header data-rolou={rolou} className="pointer-events-none sticky top-0 z-30 pt-[env(safe-area-inset-top)] before:pointer-events-none before:absolute before:inset-x-0 before:-bottom-5 before:top-0 before:-z-10 before:bg-[linear-gradient(to_bottom,var(--background)_62%,transparent)] before:opacity-0 before:transition-opacity before:duration-200 data-[rolou=true]:before:opacity-100">
+      <div className="pointer-events-none relative mx-auto flex h-16 max-w-6xl items-center gap-1 px-2 sm:gap-2 sm:px-6">
         <button type="button" onClick={voltar} className={botao} aria-label="Voltar para a tela anterior">
           <ArrowLeft className="size-5" aria-hidden />
           <span className="hidden min-[440px]:inline">Voltar</span>
@@ -48,11 +58,13 @@ export function BarraTopo({ nome, perfil, empresa, empresas }: PropsTopo) {
           <House className="size-5" aria-hidden />
           <span className="hidden min-[440px]:inline">Início</span>
         </Link>
-        <Link href="/" aria-label={`${empresa.nome}, início`} className={cn('mx-auto flex h-10 min-w-0 shrink items-center overflow-hidden sm:h-10', comSeletor && 'max-sm:hidden', 'lg:hidden')}>
+        <Link href="/" aria-label={`${empresa.nome}, início`} className={cn('pointer-events-auto mx-auto flex h-10 min-w-0 shrink items-center overflow-hidden sm:h-10', comSeletor && 'max-sm:hidden', 'lg:hidden')}>
           <MarcaEmpresa empresa={empresa} />
         </Link>
-        {comSeletor && <SeletorEmpresa atualId={empresa.id} empresas={empresas} />}
-        <BotaoTema />
+        <span className="flex-1 max-lg:hidden" aria-hidden />
+        {comSeletor && <span className="pointer-events-auto"><SeletorEmpresa atualId={empresa.id} empresas={empresas} /></span>}
+        <BuscaGlobal pode={busca} />
+        <span className="pointer-events-auto flex"><BotaoTema /></span>
         <MenuUsuario nome={nome} perfil={perfil} />
       </div>
     </header>
@@ -86,7 +98,7 @@ function MenuUsuario({ nome, perfil }: Props) {
   }
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="pointer-events-auto relative">
       <button
         type="button"
         onClick={() => setAberto((a) => !a)}

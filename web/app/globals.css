@@ -162,19 +162,13 @@ select, input, textarea { accent-color: var(--primary); }
   background-image: linear-gradient(135deg, var(--marca-1), var(--marca-2));
   opacity: 0; transition: opacity 220ms ease;
 }
+.nav-ico-sm { width: 1.75rem; height: 1.75rem; border-radius: 0.55rem; }
 .nav-item:hover .nav-ico, .nav-item:focus-visible .nav-ico, .nav-item[data-ativo='true'] .nav-ico {
   color: var(--on-marca); box-shadow: 0 6px 16px -6px var(--marca-1);
 }
 .nav-item:hover .nav-ico::before, .nav-item:focus-visible .nav-ico::before, .nav-item[data-ativo='true'] .nav-ico::before { opacity: 1; }
 /* Barra inferior do celular: o destaque é um bloco inteiro (não um degradê para a direita). */
 .nav-aba::before { background: color-mix(in srgb, var(--marca-1) 14%, transparent); }
-.nav-sub { position: relative; isolation: isolate; }
-.nav-sub::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
-  background-image: linear-gradient(135deg, var(--marca-1), var(--marca-2)); opacity: 0; transition: opacity 220ms ease;
-}
-.nav-sub:hover::before, .nav-sub:focus-visible::before, .nav-sub[data-ativo='true']::before { opacity: 1; }
-.nav-sub:hover, .nav-sub:focus-visible, .nav-sub[data-ativo='true'] { color: var(--on-marca); }
 
 /* Botão de ação com a marca: degradê e brilho (ação principal da tela). */
 .btn-marca {
