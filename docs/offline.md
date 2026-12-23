@@ -92,3 +92,13 @@ precisa usar o sistema na obra mesmo sem internet.
 - `GET /api/clientes/pacote-offline` passou a trazer `historicos` (compras, instalações e orçamentos por cliente, via `historicoDosClientes`,
   a mesma função da ficha online); guardado no store `historicos`.
 - Só leitura: sem internet nenhum botão que grava aparece. Aprovar a venda continua só com internet (decisão do Gabriel, 23/12/2026).
+
+## Abrir o app sem internet (0.0.184)
+
+- Causa do "Sem conexão" ao abrir o app instalado: o endereço de abertura (`/`, Início) não estava na lista de telas preparadas
+  (`TELAS_OFFLINE` do `web/public/sw.js`). Ele só ficava guardado se a pessoa o visitasse com internet DEPOIS de cada versão do
+  service worker (o nome do cache muda a cada versão e apaga o anterior).
+- Agora `/` entra na lista: é guardado na instalação do SW e a cada preparo. Respostas redirecionadas (sem login, `/` vira `/login`)
+  nunca são guardadas no lugar do Início.
+- A tela `/offline` lista as telas guardadas como atalhos.
+- Sair continua sem apagar as cópias, mas apaga a sessão: sem internet não há como entrar de novo (entrar sem rede exigiria plano de segurança próprio).
