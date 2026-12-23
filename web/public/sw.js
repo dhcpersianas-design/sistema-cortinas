@@ -12,7 +12,7 @@ const ESTATICO = `estatico-${VERSAO}`;
 const PAGINAS = `paginas-${VERSAO}`;
 const DADOS = `dados-${VERSAO}`;
 // Escopo (23/12/2026, cargo Presencial): a conta Presencial usa cópias de páginas e de catálogo SÓ DELA (nome do cache + escopo), para nunca ler
-// o que outra conta (ex.: o Presidente, com custos) deixou no tablet. O app avisa o escopo a cada tela. Nada é apagado: cada conta mantém o seu cache.
+// o que outra conta (ex.: o Presidente, com custos) deixou no tablet. O app avisa o escopo a cada tela. A limpeza de cópias ao sair é a de sempre (lib/empresa-offline.ts).
 const ESCOPO = 'escopo-v1';
 let escopoMem;
 async function escopoAtual() {
