@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { api } from '@/lib/cliente';
+import { avisarEscopoSW, escopoDaConta } from '@/components/escopo-offline';
 
 export function FormLogin() {
   const router = useRouter();
@@ -18,7 +19,8 @@ export function FormLogin() {
     setErro(null);
     setEnviando(true);
     try {
-      await api('/api/auth/login', { method: 'POST', corpo: { usuario: f.get('usuario'), senha: f.get('senha') } });
+      const r = await api<{ usuario: { id: string; perfil: string } }>('/api/auth/login', { method: 'POST', corpo: { usuario: f.get('usuario'), senha: f.get('senha') } });
+      await avisarEscopoSW(escopoDaConta(r.usuario)); // o cache da conta Presencial vale já na primeira tela
       router.replace('/');
       router.refresh();
     } catch (err) {

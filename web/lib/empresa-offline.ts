@@ -1,3 +1,4 @@
+import { sufixoEscopo } from '@/lib/escopo-offline';
 import { apagar, gravar, ler, substituirTudo, todos } from '@/lib/offline-db';
 import { contarPendentes as pendentesClientes } from '@/lib/clientes-offline';
 import { contarPendentes as pendentesOrcamentos } from '@/lib/orcamentos-offline';
@@ -27,10 +28,13 @@ async function descartarCopias(): Promise<void> {
   await substituirTudo('meta', []);
   if (recusados) await gravar('meta', recusados, 'recusados');
   if (typeof caches !== 'undefined') {
-    for (const k of await caches.keys()) if (k.startsWith('dados-')) await caches.delete(k);
+    // Só as cópias DESTA conta (a Presencial tem as dela; o Presidente no mesmo tablet mantém as dele).
+    const suf = sufixoEscopo();
+    const daConta = (k: string) => (suf ? k.endsWith(suf) : !k.includes('-presencial-'));
+    for (const k of await caches.keys()) if (k.startsWith('dados-') && daConta(k)) await caches.delete(k);
     // Páginas guardadas (nome e menu da pessoa anterior): apaga todas, menos a tela /offline (reserva sem dados de ninguém).
     for (const k of await caches.keys()) {
-      if (!k.startsWith('paginas-')) continue;
+      if (!k.startsWith('paginas-') || !daConta(k)) continue;
       const c = await caches.open(k);
       for (const req of await c.keys()) if (new URL(req.url).pathname !== '/offline') await c.delete(req);
     }

@@ -301,6 +301,7 @@
  *   0.0.179 Correção visual: ícones de situação (caixa do pedido, avião, relógio, selo) e o foguinho não aparecem mais pela metade na lista de orçamentos (ids de degradê repetidos entre os desenhos)
  *   0.0.180 Novo cargo "Presencial" (vendedor da visita na casa do cliente, no tablet; migração 0101, só aditiva): vê todos os clientes, monta o orçamento, mostra o PDF e fecha a venda na hora;
  *            vê só os orçamentos e pedidos dele e só acompanha a instalação. Sem custo, margem, saldo, sinal, forma de pagamento, fornecedores, Financeiro, chat, Social, Equipe e token de API.
- *            Desconto à vista até 7% (PIX 5% + até 2%), acima só com a senha do Presidente. Dados do tablet da conta Presencial ficam em espaço próprio (nada é apagado). Manual v3.64.
+ *            Desconto à vista até 7% (PIX 5% + até 2%), acima só com a senha do Presidente. Dados do tablet da conta Presencial ficam em espaço próprio (uma conta não lê o que a outra deixou). Manual v3.64.
+ *   0.0.181 Cargo Presencial: o espaço próprio do tablet vale já na primeira tela depois de entrar ou sair (antes havia uma pequena janela de tempo); texto do manual corrigido (v3.65). Só tela e manual.
  */
-export const VERSAO_SISTEMA = '0.0.180';
+export const VERSAO_SISTEMA = '0.0.181';
