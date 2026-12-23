@@ -7,7 +7,7 @@
 //   lib/orcamentos-offline.ts), não aqui.
 // - Demais chamadas à API (login, gravações) nunca são cacheadas; gravações
 //   offline vão para a fila local (IndexedDB) do app, não para o SW.
-const VERSAO = 'v10';
+const VERSAO = 'v11';
 const ESTATICO = `estatico-${VERSAO}`;
 const PAGINAS = `paginas-${VERSAO}`;
 const DADOS = `dados-${VERSAO}`;
@@ -23,6 +23,25 @@ async function escopoAtual() {
 const nomeEscopo = async (base) => { const e = await escopoAtual(); return e ? `${base}-${e}` : base; };
 self.addEventListener('message', (ev) => {
   const d = ev.data;
+  // Pedido do app logado e com rede: guarda as telas principais DESTA conta para abrir sem internet (0.0.182).
+  if (d && d.tipo === 'preparar') {
+    ev.waitUntil((async () => {
+      const cache = await caches.open(await nomeEscopo(PAGINAS));
+      const estatico = await caches.open(ESTATICO);
+      for (const t of TELAS_OFFLINE) {
+        try {
+          const r = await fetch(t, { credentials: 'same-origin' });
+          if (!r.ok || r.redirected) continue;
+          // Arquivos (JS/CSS) que a tela usa: guarda também, senão a tela abre sem rede mas não funciona.
+          const html = await r.clone().text();
+          const arqs = [...new Set(html.match(/\/_next\/static\/[^"'\\\s)]+\.(?:js|css)/g) ?? [])];
+          for (const a of arqs) { if (!(await estatico.match(a))) { try { const x = await fetch(a); if (x.ok) await estatico.put(a, x); } catch { /* segue */ } } }
+          await cache.put(t, r);
+        } catch { /* sem rede */ }
+      }
+    })());
+    return;
+  }
   if (!d || d.tipo !== 'escopo') return;
   escopoMem = typeof d.escopo === 'string' ? d.escopo : '';
   ev.waitUntil(caches.open(ESCOPO).then((c) => c.put('/__escopo', new Response(escopoMem))).catch(() => {}));
@@ -65,7 +84,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  if (url.pathname.startsWith('/_next/static/') || url.pathname === '/icone.svg' || url.pathname.startsWith('/logo-dhc')) {
+  if (url.pathname.startsWith('/_next/static/') || url.pathname === '/icone.svg' || url.pathname.startsWith('/fontes/') || url.pathname.startsWith('/logo-dhc')) {
     e.respondWith(caches.open(ESTATICO).then(async (c) => (await c.match(req)) ?? fetch(req).then((r) => { if (r.ok) c.put(req, r.clone()); return r; })));
     return;
   }

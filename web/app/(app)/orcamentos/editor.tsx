@@ -43,6 +43,15 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
   const [avisos, setAvisos] = useState<string[]>([]);
   const [salvando, setSalvando] = useState(false);
   const [detalhar, setDetalhar] = useState(false);
+  /** Sem internet: o PDF sai do próprio aparelho (lib/pdf-offline). */
+  const [online, setOnline] = useState(true);
+  const [gerandoPdf, setGerandoPdf] = useState(false);
+  useEffect(() => {
+    const atualizar = () => setOnline(navigator.onLine);
+    atualizar();
+    window.addEventListener('online', atualizar); window.addEventListener('offline', atualizar);
+    return () => { window.removeEventListener('online', atualizar); window.removeEventListener('offline', atualizar); };
+  }, []);
   const [historico, setHistorico] = useState<{ eventos: Evento[]; versoes: Versao[] } | null>(null);
   const [motivoPerda, setMotivoPerda] = useState('');
   const [podeAprovar, setPodeAprovar] = useState(false);
@@ -54,6 +63,19 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
   const [regraBase, setRegraBase] = useState<RegraCartao | null>(null);
   /** Forma, parcelas e acréscimo enquanto o vendedor mexe no formulário (antes de salvar). */
   const [pg, setPg] = useState({ forma: '', parcelas: 1, acrescimo: '0' });
+
+  async function verPdfNoAparelho() {
+    if (!doc) return;
+    setErro(null); setGerandoPdf(true);
+    try {
+      const { gerarPdfLocal } = await import('@/lib/pdf-offline');
+      const { blob, nome } = await gerarPdfLocal(doc, detalhar);
+      const url = URL.createObjectURL(blob);
+      if (!window.open(url, '_blank')) { const a = document.createElement('a'); a.href = url; a.download = nome; a.click(); }
+      setOk('PDF provisório gerado neste aparelho (layout padrão, sem link de pagamento). Com internet, "Ver PDF" traz o PDF oficial.');
+    } catch (e) { setErro(`Não foi possível gerar o PDF neste aparelho: ${(e as Error).message}`); }
+    finally { setGerandoPdf(false); }
+  }
 
   const carregar = useCallback(async () => {
     setCarregando(true);
@@ -497,10 +519,13 @@ export function EditorOrcamento({ id, admin, verCusto, podeEnviar = true, podeWh
             <input type="checkbox" checked={detalhar} onChange={(e) => setDetalhar(e.target.checked)} /> Detalhar componentes no PDF
           </label>
           <div className="flex flex-wrap gap-2">
-            {podePdf && doc.codigo && !doc.pendente && (
+            {podePdf && doc.codigo && !doc.pendente && online && (
               lib?.pendente
                 ? <Button variant="outline" className={classeBotaoPdf} disabled><IconePdf />PDF (precisa liberar)</Button>
                 : <Button asChild variant="outline" className={classeBotaoPdf}><a href={`/api/orcamentos/${doc.id}/proposta.pdf${detalhar ? '?detalhar=1' : ''}`} target="_blank" rel="noopener"><IconePdf />Ver PDF</a></Button>
+            )}
+            {podePdf && doc.itens.length > 0 && (!online || doc.pendente || !doc.codigo) && (
+              <Button variant="outline" className={classeBotaoPdf} disabled={gerandoPdf} onClick={verPdfNoAparelho}><IconePdf />{gerandoPdf ? 'Gerando…' : 'Ver PDF (neste aparelho)'}</Button>
             )}
             {podeEnviar && transicoes.includes('ENVIADO') && (
               <Button disabled={salvando || doc.itens.length === 0} onClick={() => acao(`/api/orcamentos/${id}/status`, { status: 'ENVIADO' }, 'Proposta enviada: esta versão ficou congelada.')}>

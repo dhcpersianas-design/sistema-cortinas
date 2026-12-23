@@ -59,8 +59,10 @@ export async function ajustarParaEmpresa(lojaId: string, usuarioId?: string): Pr
   return antes !== undefined;
 }
 
-/** Ao sair: apaga as cópias deste aparelho, se não houver nada feito sem internet esperando envio. */
+/**
+ * Ao sair: NÃO apaga nada (Gabriel, 23/12/2026). Os dados continuam no aparelho para o uso sem internet; o isolamento entre contas
+ * é feito no login (outra pessoa/empresa descarta a cópia em ajustarParaEmpresa) e, na conta Presencial, pelo espaço próprio do aparelho.
+ */
 export async function limparAoSair(): Promise<void> {
-  if ((await pendenciasNoAparelho()) > 0) return;
-  await descartarCopias();
+  /* intencionalmente vazio */
 }
