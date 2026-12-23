@@ -14,6 +14,7 @@ import { Presenca } from '@/components/presenca';
 import { SemWhatsapp } from '@/components/sem-whatsapp';
 import { cssDaEmpresa } from '@/lib/cores-empresa';
 import { EscopoOffline } from '@/components/escopo-offline';
+import { PreparaOffline } from '@/components/prepara-offline';
 import { MenuLateral } from '@/components/menu-lateral';
 import { categoriasDaConta } from '@/lib/menu-categorias';
 import { NOMES_PERFIL } from '@/lib/perfis';
@@ -34,6 +35,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
       <BarraTopo nome={u.nome} perfil={u.perfil} empresa={empresa} empresas={empresas}
         busca={{ clientes: u.permissoes.includes('clientes.ver'), orcamentos: u.permissoes.includes('orcamentos.proprios'), pedidos: u.permissoes.includes('pedidos.proprios') }} />
       <GuardaEmpresa lojaId={empresa.id} usuarioId={u.id} />
+      <PreparaOffline />
       <Presenca />
       <AtalhosGlobais trocadas={atalhos?.teclas ?? {}} permissoes={u.permissoes} />
       {!u.permissoes.includes('whatsapp.enviar') && <SemWhatsapp />}

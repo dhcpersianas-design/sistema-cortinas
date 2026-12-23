@@ -303,5 +303,6 @@
  *            vê só os orçamentos e pedidos dele e só acompanha a instalação. Sem custo, margem, saldo, sinal, forma de pagamento, fornecedores, Financeiro, chat, Social, Equipe e token de API.
  *            Desconto à vista até 7% (PIX 5% + até 2%), acima só com a senha do Presidente. Dados do tablet da conta Presencial ficam em espaço próprio (uma conta não lê o que a outra deixou). Manual v3.64.
  *   0.0.181 Cargo Presencial: o espaço próprio do tablet vale já na primeira tela depois de entrar ou sair (antes havia uma pequena janela de tempo); texto do manual corrigido (v3.65). Só tela e manual.
+ *   0.0.182 Usar o sistema sem internet: o aparelho se prepara sozinho com internet (clientes, orçamentos, catálogo, agenda, dados e logo da empresa, telas e fontes); o botão Ver PDF (neste aparelho) monta o PDF provisório (layout padrão, sem link de pagamento) sem rede; o botão Sair não apaga mais as cópias do aparelho. Só tela e manual (v3.66).
  */
-export const VERSAO_SISTEMA = '0.0.181';
+export const VERSAO_SISTEMA = '0.0.182';
