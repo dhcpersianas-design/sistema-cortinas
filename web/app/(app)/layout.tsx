@@ -13,6 +13,7 @@ import { BuscaCatalogo } from '@/components/busca-catalogo';
 import { Presenca } from '@/components/presenca';
 import { SemWhatsapp } from '@/components/sem-whatsapp';
 import { cssDaEmpresa } from '@/lib/cores-empresa';
+import { EscopoOffline } from '@/components/escopo-offline';
 import { MenuLateral } from '@/components/menu-lateral';
 import { categoriasDaConta } from '@/lib/menu-categorias';
 import { NOMES_PERFIL } from '@/lib/perfis';
@@ -27,6 +28,8 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
     <div className="min-h-dvh lg:pl-[18rem]">
       {/* Cor do sistema desta empresa (muda sozinha ao trocar de empresa). */}
       <style dangerouslySetInnerHTML={{ __html: cssDaEmpresa(empresa) }} />
+      {/* Presencial: dados do aparelho separados dos de outras contas (nada é apagado). */}
+      <EscopoOffline escopo={u.perfil === 'PRESENCIAL' ? `presencial-${u.id}` : null} />
       <MenuLateral categorias={categoriasDaConta(u.permissoes)} empresa={empresa} nome={u.nome} rotuloPerfil={NOMES_PERFIL[u.perfil]} acessoTotal={u.perfil === 'ADMIN'} />
       <BarraTopo nome={u.nome} perfil={u.perfil} empresa={empresa} empresas={empresas}
         busca={{ clientes: u.permissoes.includes('clientes.ver'), orcamentos: u.permissoes.includes('orcamentos.proprios'), pedidos: u.permissoes.includes('pedidos.proprios') }} />

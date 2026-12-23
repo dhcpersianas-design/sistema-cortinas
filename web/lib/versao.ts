@@ -299,5 +299,8 @@
  *   0.0.178 Vistoria (só tela): os botões flutuantes (Catálogo, Site e Instagram) continuam suspensos, mas ficam quase transparentes e deixam o toque passar quando estão em cima de outro botão ou link (celular e tela curta);
  *            a Agenda do Atendente não pede mais instalações que ele não pode ver (sem erro 403 silencioso). Zoom do mapa com Ctrl + roda conferido.
  *   0.0.179 Correção visual: ícones de situação (caixa do pedido, avião, relógio, selo) e o foguinho não aparecem mais pela metade na lista de orçamentos (ids de degradê repetidos entre os desenhos)
+ *   0.0.180 Novo cargo "Presencial" (vendedor da visita na casa do cliente, no tablet; migração 0101, só aditiva): vê todos os clientes, monta o orçamento, mostra o PDF e fecha a venda na hora;
+ *            vê só os orçamentos e pedidos dele e só acompanha a instalação. Sem custo, margem, saldo, sinal, forma de pagamento, fornecedores, Financeiro, chat, Social, Equipe e token de API.
+ *            Desconto à vista até 7% (PIX 5% + até 2%), acima só com a senha do Presidente. Dados do tablet da conta Presencial ficam em espaço próprio (nada é apagado). Manual v3.64.
  */
-export const VERSAO_SISTEMA = '0.0.179';
+export const VERSAO_SISTEMA = '0.0.180';

@@ -43,7 +43,7 @@ export const PERMISSOES = [
 ] as const;
 export type Permissao = (typeof PERMISSOES)[number];
 
-export const PERFIS = ['ADMIN', 'GERENTE', 'MASTER_VENDAS', 'VENDEDOR', 'FINANCEIRO', 'AUXILIAR', 'AGENDA', 'SOCIAL', 'ATENDENTE'] as const;
+export const PERFIS = ['ADMIN', 'GERENTE', 'MASTER_VENDAS', 'VENDEDOR', 'FINANCEIRO', 'AUXILIAR', 'AGENDA', 'SOCIAL', 'ATENDENTE', 'PRESENCIAL'] as const;
 /**
  * Cargos em uso (Gabriel, 09/12/2026): "não teremos mais outros cargos". Só Administrador (Presidente) e Gerente Geral.
  * DECISÃO FINAL (Gabriel, 09/12/2026): só DOIS tipos de conta: Presidente (ADMIN, acesso total) e UM funcionário (MASTER_VENDAS, mostrado como
@@ -51,18 +51,27 @@ export const PERFIS = ['ADMIN', 'GERENTE', 'MASTER_VENDAS', 'VENDEDOR', 'FINANCE
  * Os demais (VENDEDOR, FINANCEIRO, AUXILIAR, AGENDA, SOCIAL) ficam APOSENTADOS: continuam no banco e abaixo (para o histórico
  * e para não apagar nada), mas não podem ser escolhidos na Equipe e os usuários que tinham esses cargos foram inativados (migração 0060).
  */
-export const PERFIS_ATIVOS = ['ADMIN', 'MASTER_VENDAS', 'ATENDENTE'] as const;
+export const PERFIS_ATIVOS = ['ADMIN', 'MASTER_VENDAS', 'ATENDENTE', 'PRESENCIAL'] as const;
 // 16/12/2026 (Gabriel): novo cargo "Atendente - Nível 1", ABAIXO do Funcionário (Presidente > Funcionário > Atendente - Nível 1).
 // As permissões dele vêm de auth/permissoes-cargo.ts (base fixa + interruptores que o Presidente liga por empresa).
 
 export const NOMES_PERFIL: Record<Perfil, string> = {
   ADMIN: 'Administrador (Presidente)', GERENTE: 'Gerente Geral (aposentado)', MASTER_VENDAS: 'Funcionário', VENDEDOR: 'Vendas',
-  FINANCEIRO: 'Financeiro', AUXILIAR: 'Auxiliar Administrativo', AGENDA: 'Responsável pela Agenda', SOCIAL: 'Social Mídia', ATENDENTE: 'Atendente - Nível 1',
+  FINANCEIRO: 'Financeiro', AUXILIAR: 'Auxiliar Administrativo', AGENDA: 'Responsável pela Agenda', SOCIAL: 'Social Mídia', ATENDENTE: 'Atendente - Nível 1', PRESENCIAL: 'Presencial',
 };
 
 const POR_PERFIL: Record<Exclude<Perfil, 'ADMIN'>, readonly Permissao[]> = {
   /** Atendente - Nível 1: permissões calculadas por empresa em permissoes-cargo.ts (aqui só o padrão sem empresa). */
   ATENDENTE: [],
+  // Presencial (Gabriel, 23/12/2026): vendedor que atende na casa do cliente com o tablet (conta exclusiva, sem acúmulo de cargos).
+  // MÍNIMO NECESSÁRIO: vê todos os clientes (cadastro) e cadastra/edita; orçamento, pedido e agenda só os DELE; fecha a venda na hora
+  // (orcamentos.enviar: enviar + aprovar, sem sinal: o sinal é do Financeiro); catálogo e PDF sem custo; só acompanha a instalação
+  // (sem instalacao.gerenciar). Sem chat, Financeiro, custos, fornecedores, compras, terceirizados, relatórios, Social, Equipe, WhatsApp e token de API.
+  // Desconto: teto de 7% à vista (PIX 5% automático + até 2% dele); acima, só com a senha do Presidente (ver servico.ts, tetoPresencial).
+  PRESENCIAL: [
+    'clientes.ver', 'clientes.editar', 'clientes.todos', 'orcamentos.proprios', 'orcamentos.enviar', 'medicoes.proprias', 'pedidos.proprios',
+    'calculo.usar', 'catalogo.ver', 'proposta.pdf',
+  ],
   // Master Vendas (Gabriel, 09/12/2026): faz TUDO que um funcionário de vendas precisa, mas NÃO altera nenhum cadastro (nome, preço, regra,
   // custo, markup de produto, serviço, fornecedor, empresa, equipe, parâmetros) e NÃO envia nada pelo WhatsApp (sem 'whatsapp.enviar').
   // Cria modelo de cortina/persiana, que só vale depois da aprovação do administrador ('modelos.criar' sem 'catalogo.editar').

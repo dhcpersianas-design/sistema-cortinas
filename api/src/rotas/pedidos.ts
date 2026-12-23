@@ -10,7 +10,7 @@ import { linkWhatsapp } from '../cadastros/validacao.js';
 import {
   abrirAditivo, agendarInstalacao, aprovarOrcamento, atualizarOrdem, cancelarPedido, conferirSemAlteracao, confirmarAditivo,
   descartarAditivo, desmarcarInstalacao, ErroPedido, CATEGORIA_INSTALACAO, liberarCompras, listarOrdens, lerPedido, montarPedido,
-  pedidoNoEscopo, registrarAceite, registrarNota, STATUS_PEDIDO,
+  pedidoNoEscopo, registrarAceite, registrarNota, STATUS_PEDIDO, ocultaFinanceiroDoPedido,
 } from '../pedidos/servico.js';
 import { pdfOrdemCompra, pdfOrdemServico, pdfProducao, pdfTermoAceite } from '../pedidos/documentos.js';
 import { lerDocumento } from '../orcamentos/servico.js';
@@ -265,7 +265,7 @@ export async function rotasPedidos(app: FastifyInstance) {
         id: p.id, numero: p.numero, titulo: p.titulo, status: p.status, statusNome: STATUS_PEDIDO[p.status],
         clienteNome: p.clienteNome, clienteTelefone: p.clienteTelefone, endereco: p.clienteEndereco, obsAcesso: p.clienteObsAcesso,
         instalacaoAgendada: p.instalacaoAgendada, instaladorNome: p.instaladorNome, obsInstalacao: p.obsInstalacao,
-        saldo: d(p.valorTotal).minus(d(p.sinalValor ?? 0)).toFixed(2),
+        ...(ocultaFinanceiroDoPedido(u) ? {} : { saldo: d(p.valorTotal).minus(d(p.sinalValor ?? 0)).toFixed(2) }),
         itens: doc.itens.map((i) => ({
           id: i.id, ambiente: i.ambiente, tipo: i.tipo, descricao: i.descricaoComercial,
           medidas: `${d(i.larguraProducao).toFixed(2).replace('.', ',')} x ${d(i.alturaProducao).toFixed(2).replace('.', ',')} m`,
@@ -280,6 +280,7 @@ export async function rotasPedidos(app: FastifyInstance) {
   // ---------------------------------------------------------------- aceite na obra
   app.post<{ Params: { id: string } }>('/api/pedidos/:id/aceite', ver, async (req, res) => {
     if (!idValido(req, res)) return;
+    if (req.usuario!.perfil === 'PRESENCIAL') return res.code(403).send({ erro: 'Acesso não autorizado para o seu perfil: o aceite da instalação é de quem instala.' });
     const corpo = z.object({
       id: z.uuid(),
       nomeRecebedor: z.string().trim().min(2, 'Informe o nome de quem recebeu').max(150),

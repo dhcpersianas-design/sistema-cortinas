@@ -48,7 +48,7 @@ export async function tirarTabelasFornecedores(pool: pg.Pool) {
   await pool.query(`DELETE FROM produtos WHERE id IN (${reais})`);
 }
 
-export async function criarUsuario(pool: pg.Pool, u: { email: string; perfil: 'ADMIN' | 'VENDEDOR' | 'GERENTE' | 'MASTER_VENDAS' | 'FINANCEIRO' | 'AUXILIAR' | 'AGENDA' | 'SOCIAL' | 'ATENDENTE'; podeVerCustos?: boolean; ativo?: boolean; lojaId?: string }) {
+export async function criarUsuario(pool: pg.Pool, u: { email: string; perfil: 'ADMIN' | 'VENDEDOR' | 'GERENTE' | 'MASTER_VENDAS' | 'FINANCEIRO' | 'AUXILIAR' | 'AGENDA' | 'SOCIAL' | 'ATENDENTE' | 'PRESENCIAL'; podeVerCustos?: boolean; ativo?: boolean; lojaId?: string }) {
   const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO usuarios (loja_id, nome, email, senha_hash, perfil, pode_ver_custos, ativo, login)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,

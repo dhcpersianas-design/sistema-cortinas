@@ -208,11 +208,12 @@ export function Equipe({ inicial, meuId, empresas, empresaAtualId, souAdmin = fa
               {permAberto === m.id && m.id !== meuId && (
                 <div className="flex w-full flex-col gap-3 rounded-xl border bg-muted/30 p-4" role="group" aria-label={`Permissões de ${m.nome}`}>
                   <div className="font-medium">Permissões de {m.nome}</div>
-                  <label className="flex min-h-10 items-center gap-2 text-sm">
+                  {m.perfil !== 'PRESENCIAL' && <label className="flex min-h-10 items-center gap-2 text-sm">
                     <input type="checkbox" className="size-5" checked={rascunho.podeVerCustos} onChange={(e) => setRascunho({ ...rascunho, podeVerCustos: e.target.checked })} />
                     Pode ver custos de fábrica (somente leitura; cada consulta fica no log)
-                  </label>
-                  {m.perfil !== 'ADMIN' && m.perfil !== 'ATENDENTE' && (
+                  </label>}
+                  {m.perfil === 'PRESENCIAL' && <p className="text-sm text-muted-foreground">Presencial nunca vê custos, margem, saldo nem sinal. O desconto à vista tem teto fixo de 7% (PIX 5% + até 2%); acima disso só com a sua senha.</p>}
+                  {m.perfil !== 'ADMIN' && m.perfil !== 'ATENDENTE' && m.perfil !== 'PRESENCIAL' && (
                     <label className="flex min-h-10 items-center gap-2 text-sm">
                       <input type="checkbox" className="size-5" checked={rascunho.lerAvisosFinanceiros} onChange={(e) => setRascunho({ ...rascunho, lerAvisosFinanceiros: e.target.checked })} />
                       Lê os avisos financeiros no chat (somente leitura do canal #Financeiro; não escreve e não vê os outros canais)

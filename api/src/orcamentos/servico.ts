@@ -44,10 +44,18 @@ async function linhas<T>(db: Exec, q: SQL): Promise<T[]> {
 
 // ------------------------------------------------------------------ parâmetros de margem
 
+/**
+ * Presencial (Gabriel, 23/12/2026): teto de desconto à vista de 7% no total (PIX 5% automático + até 2% dele). Vale no servidor mesmo que o
+ * campo "desconto máximo" da Equipe seja editado para mais. Os outros cargos seguem o campo, como sempre.
+ */
+export const TETO_DESCONTO_PRESENCIAL_PCT = 7;
+const SQL_DESCONTO_MAX = sql.raw(`CASE WHEN perfil = 'PRESENCIAL' THEN LEAST(COALESCE(desconto_max_pct, ${TETO_DESCONTO_PRESENCIAL_PCT}), ${TETO_DESCONTO_PRESENCIAL_PCT}) ELSE desconto_max_pct END`);
+const SQL_DESCONTO_MAX_U = sql.raw(`CASE WHEN u.perfil = 'PRESENCIAL' THEN LEAST(COALESCE(u.desconto_max_pct, ${TETO_DESCONTO_PRESENCIAL_PCT}), ${TETO_DESCONTO_PRESENCIAL_PCT}) ELSE u.desconto_max_pct END`);
+
 export async function parametrosMargem(db: Exec, lojaId: string, vendedorId: string, forma: string | null, parcelas: number, tabelaComercial = 2, canal: 'VISA_MASTER' | 'LINK' = 'VISA_MASTER') {
   const p = (k: string) => parametro(db as Banco, lojaId, k);
   const [v] = await linhas<{ comissao: string | null; descontoMax: string | null }>(db,
-    sql`SELECT comissao_padrao AS comissao, desconto_max_pct AS "descontoMax" FROM usuarios WHERE id = ${vendedorId}`);
+    sql`SELECT comissao_padrao AS comissao, ${SQL_DESCONTO_MAX} AS "descontoMax" FROM usuarios WHERE id = ${vendedorId}`);
   let taxaPct = '0';
   // Crédito de 4x a 12x leva a taxa embutida no valor (a loja recebe o mesmo que sem juros), então a
   // taxa não reduz a margem. Débito, crédito à vista e até 3x sem juros: a taxa sai da margem da loja.
@@ -119,7 +127,7 @@ const SELECT_CABECALHO = sql`
          o.liberado_por_id AS "liberadoPorId", lib.nome AS "liberadoPorNome", o.liberado_em AS "liberadoEm",
          o.liberado_margem_pct AS "liberadoMargemPct", o.liberado_desconto_pct AS "liberadoDescontoPct",
          o.desconto_pix_pct_base AS "descontoPixPctBase", o.liberado_pix_pct_base AS "liberadoPixPctBase",
-         u.desconto_max_pct AS "descontoMaxPct", o.ultima_operacao_id AS "ultimaOperacaoId",
+         ${SQL_DESCONTO_MAX_U} AS "descontoMaxPct", o.ultima_operacao_id AS "ultimaOperacaoId",
          ult.id AS "versaoMaisNovaId", ult.versao AS "versaoMaisNova",
          o.aditivo_pedido_id AS "aditivoPedidoId", ped.id AS "pedidoId", ped.numero_pedido AS "pedidoNumero"
     FROM orcamentos o
@@ -557,8 +565,14 @@ export async function recalcularTotais(tx: Exec, orcamentoId: string) {
         FROM (VALUES ${sql.join(vals, sql`, `)}) AS v(id, dr, pl) WHERE oc.id = v.id`);
     }
   }
+  // Presencial: o teto de 7% vale ao centavo (os demais cargos mantêm o arredondamento de sempre, que deixa passar até 7,0099%).
+  let pctBasePix = pix.pctBase;
+  if (pctBasePix && pix.teto && pix.efetivo.gt(pix.teto) && pctBasePix.lte(PIX_DESCONTO_TETO_PCT)) {
+    const [vp] = await linhas<{ perfil: string }>(tx, sql`SELECT perfil::text AS perfil FROM usuarios WHERE id = ${c.vendedorId}`);
+    if (vp?.perfil === 'PRESENCIAL') pctBasePix = d(PIX_DESCONTO_TETO_PCT).plus('0.01');
+  }
   await tx.execute(sql`UPDATE orcamentos SET
-      subtotal_venda = ${t.subtotal.toFixed(2)}, desconto_valor = ${t.descontoValor.toFixed(2)}, desconto_pix_valor = ${pix.efetivo.toFixed(2)}, desconto_pix_pct_base = ${pix.pctBase != null ? pix.pctBase.toFixed(2) : null}, desconto_percentual = ${t.descontoPct.toFixed(2)},
+      subtotal_venda = ${t.subtotal.toFixed(2)}, desconto_valor = ${t.descontoValor.toFixed(2)}, desconto_pix_valor = ${pix.efetivo.toFixed(2)}, desconto_pix_pct_base = ${pctBasePix != null ? pctBasePix.toFixed(2) : null}, desconto_percentual = ${t.descontoPct.toFixed(2)},
       valor_total_venda = ${t.total.toFixed(2)}, custo_total_previsto = ${t.custoTotal.toFixed(2)},
       lucro_bruto_previsto = ${t.lucroBruto.toFixed(2)}, margem_bruta_pct = ${t.margemBrutaPct.toFixed(2)},
       taxa_financeira_pct = ${d(p.taxaPagamentoPct).toFixed(2)}, taxa_pagamento_valor = ${t.taxaPagamento.toFixed(2)},

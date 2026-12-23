@@ -216,7 +216,7 @@ export function Aceite({ id, onVoltar, onFeito }: { id: string; onVoltar: () => 
           <p><a className="underline" href={`tel:${inst.clienteTelefone}`}>{telefone(inst.clienteTelefone)}</a></p>
           {inst.obsAcesso && <p className="text-aviso">Acesso/condomínio: {inst.obsAcesso}</p>}
           {inst.obsInstalacao && <p>Observações: {inst.obsInstalacao}</p>}
-          {Number(inst.saldo) > 0 && <p className="font-medium">Saldo a receber do cliente: {moeda(inst.saldo)}</p>}
+          {inst.saldo != null && Number(inst.saldo) > 0 && <p className="font-medium">Saldo a receber do cliente: {moeda(inst.saldo)}</p>}
         </CardContent>
       </Card>
 

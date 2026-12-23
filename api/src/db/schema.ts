@@ -9,7 +9,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 
-export const perfilUsuario = pgEnum('perfil_usuario_enum', ['ADMIN', 'VENDEDOR', 'GERENTE', 'FINANCEIRO', 'AUXILIAR', 'AGENDA', 'SOCIAL', 'MASTER_VENDAS', 'ATENDENTE']);
+export const perfilUsuario = pgEnum('perfil_usuario_enum', ['ADMIN', 'VENDEDOR', 'GERENTE', 'FINANCEIRO', 'AUXILIAR', 'AGENDA', 'SOCIAL', 'MASTER_VENDAS', 'ATENDENTE', 'PRESENCIAL']);
 export const unidadeMedida = pgEnum('unidade_medida_enum', ['M2', 'ML', 'UN', 'PC']);
 export type Perfil = (typeof perfilUsuario.enumValues)[number];
 
