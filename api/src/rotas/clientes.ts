@@ -89,6 +89,7 @@ export async function rotasClientes(app: FastifyInstance) {
     const cliente = await buscarUm(req, req.params.id);
     if (!cliente) return res.code(404).send({ erro: 'Cliente não encontrado.' });
 
+    const presencial = req.usuario!.perfil === 'PRESENCIAL';
     // Histórico de compras e instalações: um pedido por linha (vw_clientes_historico_pesquisa).
     type LinhaPedido = {
       pedidoId: string; numeroPedido: string; dataCompra: string; dataInstalacao: string | null;
@@ -100,7 +101,10 @@ export async function rotasClientes(app: FastifyInstance) {
              valor_total_final AS "valorTotal", status_operacional AS "status", produtos_comprados AS "produtos"
         FROM vw_clientes_historico_pesquisa
        WHERE cliente_id = ${cliente.id} AND pedido_id IS NOT NULL
+         AND (${!presencial}::boolean OR pedido_id IN (SELECT id FROM pedidos WHERE vendedor_id = ${req.usuario!.id}))
        ORDER BY data_compra DESC`);
+    // Presencial (23/12/2026): vê todos os clientes, mas só os pedidos DELE e sem forma de pagamento.
+    if (presencial) for (const p of pedidos) p.formaPagamento = null;
     const veTodos = pode(req.usuario!, 'orcamentos.todos');
     const { rows: orcamentos } = await app.db.execute(sql`
       SELECT id, codigo_sequencial AS "codigo", versao, status, data_criacao AS "dataCriacao",

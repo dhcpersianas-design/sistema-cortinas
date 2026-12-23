@@ -7,10 +7,26 @@
 //   lib/orcamentos-offline.ts), não aqui.
 // - Demais chamadas à API (login, gravações) nunca são cacheadas; gravações
 //   offline vão para a fila local (IndexedDB) do app, não para o SW.
-const VERSAO = 'v9';
+const VERSAO = 'v10';
 const ESTATICO = `estatico-${VERSAO}`;
 const PAGINAS = `paginas-${VERSAO}`;
 const DADOS = `dados-${VERSAO}`;
+// Escopo (23/12/2026, cargo Presencial): a conta Presencial usa cópias de páginas e de catálogo SÓ DELA (nome do cache + escopo), para nunca ler
+// o que outra conta (ex.: o Presidente, com custos) deixou no tablet. O app avisa o escopo a cada tela. Nada é apagado: cada conta mantém o seu cache.
+const ESCOPO = 'escopo-v1';
+let escopoMem;
+async function escopoAtual() {
+  if (escopoMem !== undefined) return escopoMem;
+  try { const r = await (await caches.open(ESCOPO)).match('/__escopo'); escopoMem = r ? await r.text() : ''; } catch { escopoMem = ''; }
+  return escopoMem;
+}
+const nomeEscopo = async (base) => { const e = await escopoAtual(); return e ? `${base}-${e}` : base; };
+self.addEventListener('message', (ev) => {
+  const d = ev.data;
+  if (!d || d.tipo !== 'escopo') return;
+  escopoMem = typeof d.escopo === 'string' ? d.escopo : '';
+  ev.waitUntil(caches.open(ESCOPO).then((c) => c.put('/__escopo', new Response(escopoMem))).catch(() => {}));
+});
 
 self.addEventListener('install', (e) => {
   // /clientes, /catalogo, /orcamentos, /agenda e /mensagens-rapidas já ficam guardados na instalação, para abrir na obra sem ter visitado antes.
@@ -18,10 +34,11 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  const atuais = [ESTATICO, PAGINAS, DADOS];
+  const atuais = [ESTATICO, PAGINAS, DADOS, ESCOPO];
+  const doEscopo = (k) => k.startsWith(`${PAGINAS}-`) || k.startsWith(`${DADOS}-`);
   e.waitUntil(
     caches.keys()
-      .then((chaves) => Promise.all(chaves.filter((k) => !atuais.includes(k)).map((k) => caches.delete(k))))
+      .then((chaves) => Promise.all(chaves.filter((k) => !atuais.includes(k) && !doEscopo(k)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -38,7 +55,7 @@ async function redePrimeiro(req, nomeCache, reserva) {
     return r;
   } catch {
     const ignoreSearch = TELAS_OFFLINE.includes(new URL(req.url).pathname);
-    return (await cache.match(req, { ignoreSearch })) ?? (reserva ? cache.match(reserva) : Response.error());
+    return (await cache.match(req, { ignoreSearch })) ?? (reserva ? (await caches.open(PAGINAS)).match(reserva) : Response.error());
   }
 }
 
@@ -55,12 +72,12 @@ self.addEventListener('fetch', (e) => {
   // Importação de preços (só ADMIN, com custos): nunca guardar em cache.
   if (url.pathname.startsWith('/api/catalogo/importac')) return;
   if (url.pathname.startsWith('/api/catalogo/') || url.pathname === '/api/mensagens-rapidas') {
-    e.respondWith(redePrimeiro(req, DADOS));
+    e.respondWith(nomeEscopo(DADOS).then((n) => redePrimeiro(req, n)));
     return;
   }
   if (url.pathname.startsWith('/api/')) return;
   if (req.mode === 'navigate') {
-    e.respondWith(redePrimeiro(req, PAGINAS, '/offline'));
+    e.respondWith(nomeEscopo(PAGINAS).then((n) => redePrimeiro(req, n, '/offline')));
   }
 });
 

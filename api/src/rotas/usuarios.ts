@@ -84,7 +84,9 @@ export async function rotasUsuarios(app: FastifyInstance) {
     const [existe] = await app.db.select({ id: usuarios.id }).from(usuarios).where(eq(usuarios.email, corpo.data.email));
     if (existe) return res.code(409).send({ erro: 'Já existe usuário com este e-mail.' });
     const { lojaId: lojaEscolhida, ...dados } = corpo.data;
-    if (dados.perfil === 'ATENDENTE') dados.lerAvisosFinanceiros = false;
+    if (dados.perfil === 'ATENDENTE' || dados.perfil === 'PRESENCIAL') dados.lerAvisosFinanceiros = false;
+    // Presencial (23/12/2026): teto de desconto à vista de 7% (nunca acima; ver tetoPresencial em orcamentos/servico.ts).
+    if (dados.perfil === 'PRESENCIAL') { dados.podeVerCustos = false; if (Number(dados.descontoMaxPct) > 7 || !corpo.data.descontoMaxPct) dados.descontoMaxPct = '7.00'; }
     const lojaId = app.config.trocaEmpresaAtiva ? (lojaEscolhida ?? req.usuario!.lojaId) : req.usuario!.lojaId;
     if (!(await lojaExiste(lojaId))) return res.code(400).send({ erro: 'Empresa não encontrada.' });
     const [novo] = await app.db.insert(usuarios).values({
@@ -109,11 +111,17 @@ export async function rotasUsuarios(app: FastifyInstance) {
     }
     // Cargo aposentado (09/12/2026): para reativar quem tinha um deles, escolha Administrador ou Gerente Geral.
     if (corpo.data.ativo === true && !corpo.data.perfil && !(PERFIS_ATIVOS as readonly string[]).includes(alvo.perfil)) {
-      return res.code(400).send({ erro: 'Este cargo não existe mais. Escolha Funcionário, Atendente - Nível 1 ou Administrador para reativar.' });
+      return res.code(400).send({ erro: 'Este cargo não existe mais. Escolha Funcionário, Atendente - Nível 1, Presencial ou Administrador para reativar.' });
     }
     const mudancas: Partial<typeof usuarios.$inferInsert> = { ...corpo.data };
     // Atendente - Nível 1 não lê avisos do sistema: a chave fica desligada para ele (inclusive ao ser rebaixado).
     if ((corpo.data.perfil ?? alvo.perfil) === 'ATENDENTE') mudancas.lerAvisosFinanceiros = false;
+    // Presencial: sem avisos financeiros, sem custos e desconto no máximo 7% (o servidor também limita ao calcular).
+    if ((corpo.data.perfil ?? alvo.perfil) === 'PRESENCIAL') {
+      mudancas.lerAvisosFinanceiros = false; mudancas.podeVerCustos = false;
+      const atual = Number(corpo.data.descontoMaxPct ?? alvo.descontoMaxPct ?? 7);
+      if (corpo.data.perfil === 'PRESENCIAL' || corpo.data.descontoMaxPct !== undefined) mudancas.descontoMaxPct = String(Math.min(atual, 7).toFixed(2));
+    }
     if (Object.keys(mudancas).length === 0) return res.code(400).send({ erro: 'Nada para alterar.' });
     await app.db.update(usuarios).set(mudancas).where(eq(usuarios.id, alvo.id));
     const [atualizado] = await app.db.select(colunasPublicas).from(usuarios).innerJoin(lojas, eq(lojas.id, usuarios.lojaId)).where(eq(usuarios.id, alvo.id));

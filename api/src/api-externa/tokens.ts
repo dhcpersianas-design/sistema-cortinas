@@ -32,6 +32,7 @@ export async function gerarToken(db: Banco, admin: Pick<UsuarioSessao, 'id' | 'l
   const { rows: u } = await db.execute(sql`SELECT perfil::text AS perfil FROM usuarios WHERE id = ${usuarioId} AND loja_id = ${admin.lojaId} AND ativo AND excluido_em IS NULL`);
   const alvo = u[0] as { perfil: string } | undefined;
   if (!alvo) throw new ErroToken('Usuário não encontrado (ou inativo).', 404);
+  if (alvo.perfil === 'PRESENCIAL') throw new ErroToken('A conta Presencial (tablet) não usa a API. Use a conta de um funcionário.', 409);
   if (alvo.perfil === 'ADMIN' || alvo.perfil === 'GERENTE') throw new ErroToken('A API não é liberada para Presidente nem Gerente Geral. Use a conta de um funcionário.', 409);
   const token = PREFIXO_TOKEN + randomBytes(32).toString('base64url');
   const prefixo = token.slice(0, 12);
@@ -62,7 +63,7 @@ export async function resolverToken(db: Banco, token: string): Promise<{ usuario
       FROM api_tokens t JOIN usuarios u ON u.id = t.usuario_id
      WHERE t.token_hash = ${hashToken(token)} AND t.revogado_em IS NULL AND u.ativo AND u.excluido_em IS NULL`);
   const r = rows[0] as (Omit<UsuarioSessao, 'lojaOrigemId' | 'deveTrocarSenha'> & { tokenId: string; tokenLoja: string; ultimoUsoEm: Date | null }) | undefined;
-  if (!r || r.tokenLoja !== r.lojaId || r.perfil === 'ADMIN' || r.perfil === 'GERENTE') return null;
+  if (!r || r.tokenLoja !== r.lojaId || r.perfil === 'ADMIN' || r.perfil === 'GERENTE' || r.perfil === 'PRESENCIAL') return null;
   if (!r.ultimoUsoEm || Date.now() - new Date(r.ultimoUsoEm).getTime() > 60_000) {
     await db.execute(sql`UPDATE api_tokens SET ultimo_uso_em = NOW() WHERE id = ${r.tokenId}`);
   }

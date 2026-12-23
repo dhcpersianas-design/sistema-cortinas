@@ -12,16 +12,21 @@
  *  - fotosPendentes: fotos do vão ainda não enviadas
  *  - medicoesOps: marcar, remarcar, cancelar e conferir visita feitos sem internet (em ordem)
  */
+import { sufixoEscopo } from './escopo-offline';
 const NOME = 'sistema-cortinas';
 const VERSAO = 5;
 export type Store = 'clientes' | 'fila' | 'meta' | 'orcamentos' | 'instalacoes' | 'aceites' | 'medicoes' | 'medicoesPendentes' | 'fotosPendentes' | 'medicoesOps';
 
 let aberto: Promise<IDBDatabase> | null = null;
+let abertoNome = '';
 
 function abrir(): Promise<IDBDatabase> {
-  if (aberto) return aberto;
+  // Conta Presencial: banco local próprio (lib/escopo-offline.ts). As demais contas seguem no banco de sempre.
+  const nome = NOME + sufixoEscopo();
+  if (aberto && abertoNome === nome) return aberto;
+  abertoNome = nome;
   aberto = new Promise((ok, falha) => {
-    const r = indexedDB.open(NOME, VERSAO);
+    const r = indexedDB.open(nome, VERSAO);
     r.onupgradeneeded = () => {
       const db = r.result;
       if (!db.objectStoreNames.contains('clientes')) db.createObjectStore('clientes', { keyPath: 'id' });
@@ -36,7 +41,7 @@ function abrir(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains('medicoesOps')) db.createObjectStore('medicoesOps', { keyPath: 'idOperacao' });
     };
     r.onsuccess = () => ok(r.result);
-    r.onerror = () => { aberto = null; falha(r.error); };
+    r.onerror = () => { aberto = null; abertoNome = ''; falha(r.error); };
   });
   return aberto;
 }

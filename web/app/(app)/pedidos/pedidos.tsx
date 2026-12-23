@@ -33,9 +33,9 @@ type Pedido = {
   vendedorNome: string; dataCompra: string; previsaoEntrega: string | null;
   instalacaoAgendada: string | null; duracaoHoras: string | null; instalacaoRealizada: string | null;
   instaladorId: string | null; instaladorNome: string | null; obsInstalacao: string | null;
-  formaPagamento: string | null; valorTotal: string; valorOriginal: string | null; saldo: string;
+  formaPagamento?: string | null; valorTotal: string; valorOriginal: string | null; /** Ausente para o cargo Presencial (sem saldo, sinal nem forma de pagamento). */ saldo?: string;
   custoPrevisto?: string; custoReal?: string | null;
-  sinalValor: string | null; sinalForma: string | null; sinalRecebidoEm: string | null; liberadoSemSinal: boolean;
+  sinalValor?: string | null; sinalForma?: string | null; sinalRecebidoEm?: string | null; liberadoSemSinal?: boolean;
   medidasConferidasEm: string | null; motivoCancelamento: string | null;
   nfeNumero: string | null; nfeChave: string | null; nfseNumero: string | null;
   itens: { id: string; ambiente: string; tipo: string; descricaoComercial: string; larguraProducao: string; alturaProducao: string; vendaTotal: string; alertas: { severidade: string; mensagem: string }[] }[];
@@ -284,7 +284,7 @@ function DetalhePedido({ id, admin, acaoInicial, onVoltar }: { id: string; admin
         <CardHeader><CardTitle>Próximo passo</CardTitle></CardHeader>
         <CardContent className="space-y-3 text-sm">
           {p.status === 'CANCELADO' && <p>Pedido cancelado. Motivo: {p.motivoCancelamento}</p>}
-          {p.status === 'INSTALADO_CONCLUIDO' && <p>Instalado em {dataHoraBR(p.instalacaoRealizada)}. {Number(p.saldo) > 0 ? `Saldo a receber: ${moeda(p.saldo)}.` : 'Pedido concluído.'}</p>}
+          {p.status === 'INSTALADO_CONCLUIDO' && <p>Instalado em {dataHoraBR(p.instalacaoRealizada)}. {p.saldo != null && Number(p.saldo) > 0 ? `Saldo a receber: ${moeda(p.saldo)}.` : 'Pedido concluído.'}</p>}
 
           {p.aditivoAberto && (
             <div className="space-y-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-3">
@@ -386,10 +386,10 @@ function DetalhePedido({ id, admin, acaoInicial, onVoltar }: { id: string; admin
         <CardContent className="grid gap-1 text-sm sm:grid-cols-2">
           <Linha r="Total do pedido" v={moeda(p.valorTotal)} forte />
           {p.valorOriginal && p.valorOriginal !== p.valorTotal && <Linha r="Valor na aprovação" v={moeda(p.valorOriginal)} />}
-          <Linha r="Forma combinada" v={FORMAS.find(([k]) => k === p.formaPagamento)?.[1] ?? 'A definir'} />
+          {p.formaPagamento !== undefined && <Linha r="Forma combinada" v={FORMAS.find(([k]) => k === p.formaPagamento)?.[1] ?? 'A definir'} />}
           {p.sinalValor && <Linha r={`Sinal (${dataBR(p.sinalRecebidoEm)})`} v={moeda(p.sinalValor)} />}
           {p.liberadoSemSinal && <Linha r="Sinal" v="Liberado sem sinal" />}
-          <Linha r="Saldo a receber" v={moeda(p.saldo)} forte />
+          {p.saldo != null && <Linha r="Saldo a receber" v={moeda(p.saldo)} forte />}
           {p.custoPrevisto && <Linha r="Custo previsto" v={moeda(p.custoPrevisto)} />}
           {p.custoReal != null && p.custoPrevisto && Number(p.custoReal) > 0 && <Linha r="Custo real (recebido até agora)" v={moeda(p.custoReal)} />}
           {p.previsaoEntrega && <Linha r="Entrega prevista" v={`${dataBR(p.previsaoEntrega)} (dias úteis)`} />}
@@ -437,7 +437,7 @@ function DetalhePedido({ id, admin, acaoInicial, onVoltar }: { id: string; admin
       {aba === 'financeiro' && (
       <div className="space-y-4">
       {p.financeiro && (
-        <FinanceiroPedido pedidoId={id} fin={p.financeiro} saldo={p.saldo} forma={p.formaPagamento} cancelado={p.status === 'CANCELADO'}
+        <FinanceiroPedido pedidoId={id} fin={p.financeiro} saldo={p.saldo ?? '0'} forma={p.formaPagamento ?? null} cancelado={p.status === 'CANCELADO'}
           onMudou={(m) => { setOk(m); setErro(null); carregar(); }} onErro={(m) => { setErro(m); setOk(null); }} />
       )}
       </div>

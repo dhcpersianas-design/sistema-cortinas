@@ -791,7 +791,7 @@ function acoesPossiveis(u: UsuarioSessao, p: CabecalhoPedido, aditivoAberto: boo
   if (p.status === 'AGUARDANDO_SINAL' && !aditivoAberto && admin('financeiro.gerenciar')) a.push('REGISTRAR_SINAL', 'LIBERAR_SEM_SINAL');
   if (ETAPAS_AGENDA.includes(p.status) && admin('instalacao.gerenciar')) a.push('AGENDAR');
   if (p.instalacaoAgendada && p.status !== 'INSTALADO_CONCLUIDO' && admin('instalacao.gerenciar')) a.push('DESMARCAR');
-  if (ETAPAS_COMPRA.includes(p.status) && !temAceite) a.push('ACEITE');
+  if (ETAPAS_COMPRA.includes(p.status) && !temAceite && u.perfil !== 'PRESENCIAL') a.push('ACEITE'); // Presencial só acompanha a instalação
   if (!['CANCELADO', 'INSTALADO_CONCLUIDO'].includes(p.status) && admin('pedidos.cancelar')) a.push('CANCELAR');
   if (p.status !== 'CANCELADO' && admin('financeiro.gerenciar')) a.push('REGISTRAR_NF');
   return a;
@@ -819,6 +819,11 @@ async function financeiroDoPedido(db: Banco, p: CabecalhoPedido) {
   return { lancamentos, lucro: lucro ?? null };
 }
 
+/** Eventos do pedido que mostram dinheiro recebido, sinal ou fornecedor: o Presencial não os vê. */
+const ACOES_FINANCEIRAS = new Set(['SINAL', 'RECEBIMENTO', 'FINANCEIRO', 'COMPRAS_LIBERADAS', 'COMPRAS_GERADAS', 'ORDEM_COMPRA', 'NOTA_FISCAL']);
+/** Presencial não vê saldo, sinal, forma de pagamento nem lançamentos do pedido (Funcionário, Presidente e Atendente seguem como antes). */
+export const ocultaFinanceiroDoPedido = (u: { perfil: string }) => u.perfil === 'PRESENCIAL';
+
 export async function montarPedido(db: Banco, u: UsuarioSessao, id: string) {
   const p = await lerPedido(db, id);
   if (!p || !pedidoNoEscopo(u, p)) return null;
@@ -838,11 +843,16 @@ export async function montarPedido(db: Banco, u: UsuarioSessao, id: string) {
   const saldo = await saldoDoCliente(db, p);
   const fin = pode(u, 'financeiro.gerenciar') ? await financeiroDoPedido(db, p) : null;
   const { custoPrevisto, custoReal, ...semCusto } = p;
+  // Presencial (23/12/2026): sem saldo, sinal, forma de pagamento nem o histórico financeiro/compras do pedido. Só ele; os demais cargos seguem como sempre.
+  const escondeFin = ocultaFinanceiroDoPedido(u);
+  if (escondeFin) {
+    for (const k of ['formaPagamento', 'sinalValor', 'sinalForma', 'sinalRecebidoEm', 'comprasLiberadasEm', 'liberadoSemSinal'] as const) delete (semCusto as Record<string, unknown>)[k];
+  }
   return {
     ...semCusto,
     ...(verCusto ? { custoPrevisto, custoReal } : {}),
     statusNome: STATUS_PEDIDO[p.status] ?? p.status,
-    saldo: saldo.toFixed(2),
+    ...(escondeFin ? {} : { saldo: saldo.toFixed(2) }),
     itens: doc.itens.map((i) => ({
       id: i.id, ambiente: i.ambiente, tipo: i.tipo, descricaoComercial: i.descricaoComercial,
       larguraProducao: i.larguraProducao, alturaProducao: i.alturaProducao, vendaTotal: i.vendaTotal,
@@ -852,7 +862,7 @@ export async function montarPedido(db: Banco, u: UsuarioSessao, id: string) {
     aditivoAberto: aberto ? { ...aberto, orcamentoId: rasc?.id ?? aberto.orcamentoNovoId } : null,
     compras,
     aceite: aceite ?? null,
-    eventos,
+    eventos: escondeFin ? eventos.filter((e) => !ACOES_FINANCEIRAS.has(String((e as { acao: string }).acao))) : eventos,
     acoes: acoesPossiveis(u, p, Boolean(aberto), Boolean(aceite)),
     financeiro: fin,
   };
