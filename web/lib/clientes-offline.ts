@@ -65,7 +65,9 @@ export async function baixarPacote(forcar = false): Promise<number> {
     const quando = await ler<string>('meta', 'clientesBaixadosLocal');
     if (quando && Date.now() - Date.parse(quando) < PACOTE_VALIDO_MS) return (await todos<Cliente>('clientes')).length;
   }
-  const { clientes, geradoEm } = await chamar<{ clientes: Cliente[]; geradoEm: string }>('/api/clientes/pacote-offline');
+  const { clientes, geradoEm, historicos } = await chamar<{ clientes: Cliente[]; geradoEm: string; historicos?: Record<string, Historico> }>('/api/clientes/pacote-offline');
+  // Histórico de cada cliente (compras, instalações, orçamentos) para a ficha sem internet.
+  if (historicos) await substituirTudo('historicos', Object.entries(historicos).map(([clienteId, h]) => ({ clienteId, ...h })));
   // O que ainda está na fila continua valendo por cima do pacote.
   const fila = await todos<Operacao>('fila');
   const locais = new Map((await todos<Cliente>('clientes')).filter((c) => c.pendente).map((c) => [c.id, c]));
@@ -101,6 +103,7 @@ export async function buscar(q: string): Promise<{ clientes: Cliente[]; offline:
   }
 }
 
+type Historico = NonNullable<Ficha['historico']>;
 export type Ficha = {
   cliente: Cliente;
   historico: {
@@ -112,6 +115,11 @@ export type Ficha = {
 
 export async function abrirFicha(id: string): Promise<Ficha | null> {
   const local = await ler<Cliente>('clientes', id);
+  // Sem internet: histórico guardado no aparelho (some o que nunca foi baixado; cliente novo ainda não enviado não tem).
+  const historicoLocal = async (): Promise<Historico | null> => {
+    const h = await ler<Historico & { clienteId: string }>('historicos', id);
+    return h ? { pedidos: h.pedidos, instalacoes: h.instalacoes, orcamentos: h.orcamentos } : null;
+  };
   if (local?.pendente) return { cliente: local, historico: null };
   try {
     const f = await chamar<Ficha>(`/api/clientes/${id}`);
@@ -119,7 +127,7 @@ export async function abrirFicha(id: string): Promise<Ficha | null> {
     return f;
   } catch (e) {
     if (!semRede(e)) { if ((e as ErroApi).status === 404) return null; throw e; }
-    return local ? { cliente: local, historico: null } : null;
+    return local ? { cliente: local, historico: await historicoLocal() } : null;
   }
 }
 

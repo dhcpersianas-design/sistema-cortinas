@@ -83,3 +83,12 @@ precisa usar o sistema na obra mesmo sem internet.
    recalcula com o catálogo vigente e grava o snapshot oficial. Se mudar, o vendedor é avisado.
 5. **Fotos**: guardadas no aparelho e enviadas em segundo plano quando a conexão voltar.
 6. **Indicador de status** na barra: "offline", "N itens aguardando envio", "sincronizado".
+
+## Pedidos e ficha do cliente só para consulta (0.0.183)
+
+- `GET /api/pedidos/pacote-offline` entrega os pedidos em andamento e os encerrados nos últimos 180 dias (até 150), no mesmo formato e com os mesmos
+  campos escondidos da tela de detalhe (`montarPedido`); o Presencial só recebe os dele, sem saldo, sinal nem forma de pagamento.
+  Guardado no store `pedidos` (`web/lib/pedidos-offline.ts`, IndexedDB v6); a tela `/pedidos` cai nessa cópia quando não há rede.
+- `GET /api/clientes/pacote-offline` passou a trazer `historicos` (compras, instalações e orçamentos por cliente, via `historicoDosClientes`,
+  a mesma função da ficha online); guardado no store `historicos`.
+- Só leitura: sem internet nenhum botão que grava aparece. Aprovar a venda continua só com internet (decisão do Gabriel, 23/12/2026).

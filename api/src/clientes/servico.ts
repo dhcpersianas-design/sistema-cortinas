@@ -175,3 +175,43 @@ export async function editarCliente(db: Banco, u: Usuario, id: string, entrada: 
   const cliente = await buscarCliente(db, u, atual.id);
   return { status: 200, corpo: { cliente, avisos: [] } };
 }
+
+/**
+ * Histórico de compras, instalações e orçamentos de VÁRIOS clientes de uma vez (ficha do cliente e pacote offline).
+ * Presencial (23/12/2026): só os pedidos DELE e sem forma de pagamento. Orçamentos: todos ou só os do vendedor, como na ficha.
+ */
+export type HistoricoCliente = {
+  pedidos: { pedidoId: string; numeroPedido: string; dataCompra: string; dataInstalacao: string | null; formaPagamento: string | null; valorTotal: string; status: string; produtos: string | null }[];
+  instalacoes: { pedidoId: string; numeroPedido: string; dataInstalacao: string; produtos: string | null }[];
+  orcamentos: { id: string; codigo: string; versao: number; status: string; dataCriacao: string; valorTotal: string }[];
+};
+export async function historicoDosClientes(db: Banco, u: Usuario & { perfil: string }, ids: string[]): Promise<Map<string, HistoricoCliente>> {
+  const mapa = new Map<string, HistoricoCliente>(ids.map((id) => [id, { pedidos: [], instalacoes: [], orcamentos: [] }]));
+  if (ids.length === 0) return mapa;
+  const presencial = u.perfil === 'PRESENCIAL';
+  const lista = sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
+  const { rows: pedidos } = await db.execute<HistoricoCliente['pedidos'][number] & { clienteId: string }>(sql`
+    SELECT cliente_id AS "clienteId", pedido_id AS "pedidoId", numero_pedido AS "numeroPedido", data_compra AS "dataCompra",
+           data_instalacao AS "dataInstalacao", forma_pagamento AS "formaPagamento",
+           valor_total_final AS "valorTotal", status_operacional AS "status", produtos_comprados AS "produtos"
+      FROM vw_clientes_historico_pesquisa
+     WHERE cliente_id IN (${lista}) AND pedido_id IS NOT NULL
+       AND (${!presencial}::boolean OR pedido_id IN (SELECT id FROM pedidos WHERE vendedor_id = ${u.id}))
+     ORDER BY data_compra DESC`);
+  for (const { clienteId, ...p } of pedidos) {
+    const h = mapa.get(clienteId);
+    if (!h) continue;
+    if (presencial) p.formaPagamento = null;
+    h.pedidos.push(p);
+    if (p.dataInstalacao) h.instalacoes.push({ pedidoId: p.pedidoId, numeroPedido: p.numeroPedido, dataInstalacao: p.dataInstalacao, produtos: p.produtos });
+  }
+  const veTodos = pode(u, 'orcamentos.todos');
+  const { rows: orcamentos } = await db.execute<HistoricoCliente['orcamentos'][number] & { clienteId: string }>(sql`
+    SELECT cliente_id AS "clienteId", id, codigo_sequencial AS "codigo", versao, status, data_criacao AS "dataCriacao",
+           valor_total_venda AS "valorTotal"
+      FROM orcamentos
+     WHERE cliente_id IN (${lista}) AND (${veTodos}::boolean OR vendedor_id = ${u.id})
+     ORDER BY data_criacao DESC`);
+  for (const { clienteId, ...o } of orcamentos) mapa.get(clienteId)?.orcamentos.push(o);
+  return mapa;
+}

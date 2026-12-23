@@ -8,7 +8,7 @@ import { excluirClienteComHistorico, senhaConfere, vinculosDoCliente } from '../
 import { pode } from '../auth/permissoes.js';
 import { mensagemErro, termoLike } from '../cadastros/campos.js';
 import { soDigitos } from '../cadastros/validacao.js';
-import { buscarCliente, colunas, corpoCriar, corpoEditar, criarCliente, editarCliente, escopoDeClientes, publico } from '../clientes/servico.js';
+import { buscarCliente, colunas, corpoCriar, corpoEditar, criarCliente, editarCliente, escopoDeClientes, historicoDosClientes, publico } from '../clientes/servico.js';
 
 /**
  * CRM de clientes (especificação v1.1, seção 10).
@@ -80,7 +80,9 @@ export async function rotasClientes(app: FastifyInstance) {
     const linhas = await app.db.select(colunas).from(clientes)
       .leftJoin(usuarios, eq(usuarios.id, clientes.vendedorResponsavelId))
       .where(and(escopo(req), eq(clientes.ativo, true))).orderBy(asc(clientes.nomeBusca));
-    return { geradoEm: new Date().toISOString(), clientes: linhas.map(publico) };
+    // Histórico (compras, instalações, orçamentos) de cada cliente, para a ficha sem internet (0.0.183). Mesmo filtro da ficha online.
+    const hist = await historicoDosClientes(app.db, req.usuario!, linhas.map((l) => l.cliente.id));
+    return { geradoEm: new Date().toISOString(), clientes: linhas.map(publico), historicos: Object.fromEntries(hist) };
   });
 
   // ---------------------------------------------------------------- ficha
@@ -89,33 +91,8 @@ export async function rotasClientes(app: FastifyInstance) {
     const cliente = await buscarUm(req, req.params.id);
     if (!cliente) return res.code(404).send({ erro: 'Cliente não encontrado.' });
 
-    const presencial = req.usuario!.perfil === 'PRESENCIAL';
-    // Histórico de compras e instalações: um pedido por linha (vw_clientes_historico_pesquisa).
-    type LinhaPedido = {
-      pedidoId: string; numeroPedido: string; dataCompra: string; dataInstalacao: string | null;
-      formaPagamento: string | null; valorTotal: string; status: string; produtos: string | null;
-    };
-    const { rows: pedidos } = await app.db.execute<LinhaPedido>(sql`
-      SELECT pedido_id AS "pedidoId", numero_pedido AS "numeroPedido", data_compra AS "dataCompra",
-             data_instalacao AS "dataInstalacao", forma_pagamento AS "formaPagamento",
-             valor_total_final AS "valorTotal", status_operacional AS "status", produtos_comprados AS "produtos"
-        FROM vw_clientes_historico_pesquisa
-       WHERE cliente_id = ${cliente.id} AND pedido_id IS NOT NULL
-         AND (${!presencial}::boolean OR pedido_id IN (SELECT id FROM pedidos WHERE vendedor_id = ${req.usuario!.id}))
-       ORDER BY data_compra DESC`);
-    // Presencial (23/12/2026): vê todos os clientes, mas só os pedidos DELE e sem forma de pagamento.
-    if (presencial) for (const p of pedidos) p.formaPagamento = null;
-    const veTodos = pode(req.usuario!, 'orcamentos.todos');
-    const { rows: orcamentos } = await app.db.execute(sql`
-      SELECT id, codigo_sequencial AS "codigo", versao, status, data_criacao AS "dataCriacao",
-             valor_total_venda AS "valorTotal"
-        FROM orcamentos
-       WHERE cliente_id = ${cliente.id} AND (${veTodos}::boolean OR vendedor_id = ${req.usuario!.id})
-       ORDER BY data_criacao DESC`);
-    const instalacoes = pedidos.filter((p) => p.dataInstalacao).map((p) => ({
-      pedidoId: p.pedidoId, numeroPedido: p.numeroPedido, dataInstalacao: p.dataInstalacao, produtos: p.produtos,
-    }));
-    return { cliente, historico: { pedidos, instalacoes, orcamentos } };
+    const historico = (await historicoDosClientes(app.db, req.usuario!, [cliente.id])).get(cliente.id);
+    return { cliente, historico };
   });
 
   // ---------------------------------------------------------------- criar

@@ -104,6 +104,22 @@ export async function rotasPedidos(app: FastifyInstance) {
     return { pedidos: rows, status: STATUS_PEDIDO };
   });
 
+  /**
+   * Pacote para CONSULTA sem internet (0.0.183): os pedidos em andamento e os encerrados nos últimos 180 dias, completos (itens, etapas, histórico),
+   * exatamente como a tela de detalhe os recebe: mesmo escopo e mesmos campos escondidos (o Presencial só os dele, sem saldo, sinal nem forma de pagamento).
+   */
+  app.get('/api/pedidos/pacote-offline', ver, async (req) => {
+    const u = req.usuario!;
+    const { rows } = await app.db.execute<{ id: string }>(sql`
+      SELECT p.id FROM pedidos p
+       WHERE p.loja_id = ${u.lojaId} AND (${pode(u, 'pedidos.todos')}::boolean OR p.vendedor_id = ${u.id})
+         AND (p.status_operacional NOT IN ('INSTALADO_CONCLUIDO', 'CANCELADO') OR p.data_compra >= now() - interval '180 days')
+       ORDER BY p.data_compra DESC LIMIT 150`);
+    const pedidos = [];
+    for (const r of rows) { const p = await montarPedido(app.db, u, r.id); if (p) pedidos.push(p); }
+    return { geradoEm: new Date().toISOString(), pedidos };
+  });
+
   app.get<{ Params: { id: string } }>('/api/pedidos/:id', ver, async (req, res) => {
     if (!idValido(req, res)) return;
     const pedido = await montarPedido(app.db, req.usuario!, req.params.id);
