@@ -90,7 +90,7 @@ export function FichaCliente({ id, admin, presidente = false, onVoltar, onEditar
       </Card>
 
       {h === null ? (
-        <p className="text-sm text-muted-foreground">Histórico de compras disponível com internet.</p>
+        <p className="text-sm text-muted-foreground">Histórico de compras ainda não está guardado neste aparelho (cliente novo ou sem cópia): aparece quando houver internet.</p>
       ) : (
         <>
           <Card>

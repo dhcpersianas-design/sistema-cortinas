@@ -22,6 +22,8 @@ async function descartarCopias(): Promise<void> {
   await substituirTudo('clientes', []);
   await substituirTudo('instalacoes', []);
   await substituirTudo('medicoes', []);
+  await substituirTudo('pedidos', []);
+  await substituirTudo('historicos', []);
   // Orçamentos ainda não enviados ficam (são trabalho do vendedor); o resto é cópia.
   for (const o of await todos<{ id: string; pendente?: boolean }>('orcamentos')) if (!o.pendente) await apagar('orcamentos', o.id);
   const recusados = await ler<string[]>('meta', 'recusados');

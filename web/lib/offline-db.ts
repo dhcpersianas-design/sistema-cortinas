@@ -10,12 +10,14 @@
  *  - medicoes: visitas de medição do usuário (pacote para a obra)
  *  - medicoesPendentes: vãos medidos na obra ainda não enviados (1 por medição)
  *  - fotosPendentes: fotos do vão ainda não enviadas
+ *  - pedidos: cópia dos pedidos do vendedor, só para consulta sem internet (0.0.183)
+ *  - historicos: compras, instalações e orçamentos de cada cliente (ficha sem internet, 0.0.183)
  *  - medicoesOps: marcar, remarcar, cancelar e conferir visita feitos sem internet (em ordem)
  */
 import { sufixoEscopo } from './escopo-offline';
 const NOME = 'sistema-cortinas';
-const VERSAO = 5;
-export type Store = 'clientes' | 'fila' | 'meta' | 'orcamentos' | 'instalacoes' | 'aceites' | 'medicoes' | 'medicoesPendentes' | 'fotosPendentes' | 'medicoesOps';
+const VERSAO = 6;
+export type Store = 'clientes' | 'fila' | 'meta' | 'orcamentos' | 'instalacoes' | 'aceites' | 'medicoes' | 'medicoesPendentes' | 'fotosPendentes' | 'medicoesOps' | 'pedidos' | 'historicos';
 
 let aberto: Promise<IDBDatabase> | null = null;
 let abertoNome = '';
@@ -39,6 +41,8 @@ function abrir(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains('medicoesPendentes')) db.createObjectStore('medicoesPendentes', { keyPath: 'medicaoId' });
       if (!db.objectStoreNames.contains('fotosPendentes')) db.createObjectStore('fotosPendentes', { keyPath: 'id' });
       if (!db.objectStoreNames.contains('medicoesOps')) db.createObjectStore('medicoesOps', { keyPath: 'idOperacao' });
+      if (!db.objectStoreNames.contains('pedidos')) db.createObjectStore('pedidos', { keyPath: 'id' });
+      if (!db.objectStoreNames.contains('historicos')) db.createObjectStore('historicos', { keyPath: 'clienteId' });
     };
     r.onsuccess = () => ok(r.result);
     r.onerror = () => { aberto = null; abertoNome = ''; falha(r.error); };

@@ -7,7 +7,7 @@
 //   lib/orcamentos-offline.ts), não aqui.
 // - Demais chamadas à API (login, gravações) nunca são cacheadas; gravações
 //   offline vão para a fila local (IndexedDB) do app, não para o SW.
-const VERSAO = 'v11';
+const VERSAO = 'v12';
 const ESTATICO = `estatico-${VERSAO}`;
 const PAGINAS = `paginas-${VERSAO}`;
 const DADOS = `dados-${VERSAO}`;
@@ -48,7 +48,7 @@ self.addEventListener('message', (ev) => {
 });
 
 self.addEventListener('install', (e) => {
-  // /clientes, /catalogo, /orcamentos, /agenda e /mensagens-rapidas já ficam guardados na instalação, para abrir na obra sem ter visitado antes.
+  // /clientes, /catalogo, /orcamentos, /agenda, /mensagens-rapidas e /pedidos já ficam guardados na instalação, para abrir na obra sem ter visitado antes.
   e.waitUntil(caches.open(PAGINAS).then((c) => c.addAll(['/offline']).then(() => Promise.all(TELAS_OFFLINE.map((t) => c.add(t).catch(() => {}))))).then(() => self.skipWaiting()));
 });
 
@@ -64,7 +64,7 @@ self.addEventListener('activate', (e) => {
 
 // Telas que leem os dados no próprio aparelho (IndexedDB): qualquer ?c=... abre
 // com a mesma página guardada, mesmo que aquele endereço nunca tenha sido aberto.
-const TELAS_OFFLINE = ['/clientes', '/catalogo', '/orcamentos', '/agenda', '/mensagens-rapidas'];
+const TELAS_OFFLINE = ['/clientes', '/catalogo', '/orcamentos', '/agenda', '/mensagens-rapidas', '/pedidos'];
 
 async function redePrimeiro(req, nomeCache, reserva) {
   const cache = await caches.open(nomeCache);

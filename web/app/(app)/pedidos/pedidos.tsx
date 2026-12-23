@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { classeSelect, classeTextarea, Mensagens } from '@/components/cadastro/campos';
 import { api } from '@/lib/cliente';
+import { copiaDosPedidosEm, listarPedidosLocal, pedidoLocal } from '@/lib/pedidos-offline';
 import { AvisoEstoque } from '@/components/aviso-estoque';
 import { FORMAS, metros, moeda } from '../orcamentos/formato';
 import { NotasImportadas } from './notas-importadas';
@@ -100,6 +101,8 @@ export function Pedidos({ admin }: { admin: boolean }) {
   const [ok, setOk] = useState<string | null>(null);
   const [recarga, setRecarga] = useState(0);
   const [ocupadoId, setOcupadoId] = useState<string | null>(null);
+  /** Sem internet: lista da cópia deste aparelho (só consulta), com a data em que foi tirada. */
+  const [copiaEm, setCopiaEm] = useState<string | null>(null);
 
   /** Resolve o passo na própria lista: envia ou recebe todas as ordens do pedido. */
   async function lote(p: Resumo, acao: 'ENVIAR' | 'RECEBER') {
@@ -120,8 +123,14 @@ export function Pedidos({ admin }: { admin: boolean }) {
       try {
         const p = new URLSearchParams({ ...(q ? { q } : {}), ...(status ? { status } : {}) });
         const r = await api<{ pedidos: Resumo[] }>(`/api/pedidos?${p}`);
-        if (vivo) { setLista(r.pedidos); setErro(null); }
-      } catch (e) { if (vivo) setErro(e instanceof TypeError ? 'Sem internet: a lista de pedidos precisa de conexão.' : (e as Error).message); }
+        if (vivo) { setLista(r.pedidos); setErro(null); setCopiaEm(null); }
+      } catch (e) {
+        if (!vivo) return;
+        if (!(e instanceof TypeError)) { setErro((e as Error).message); return; }
+        const quando = await copiaDosPedidosEm().catch(() => undefined);
+        if (quando) { setLista(await listarPedidosLocal(q, status)); setCopiaEm(quando); setErro(null); }
+        else setErro('Sem internet e ainda não há cópia dos pedidos neste aparelho. Abra o sistema uma vez com internet.');
+      }
     }, q ? 250 : 0);
     return () => { vivo = false; clearTimeout(t); };
   }, [q, status, aberto, recarga]);
@@ -144,10 +153,11 @@ export function Pedidos({ admin }: { admin: boolean }) {
       </div>
       <Input className="h-11 w-full rounded-xl" type="search" placeholder="Buscar cliente, número ou projeto" aria-label="Buscar pedidos" value={q} onChange={(e) => setQ(e.target.value)} {...propsBusca} />
       <Mensagens erro={erro} ok={ok} />
+      {copiaEm && <p className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm">Sem internet: mostrando a cópia deste aparelho, só para consulta (atualizada em {dataHoraBR(copiaEm)}). Para mudar um pedido, espere a internet voltar.</p>}
       {lista && lista.length === 0 && <p className="text-sm text-muted-foreground">Nenhum pedido.</p>}
       <div ref={listaRef} className="space-y-2">
         {lista?.map((p) => {
-          const passo = proximoPasso(p, admin);
+          const passo = copiaEm ? null : proximoPasso(p, admin);
           return (
           <div key={p.id} className="cartao-item cartao-item-link">
           <button type="button" data-teclado-item onClick={() => irPara(p.id)} className="block w-full rounded-2xl p-4 text-left">
@@ -194,11 +204,19 @@ function DetalhePedido({ id, admin, acaoInicial, onVoltar }: { id: string; admin
   const [ocupado, setOcupado] = useState(false);
   const [painel, setPainel] = useState<string | null>(acaoInicial === 'agendar' ? 'AGENDAR' : null);
   const [aba, setAba] = useState('resumo');
+  /** Pedido aberto da cópia do aparelho (sem internet): só consulta, sem nenhum botão que grave. */
+  const [copiaEm, setCopiaEm] = useState<string | null>(null);
+  const lei = copiaEm !== null;
   const [instaladores, setInstaladores] = useState<{ id: string; nomeFantasia: string }[]>([]);
 
   const carregar = useCallback(async () => {
-    try { setP((await api<{ pedido: Pedido }>(`/api/pedidos/${id}`)).pedido); }
-    catch (e) { setErro(e instanceof TypeError ? 'Sem internet: o pedido precisa de conexão. Para o aceite na obra, use Instalações.' : (e as Error).message); }
+    try { setP((await api<{ pedido: Pedido }>(`/api/pedidos/${id}`)).pedido); setCopiaEm(null); setErro(null); }
+    catch (e) {
+      if (!(e instanceof TypeError)) { setErro((e as Error).message); return; }
+      const local = await pedidoLocal(id).catch(() => undefined);
+      if (local) { setP({ ...(local as unknown as Pedido), acoes: [] }); setCopiaEm((await copiaDosPedidosEm().catch(() => undefined)) ?? ''); setErro(null); }
+      else setErro('Sem internet e este pedido não está guardado neste aparelho. Para o aceite na obra, use Instalações.');
+    }
   }, [id]);
   useEffect(() => { carregar(); }, [carregar]);
   useEffect(() => {
@@ -237,8 +255,8 @@ function DetalhePedido({ id, admin, acaoInicial, onVoltar }: { id: string; admin
 
   const tem = (a: string) => p.acoes.includes(a);
   const idxEtapa = ETAPAS.indexOf(p.status);
-  const abas: [string, string][] = [['resumo', 'Resumo'], ['itens', 'Itens'], ...(admin && p.compras.length > 0 ? [['compras', 'Compras'] as [string, string]] : []),
-    ...(p.financeiro ? [['financeiro', 'Financeiro'] as [string, string]] : []), ['documentos', 'Documentos'], ['historico', 'Histórico']];
+  const abas: [string, string][] = [['resumo', 'Resumo'], ['itens', 'Itens'], ...(admin && !lei && p.compras.length > 0 ? [['compras', 'Compras'] as [string, string]] : []),
+    ...(p.financeiro && !lei ? [['financeiro', 'Financeiro'] as [string, string]] : []), ...(lei ? [] : [['documentos', 'Documentos'] as [string, string]]), ['historico', 'Histórico']];
   const grupos = new Map<string, Pedido['itens']>();
   for (const i of p.itens) grupos.set(i.ambiente, [...(grupos.get(i.ambiente) ?? []), i]);
 
@@ -268,7 +286,8 @@ function DetalhePedido({ id, admin, acaoInicial, onVoltar }: { id: string; admin
       )}
 
       <Mensagens erro={erro} ok={ok} avisos={avisos} />
-      {p.status !== 'CANCELADO' && p.status !== 'INSTALADO_CONCLUIDO' && <AvisoEstoque url={`/api/pedidos/${id}/estoque`} chave={p.status} />}
+      {lei && <p className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm">Sem internet: pedido da cópia deste aparelho, só para consulta{copiaEm ? ` (atualizada em ${dataHoraBR(copiaEm)})` : ''}. Para mudar o pedido, espere a internet voltar.</p>}
+      {!lei && p.status !== 'CANCELADO' && p.status !== 'INSTALADO_CONCLUIDO' && <AvisoEstoque url={`/api/pedidos/${id}/estoque`} chave={p.status} />}
 
       {/* Fase 3 do visual novo (Ver. 0.0.70): abas no lugar da página longa. Cada aba mostra os mesmos blocos de antes. */}
       <div role="tablist" aria-label="Seções do pedido" className="-mx-1 flex gap-1 overflow-x-auto border-b px-1">
@@ -293,15 +312,15 @@ function DetalhePedido({ id, admin, acaoInicial, onVoltar }: { id: string; admin
                 {p.aditivoAberto.motivo ? `: ${p.aditivoAberto.motivo}` : ''}.
                 Ajuste as medidas e os itens no configurador e depois confirme aqui.
               </p>
-              <div className="flex flex-wrap gap-2">
+              {!lei && <div className="flex flex-wrap gap-2">
                 <Button asChild variant="outline"><a href={`/orcamentos?o=${p.aditivoAberto.orcamentoId}`}>Editar o aditivo</a></Button>
                 <Button disabled={ocupado} onClick={() => acao(`/api/pedidos/${id}/aditivo/confirmar`, {}, 'Aditivo confirmado.')}>Confirmar aditivo</Button>
                 <Button variant="ghost" className="text-destructive" disabled={ocupado} onClick={() => acao(`/api/pedidos/${id}/aditivo/descartar`, {}, 'Aditivo descartado.')}>Descartar</Button>
-              </div>
+              </div>}
             </div>
           )}
 
-          {p.status === 'CONFERENCIA_MEDIDAS' && !p.aditivoAberto && (
+          {p.status === 'CONFERENCIA_MEDIDAS' && !p.aditivoAberto && !lei && (
             <div className="space-y-2">
               <p>A venda foi fechada antes da medição. Meça no local: se nada mudar, confirme; se mudar, abra o aditivo de medição (o valor é recalculado e a diferença fica registrada).</p>
               <div className="flex flex-wrap gap-2">
@@ -315,7 +334,7 @@ function DetalhePedido({ id, admin, acaoInicial, onVoltar }: { id: string; admin
             </div>
           )}
 
-          {p.status === 'AGUARDANDO_SINAL' && !p.aditivoAberto && (
+          {p.status === 'AGUARDANDO_SINAL' && !p.aditivoAberto && !lei && (
             tem('REGISTRAR_SINAL') ? <FormSinal p={p} ocupado={ocupado} onSinal={(c) => acao(`/api/pedidos/${id}/liberar-compras`, c, 'Compras liberadas: as ordens por fornecedor foram geradas.')} />
               : <p>Aguardando o administrador confirmar o sinal para liberar as compras.</p>
           )}
@@ -324,7 +343,7 @@ function DetalhePedido({ id, admin, acaoInicial, onVoltar }: { id: string; admin
             <p>{p.status === 'EM_COMPRA' ? 'Compras liberadas: envie as ordens aos fornecedores.' : 'Tudo encomendado: aguardando chegar e ficar pronto.'}
               {p.instalacaoAgendada ? ` Instalação pré-agendada para ${dataHoraBR(p.instalacaoAgendada)}.` : ''}</p>
           )}
-          {admin && ['EM_COMPRA', 'EM_PRODUCAO'].includes(p.status) && (
+          {admin && !lei && ['EM_COMPRA', 'EM_PRODUCAO'].includes(p.status) && (
             <LoteOrdens ordens={p.compras} onMudou={carregar} onErro={(m, okMsg) => { setErro(m); setOk(okMsg ?? null); }} />
           )}
           {p.status === 'PRONTO_ESTOQUE' && <p>Tudo pronto. Agende a instalação.</p>}
